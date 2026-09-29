@@ -29,6 +29,7 @@ from .structure import Structure, generate_structure, read_structure
 
 type FoldCheck     = bool | tuple[bool | str, str | Elements]
 type ConsistentRet = bool | tuple[bool | int | str, bool | int | str | Elements]
+type Num           = int | float | np.int64 | np.float64
 
 
 class PhysicalSystem(DevBase):
@@ -311,7 +312,7 @@ class PhysicalSystem(DevBase):
 
 
     # test needed
-    def large_Zeff_elem(self, Zmin) -> list:
+    def large_Zeff_elem(self, Zmin: Num) -> list[str]:
         elem = []
         for atom,Zeff in self.valency.items():
             if Zeff>Zmin:

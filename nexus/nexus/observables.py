@@ -26,7 +26,9 @@ from . import numpy_extensions as npe
 # Referenced in MomentumDistribution.backfold()
 from .debug import ci
 
-type VecArg = list[float] | tuple[float, ...] | np.ndarray | None
+type Num    = int | float | np.int64 | np.float64
+type Vec    = list[float] | tuple[float, ...] | np.ndarray
+type VecArg = Vec | None
 
 
 #mth
@@ -126,8 +128,7 @@ class VLog(DevBase):
 vlog = VLog()
 
 
-#mth
-def set_verbosity(level) -> None:
+def set_verbosity(level: str) -> None:
     vlog.set_verbosity(level)
 #end def set_verbosity
 
@@ -566,8 +567,7 @@ class ObservableWithComponents(Observable):
     component_names        = None
     default_component_name = None
 
-    #mth
-    def process_component_name(self, name) -> str | None:
+    def process_component_name(self, name: str | None) -> str | None:
         if name is None:
             name = self.default_component_name
         elif name not in self.components:
@@ -741,8 +741,7 @@ class MomentumDistribution(ObservableWithComponents):
     component_names = ('tot','pol','u','d')
 
     default_component_name = 'tot'
-    #mth
-    def get_raw_data(self):
+    def get_raw_data(self) -> obj:
         data = self.get_attribute('raw')
         if len(data)==0:
             msg = 'Raw n(k) data is not present.'
@@ -936,15 +935,14 @@ class MomentumDistribution(ObservableWithComponents):
         gf.plot_contours(boundary=boundary)
     #end def plot_plane_contours
 
-
     def plot_radial_raw(
         self,
-        quants : str  = 'all',
-        kmax          = None,
-        fmt    : str  = 'b.',
+        quants : str        = 'all',
+        kmax   : Num | None = None,
+        fmt    : str        = 'b.',
         *,
-        fig    : bool = True,
-        show   : bool = True,
+        fig    : bool       = True,
+        show   : bool       = True,
         ) -> None:
         import matplotlib.pyplot as plt
         data = self.get_raw_data()
@@ -983,17 +981,16 @@ class MomentumDistribution(ObservableWithComponents):
         #end if
     #end def plot_radial_raw
 
-
     def plot_directional_raw(
         self,
-        kdir,
-        quants  : str  = 'all',
-        kmax           = None,
-        fmt     : str  = 'b.',
+        kdir    : Vec,
+        quants  : str        = 'all',
+        kmax    : Num | None = None,
+        fmt     : str        = 'b.',
         *,
-        fig     : bool = True,
-        show    : bool = True,
-        reflect : bool = False,
+        fig     : bool       = True,
+        show    : bool       = True,
+        reflect : bool       = False,
         ) -> None:
         import matplotlib.pyplot as plt
         data = self.get_raw_data()
@@ -1468,12 +1465,11 @@ class Density(ObservableWithComponents):
         #end if
     #end def radial_density
 
-
     def cumulative_radial_density(
         self,
-        rdfs                = None,
+        rdfs         : obj | None = None,
         *,
-        comps_return : bool = False,
+        comps_return : bool       = False,
         **kwargs     : list[np.float64 | np.str_],
         ) -> obj:
         component = kwargs.get('component',None)
@@ -1723,13 +1719,12 @@ class StatFile(DevBase):
         return name.lower().replace('_','')
     #end def condenst_name
 
-    #mth
     def observable_groups(
         self,
-        observable : Observable,
+        observable : str | type[Observable] | Observable,
         *,
         single     : bool = False,
-        ):  #th
+        ) -> obj | None:
         if inspect.isclass(observable):
             observable = observable.__name__
         elif isinstance(observable,Observable):

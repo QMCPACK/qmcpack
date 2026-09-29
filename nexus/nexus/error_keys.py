@@ -713,9 +713,10 @@ def _literal_error_pattern(error_key: str) -> str:
         pattern += r'(?!\w)'
     return pattern
 
-
 @cache
-def _combined_error_pattern(enabled_sets) -> re.Pattern | None:
+def _combined_error_pattern(
+    enabled_sets : tuple[str, ...],
+    ) -> re.Pattern | None:
     patterns = []
     seen = set()
     for set_name in enabled_sets:

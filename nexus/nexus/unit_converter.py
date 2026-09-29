@@ -22,8 +22,13 @@
 
 from __future__ import annotations
 
+import numpy as np
+
 from .developer import obj
 from .developer import DevBase
+
+type UnitVal = int | float | np.int64 | np.float64 | np.ndarray
+type UnitRet = float | np.float64 | np.ndarray
 
 
 class Unit(DevBase):
@@ -178,9 +183,12 @@ class UnitConverter(DevBase):
         msg = 'UnitConverter should not be instantiated'
         raise RuntimeError(msg)
     #def __init__
-
     @staticmethod
-    def convert(value, source_unit, target_unit):
+    def convert(
+        value       : UnitVal,
+        source_unit : str,
+        target_unit : str,
+        ) -> tuple[UnitRet, str]:
         ui = UnitConverter.unit_dict[source_unit]
         uo = UnitConverter.unit_dict[target_unit]
 
@@ -196,9 +204,11 @@ class UnitConverter(DevBase):
 
         return (value_out,target_unit)
     #end def convert
-
     @staticmethod
-    def convert_scalar_to_all(units: str, value_orig) -> dict[str, float]:
+    def convert_scalar_to_all(
+        units      : str,
+        value_orig : UnitVal,
+        ) -> dict[str, UnitVal]:
         unit_type = UnitConverter.unit_dict[units].type
 
         value = dict()
@@ -214,7 +224,10 @@ class UnitConverter(DevBase):
     #end def convert_scalar_to_all
 #end class UnitConverter
 
-
-def convert(value, source_unit: str, target_unit: str):
+def convert(
+    value       : UnitVal,
+    source_unit : str,
+    target_unit : str,
+    ) -> UnitRet:
     return UnitConverter.convert(value,source_unit,target_unit)[0]
 #end def convert

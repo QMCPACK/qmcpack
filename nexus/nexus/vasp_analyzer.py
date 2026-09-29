@@ -457,7 +457,7 @@ def read_vxml(filepath: str) -> VXML:
 # vasp outcar functions
 
 class VaspLines(DevBase):
-    def __init__(self, lines) -> None:
+    def __init__(self, lines: list[str]) -> None:
         self.pointer = 0
         self.lines   = lines
     #end def __init__
@@ -490,15 +490,13 @@ class VaspLines(DevBase):
     def rewind(self, point: int = 0) -> None:
         self.pointer = point
     #end def rewind
-
-    def get_line(self, point = None) -> str:
+    def get_line(self, point: int | np.int64 | None = None) -> str:
         if point is None:
             point = self.pointer
         #end if
         return self.lines[point]
     #end def get_line
-
-    def get_line_ahead(self, nahead) -> str:
+    def get_line_ahead(self, nahead: int | np.int64) -> str:
         return self.lines[self.pointer+nahead]
     #end def get_line_ahead
 #end class VaspLines

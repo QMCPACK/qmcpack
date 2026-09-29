@@ -73,13 +73,12 @@ def parse_string(
     #end try
 #end def parse_string
 
-
 def find_pair(
     s     : str,
     pairs : list[str] | tuple[str, str],
-    start : int = 0,
-    end         = None,
-    ) -> tuple:
+    start : int        = 0,
+    end   : int | None = None,
+    ) -> tuple[int, int]:
     if end is None:
         end = len(s)
 
@@ -297,8 +296,8 @@ class XMLreader(DevBase):
         *,
         element_joins   : list[str] | None      = None,
         element_aliases : dict[str, str] | None = None,
-        strip_prefix                            = None,
-        xml                                     = None,
+        strip_prefix    : str | None            = None,
+        xml             : str | None            = None,
         contract_names  : bool                  = False,
         warn            : bool                  = True,
         ) -> None:
@@ -539,16 +538,15 @@ class XMLreader(DevBase):
 #end class XMLreader
 
 
-
 def readxml(
-    fpath           : Path | None = None,
+    fpath           : Path | None            = None,
     *,
-    element_joins                 = None,
-    element_aliases               = None,
-    contract_names  : bool        = False,
-    strip_prefix                  = None,
-    warn            : bool        = True,
-    xml                           = None,
+    element_joins   : list[str] | None      = None,
+    element_aliases : dict[str, str] | None = None,
+    contract_names  : bool                  = False,
+    strip_prefix    : str | None            = None,
+    warn            : bool                  = True,
+    xml             : str | None            = None,
     ) -> XMLelement:
     xr = XMLreader(
         fpath           = fpath,

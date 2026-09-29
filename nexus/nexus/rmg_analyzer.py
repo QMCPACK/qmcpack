@@ -19,7 +19,7 @@ from .generic import NexusError
 from .numerics import simstats
 from .rmg_input import RmgInput
 from .simulation import Simulation, SimulationAnalyzer
-from .structure import generate_structure
+from .structure import Structure, generate_structure
 from .unit_converter import UnitConverter, convert
 from .utilities import path_string
 
@@ -172,8 +172,11 @@ class RmgOutData(DevBase):
     # Example: -1.2345D+02
     number_pattern = r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?'
 
-    #mth
-    def __init__(self, filepath: str | Path, input = None) -> None:
+    def __init__(
+        self,
+        filepath : str | Path,
+        input    : RmgInput | None = None,
+        ) -> None:
         """Initialize the parsed data by reading an RMG output file."""
         if isinstance(filepath,os.PathLike):
             filepath = path_string(filepath)
@@ -2001,11 +2004,10 @@ class RmgOutData(DevBase):
         if len(produced_files)>0:
             self.produced_files = produced_files
     #end def read_produced_files
-    #mth
     def read_cell_events(
         self,
         lines             : list[str],
-        initial_structure = None,  #th
+        initial_structure : Structure | None = None,
         ) -> CellEvents:
         """Return line-indexed lattice cells reported in an RMG output."""
         events        = []
@@ -2091,11 +2093,10 @@ class RmgOutData(DevBase):
         return events
     #end def read_cell_events
 
-    #mth
     def read_ion_records(
         self,
         lines             : list[str],
-        initial_structure = None,  #th
+        initial_structure : Structure | None = None,
         ) -> IonRecords:
         """Return ionic records and structures without binding analyzer data."""
         records     = []

@@ -25,7 +25,23 @@ type NormalizeCRet = (
     )
 
 type PspArg     = int | str | Path | list[str | Path]
-type PseudosRet = dict[str, int | float | str | Path] | None
+type PseudosRet = dict[str, int | float | str | Path]
+
+type Strs       = list[str] | tuple[str, ...] | set[str]
+type ExtArg     = str | Strs | None
+type ZeffMap    = dict[str | Elements, int]
+type CodeMapArg = dict[str, ExtArg] | MappingProxyType
+type PattMapArg = dict[str, str] | MappingProxyType
+type ZeffMapArg = ZeffMap | dict[str, ZeffMap] | MappingProxyType
+type PseudosArg = (
+    PseudoSet
+    | str
+    | Strs
+    | dict[str, PseudoSet | str | Path]
+    | MappingProxyType
+    | None
+    )
+type SystemArg = PhysicalSystem | Strs | None
 
 
 
@@ -636,19 +652,18 @@ class PseudoSet(DevBase):
         return normalized_mapping
     #end def _normalize_code_map_keys
 
-
     @classmethod
     def from_dir(
         cls,
-        pseudo_dir,
-        code         : str  = "detect",
-        extension           = None,
-        include             = None,
-        exclude             = None,
-        Zeff_map            = None,
+        pseudo_dir   : str | Path,
+        code         : str            = "detect",
+        extension    : ExtArg          = None,
+        include      : str | None      = None,
+        exclude      : str | None      = None,
+        Zeff_map     : ZeffMap | None  = None,
         *,
-        skip_invalid : bool = False,
-        ) -> PseudoSet | None:
+        skip_invalid : bool            = False,
+        ) -> PseudoSet:
         """Read in pseudopotentials from a directory.
 
         Parameters
@@ -840,19 +855,18 @@ class PseudoSet(DevBase):
             )
     #end def from_dir
 
-
     @classmethod
     def from_mixed_dir(
         cls,
-        pseudo_dir,
-        codes                = None,
-        extensions           = None,
-        include              = None,
-        exclude              = None,
-        code_Zeff_map        = None,
+        pseudo_dir    : str | Path,
+        codes         : str | Strs | None       = None,
+        extensions    : str | CodeMapArg | None = None,
+        include       : str | PattMapArg | None = None,
+        exclude       : str | PattMapArg | None = None,
+        code_Zeff_map : ZeffMapArg | None       = None,
         *,
-        skip_invalid  : bool = False,
-        ) -> dict[str, str | PseudoSet] | None:
+        skip_invalid  : bool                    = False,
+        ) -> dict[str, PseudoSet]:
         """Read in pseudos from a directory with pseudos for more than one code.
 
         Parameters
@@ -1143,12 +1157,11 @@ class PseudoSet(DevBase):
             }
     #end def _get_pseudos
 
-
     @staticmethod
     def get_pseudos(
-        pseudos,
-        system,
-        code,
+        pseudos : PseudosArg,
+        system  : SystemArg,
+        code    : str,
         ) -> PseudosRet:
         """Get the pseudopotential files for the elements in a physical system.
 

@@ -34,8 +34,7 @@ type KwargsT = bool | int | str | PhysicalSystem | tuple[int, int, int] | None
 
 bool_values = dict(T=True,F=False)
 bool_values_inv = {True:'T',False:'F'}
-
-def read_qp_value_type(value_filepath) -> str:
+def read_qp_value_type(value_filepath: str | Path) -> str:
     with open(value_filepath,'r') as f:
         svalue = f.read().strip()
 
@@ -77,8 +76,10 @@ def read_qp_value(value_filepath: str) -> bool | int | float | str:
     return v
 #end def read_qp_value
 
-
-def write_qp_value(value_filepath, value: bool | int | float | str) -> None:
+def write_qp_value(
+    value_filepath : str | Path,
+    value          : bool | int | float | str,
+    ) -> None:
     if isinstance(value,bool):
         svalue = bool_values_inv[value]
     elif isinstance(value,int):
@@ -236,8 +237,7 @@ for varname in variable_section.keys():
 
 
 # function to extract and print an updated input_specification based on a list of ezfio directories
-#mth
-def extract_input_specification(*ezfio_paths) -> None:
+def extract_input_specification(*ezfio_paths: str) -> None:
     if len(ezfio_paths)==1 and isinstance(ezfio_paths[0],(list,tuple)):
         ezfio_paths = ezfio_paths[0]
     #end if
@@ -335,8 +335,7 @@ class QuantumPackageInput(SimulationInput):
         #end if
     #end def __init__
 
-    #mth
-    def present(self, name) -> bool:
+    def present(self, name: str) -> bool:
         if name not in known_variables:
             msg = (
                 f'attempted to check presence of unknown variable "{name}"\n'
@@ -466,8 +465,7 @@ class QuantumPackageInput(SimulationInput):
         #end for
     #end def read
 
-
-    def write(self, filepath = None) -> str:
+    def write(self, filepath: str | Path | None = None) -> str:
         if filepath is None:
             return str(self)
         #end if

@@ -61,11 +61,16 @@ from .pyscf_sim import Pyscf
 from .developer import DevBase, obj, NexusError, FileFormatError
 from .nexus_base import nexus_config
 from .pseudoset import PseudoSet
+from .physical_system import PhysicalSystem
 from .hdfreader import read_hdf
 from .unit_converter import convert
 from .pwscf import Pwscf
 from .xmlreader import XMLreader
 from . import numpy_extensions as npe
+
+type Num      = int | float | np.int64 | np.float64
+type Fermi    = Num | np.ndarray
+type OptNum   = Num | None
 
 #mth
 def get_path(o, path: str, value = None):
@@ -84,19 +89,21 @@ class GCTA(DevBase):
     Throughout the class, the handling of k-points uses unit (crystal) coordinates, which ranges in [0, 1).
     Note that QMCPACK interally uses the range (-0.5, 0.5) for k-points.
     '''
-    #mth
     def __init__(
         self,
-        input,  #th
-        system,  #th
-        flavor,  #th
+        input  : QmcpackInput,
+        system : PhysicalSystem,
+        flavor : str,
         ) -> None:
         self.flavor = flavor
         self.input = input
         self.system = system
     #end def __init__
-    #mth
-    def check_implementation(self, gcta_possible, dependency: Pw2qmcpack) -> None:
+    def check_implementation(
+        self,
+        gcta_possible : bool,
+        dependency    : Pw2qmcpack,
+        ) -> None:
         gcta_flavors = {'safl', 'afl', 'nscf', 'scf'}
         if self.flavor.lower() not in gcta_flavors:
             msg = f'GCTA type {self.flavor} is not recognized. Valid options are {gcta_flavors}.'
@@ -139,9 +146,8 @@ class GCTA(DevBase):
             raise NotImplementedError(msg)
         #end if
     #end def check_implementation
-    #mth
     @staticmethod
-    def int_kpoint_weight(float_value, atol: float = 1e-8):
+    def int_kpoint_weight(float_value: Num, atol: float = 1e-8) -> int:
         '''
         This function checks if the float k-point weight/norm is close to its integer value. If so, returns the integer value.
         '''
@@ -408,8 +414,7 @@ class GCTA(DevBase):
         fermi_level = float(combined_eigens[lamda_index-1] + combined_eigens[lamda_index]) / 2
         return fermi_level
     #end def adapted_fermi_level
-    #mth
-    def spin_adapted_fermi_level(self, scf_magnet) -> np.ndarray:
+    def spin_adapted_fermi_level(self, scf_magnet: Num) -> np.ndarray:
         if scf_magnet is None:
             msg = 'The reference magnetization in safl can not be None. Please check that the SCF is appropriate.'
             raise ValueError(msg)
@@ -538,8 +543,7 @@ class GCTA(DevBase):
             raise NexusError(msg)
         #end if
     #end def check_charge_neutrality
-    #mth
-    def check_magnetization_accuracy(self, scf_magnet) -> None:
+    def check_magnetization_accuracy(self, scf_magnet: Num) -> None:
         '''
         Check that the net magnetization is close to the reference SCF value
         '''
@@ -559,12 +563,11 @@ class GCTA(DevBase):
             #end if
         #end if
     #end def check_magnetization_accuracy
-    #mth
     def write_gcta_report(
         self,
-        locdir,  #th
-        fermi_level,  #th
-        scf_magnet = None,  #th
+        locdir      : str | Path,
+        fermi_level : Fermi,
+        scf_magnet  : OptNum = None,
         ) -> None:
         spinor_run = self.input.get('spinor')
         nosym_kpoints = self.unfolded_nkpoints()

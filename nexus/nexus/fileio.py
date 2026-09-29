@@ -26,6 +26,7 @@ import os
 from pathlib import Path
 import mmap
 from copy import deepcopy
+from typing import TYPE_CHECKING
 import numpy as np
 from numpy.linalg import det, norm
 from .developer import DevBase, obj, FileFormatError, NotAnElementError
@@ -33,6 +34,9 @@ from .periodic_table import Elements
 from .unit_converter import convert
 from . import numpy_extensions as npe
 from .utilities import path_string, to_str
+
+if TYPE_CHECKING:
+    from .structure import Structure
 
 type GridArg  = list[int] | tuple[int, ...] | np.ndarray | None
 type VecArg   = list[float] | tuple[float, ...] | np.ndarray
@@ -186,8 +190,7 @@ class TextFile(DevBase):
         #end if
         return to_str(self.mm.readline())
     #end def readline
-
-    def read(self, num = None) -> str | None:
+    def read(self, num: int | None = None) -> str | None:
         if num is None:
             return to_str(self.mm[:])
         else:
@@ -213,21 +216,18 @@ class TextFile(DevBase):
     def flush(self, *a, **kw):
         return self.mm(*a,**kw)
     #end def flush
-
     def move(
         self,
-        dest,
-        src,
-        count,
-        ):
+        dest  : int,
+        src   : int,
+        count : int,
+        ) -> None:
         return self.mm.move(dest,src,count)
     #end def move
-
-    def read_byte(self):
+    def read_byte(self) -> int:
         return self.mm.read_byte()
     #end def read_byte
-
-    def resize(self, newsize):
+    def resize(self, newsize: int) -> None:
         return self.mm.resize(newsize)
     #end def resize
     #mth
@@ -242,8 +242,7 @@ class TextFile(DevBase):
         #end for
         return self.mm.rfind(*args,**kw)
     #end def rfind
-
-    def size(self):
+    def size(self) -> int:
         return self.mm.size()
     #end def size
 
@@ -254,8 +253,7 @@ class TextFile(DevBase):
     def write(self, string: str):
         return self.mm.write(string)
     #end def write
-
-    def write_byte(self, byte):
+    def write_byte(self, byte: int) -> None:
         return self.mm.write_byte(byte)
     #end def write_byte
 #end class TextFile
@@ -378,10 +376,9 @@ class XsfFile(StandardFile):
         StandardFile.__init__(self,filepath)
     #end def __init__
 
-
     def add_to_image(
         self,
-        image,
+        image : int | None,
         name  : str,
         value : np.ndarray,
         ) -> None:
@@ -696,8 +693,11 @@ class XsfFile(StandardFile):
         return c
     #end def write_text
 
-
-    def write_coord(self, image = None, index: str = '') -> str:
+    def write_coord(
+        self,
+        image : obj | None = None,
+        index : int | str  = '',
+        ) -> str:
         if image is None:
             s = self
         else:
@@ -880,7 +880,7 @@ class XsfFile(StandardFile):
 
 
     # test needed
-    def incorporate_structure(self, structure) -> None:
+    def incorporate_structure(self, structure: Structure) -> None:
         s = deepcopy(structure)
         s.change_units('A')
         s.recenter()

@@ -48,7 +48,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from types import MappingProxyType, ModuleType
-from typing import ClassVar
+from typing import ClassVar, TYPE_CHECKING
 from copy import deepcopy
 import platform
 from socket import gethostname
@@ -62,7 +62,12 @@ from .utilities import path_string
 import importlib.util
 import importlib.machinery
 
+if TYPE_CHECKING:
+    from .simulation import Simulation
+
 type SplitNodesRet = tuple[str | Job | obj, str | Job | obj]
+type Num           = int | float | np.int64 | np.float64
+type Int           = int | np.int64
 
 
 def our_load_source(modname: str, filename: str) -> ModuleType:
@@ -601,8 +606,7 @@ class Job(NexusCore):
         return Machine.get(self.machine)
     #end def get_machine
 
-
-    def process(self, machine = None) -> None:
+    def process(self, machine: Machine | None = None) -> None:
         if self.template is not None:
             return
         #end if
@@ -614,7 +618,7 @@ class Job(NexusCore):
 
 
     # test needed
-    def process_options(self, machine = None) -> None:
+    def process_options(self, machine: Machine | None = None) -> None:
         if self.template is not None:
             return
         #end if
@@ -626,7 +630,7 @@ class Job(NexusCore):
 
 
     # test needed
-    def initialize(self, sim) -> None:
+    def initialize(self, sim: Simulation) -> None:
         self.set_id()
         self.identifier = sim.identifier
         machine = self.get_machine()
@@ -686,7 +690,7 @@ class Job(NexusCore):
 
 
     # test needed
-    def renew_app_command(self, sim) -> None:
+    def renew_app_command(self, sim: Simulation) -> None:
         if not self.user_app_command:
             self.app_command = sim.app_command()
         #end if
@@ -1142,12 +1146,11 @@ class Machine(NexusCore):
     def submit_job(self, job: Job):
         raise NotImplementedError
     #end def submit_job
-    #mth
     def specialized_bundle_commands(
         self,
-        job,  #th
+        job      : Job,
         launcher : str,
-        serial,  #th
+        serial   : bool
         ):  #th
         raise NotImplementedError
     #end def specialized_bundle_commands
@@ -1522,15 +1525,14 @@ class InteractiveCluster(Workstation):
         Machine.__init__(self,self.name,self.queue_size)
     #end def __init__
 
-
     def init_from_args(
         self,
         name                : str        = 'icluster',
-        nodes                            = None,
-        procs_per_node                   = None,
-        cores_per_proc                   = None,
-        process_granularity              = None,
-        ram_per_node                     = None,
+        nodes               : int | None = None,
+        procs_per_node      : int | None = None,
+        cores_per_proc      : int | None = None,
+        process_granularity : int | None = None,
+        ram_per_node        : Num | None = None,
         app_launcher        : str | None = None,
         ) -> None:
         self.name           = name
@@ -1553,8 +1555,11 @@ class InteractiveCluster(Workstation):
         self.queue_size = self.cores
     #end def init_from_args
 
-
-    def init_from_supercomputer(self, super, cores) -> None:
+    def init_from_supercomputer(
+        self,
+        super : Supercomputer,
+        cores : int,
+        ) -> None:
         nodes = cores//super.cores_per_node
         if cores-nodes*super.cores_per_node!=0:
             msg = (
@@ -1772,7 +1777,10 @@ class Supercomputer(Machine):
 
 
     # test needed
-    def interactive_representation(self, cores) -> InteractiveCluster:
+    def interactive_representation(
+        self,
+        cores : int,
+        ) -> InteractiveCluster:
         return InteractiveCluster(self,cores)
     #end def interactive_representation
 
@@ -2214,8 +2222,7 @@ class Supercomputer(Machine):
         return self.sub_launcher+job.sub_options.write()+' '+job.subfile
     #end def sub_command
 
-
-    def remove_job(self, job) -> None:
+    def remove_job(self, job: Job) -> None:
         if self.job_remover=='qdel':
             command = 'qdel '+str(job.system_id)
         elif self.job_remover=='scancel':
@@ -2309,8 +2316,8 @@ class Supercomputer(Machine):
             raise ValueError(f"Failed to parse walltime '{walltime_str}': {str(e)}")
         #end try
     #end def walltime_to_seconds
-    @ staticmethod
-    def seconds_to_walltime(seconds) -> str:
+    @staticmethod
+    def seconds_to_walltime(seconds: Int) -> str:
         """
         Convert total seconds to walltime string
         Handles formats: 'dd:hh:mm:ss', 'hh:mm:ss', 'mm:ss', 'seconds'
@@ -4687,12 +4694,11 @@ class Polaris(Supercomputer):
 
         return c
     #end def write_job_header
-
     def specialized_bundle_commands(
         self,
-        job,
+        job      : Job,
         launcher : str,
-        serial,
+        serial   : bool,
         ) -> str:
         c = ''
         j0 = job.bundled_jobs[0]
@@ -4798,12 +4804,11 @@ class Aurora(Supercomputer):
             c+='export MPICH_GPU_SUPPORT_ENABLED=1\n'
         return c
     #end def write_job_header
-
     def specialized_bundle_commands(
         self,
-        job,
+        job      : Job,
         launcher : str,
-        serial,
+        serial   : bool,
         ) -> str:
         c = ''
         j0 = job.bundled_jobs[0]

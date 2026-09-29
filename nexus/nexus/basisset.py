@@ -11,6 +11,11 @@ from pathlib import Path
 from types import MappingProxyType
 import numpy as np
 from .periodic_table import Elements
+
+type PrimSel  = int | list[int] | tuple[int, ...] | np.ndarray
+type Channels = list[str] | tuple[str, ...] | set[str]
+type Num      = int | float | np.int64 | np.float64
+type Occ      = dict[str, list[Num]] | obj | None
 from .developer import DevBase, obj, nxs_print, NexusError
 from .fileio import TextFile
 from .utilities import path_string, to_str
@@ -92,8 +97,7 @@ class BasisSets(DevBase):
 
 
     # test needed
-    #mth
-    def bases_by_atom(self, *bsfiles) -> obj:
+    def bases_by_atom(self, *bsfiles: str) -> obj:
         bss = obj()
         for bsfile in bsfiles:
             if bsfile in self:
@@ -145,8 +149,7 @@ class BasisFile(DevBase):
 
 class gaussBasisFile(BasisFile):
     angular_terms = 'spdfghiklmn'
-    #mth
-    def __init__(self, filepath = None) -> None:
+    def __init__(self, filepath: str | Path | None = None) -> None:
         BasisFile.__init__(self,filepath)
         self.text = None
         if filepath is not None:
@@ -323,14 +326,16 @@ class GaussianBasisSet(DevBase):
 
     crystal_lmap = MappingProxyType({0:'s',1:'sp',2:'p',3:'d',4:'f'})
     crystal_lmap_reverse = MappingProxyType(dict(s=0,sp=1,p=2,d=3,f=4))
-
     @staticmethod
-    def process_float(s) -> float:
+    def process_float(s: str) -> float:
         return float(s.replace('D','e').replace('d','e'))
     #end def process_float
 
-
-    def __init__(self, filepath = None, format: str | None = None) -> None:
+    def __init__(
+        self,
+        filepath : str | Path | None = None,
+        format   : str | None        = None,
+        ) -> None:
         self.name  = None
         self.basis = obj()
         if filepath is not None:
@@ -338,8 +343,11 @@ class GaussianBasisSet(DevBase):
         #end if
     #end def __init__
 
-
-    def read(self, filepath, format: str | None = None) -> None:
+    def read(
+        self,
+        filepath : str | Path,
+        format   : str | None = None,
+        ) -> None:
         if format is None:
             msg = (
                 f'format keyword must be specified to read file {filepath}\n'
@@ -364,8 +372,11 @@ class GaussianBasisSet(DevBase):
         self.read_text(text,format)
     #end def read
 
-
-    def write(self, filepath = None, format: str | None = None) -> str:
+    def write(
+        self,
+        filepath : str | Path | None = None,
+        format   : str | None        = None,
+        ) -> str:
         if format is None:
             msg = (
                 f'format keyword must be specified to write file {filepath}\n'
@@ -476,8 +487,11 @@ class GaussianBasisSet(DevBase):
         self.lsort()
     #end def read_lines
 
-    #mth
-    def write_text(self, format: str | None = None, occ = None) -> str:
+    def write_text(
+        self,
+        format : str | None = None,
+        occ    : Occ        = None,
+        ) -> str:
         text = ''
         format = format.lower()
         if format=='gamess':
@@ -723,7 +737,7 @@ class GaussianBasisSet(DevBase):
         self,
         comp = None,
         keep = None,
-        **lselectors,
+        **lselectors : PrimSel,
         ) -> None:
         lbasis = self.lbasis()
         if comp is not None:
@@ -855,7 +869,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_channels(self, llist) -> None:
+    def remove_channels(self, llist: Channels) -> None:
         lbasis = self.lbasis()
         for l in llist:
             if l in lbasis:

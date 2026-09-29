@@ -67,6 +67,11 @@ type QueryRet     = bool | float | np.ndarray | Structure | None
 type FileQueryRet = (
     tuple[float | str | list[float | str] | None, int | float | str]
     )
+type Num          = int | float | np.int64 | np.float64
+type OptInt       = int | np.int64 | None
+type InputArg     = Simulation | PwscfInput | str | Path | None
+type Bounds       = list[Num] | tuple[Num, Num] | None
+type KLabels      = list[str] | tuple[str, ...] | None
 
 
 
@@ -150,10 +155,9 @@ class PwscfOutData(DevBase):
     be detected, every reader is attempted permissively. An attribute remains
     ``None`` when its reader is not selected or its record cannot be parsed.
     """
-    #mth
     def __init__(
         self,
-        filepath,  #th
+        filepath    : str | Path,
         calculation : str | None = None,
         *,
         md_only     : bool       = False,
@@ -355,8 +359,7 @@ class PwscfOutData(DevBase):
             self.md_stats = self.md_statistics()
     #end def read_md
 
-    #mth
-    def md_statistics(self, equil = None) -> obj | None:
+    def md_statistics(self, equil: OptInt = None) -> obj | None:
         """Return mean and standard error for each MD history."""
         if self.md_data is None:
             return None
@@ -1155,8 +1158,7 @@ class PwscfXmlData(DevBase):
         self.extract_results(root)
     #end def __init__
 
-
-    def extract_results(self, root) -> None:
+    def extract_results(self, root: ET.Element) -> None:
         """Extract structures, energies, forces, and electronic arrays."""
         # Navigate XML elements and normalize their textual data.
         def tag(element) -> str:
@@ -1391,8 +1393,7 @@ class Pw2CasinoAnalyzer(DevBase):
         Kinetic energy parsed from the last applicable ``Kinetic ... =``
         record.  It remains ``None`` when no valid record is present.
     """
-    #mth
-    def __init__(self, filepath) -> None:
+    def __init__(self, filepath: str | Path) -> None:
         if isinstance(filepath,os.PathLike):
             filepath = path_string(filepath)
         self.K = None
@@ -2378,10 +2379,9 @@ class PwscfAnalyzer(SimulationAnalyzer):
             self.calculation = calculations
     #end def _set_calculation
 
-    #mth
     def __init__(
         self,
-        input                            = None,  #th
+        input        : InputArg          = None,
         outfile      : str | Path | None = None,
         *,
         analyze      : bool              = False,
@@ -2746,8 +2746,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
             self.results_xml = None
     #end def analyze_xml
 
-    #mth
-    def analyze_legacy_xml(self, data, datadir: str) -> None:
+    def analyze_legacy_xml(self, data: obj, datadir: str) -> None:
         """Extract k-point and orbital data from legacy PWscf XML."""
         #mth
         def object_path(value, *names: str):
@@ -2796,8 +2795,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
         self.results_xml.update(data=data,kpoints=kpoints)
     #end def analyze_legacy_xml
 
-    #mth
-    def md_statistics(self, equil = None) -> obj | None:
+    def md_statistics(self, equil: OptInt = None) -> obj | None:
         """Return summary statistics for parsed molecular-dynamics histories."""
         if self.results_out is None or 'md_data' not in self.results_out:
             return None
@@ -2826,8 +2824,11 @@ class PwscfAnalyzer(SimulationAnalyzer):
         return fig
     #end def md_plots
 
-    #mth
-    def make_movie(self, filename: str, filepath = None) -> None:
+    def make_movie(
+        self,
+        filename : str,
+        filepath : str | Path | None = None,
+        ) -> None:
         """Write the parsed relaxation trajectory as a tiled XYZ movie."""
         if 'results_out' not in self or self.results_out is None:
             msg = 'PWSCF output has not been analyzed'
@@ -2867,17 +2868,16 @@ class PwscfAnalyzer(SimulationAnalyzer):
             fobj.write(''.join(frames))
     #end def make_movie
 
-    #mth
     def plot_bandstructure(
         self,
-        filename            = None,  #th
-        filepath            = None,  #th
-        max_min_e           = None,  #th
+        filename     : str | None        = None,
+        filepath     : str | Path | None = None,
+        max_min_e    : Bounds            = None,
         *,
-        show         : bool = False,
-        save         : bool = True,
-        show_vbm_cbm : bool = True,
-        k_labels            = None,  #th
+        show          : bool              = False,
+        save          : bool              = True,
+        show_vbm_cbm  : bool              = True,
+        k_labels      : KLabels           = None,
         ) -> None:
         """Plot the analyzed band structure along a reciprocal-space path."""
         import matplotlib.pyplot as plt

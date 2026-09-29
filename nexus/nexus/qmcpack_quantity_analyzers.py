@@ -88,6 +88,10 @@ from . import numpy_extensions as npe
 
 type VecArg      = list[float] | tuple[float, ...] | np.ndarray | None
 type ScalarCheck = tuple[bool | None, bool | None]
+type Int         = int | np.int64
+type Files       = list[str] | tuple[str, ...]
+type Settings    = dict[str, bool | float] | obj | None
+type Domain      = int | slice | list[int] | np.ndarray | None
 
 #mth
 def first(o: dict):
@@ -440,8 +444,7 @@ class ScalarsHDFAnalyzer(HDFAnalyzer):
 
 
 class EnergyDensityAnalyzer(HDFAnalyzer):
-    #mth
-    def __init__(self, name, nindent: int = 0) -> None:
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self,nindent=nindent)
         self.info.update(
             name = name,
@@ -449,8 +452,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
             )
     #end def __init__
 
-    #mth
-    def load_data_local(self, data = None) -> None:
+    def load_data_local(self, data: HDFgroup | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -944,8 +946,11 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
 
 
 class TracesFileHDF(QAobject):
-    #mth
-    def __init__(self, filepath: str | None = None, blocks = None) -> None:
+    def __init__(
+        self,
+        filepath : str | Path | None = None,
+        blocks   : Int | None        = None,
+        ) -> None:
         self.info = obj(
             filepath    = filepath,
             loaded      = False,
@@ -954,12 +959,10 @@ class TracesFileHDF(QAobject):
             blocks      = blocks
             )
     #end def __init__
-    #mth
-    def loaded(self):
+    def loaded(self) -> bool:
         return self.info.loaded
     #end def loaded
-    #mth
-    def accumulated_scalars(self):
+    def accumulated_scalars(self) -> bool:
         return self.info.accumulated
     #end def accumulated_scalars
 
@@ -973,7 +976,7 @@ class TracesFileHDF(QAobject):
 
     def load(
         self,
-        filepath : str | None = None,
+        filepath : str | Path | None = None,
         *,
         force    : bool       = False,
         ) -> None:
@@ -1014,8 +1017,7 @@ class TracesFileHDF(QAobject):
             self.info.loaded = False
         #end if
     #end def unload
-    #mth
-    def init_trace(self, name, fbuffer) -> None:
+    def init_trace(self, name: str, fbuffer: HDFgroup) -> None:
         trace = obj()
         if 'traces' in fbuffer:
             ftrace = fbuffer.traces
@@ -1180,11 +1182,10 @@ class TracesFileHDF(QAobject):
 
 
 class TracesAnalyzer(QAanalyzer):
-    #mth
     def __init__(
         self,
         path    : str | Path,
-        files,  #th
+        files   : Files,
         nindent : int = 0,
         ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
@@ -1545,8 +1546,7 @@ class TracesAnalyzer(QAanalyzer):
 
 
 class DMSettings(QAobject):
-    #mth
-    def __init__(self, ds) -> None:
+    def __init__(self, ds: Settings) -> None:
         self.jackknife = True
         self.diagonal  = False
         self.save_data = True
@@ -1573,14 +1573,12 @@ class DMSettings(QAobject):
 class DensityMatricesAnalyzer(HDFAnalyzer):
 
     allowed_settings = ('save_data','jackknife','diagonal','occ_tol','coup_tol','stat_tol')
-    #mth
-    def __init__(self, name, nindent: int = 0) -> None:
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self)
         self.info.name = name
     #end def __init__
 
-    #mth
-    def load_data_local(self, data = None) -> None:
+    def load_data_local(self, data: HDFgroup | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -1964,12 +1962,11 @@ class DensityAnalyzerBase(HDFAnalyzer):
         #end try
     #end def __init__
 
-    #mth
     def write_single_density(
         self,
-        name,  #th
-        density,  #th
-        density_err,  #th
+        name        : str,
+        density     : np.ndarray,
+        density_err : np.ndarray,
         format      : str = 'xsf',
         ) -> None:
         if format!='xsf':
@@ -2107,14 +2104,12 @@ class SpinDensityAnalyzer(DensityAnalyzerBase):
 
 
 class StructureFactorAnalyzer(HDFAnalyzer):
-    #mth
-    def __init__(self, name, nindent: int = 0) -> None:
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self)
         self.info.name = name
     #end def __init__
 
-    #mth
-    def load_data_local(self, data = None) -> None:
+    def load_data_local(self, data: HDFgroup | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -2524,8 +2519,11 @@ class SpaceGridBase(QAobject):
         pass
     #end if
 
-
-    def integrate(self, quantity: str, domain = None) -> tuple:
+    def integrate(
+        self,
+        quantity : str,
+        domain   : Domain = None,
+        ) -> tuple:
         if quantity not in SpaceGridBase.quantities:
             msg = (
                 'requested integration of quantity '+quantity+'\n'

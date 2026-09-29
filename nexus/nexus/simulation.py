@@ -89,6 +89,10 @@ type KwargsT = str | NexusCore | list[str | tuple[GenericSimulation, str]]
 
 type FilesRet = tuple[str | None, str | None, str | None]
 
+type DynKw   = dict | obj
+type Product = int | float | str | Path | Structure
+type ReqVal  = str | Structure
+
 
 
 class SimulationInput(NexusCore):
@@ -2087,9 +2091,11 @@ class DynamicProcess(DevBase):
         'wavefunction',
         'pwscf_orbitals', # explicit QE
         })
-
     @classmethod
-    def check_first_gen(cls, kw) -> tuple[None, obj | None]:
+    def check_first_gen(
+        cls,
+        kw : DynKw,
+        ) -> tuple[DynamicProcess | None, obj | None]:
         nc_loc     = nexus_config.local_directory
         runs       = nexus_config.runs
         path       = kw['path']
@@ -2117,12 +2123,11 @@ class DynamicProcess(DevBase):
         return dp,dyn_args
     #end def check_first_gen
 
-
     def __init__(
         self,
         dpid     : tuple[str, str, str],
-        sim,
-        requires : str | tuple[str, str],
+        sim      : Simulation,
+        requires : str | list[str] | tuple[str, ...] | set[str],
         ) -> None:
         # check dynamic id
         if dpid in self.all_dynamic_processes:
@@ -2210,8 +2215,7 @@ class DynamicProcess(DevBase):
             self.reqs_met = reqs_met
         return reqs_met
     #end def requirements_met
-
-    def _check_get_product(self, prod_name):
+    def _check_get_product(self, prod_name: str) -> Product:
         '''Support product getter functions
 
         Note that requirements are a subset of products
@@ -2241,14 +2245,13 @@ class DynamicProcess(DevBase):
         return sim.products[prod_name]
     #end def _check_get_product
 
-
     def _check_set_requirement(
         self,
-        req_name,
-        req_value         = None,
-        req_type  : tuple = str,
+        req_name  : str,
+        req_value : ReqVal | None           = None,
+        req_type  : type | tuple[type, ...] = str,
         *,
-        is_path   : bool  = False,
+        is_path   : bool                    = False,
         ) -> bool:
         '''Support requirement setter functions'''
         # check supported requirement value types
@@ -2308,14 +2311,13 @@ class DynamicProcess(DevBase):
     #@property
     #def produces(self):
     #    return self.sim.produces
-
     @property
-    def products(self):
+    def products(self) -> obj:
         return self.sim.products
 
     # getters for all possible requirements (subset of products)
     @property
-    def structure(self):
+    def structure(self) -> Structure:
         return self._check_get_product('structure')
     #mth
     @property
@@ -2341,7 +2343,7 @@ class DynamicProcess(DevBase):
 
     # setters for all possible requirements
     @structure.setter
-    def structure(self, struct: str) -> None:
+    def structure(self, struct: str | Structure) -> None:
         already_set = self._check_set_requirement(
             'structure',struct,req_type=(str,Structure),is_path=True)
         if already_set:
@@ -2352,45 +2354,40 @@ class DynamicProcess(DevBase):
             struct = deepcopy(struct)
         self.sim.receive_structure(struct)
     #end def structure
-
     @charge_density.setter
-    def charge_density(self, charge_density) -> None:
+    def charge_density(self, charge_density: str) -> None:
         already_set = self._check_set_requirement(
             'charge_density',charge_density,is_path=True)
         if already_set:
             return
         self.sim.receive_charge_density(charge_density)
     #end def charge_density
-
     @orbitals.setter
-    def orbitals(self, orbitals) -> None:
+    def orbitals(self, orbitals: str) -> None:
         already_set = self._check_set_requirement(
             'orbitals',orbitals,is_path=True)
         if already_set:
             return
         self.sim.receive_orbitals(orbitals)
     #end def orbitals
-
     @jastrow.setter
-    def jastrow(self, jastrow) -> None:
+    def jastrow(self, jastrow: str) -> None:
         already_set = self._check_set_requirement(
             'jastrow',jastrow,is_path=True)
         if already_set:
             return
         self.sim.receive_jastrow(jastrow)
     #end def jastrow
-
     @wavefunction.setter
-    def wavefunction(self, wavefunction) -> None:
+    def wavefunction(self, wavefunction: str) -> None:
         already_set = self._check_set_requirement(
             'wavefunction',wavefunction,is_path=True)
         if already_set:
             return
         self.sim.receive_wavefunction(wavefunction)
     #end def wavefunction
-
     @pwscf_orbitals.setter
-    def pwscf_orbitals(self, pwscf_orbitals) -> None:
+    def pwscf_orbitals(self, pwscf_orbitals: str) -> None:
         already_set = self._check_set_requirement(
             'pwscf_orbitals',pwscf_orbitals,is_path=True)
         if already_set:
@@ -2417,9 +2414,8 @@ class DynamicProcess(DevBase):
     @property
     def input(self) -> SimulationInput:
         return self.sim.input
-
     @input.setter
-    def input(self, input) -> None:
+    def input(self, input: SimulationInput) -> None:
         self.sim.input = input
 
     def show_input(self) -> None:

@@ -210,6 +210,20 @@ type ConsistentRet = bool | tuple[bool | int | str, bool | int | str | Elements]
 type SpeciesRet    = set | tuple[bool | set[str], Elements | set[str]]
 type NeighborsRet  = obj | list | tuple[obj | list, list]
 
+type Num       = int | float | np.int64 | np.float64
+type BoolMask  = list[bool | int] | tuple[bool | int, ...] | np.ndarray
+type MatrixArg = list[list[int | float]] | np.ndarray
+type PermArg   = list[str] | tuple[str, ...]
+type PosArg    = list[list[int | float]] | np.ndarray
+type PointRet  = tuple[np.ndarray, np.ndarray | None, obj]
+type Coord     = list[Num] | tuple[Num, ...] | np.ndarray
+type Points    = list[list[Num]] | np.ndarray
+type Indices   = list[int] | tuple[int, ...] | np.ndarray
+type PointSets = list[list[list[Num]]] | np.ndarray
+type IndexSets = list[list[int]] | np.ndarray
+type Layers    = dict[Num, list[int] | np.ndarray] | obj
+type Weights   = list[Num] | tuple[Num, ...] | np.ndarray | None
+
 
 
 IdType: TypeAlias = "Structure | npt.NDArray[np.bool_] | int | str | Elements | list[str | Elements | int | float]"
@@ -495,13 +509,12 @@ def reduce_tilematrix(
 #end def reduce_tilematrix
 
 
-
 def rotate_plane(
-    plane,
-    angle,
-    points,
-    units  : str = 'degrees',
-    ):
+    plane  : str,
+    angle  : Num,
+    points : np.ndarray,
+    units  : str        = 'degrees',
+    ) -> np.ndarray:
     if units=='degrees':
         angle *= pi/180
     elif not units.startswith('rad'):
@@ -596,7 +609,7 @@ def trivial_filter(T: np.ndarray) -> bool:
 #end def trival_filter
 
 class MaskFilter(DevBase):
-    def set(self, mask, dim: int = 3) -> None:
+    def set(self, mask: BoolMask, dim: int = 3) -> None:
         omask = np.array(mask)
         mask  = np.array(mask,dtype=bool)
         if mask.size==dim:
@@ -621,8 +634,7 @@ class MaskFilter(DevBase):
         #end if
         self.mask = mask==False
     #end def set
-
-    def __call__(self, T):
+    def __call__(self, T: np.ndarray) -> np.bool_:
         return (T[self.mask]==0).all()
     #end def __call__
 #end class MaskFilter
@@ -1219,8 +1231,10 @@ class Structure(Sobj):
         self.reset_axes(axes)
     #end def set_axes
 
-    #mth
-    def set_bconds(self, bconds) -> None:
+    def set_bconds(
+        self,
+        bconds : str | list[str] | tuple[str, ...],
+        ) -> None:
         self.bconds = np.array(tuple(bconds),dtype=str)
     #end def bconds
 
@@ -1560,7 +1574,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def reshape_axes(self, reshaping) -> None:
+    def reshape_axes(self, reshaping: MatrixArg) -> None:
         R = np.array(reshaping)
         if np.abs(np.abs(det(R))-1)<1e-6:
             self.axes = dot(self.axes,R)
@@ -1616,12 +1630,12 @@ class Structure(Sobj):
     # test needed
     def miller_direction(
         self,
-        h,
-        k,
-        l,
+        h         : Num,
+        k         : Num,
+        l         : Num,
         *,
         normalize : bool = False,
-        ) -> float | obj:
+        ) -> np.ndarray:
         d = dot((h,k,l),self.axes)
         if normalize:
             d/=norm(d)
@@ -1633,12 +1647,12 @@ class Structure(Sobj):
     # test needed
     def miller_normal(
         self,
-        h,
-        k,
-        l,
+        h         : Num,
+        k         : Num,
+        l         : Num,
         *,
         normalize : bool = False,
-        ) -> float | obj:
+        ) -> np.ndarray:
         d = dot((h,k,l),self.kaxes)
         if normalize:
             d/=norm(d)
@@ -1650,9 +1664,9 @@ class Structure(Sobj):
     # test needed
     def project_plane(
         self,
-        a1,
-        a2,
-        points = None,
+        a1     : np.ndarray,
+        a2     : np.ndarray,
+        points : np.ndarray | None = None,
         ) -> np.ndarray:
         # a1/a2: in plane vectors
         if points is None:
@@ -1799,7 +1813,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def permute(self, permutation) -> None:
+    def permute(self, permutation: PermArg) -> None:
         dim = self.dim
         P = np.empty((dim,dim),dtype=int)
         if len(permutation)!=dim:
@@ -1846,8 +1860,8 @@ class Structure(Sobj):
     # test needed
     def rotate_plane(
         self,
-        plane,
-        angle,
+        plane : str,
+        angle : Num,
         units : str = 'degrees',
         ) -> None:
         self.pos = rotate_plane(plane,angle,self.pos,units)
@@ -1862,7 +1876,10 @@ class Structure(Sobj):
 
 
     # test needed
-    def upcast(self, DerivedStructure):
+    def upcast(
+        self,
+        DerivedStructure : type[Structure],
+        ) -> Structure:
         if not issubclass(DerivedStructure,Structure):
             msg = DerivedStructure.__name__+' is not derived from Structure'
             raise TypeError(msg)
@@ -1876,7 +1893,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def incorporate(self, other) -> None:
+    def incorporate(self, other: Structure) -> None:
         self.set_elem(list(self.elem)+list(other.elem))
         self.pos=np.array(list(self.pos)+list(other.pos))
     #end def incorporate
@@ -1937,8 +1954,11 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def distances(self, pos1: Structure | None = None, pos2 = None):
+    def distances(
+        self,
+        pos1 : Structure | np.ndarray | None = None,
+        pos2 : np.ndarray | None             = None,
+        ) -> np.ndarray:
         if isinstance(pos1,Structure):
             pos1 = pos1.pos
         #end if
@@ -2094,12 +2114,11 @@ class Structure(Sobj):
     #    while remaining periodically correct
     #   note that the unshearing procedure is not unique
     #   it depends on the order of unshearing operations
-    #mth
     def unsheared_axes(
         self,
-        axes             = None,  #th
+        axes      : MatrixArg | None = None,
         *,
-        distances : bool = False,
+        distances : bool             = False,
         ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         if self.dim!=3:
             msg = 'unsheared_axes is currently only implemented for 3 dimensions'
@@ -2134,13 +2153,12 @@ class Structure(Sobj):
     #   note that the product of distances is not the cell volume in general
     #   see "unsheared_axes" function
     #   (e.g. a volume preserving shear may bring two face planes arbitrarily close)
-    #mth
     def face_vectors(
         self,
-        axes             = None,  #th
+        axes      : MatrixArg | None = None,
         *,
-        distances : bool = False,
-        ) -> tuple:
+        distances : bool             = False,
+        ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         if axes is None:
             axes = self.axes
         #end if
@@ -2159,8 +2177,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def face_distances(self):
+    def face_distances(self) -> np.ndarray:
         return self.face_vectors(distances=True)[1]
     #end def face_distances
 
@@ -2180,12 +2197,11 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
     def stretch(
         self,
-        s1,  #th
-        s2,  #th
-        s3,  #th
+        s1 : Num,
+        s2 : Num,
+        s3 : Num,
         ) -> None:
         if self.dim!=3:
             msg = 'stretch is currently only implemented for 3 dimensions'
@@ -2386,15 +2402,14 @@ class Structure(Sobj):
     # test needed
     # insert sep space at loc along axis
     #   if sep<0, space is removed instead
-    #mth
     def cleave(
         self,
         axis   : int,
         loc    : float,
-        sep            = None,  #th
+        sep    : Num | None = None,
         *,
-        remove : bool  = False,
-        tol    : float = 1e-6,
+        remove : bool       = False,
+        tol    : float      = 1e-6,
         ) -> None:
         self.remove_folded_structure()
         if isinstance(axis,int):
@@ -2508,8 +2523,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def locate_simple(self, pos) -> np.ndarray | tuple:
+    def locate_simple(self, pos: Coord) -> np.ndarray:
         pos = np.array(pos)
         if pos.shape==(self.dim,):
             pos = [pos]
@@ -2807,15 +2821,14 @@ class Structure(Sobj):
         return indices
     #end def locate
 
-    #mth
     def freeze(
         self,
-        identifiers : np.ndarray | None = None,
-        radii                           = None,  #th
+        identifiers : IdentifiersT | None        = None,
+        radii       : float | list[float] | None = None,
         *,
-        exterior    : bool              = False,
-        negate      : bool              = False,
-        directions  : str               = 'xyz',
+        exterior    : bool                       = False,
+        negate      : bool                       = False,
+        directions  : str                        = 'xyz',
         ) -> None:
         if isinstance(identifiers,np.ndarray) and identifiers.shape==self.pos.shape and identifiers.dtype==bool:
             if negate:
@@ -2903,7 +2916,10 @@ class Structure(Sobj):
 
 
     # test needed
-    def remove(self, identifiers) -> tuple:
+    def remove(
+        self,
+        identifiers : IdentifiersT,
+        ) -> tuple[np.ndarray, np.ndarray]:
         indices = self.locate(identifiers)
         keep = list(set(range(len(self.pos)))-set(indices))
         erem = self.elem[indices]
@@ -2918,12 +2934,12 @@ class Structure(Sobj):
     # test needed
     def replace(
         self,
-        identifiers,
-        elem        : Structure | None = None,
-        pos                            = None,
-        radii                          = None,
+        identifiers : IdentifiersT,
+        elem        : ElemT2 | Structure | None  = None,
+        pos         : PosT2 | None               = None,
+        radii       : float | list[float] | None = None,
         *,
-        exterior    : bool             = False,
+        exterior    : bool                       = False,
         ) -> None:
         indices = self.locate(identifiers,radii,invert=exterior)
         if isinstance(elem,Structure):
@@ -3172,12 +3188,11 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
     def order_by_species(
         self,
         *,
         folded : bool = False,
-        ):  #th
+        ) -> tuple[list[str], list[int]]:
         species        = []
         species_counts = []
         elem_indices   = []
@@ -3363,8 +3378,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def layer_composition(self, layers) -> obj:
+    def layer_composition(self, layers: Layers) -> obj:
         lcomp = obj()
         for d,ind in layers.items():
             comp = obj()
@@ -3779,8 +3793,11 @@ class Structure(Sobj):
 
     # test needed
     # find the centroid of a set of points/atoms in min image convention
-    #mth
-    def min_image_centroid(self, points = None, indices = None):
+    def min_image_centroid(
+        self,
+        points  : Points | None  = None,
+        indices : Indices | None = None,
+        ) -> np.ndarray:
         if indices is not None:
             points = self.pos[indices]
         elif points is None:
@@ -3801,8 +3818,11 @@ class Structure(Sobj):
 
     # test needed
     # find min image centroids of multiple sets of points/atoms
-    #mth
-    def min_image_centroids(self, points = None, indices = None) -> np.ndarray:
+    def min_image_centroids(
+        self,
+        points  : PointSets | None = None,
+        indices : IndexSets | None = None,
+        ) -> np.ndarray:
         cents = []
         if points is not None:
             for p in points:
@@ -3907,24 +3927,22 @@ class Structure(Sobj):
         #end if
     #end def min_image_distances
 
-
     def distance_table(
         self,
-        points         = None,
-        points2        = None,
-        axes           = None,
+        points  : np.ndarray | None = None,
+        points2 : np.ndarray | None = None,
+        axes    : np.ndarray | None = None,
         *,
-        vectors : bool = False,
-        ) -> tuple:
+        vectors : bool              = False,
+        ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         return self.min_image_distances(points,points2,axes,vectors=vectors)
     #end def distance_table
 
-
     def vector_table(
         self,
-        points  = None,
-        points2 = None,
-        axes    = None,
+        points  : np.ndarray | None = None,
+        points2 : np.ndarray | None = None,
+        axes    : np.ndarray | None = None,
         ) -> np.ndarray:
         return self.min_image_vectors(points,points2,axes)
     #end def vector_table
@@ -3965,7 +3983,11 @@ class Structure(Sobj):
 
 
     # test needed
-    def min_image_norms(self, points, norms: int | float) -> list:
+    def min_image_norms(
+        self,
+        points : np.ndarray,
+        norms  : int | float,
+        ) -> list:
         if isinstance(norms,int) or isinstance(norms,float):
             norms = [norms]
         #end if
@@ -4238,8 +4260,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def rcore_max(self, units = None) -> float | None:
+    def rcore_max(self, units: str | None = None) -> float | None:
         nt,dt = self.neighbor_table(self.pos,distances=True)
         d = dt[:,1]
         rcm = d.min()/2
@@ -4251,8 +4272,11 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def cell_image(self, p, center = None) -> np.ndarray:
+    def cell_image(
+        self,
+        p      : Points,
+        center : Coord | None = None,
+        ) -> np.ndarray:
         pos = np.array(p,dtype=float)
         if center is None:
             c = self.center.copy()
@@ -4270,8 +4294,11 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def center_distances(self, points, center = None):
+    def center_distances(
+        self,
+        points : Points,
+        center : Coord | None = None,
+        ) -> np.ndarray:
         if center is None:
             c = self.center.copy()
         else:
@@ -4305,7 +4332,7 @@ class Structure(Sobj):
     def recenter_k(
         self,
         kpoints           : np.ndarray | None           = None,
-        kaxes                                           = None,
+        kaxes             : np.ndarray | None           = None,
         kcenter           : tuple[int, int, int] | None = None,
         *,
         remove_duplicates : bool                        = False,
@@ -4373,8 +4400,10 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def recorner(self, center = None) -> None:
+    def recorner(
+        self,
+        center : Coord | None = None,
+        ) -> None:
         """Center atoms around the origin of the cell.
 
         Parameters
@@ -4397,13 +4426,12 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
     def inside(
         self,
         pos      : np.ndarray,
-        axes             = None,  #th
-        center           = None,  #th
-        tol      : float = 1e-8,
+        axes     : MatrixArg | None = None,
+        center   : Coord | None     = None,
+        tol      : float            = 1e-8,
         *,
         separate : bool  = False,
         ) -> list[int] | tuple[list[int], list[int]]:
@@ -5110,16 +5138,20 @@ class Structure(Sobj):
         return dot(kpoints,inv(self.kaxes))
     #end def kpoints_unit
 
-
-    def kpoints_reduced(self, kpoints = None) -> float:
+    def kpoints_reduced(
+        self,
+        kpoints : np.ndarray | None = None,
+        ) -> np.ndarray:
         if kpoints is None:
             kpoints = self.kpoints
         #end if
         return kpoints*self.scale/(2*pi)
     #end def kpoints_reduced
 
-
-    def kpoints_qmcpack(self, kpoints = None) -> np.ndarray | None:
+    def kpoints_qmcpack(
+        self,
+        kpoints : np.ndarray | None = None,
+        ) -> np.ndarray | None:
         if kpoints is None:
             kpoints = self.kpoints.copy()
         #end if
@@ -5163,11 +5195,11 @@ class Structure(Sobj):
     # test needed
     def unique_points(
         self,
-        points,
-        axes,
-        weights         = None,
-        tol     : float = 1e-10,
-        ) -> tuple:
+        points  : np.ndarray,
+        axes    : np.ndarray,
+        weights : np.ndarray | None = None,
+        tol     : float             = 1e-10,
+        ) -> PointRet:
         pmap = obj()
         npoints = len(points)
         if npoints>0:
@@ -5213,8 +5245,8 @@ class Structure(Sobj):
         self,
         points  : np.ndarray,
         axes    : np.ndarray,
-        weights         = None,
-        tol     : float = 1e-10,
+        weights : Weights = None,
+        tol     : float   = 1e-10,
         ) -> UniquePoinRet:
         # use an O(N) cell table instead of an O(N^2) neighbor table
         pmap = obj()
@@ -5486,8 +5518,10 @@ class Structure(Sobj):
         self.set_pos(new_pos)
     #end def fold_pos
 
-
-    def pos_unit(self, pos = None) -> np.ndarray:
+    def pos_unit(
+        self,
+        pos : PosArg | None = None,
+        ) -> np.ndarray:
         if pos is None:
             pos = self.pos
         #end if
@@ -6224,8 +6258,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def read_fhi_aims(self, filepath) -> None:
+    def read_fhi_aims(self, filepath: str | Path) -> None:
         if os.path.exists(filepath):
             with open(filepath, "r") as f:
                 lines = f.read().splitlines()
@@ -6282,8 +6315,11 @@ class Structure(Sobj):
         #end if
     #end def read_fhi_aims
 
-    #mth
-    def write(self, filepath: str | Path | None = None, format = None) -> str:
+    def write(
+        self,
+        filepath : str | Path | None = None,
+        format   : str | None        = None,
+        ) -> str:
         if filepath is None and format is None:
             msg = 'please specify either the filepath or format arguments to write()'
             raise ValueError(msg)
@@ -6460,8 +6496,10 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def write_fhi_aims(self, filepath = None) -> str:
+    def write_fhi_aims(
+        self,
+        filepath : str | Path | None = None,
+        ) -> str:
         s = deepcopy(self)
         s.change_units('A')
         c = ''

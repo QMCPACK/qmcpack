@@ -77,7 +77,7 @@ from .unit_converter import convert
 
 from pathlib import Path
 
-type Num        = int | float
+type Num        = int | float | np.int64 | np.float64
 type Vec3i      = tuple[int, int, int]
 type AtomVals   = dict[str, Num] | obj
 type PseudoArg  = list[str] | tuple[str, ...] | dict[str, str]
@@ -2665,16 +2665,15 @@ def generate_nscf_input(**kwargs: KwargsT) -> PwscfInput:
 
 
 
-
 def generate_relax_input(
     *,
     prefix            : str                         = 'pwscf',
     outdir            : str                         = 'pwscf_output',
     input_dft         : str | None                  = None,
-    exx_fraction                                    = None,
-    ecut              : int | float                 = 50.,
-    ecutrho                                         = None,
-    ecutfock                                        = None,
+    exx_fraction      : Num | None                  = None,
+    ecut              : Num                         = 50.,
+    ecutrho           : Num | None                  = None,
+    ecutfock          : Num | None                  = None,
     conv_thr          : float                       = 1e-6,
     mixing_mode       : str                         = 'plain',
     mixing_beta       : float                       = .7,
@@ -2683,13 +2682,13 @@ def generate_relax_input(
     smearing          : str                         = 'fermi-dirac',
     degauss           : float                       = 0.0001,
     nosym             : bool                        = True,
-    spin_polarized                                  = None,
-    assume_isolated                                 = None,
+    spin_polarized    : bool | None                 = None,
+    assume_isolated   : str | None                  = None,
     upscale           : int                         = 100,
     pot_extrapolation : str                         = 'second_order',
     wfc_extrapolation : str                         = 'second_order',
-    hubbard_u                                       = None,
-    start_mag                                       = None,
+    hubbard_u         : AtomVals | None             = None,
+    start_mag         : AtomVals | None             = None,
     restart_mode      : str                         = 'from_scratch',
     kgrid             : tuple[int, int, int] | None = None,
     kshift            : tuple[int, int, int] | None = None,
@@ -2697,7 +2696,7 @@ def generate_relax_input(
     system            : PhysicalSystem | None       = None,
     use_folded        : bool                        = False,
     group_atoms       : bool                        = False,
-    forc_conv_thr                                   = None,
+    forc_conv_thr     : Num | None                  = None,
     disk_io           : str                         = 'low',
     wf_collect        : bool                        = False,
     verbosity         : str                         = 'high',

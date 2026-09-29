@@ -6,13 +6,19 @@ from copy import deepcopy
 from .developer import DevBase, obj, FileFormatError, NexusError
 from .unit_converter import convert
 from .pseudoset import pp_elem_label, PseudoSet
-from .structure import generate_structure
+from .structure import generate_structure, Structure
 from .simulation import SimulationInput
 from . import numpy_extensions as npe
 
 from pathlib import Path
 
-type ValT     = bool | int | float | str | obj | np.ndarray
+type ValT     = bool | int | float | str | obj | dict | list | tuple | np.ndarray
+type BasicVal  = (
+    bool | int | float | str
+    | np.bool_ | np.bytes_ | np.int64 | np.float64
+    | list | tuple | np.ndarray
+    )
+type TableVal  = str | dict | obj
 type ValidRet = bool | tuple[bool | RmgInput, str | RmgInput]
 
 
@@ -3173,8 +3179,7 @@ class RmgKeyword(DevBase):
         return write_functions[self.key_type](value)
     #end def write
 
-
-    def assign(self, value):
+    def assign(self, value: BasicVal) -> ValT:
         if not isinstance(value,self.value_type):
             msg = (
                 f'cannot assign RMG keyword "{self.key_name}".\n'
@@ -3266,8 +3271,7 @@ class FormattedTableRmgKeyword(FormattedRmgKeyword):
     array_options  = None
     array_types    = None
     exclude_fields = frozenset()
-
-    def assign(self, value):
+    def assign(self, value: TableVal) -> TableVal:
         if isinstance(value,str):
             return value
         elif isinstance(value,(dict,obj)):
@@ -3641,8 +3645,7 @@ class HubbardUKeyword(RmgKeyword):
             return write_string(' '.join(lines))
         #end if
     #end def write
-
-    def assign(self, value) -> obj:
+    def assign(self, value: TableVal) -> obj:
         if isinstance(value,str):
             return self.read(value)
         elif isinstance(value,(dict,obj)):
@@ -3801,12 +3804,10 @@ class RmgCalcModes(DevBase):
         self.full_calc_modes  = set(self.full_calc.values())
         self.short_calc_modes = set(self.short_calc.values())
     #end def __init__
-
-    def is_full_mode(self, mode) -> bool:
+    def is_full_mode(self, mode: str) -> bool:
         return mode in self.full_calc_modes
     #end def is_full_mode
-
-    def is_short_mode(self, mode) -> bool:
+    def is_short_mode(self, mode: str) -> bool:
         return mode in self.short_calc_modes
     #end def is_short_mode
 
@@ -3825,10 +3826,9 @@ class RmgCalcModes(DevBase):
         #end if
         return mode
     #end def short_mode
-
     def mode_match(
         self,
-        text,
+        text  : str,
         *,
         short : bool = False,
         ) -> str | None:
@@ -3875,8 +3875,7 @@ class RmgInput(SimulationInput):
         return mode
     #end def run_mode
 
-
-    def assign(self, **values) -> None:
+    def assign(self, **values: ValT) -> None:
         unrecognized = []
         for k,v in values.items():
             if k in input_spec.keywords:
@@ -4006,8 +4005,10 @@ class RmgInput(SimulationInput):
         return self.check_valid(exit=False)
     #end def is_valid
 
-
-    def return_structure(self, units: str = 'B'):
+    def return_structure(
+        self,
+        units : str = 'B',
+        ) -> Structure:
         axes       = self.lattice_vector        if 'lattice_vector'        in self else None
         axes_unit  = self.lattice_units         if 'lattice_units'         in self else 'bohr'
         lattice    = self.bravais_lattice_type  if 'bravais_lattice_type' in self else 'orthorhombic primitive'

@@ -42,6 +42,9 @@ from .qmcpack_input import QmcpackInput
 from .qmcpack_analyzer_base import QAobject,QAanalyzer
 from . import numpy_extensions as npe
 
+type Num   = int | float | np.int64 | np.float64
+type Coeff = list[float] | tuple[float, ...] | np.ndarray
+
 
 class Bspline(QAobject):
     A = np.array([-1.0/6.0,  3.0/6.0, -3.0/6.0, 1.0/6.0,
@@ -59,12 +62,11 @@ class Bspline(QAobject):
     npe.reshape_inplace(A, (4, 4))
     npe.reshape_inplace(dA, (4, 4))
     npe.reshape_inplace(d2A, (4, 4))
-
     def __init__(
         self,
-        params : np.ndarray,
-        cusp,
-        rcut,
+        params : Coeff,
+        cusp   : Num,
+        rcut   : Num,
         ) -> None:
         p = np.array(params)
         cusp = float(cusp)
@@ -90,8 +92,10 @@ class Bspline(QAobject):
         self.odr    = odr
         self.default_range = 0.,rcut
     #end def __init__
-
-    def evaluate(self, r) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def evaluate(
+        self,
+        r : np.ndarray,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         tp=np.zeros((4,1))
         ni  = self.nintervals
         odr = self.odr
@@ -131,9 +135,9 @@ class RadialJastrow(QAobject):
     def __init__(
         self,
         ftype : str,
-        coeff,
-        cusp  : float,
-        rcut,
+        coeff : Coeff,
+        cusp  : Num,
+        rcut  : Num
         ) -> None:
         self.coeff = coeff
         self.cusp  = cusp
@@ -142,17 +146,18 @@ class RadialJastrow(QAobject):
             self.rcut = rcut
         #end if
     #end def __init__
-
-    def evaluate(self, r) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def evaluate(
+        self,
+        r : np.ndarray,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         return self.function.evaluate(r)
     #end def evaluate
-
     def interpolate(
         self,
-        r1         = None,
-        r2         = None,
-        n    : int = 200,
-        ):
+        r1 : Num | None = None,
+        r2 : Num | None = None,
+        n  : int        = 200,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         if r1 is None:
             r1,r2 = self.function.default_range
         #end if
