@@ -2087,7 +2087,7 @@ class DynamicProcess(DevBase):
         'wavefunction',
         'pwscf_orbitals', # explicit QE
         })
-    #mth
+
     @classmethod
     def check_first_gen(cls, kw) -> tuple[None, obj | None]:
         nc_loc     = nexus_config.local_directory
@@ -2117,11 +2117,11 @@ class DynamicProcess(DevBase):
         return dp,dyn_args
     #end def check_first_gen
 
-    #mth
+
     def __init__(
         self,
         dpid     : tuple[str, str, str],
-        sim,  #th
+        sim,
         requires : str | tuple[str, str],
         ) -> None:
         # check dynamic id
@@ -2210,7 +2210,7 @@ class DynamicProcess(DevBase):
             self.reqs_met = reqs_met
         return reqs_met
     #end def requirements_met
-    #mth
+
     def _check_get_product(self, prod_name):
         '''Support product getter functions
 
@@ -2241,11 +2241,11 @@ class DynamicProcess(DevBase):
         return sim.products[prod_name]
     #end def _check_get_product
 
-    #mth
+
     def _check_set_requirement(
         self,
-        req_name,  #th
-        req_value         = None,  #th
+        req_name,
+        req_value         = None,
         req_type  : tuple = str,
         *,
         is_path   : bool  = False,
@@ -2308,13 +2308,12 @@ class DynamicProcess(DevBase):
     #@property
     #def produces(self):
     #    return self.sim.produces
-    #mth
+
     @property
     def products(self):
         return self.sim.products
 
     # getters for all possible requirements (subset of products)
-    #mth
     @property
     def structure(self):
         return self._check_get_product('structure')
@@ -2353,7 +2352,7 @@ class DynamicProcess(DevBase):
             struct = deepcopy(struct)
         self.sim.receive_structure(struct)
     #end def structure
-    #mth
+
     @charge_density.setter
     def charge_density(self, charge_density) -> None:
         already_set = self._check_set_requirement(
@@ -2362,7 +2361,7 @@ class DynamicProcess(DevBase):
             return
         self.sim.receive_charge_density(charge_density)
     #end def charge_density
-    #mth
+
     @orbitals.setter
     def orbitals(self, orbitals) -> None:
         already_set = self._check_set_requirement(
@@ -2371,7 +2370,7 @@ class DynamicProcess(DevBase):
             return
         self.sim.receive_orbitals(orbitals)
     #end def orbitals
-    #mth
+
     @jastrow.setter
     def jastrow(self, jastrow) -> None:
         already_set = self._check_set_requirement(
@@ -2380,7 +2379,7 @@ class DynamicProcess(DevBase):
             return
         self.sim.receive_jastrow(jastrow)
     #end def jastrow
-    #mth
+
     @wavefunction.setter
     def wavefunction(self, wavefunction) -> None:
         already_set = self._check_set_requirement(
@@ -2389,7 +2388,7 @@ class DynamicProcess(DevBase):
             return
         self.sim.receive_wavefunction(wavefunction)
     #end def wavefunction
-    #mth
+
     @pwscf_orbitals.setter
     def pwscf_orbitals(self, pwscf_orbitals) -> None:
         already_set = self._check_set_requirement(
@@ -2418,7 +2417,7 @@ class DynamicProcess(DevBase):
     @property
     def input(self) -> SimulationInput:
         return self.sim.input
-    #mth
+
     @input.setter
     def input(self, input) -> None:
         self.sim.input = input

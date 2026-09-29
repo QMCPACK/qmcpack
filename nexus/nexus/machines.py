@@ -601,7 +601,7 @@ class Job(NexusCore):
         return Machine.get(self.machine)
     #end def get_machine
 
-    #mth
+
     def process(self, machine = None) -> None:
         if self.template is not None:
             return
@@ -614,7 +614,6 @@ class Job(NexusCore):
 
 
     # test needed
-    #mth
     def process_options(self, machine = None) -> None:
         if self.template is not None:
             return
@@ -627,7 +626,6 @@ class Job(NexusCore):
 
 
     # test needed
-    #mth
     def initialize(self, sim) -> None:
         self.set_id()
         self.identifier = sim.identifier
@@ -688,7 +686,6 @@ class Job(NexusCore):
 
 
     # test needed
-    #mth
     def renew_app_command(self, sim) -> None:
         if not self.user_app_command:
             self.app_command = sim.app_command()
@@ -1525,15 +1522,15 @@ class InteractiveCluster(Workstation):
         Machine.__init__(self,self.name,self.queue_size)
     #end def __init__
 
-    #mth
+
     def init_from_args(
         self,
         name                : str        = 'icluster',
-        nodes                            = None,  #th
-        procs_per_node                   = None,  #th
-        cores_per_proc                   = None,  #th
-        process_granularity              = None,  #th
-        ram_per_node                     = None,  #th
+        nodes                            = None,
+        procs_per_node                   = None,
+        cores_per_proc                   = None,
+        process_granularity              = None,
+        ram_per_node                     = None,
         app_launcher        : str | None = None,
         ) -> None:
         self.name           = name
@@ -1556,7 +1553,7 @@ class InteractiveCluster(Workstation):
         self.queue_size = self.cores
     #end def init_from_args
 
-    #mth
+
     def init_from_supercomputer(self, super, cores) -> None:
         nodes = cores//super.cores_per_node
         if cores-nodes*super.cores_per_node!=0:
@@ -1775,7 +1772,6 @@ class Supercomputer(Machine):
 
 
     # test needed
-    #mth
     def interactive_representation(self, cores) -> InteractiveCluster:
         return InteractiveCluster(self,cores)
     #end def interactive_representation
@@ -2218,7 +2214,7 @@ class Supercomputer(Machine):
         return self.sub_launcher+job.sub_options.write()+' '+job.subfile
     #end def sub_command
 
-    #mth
+
     def remove_job(self, job) -> None:
         if self.job_remover=='qdel':
             command = 'qdel '+str(job.system_id)
@@ -2313,7 +2309,6 @@ class Supercomputer(Machine):
             raise ValueError(f"Failed to parse walltime '{walltime_str}': {str(e)}")
         #end try
     #end def walltime_to_seconds
-    #mth
     @ staticmethod
     def seconds_to_walltime(seconds) -> str:
         """
@@ -4692,12 +4687,12 @@ class Polaris(Supercomputer):
 
         return c
     #end def write_job_header
-    #mth
+
     def specialized_bundle_commands(
         self,
-        job,  #th
+        job,
         launcher : str,
-        serial,  #th
+        serial,
         ) -> str:
         c = ''
         j0 = job.bundled_jobs[0]
@@ -4803,12 +4798,12 @@ class Aurora(Supercomputer):
             c+='export MPICH_GPU_SUPPORT_ENABLED=1\n'
         return c
     #end def write_job_header
-    #mth
+
     def specialized_bundle_commands(
         self,
-        job,  #th
+        job,
         launcher : str,
-        serial,  #th
+        serial,
         ) -> str:
         c = ''
         j0 = job.bundled_jobs[0]

@@ -890,11 +890,11 @@ class MomentumDistribution(ObservableWithComponents):
         sys.exit()
     #end def backfold
 
-    #mth
+
     def plot_plane_contours(
         self,
         quantity     : str | None      = None,
-        origin                         = None,  #th
+        origin                         = None,
         a1           : VecArg          = None,
         a2           : VecArg          = None,
         a1_range     : tuple[int, int] = (0,1),
@@ -936,11 +936,11 @@ class MomentumDistribution(ObservableWithComponents):
         gf.plot_contours(boundary=boundary)
     #end def plot_plane_contours
 
-    #mth
+
     def plot_radial_raw(
         self,
         quants : str  = 'all',
-        kmax          = None,  #th
+        kmax          = None,
         fmt    : str  = 'b.',
         *,
         fig    : bool = True,
@@ -983,12 +983,12 @@ class MomentumDistribution(ObservableWithComponents):
         #end if
     #end def plot_radial_raw
 
-    #mth
+
     def plot_directional_raw(
         self,
-        kdir,  #th
+        kdir,
         quants  : str  = 'all',
-        kmax           = None,  #th
+        kmax           = None,
         fmt     : str  = 'b.',
         *,
         fig     : bool = True,
@@ -1253,7 +1253,7 @@ class Density(ObservableWithComponents):
 
     default_component_name = 'tot'
 
-    #mth
+
     def read_xsf(self, filepath: XsfFile, component = None) -> None:
         component = self.process_component_name(component)
 
@@ -1357,7 +1357,7 @@ class Density(ObservableWithComponents):
         self.set_attribute('density_units',units) # Update the object info to reflect the conversion
     #end def change_density_units
 
-    #mth
+
     def radial_density(
         self,
         component     : str | None                       = None,
@@ -1366,7 +1366,7 @@ class Density(ObservableWithComponents):
         rmax          : list[str | np.float64] | None    = None,
         *,
         single        : bool                             = False,
-        interp_kwargs                                    = None,  #th
+        interp_kwargs                                    = None,
         comps_return  : bool                             = False,
         species       : list[int | str | np.str_] | None = None,
         ) -> obj:
@@ -1468,10 +1468,10 @@ class Density(ObservableWithComponents):
         #end if
     #end def radial_density
 
-    #mth
+
     def cumulative_radial_density(
         self,
-        rdfs                = None,  #th
+        rdfs                = None,
         *,
         comps_return : bool = False,
         **kwargs     : list[np.float64 | np.str_],
@@ -1496,14 +1496,14 @@ class Density(ObservableWithComponents):
         #end if
     #end def cumulative_radial_density
 
-    #mth
+
     def plot_radial_density(
         self,
-        component         = None,  #th
+        component         = None,
         *,
         show       : bool = True,
         cumulative : bool = False,
-        **kwargs,  #th
+        **kwargs,
         ) -> None:
         import matplotlib.pyplot as plt
         vlog('Plotting radial density')
@@ -1549,12 +1549,12 @@ class Density(ObservableWithComponents):
         #end if
     #end def plot_radial_density
 
-    #mth
+
     def save_radial_density(
         self,
         prefix   : str,
-        rdfs = None,  #th
-        **kwargs,  #th
+        rdfs = None,
+        **kwargs,
         ) -> None:
         path = ''
         if '/' in prefix:

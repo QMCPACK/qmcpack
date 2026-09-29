@@ -73,12 +73,12 @@ def parse_string(
     #end try
 #end def parse_string
 
-#mth
+
 def find_pair(
     s     : str,
     pairs : list[str] | tuple[str, str],
     start : int = 0,
-    end         = None,  #th
+    end         = None,
     ) -> tuple:
     if end is None:
         end = len(s)
@@ -291,15 +291,14 @@ class XMLelement(DevBase):
     reads an xml file and creates a dynamic object out of its contents
 '''
 class XMLreader(DevBase):
-    #mth
     def __init__(
         self,
         fpath           : str | Path | None     = None,
         *,
         element_joins   : list[str] | None      = None,
         element_aliases : dict[str, str] | None = None,
-        strip_prefix                            = None,  #th
-        xml                                     = None,  #th
+        strip_prefix                            = None,
+        xml                                     = None,
         contract_names  : bool                  = False,
         warn            : bool                  = True,
         ) -> None:
@@ -540,16 +539,16 @@ class XMLreader(DevBase):
 #end class XMLreader
 
 
-#mth
+
 def readxml(
     fpath           : Path | None = None,
     *,
-    element_joins                 = None,  #th
-    element_aliases               = None,  #th
+    element_joins                 = None,
+    element_aliases               = None,
     contract_names  : bool        = False,
-    strip_prefix                  = None,  #th
+    strip_prefix                  = None,
     warn            : bool        = True,
-    xml                           = None,  #th
+    xml                           = None,
     ) -> XMLelement:
     xr = XMLreader(
         fpath           = fpath,

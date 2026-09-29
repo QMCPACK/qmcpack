@@ -186,7 +186,7 @@ class TextFile(DevBase):
         #end if
         return to_str(self.mm.readline())
     #end def readline
-    #mth
+
     def read(self, num = None) -> str | None:
         if num is None:
             return to_str(self.mm[:])
@@ -213,20 +213,20 @@ class TextFile(DevBase):
     def flush(self, *a, **kw):
         return self.mm(*a,**kw)
     #end def flush
-    #mth
+
     def move(
         self,
-        dest,  #th
-        src,  #th
-        count,  #th
-        ):  #th
+        dest,
+        src,
+        count,
+        ):
         return self.mm.move(dest,src,count)
     #end def move
-    #mth
+
     def read_byte(self):
         return self.mm.read_byte()
     #end def read_byte
-    #mth
+
     def resize(self, newsize):
         return self.mm.resize(newsize)
     #end def resize
@@ -242,7 +242,7 @@ class TextFile(DevBase):
         #end for
         return self.mm.rfind(*args,**kw)
     #end def rfind
-    #mth
+
     def size(self):
         return self.mm.size()
     #end def size
@@ -254,7 +254,7 @@ class TextFile(DevBase):
     def write(self, string: str):
         return self.mm.write(string)
     #end def write
-    #mth
+
     def write_byte(self, byte):
         return self.mm.write_byte(byte)
     #end def write_byte
@@ -378,10 +378,10 @@ class XsfFile(StandardFile):
         StandardFile.__init__(self,filepath)
     #end def __init__
 
-    #mth
+
     def add_to_image(
         self,
-        image,  #th
+        image,
         name  : str,
         value : np.ndarray,
         ) -> None:
@@ -696,7 +696,7 @@ class XsfFile(StandardFile):
         return c
     #end def write_text
 
-    #mth
+
     def write_coord(self, image = None, index: str = '') -> str:
         if image is None:
             s = self
@@ -880,7 +880,6 @@ class XsfFile(StandardFile):
 
 
     # test needed
-    #mth
     def incorporate_structure(self, structure) -> None:
         s = deepcopy(structure)
         s.change_units('A')

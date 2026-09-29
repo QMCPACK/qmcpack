@@ -311,7 +311,6 @@ class PhysicalSystem(DevBase):
 
 
     # test needed
-    #mth
     def large_Zeff_elem(self, Zmin) -> list:
         elem = []
         for atom,Zeff in self.valency.items():
@@ -563,7 +562,6 @@ def generate_physical_system(**kwargs) -> PhysicalSystem:
 
 
 # test needed
-#mth
 def ghost_atoms(*particles) -> None:
     for particle in particles:
         PhysicalSystem.ghost_aliases.append(particle)

@@ -247,11 +247,11 @@ def yesnostr(var: bool | str) -> bool | str:
         return yesno(var)
     #end if
 #end def yesnostr
-#mth
+
 def onezero(var):
     return render_bool(var,'1','0')
 #end def onezero
-#mth
+
 def truefalse(var):
     return render_bool(var,'true','false')
 #end def onezero
@@ -6094,13 +6094,13 @@ class QmcpackInputTemplate(SimulationInputTemplate):
 
 
 
-#mth
+
 def generate_simulationcell(
     bconds        : str | np.ndarray = 'ppp',
     lr_dim_cutoff : int              = 15,
-    lr_tol                           = None,  #th
-    lr_handler                       = None,  #th
-    system                           = None,  #th
+    lr_tol                           = None,
+    lr_handler                       = None,
+    system                           = None,
     ) -> simulationcell:
     bconds = tuple(bconds)
     sc = simulationcell(bconds=bconds)
@@ -6165,18 +6165,18 @@ def generate_simulationcell(
     return sc
 #end def generate_simulationcell
 
-#mth
+
 def generate_particlesets(
     *,
     electrons   : str  = 'e',
     ions        : str  = 'ion0',
     up          : str  = 'u',
     down        : str  = 'd',
-    spinor             = None,  #th
-    system             = None,  #th
+    spinor             = None,
+    system             = None,
     randomsrc   : bool = True,
-    hybrid_rcut        = None,  #th
-    hybrid_lmax        = None,  #th
+    hybrid_rcut        = None,
+    hybrid_lmax        = None,
     ) -> collection:
     if system is None:
         msg = 'generate_particlesets argument system must not be None'
@@ -6291,20 +6291,20 @@ def generate_particlesets(
     return particlesets
 #end def generate_particlesets
 
-#mth
+
 def generate_sposets(
     type           : str | None = None,
     *,
     occupation     : str | None = None,
     spin_polarized : bool       = False,
-    nup                         = None,  #th
-    ndown                       = None,  #th
+    nup                         = None,
+    ndown                       = None,
     spo_up         : str        = 'spo_u',
     spo_down       : str        = 'spo_d',
-    system                      = None,  #th
-    sposets                     = None,  #th
+    system                      = None,
+    sposets                     = None,
     spindatasets   : bool       = False,
-    spinor                      = None,  #th
+    spinor                      = None,
     rotate         : bool       = False,
     ) -> collection:
     ndn = ndown
@@ -6379,7 +6379,7 @@ def generate_sposets(
     return make_collection(sposets)
 #end def generate_sposets
 
-#mth
+
 def generate_sposet_builder(type: str, *args, **kwargs) -> bspline_builder:
     if type=='bspline' or type=='einspline':
         return generate_bspline_builder(type,*args,**kwargs)
@@ -6394,30 +6394,30 @@ def generate_sposet_builder(type: str, *args, **kwargs) -> bspline_builder:
     #end if
 #end def generate_sposet_builder
 
-#mth
+
 def generate_bspline_builder(
     type           : str        = 'bspline',
     *,
     meshfactor     : float      = 1.0,
     precision      : str        = 'float',
     twistnum       : int | None = None,
-    twist                       = None,  #th
-    sort                        = None,  #th
+    twist                       = None,
+    sort                        = None,
     version        : str        = '0.10',
     truncate       : bool       = False,
-    buffer                      = None,  #th
+    buffer                      = None,
     spin_polarized : bool       = False,
-    hybridrep                   = None,  #th
+    hybridrep                   = None,
     href           : str        = 'MISSING.h5',
     rotate         : bool       = False,
     ions           : str        = 'ion0',
     spo_up         : str        = 'spo_u',
     spo_down       : str        = 'spo_d',
-    sposets                     = None,  #th
-    system                      = None,  #th
-    orbitals_cpu                = None,  #th
-    gpusharing                  = None,  #th
-    spinor                      = None,  #th
+    sposets                     = None,
+    system                      = None,
+    orbitals_cpu                = None,
+    gpusharing                  = None,
+    spinor                      = None,
     ) -> bspline_builder:
     tilematrix = np.identity(3,dtype=int)
     if system is not None:
@@ -6475,15 +6475,15 @@ def generate_bspline_builder(
     return bsb
 #end def generate_bspline_builder
 
-#mth
+
 def generate_heg_builder(
     *,
-    twist                 = None,  #th
+    twist                 = None,
     spin_polarized : bool = False,
     spo_up         : str  = 'spo_u',
     spo_down       : str  = 'spo_d',
-    sposets               = None,  #th
-    system                = None,  #th
+    sposets               = None,
+    system                = None,
     ) -> heg_builder:
     type = 'heg'
     hb = heg_builder(
@@ -7498,10 +7498,10 @@ def process_dm1b_estimator(
 #end def process_dm1b_estimator
 
 
-#mth
+
 def generate_jastrows(
-    jastrows,  #th
-    system             = None,  #th
+    jastrows,
+    system             = None,
     *,
     return_list : bool = False,
     check_ions  : bool = False,
@@ -7590,17 +7590,17 @@ def generate_jastrows(
 #end def generate_jastrows
 
 
-#mth
+
 def generate_jastrows_alt(
     *,
     J1           : bool               = False,
     J2           : bool               = False,
     J3           : bool               = False,
-    J1_size                           = None,  #th
+    J1_size                           = None,
     J1_rcut      : float | None       = None,
     J1_dr        : float              = 0.5,
-    J1_opt                            = None,  #th
-    J2_size                           = None,  #th
+    J1_opt                            = None,
+    J2_size                           = None,
     J2_rcut      : float | None       = None,
     J2_dr        : float              = 0.5,
     J2_init      : str                = 'zero',
@@ -7608,18 +7608,18 @@ def generate_jastrows_alt(
     J3_isize     : int                = 3,
     J3_esize     : int                = 3,
     J3_rcut      : float | np.float64 = 5.0,
-    J3_opt                            = None,  #th
+    J3_opt                            = None,
     J1_rcut_open : float              = 5.0,
     J2_rcut_open : float              = 10.0,
     J1k          : bool               = False,
     J1k_kcut     : float              = 5.0,
     J1k_symm     : str                = 'crystal',
-    J1k_opt                           = None,  #th
+    J1k_opt                           = None,
     J2k          : bool               = False,
     J2k_kcut     : float              = 5.0,
     J2k_symm     : str                = 'crystal',
-    J2k_opt                           = None,  #th
-    system                            = None,  #th
+    J2k_opt                           = None,
+    system                            = None,
     ) -> list[QIxml]:
     if system is None:
         msg = 'input variable "system" is required to generate jastrows'
@@ -7737,11 +7737,11 @@ def generate_jastrows_alt(
     return jastrows
 #end def generate_jastrows_alt
 
-#mth
+
 def generate_jastrow(
     descriptor : DescriptorT,
     *args      : Num | str,
-    **kwargs,  #th
+    **kwargs,
     ) -> QIxml:
     keywords = {'function','size','rcut','elements','coeff','cusp','ename',
                 'iname','spins','density','Buu','Bud','opt','system','isize','esize','init'}
@@ -7797,19 +7797,19 @@ def generate_jastrow(
 #end def generate_jastrow
 
 
-#mth
+
 def generate_jastrow1(
     function   : str        = 'bspline',
     size       : int        = 8,
     rcut       : Num | None = None,
-    coeff                   = None,  #th
+    coeff                   = None,
     cusp       : float      = 0.,
     ename      : str        = 'e',
     iname      : str        = 'ion0',
-    elements                = None,  #th
-    system                  = None,  #th
-    opt                     = None,  #th
-    **elemargs,  #th
+    elements                = None,
+    system                  = None,
+    opt                     = None,
+    **elemargs,
     ) -> jastrow1:
     noelements = elements is None
     nosystem   = system is None
@@ -7913,16 +7913,16 @@ def generate_jastrow1(
 #end def generate_jastrow1
 
 
-#mth
+
 def generate_bspline_jastrow2(
     size    : int             = 8,
     rcut    : Num | None      = None,
-    coeff                     = None,  #th
+    coeff                     = None,
     spins   : tuple[str, str] = ('u','d'),
-    density                   = None,  #th
-    system                    = None,  #th
+    density                   = None,
+    system                    = None,
     init    : str             = 'rpa',
-    opt                       = None,  #th
+    opt                       = None,
     ) -> jastrow2:
     if coeff is None and system is None and (init=='rpa' and density is None or rcut is None):
         msg = 'rcut and density or system must be specified'
@@ -8016,12 +8016,12 @@ def generate_bspline_jastrow2(
     return j2
 #end def generate_bspline_jastrow2
 
-#mth
+
 def generate_pade_jastrow2(
     Buu    : float | None    = None,
     Bud    : float | None    = None,
     spins  : tuple[str, str] = ('u','d'),
-    system                   = None,  #th
+    system                   = None,
     ) -> jastrow2:
     if Buu is None:
         Buu = 2.0
@@ -8048,11 +8048,11 @@ def generate_pade_jastrow2(
 #end def generate_pade_jastrow2
 
 
-#mth
+
 def generate_jastrow2(
     function : str = 'bspline',
     *args    : Num | str | QIobj,
-    **kwargs,  #th
+    **kwargs,
     ) -> jastrow2 | None:
     if 'spins' not in kwargs:
         kwargs['spins'] = ('u','d')
@@ -8108,18 +8108,18 @@ def generate_jastrow2(
 #end def generate_jastrow2
 
 
-#mth
+
 def generate_jastrow3(
     function : str                = 'polynomial',
     esize    : int                = 3,
     isize    : int                = 3,
     rcut     : float | np.float64 = 4.,
-    coeff                         = None,  #th
+    coeff                         = None,
     iname    : str                = 'ion0',
     spins    : tuple[str, str]    = ('u','d'),
-    elements                      = None,  #th
-    system                        = None,  #th
-    opt                           = None,  #th
+    elements                      = None,
+    system                        = None,
+    opt                           = None,
     ) -> jastrow3:
     if elements is None and system is None:
         msg = 'must specify elements or system'
@@ -8181,7 +8181,7 @@ def generate_jastrow3(
     return jastrow
 #end def generate_jastrow3
 
-#mth
+
 def generate_kspace_jastrow(
     kc1    : float | None = None,
     kc2    : float | None = None,
@@ -8190,10 +8190,10 @@ def generate_kspace_jastrow(
     *,
     symm1  : str          = 'isotropic',
     symm2  : str          = 'isotropic',
-    coeff1                = None,  #th
-    coeff2                = None,  #th
-    opt1                  = None,  #th
-    opt2                  = None,  #th
+    coeff1                = None,
+    coeff2                = None,
+    opt1                  = None,
+    opt2                  = None,
     ) -> kspace_jastrow:
     """Generate ``<jastrow type="kSpace">``
 
@@ -8334,16 +8334,16 @@ def count_jastrow_params(jastrows: QIxml) -> int:
     return params
 #end def count_jastrow_params
 
-#mth
+
 def generate_energydensity(
-    name                                    = None,  #th
-    dynamic                                 = None,  #th
-    static                                  = None,  #th
+    name                                    = None,
+    dynamic                                 = None,
+    static                                  = None,
     coord     : str | None                  = None,
     grid      : tuple[int, int, int] | None = None,
-    scale                                   = None,  #th
-    ion_grids                               = None,  #th
-    system                                  = None,  #th
+    scale                                   = None,
+    ion_grids                               = None,
+    system                                  = None,
     ) -> energydensity:
     if dynamic is None:
         dynamic = 'e'
@@ -8466,23 +8466,22 @@ def generate_energydensity(
 
 
 opt_map = dict(linear=linear,cslinear=cslinear,linear_batch=linear_batch)
-#mth
 def generate_opt(
-    method,  #th
+    method,
     *,
     repeat           : int   = 1,
-    energy                   = None,  #th
-    rw_variance              = None,  #th
-    urw_variance             = None,  #th
-    params                   = None,  #th
-    jastrows                 = None,  #th
-    processes                = None,  #th
-    walkers_per_proc         = None,  #th
-    threads                  = None,  #th
+    energy                   = None,
+    rw_variance              = None,
+    urw_variance             = None,
+    params                   = None,
+    jastrows                 = None,
+    processes                = None,
+    walkers_per_proc         = None,
+    threads                  = None,
     blocks           : int   = 2000,
     # steps            = 5,
     decorr           : int   = 10,
-    min_walkers              = None,  #use e.g. 128 for gpu's  #th
+    min_walkers              = None,  #use e.g. 128 for gpu's
     timestep         : float = .5,
     nonlocalpp       : bool  = False,
     sample_factor    : float = 1.0,
@@ -8565,7 +8564,7 @@ def generate_opt(
     return opt
 #end def generate_opt
 
-#mth
+
 def generate_opts(opt_reqs, **kwargs) -> list:
     opts = []
     for opt_req in opt_reqs:
@@ -9009,15 +9008,15 @@ def generate_dmc_calculations(
 #end def generate_dmc_calculations
 
 
-#mth
+
 def generate_legacy_opt_calculations(
     method          : str,
     cost            : str,
     cycles          : int,
     var_cycles      : int,
-    var_samples,  #th
+    var_samples,
     init_cycles     : int,
-    init_samples,  #th
+    init_samples,
     init_minwalkers : float,
     **opt_inputs    : OptVal,
     ) -> list[loop]:
@@ -9109,7 +9108,7 @@ def generate_legacy_opt_calculations(
 #end def generate_legacy_opt_calculations
 
 
-#mth
+
 def generate_legacy_vmc_calculations(
     walkers     : int,
     warmupsteps : int,
@@ -9118,9 +9117,9 @@ def generate_legacy_vmc_calculations(
     substeps    : int,
     timestep    : float,
     checkpoint  : int,
-    usedrift,  #th
-    max_seconds,  #th
-    spin_mass,  #th
+    usedrift,
+    max_seconds,
+    spin_mass,
     loc         : str = 'generate_vmc_calculations',
     ) -> list[vmc]:
 
@@ -9150,7 +9149,7 @@ def generate_legacy_vmc_calculations(
 #end def generate_legacy_vmc_calculations
 
 
-#mth
+
 def generate_legacy_dmc_calculations(
     warmupsteps             : int,
     blocks                  : int,
@@ -9165,9 +9164,9 @@ def generate_legacy_dmc_calculations(
     vmc_steps               : int,
     vmc_substeps            : int,
     vmc_timestep            : float,
-    vmc_usedrift,  #th
+    vmc_usedrift,
     vmc_checkpoint          : int,
-    vmc_spin_mass,  #th
+    vmc_spin_mass,
     eq_dmc                  : bool,
     eq_warmupsteps          : int,
     eq_blocks               : int,
@@ -9177,12 +9176,12 @@ def generate_legacy_dmc_calculations(
     ntimesteps              : int,
     timestep_factor         : float,
     nonlocalmoves           : str,
-    branching_cutoff_scheme,  #th
-    maxage,  #th
-    feedback,  #th
-    sigmabound,  #th
-    max_seconds,  #th
-    spin_mass,  #th
+    branching_cutoff_scheme,
+    maxage,
+    feedback,
+    sigmabound,
+    max_seconds,
+    spin_mass,
     ) -> list[QIxml]:
 
     if vmc_samples is None and vmc_samplesperthread is None and vmc_walkers is None:
@@ -9270,16 +9269,16 @@ def generate_legacy_dmc_calculations(
 #end def generate_legacy_dmc_calculations
 
 
-#mth
+
 def generate_batched_opt_calculations(
     method           : str,
-    cost,  #th
+    cost,
     cycles           : int,
     var_cycles       : int,
-    var_samples,  #th
+    var_samples,
     init_cycles      : int,
-    init_samples,  #th
-    init_steps,  #th
+    init_samples,
+    init_steps,
     init_minwalkers  : float,
     init_line_search : bool,
     init_sr_tau      : float,
@@ -9423,9 +9422,9 @@ def generate_batched_opt_calculations(
 #end def generate_batched_opt_calculations
 
 
-#mth
+
 def generate_batched_vmc_calculations(
-    total_walkers,  #th
+    total_walkers,
     walkers_per_rank : int | None,
     warmupsteps      : int,
     blocks           : int,
@@ -9433,10 +9432,10 @@ def generate_batched_vmc_calculations(
     substeps         : int,
     timestep         : float,
     usedrift         : bool,
-    checkpoint,  #th
-    maxcpusecs,  #th
-    crowds,  #th
-    spin_mass,  #th
+    checkpoint,
+    maxcpusecs,
+    crowds,
+    spin_mass,
     ) -> list[vmc]:
 
     if total_walkers is not None and walkers_per_rank is not None:
@@ -9472,41 +9471,41 @@ def generate_batched_vmc_calculations(
 #end def generate_batched_vmc_calculations
 
 
-#mth
+
 def generate_batched_dmc_calculations(
-    total_walkers,  #th
+    total_walkers,
     walkers_per_rank        : int,
     warmupsteps             : int,
     blocks                  : int,
     steps                   : int,
-    substeps,  #th
+    substeps,
     timestep                : float,
-    checkpoint,  #th
+    checkpoint,
     vmc_warmupsteps         : int,
     vmc_blocks              : int,
     vmc_steps               : int,
     vmc_substeps            : int,
     vmc_timestep            : float,
     vmc_usedrift            : bool,
-    vmc_checkpoint,  #th
-    vmc_spin_mass,  #th
+    vmc_checkpoint,
+    vmc_spin_mass,
     eq_dmc                  : bool,
     eq_warmupsteps          : int,
     eq_blocks               : int,
     eq_steps                : int,
     eq_timestep             : float,
-    eq_checkpoint,  #th
+    eq_checkpoint,
     ntimesteps              : int,
     timestep_factor         : float,
     nonlocalmoves           : str,
-    branching_cutoff_scheme,  #th
-    crowd_serialize_walkers,  #th
-    crowds,  #th
-    reconfiguration,  #th
-    maxage,  #th
-    feedback,  #th
-    sigmabound,  #th
-    spin_mass,  #th
+    branching_cutoff_scheme,
+    crowd_serialize_walkers,
+    crowds,
+    reconfiguration,
+    maxage,
+    feedback,
+    sigmabound,
+    spin_mass,
     ) -> list[QIxml]:
 
     if total_walkers is None and walkers_per_rank is None:

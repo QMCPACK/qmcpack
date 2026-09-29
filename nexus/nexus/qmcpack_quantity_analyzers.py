@@ -2277,7 +2277,7 @@ class SpaceGridBase(QAobject):
     axindex = MappingProxyType({'x':0,'y':1,'z':2,'r':0,'phi':1,'theta':2})
 
     quantities=('D','T','V','E','P')
-    #mth
+
     def __init__(self, initobj, options) -> None:
         if options is None:
             options = QAobject()
@@ -2348,7 +2348,7 @@ class SpaceGridBase(QAobject):
         self._register_dynamic_methods()
         return
     #end def __init__
-    #mth
+
     def copy(self, other) -> None:
         pass
     #end def copy
@@ -2356,15 +2356,15 @@ class SpaceGridBase(QAobject):
     def init_special(self) -> None:
         pass
     #end def init_special
-    #mth
+
     def init_from_initializer(self, init) -> None:
         pass
     #end def init_from_initializer
-    #mth
+
     def init_from_spacegrid(self, init) -> None:
         pass
     #end def init_from_spacegrid
-    #mth
+
     def init_from_hdfgroup(self, init) -> None:
         #copy all datasets from hdf group
         value_pattern = re.compile('value')
@@ -2472,7 +2472,7 @@ class SpaceGridBase(QAobject):
         #end if
 
     #end def init_from_hdfgroup
-    #mth
+
     def init_from_xmlelement(self, init) -> None:
         pass
     #end def init_from_xmlelement
@@ -2524,7 +2524,7 @@ class SpaceGridBase(QAobject):
         pass
     #end if
 
-    #mth
+
     def integrate(self, quantity: str, domain = None) -> tuple:
         if quantity not in SpaceGridBase.quantities:
             msg = (
@@ -2545,12 +2545,12 @@ class SpaceGridBase(QAobject):
         #end if
         return mean,error
     #end def integrate
-    #mth
+
     def integrate_data(
         self,
         quantity : str,
-        *domains,  #th
-        **kwargs,  #th
+        *domains,
+        **kwargs,
         ) -> tuple:
         return_list = False
         if 'domains' in kwargs:
@@ -2626,7 +2626,6 @@ class RectilinearGridInitializer(SpaceGridInitializer):
 
 
 class RectilinearGrid(SpaceGridBase):
-    #mth
     def __init__(self, initobj = None, options = None) -> None:
         SpaceGridBase.__init__(self,initobj,options)
     #end def __init__
@@ -2666,7 +2665,7 @@ class RectilinearGrid(SpaceGridBase):
         self.points2domains = None
         self.point2unit     = None
     #end def _unset_dynamic_methods
-    #mth
+
     def init_from_initializer(self, init) -> None:
         init.check_complete()
         for k,v in init.items():
@@ -2676,7 +2675,7 @@ class RectilinearGrid(SpaceGridBase):
         #end for
         self.initialize()
     #end def init_from_initializer
-    #mth
+
     def init_from_spacegrid(self, init) -> None:
         for q in SpaceGridBase.quantities:
             self[q].mean = init[q].mean.copy()
@@ -2702,7 +2701,7 @@ class RectilinearGrid(SpaceGridBase):
         #end for
         self.points = init.points
     #end def init_from_spacegrid
-    #mth
+
     def init_from_hdfgroup(self, init) -> None:
         SpaceGridBase.init_from_hdfgroup(self,init)
         self.gmap=[init.gmap1,init.gmap2,init.gmap3]
@@ -2718,7 +2717,7 @@ class RectilinearGrid(SpaceGridBase):
         #end for
     #end def init_from_hdfgroup
 
-    #mth
+
     def init_from_xmlelement(self, init) -> None:
         DIM=self.DIM
         self.axlabel=list()
@@ -3140,12 +3139,12 @@ class RectilinearGrid(SpaceGridBase):
 
         return len(msg) == 0
     #end def initialize
-    #mth
+
     def point2unit_cartesian(self, point):
         u = np.dot(self.axinv,(point-self.origin))
         return u
     #end def point2unit_cartesian
-    #mth
+
     def point2unit_cylindrical(self, point) -> np.ndarray:
         ub = np.dot(self.axinv,(point-self.origin))
         u=np.zeros((self.DIM,))
@@ -3154,7 +3153,7 @@ class RectilinearGrid(SpaceGridBase):
         u[2] = ub[2]
         return u
     #end def point2unit_cylindrical
-    #mth
+
     def point2unit_spherical(self, point) -> np.ndarray:
         ub = np.dot(self.axinv,(point-self.origin))
         u=np.zeros((self.DIM,))
@@ -3163,12 +3162,12 @@ class RectilinearGrid(SpaceGridBase):
         u[2] = np.arccos(ub[2]/u[0])*o2pi*2.0
         return u
     #end def point2unit_spherical
-    #mth
+
     def points2domains_cartesian(
         self,
-        points,  #th
-        domains,  #th
-        points_outside,  #th
+        points,
+        domains,
+        points_outside,
         ) -> int:
         u  = np.zeros((self.DIM,))
         iu = np.zeros((self.DIM,),dtype=int)
@@ -3190,12 +3189,12 @@ class RectilinearGrid(SpaceGridBase):
         ndomains+=1
         return ndomains
     #end def points2domains_cartesian
-    #mth
+
     def points2domains_cylindrical(
         self,
-        points,  #th
-        domains,  #th
-        points_outside,  #th
+        points,
+        domains,
+        points_outside,
         ) -> int:
         u  = np.zeros((self.DIM,))
         iu = np.zeros((self.DIM,),dtype=int)
@@ -3220,12 +3219,12 @@ class RectilinearGrid(SpaceGridBase):
         ndomains+=1
         return ndomains
     #end def points2domains_cylindrical
-    #mth
+
     def points2domains_spherical(
         self,
-        points,  #th
-        domains,  #th
-        points_outside,  #th
+        points,
+        domains,
+        points_outside,
         ) -> int:
         u  = np.zeros((self.DIM,))
         iu = np.zeros((self.DIM,),dtype=int)
@@ -3251,7 +3250,7 @@ class RectilinearGrid(SpaceGridBase):
         return ndomains
     #end def points2domains_spherical
 
-    #mth
+
     def shift_origin(self, shift) -> None:
         self.origin += shift
         for i in range(self.domain_centers.shape[0]):
@@ -3259,17 +3258,17 @@ class RectilinearGrid(SpaceGridBase):
         #end for
     #end def shift_origin
 
-    #mth
+
     def set_origin(self, origin) -> None:
         self.shift_origin(origin-self.origin)
     #end def set_origin
 
-    #mth
+
     def interpolate_across(
         self,
-        quantities,  #th
-        spacegrids,  #th
-        outside,  #th
+        quantities,
+        spacegrids,
+        outside,
         *,
         integration : bool = False,
         warn        : bool = False,
@@ -3412,7 +3411,7 @@ class RectilinearGrid(SpaceGridBase):
         return True
     #end def interpolate_across
 
-    #mth
+
     def interpolate(self, points, quantities = None) -> QAobject:
         if quantities is None:
             quantities=SpaceGridBase.quantities
@@ -3540,11 +3539,10 @@ class VoronoiGridInitializer(SpaceGridInitializer):
 
 
 class VoronoiGrid(SpaceGridBase):
-    #mth
     def __init__(self, initobj = None, options = None) -> None:
         SpaceGridBase.__init__(self,initobj,options)
     #end def __init__
-    #mth
+
     def copy(self, other) -> VoronoiGrid:
         return VoronoiGrid(other)
     #end def copy
@@ -3569,7 +3567,7 @@ class VoronoiGrid(SpaceGridBase):
 
 
 
-#mth
+
 def SpaceGrid(init, opts = None) -> SpaceGridBase:
     SpaceGrid.count+=1
 

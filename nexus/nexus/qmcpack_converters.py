@@ -70,7 +70,7 @@ type AfqmcArg = bool | float | str | tuple[int, int]
 def read_str(sv: str) -> str:
     return sv.strip('"').strip("'")
 #end def read_str
-#mth
+
 def read_int(sv) -> int:
     return int(sv)
 #end def read_int
@@ -87,11 +87,11 @@ def read_bool(sv: str) -> bool:
 def write_str(val: str) -> str:
     return "'"+val+"'"
 #end def write_str
-#mth
+
 def write_int(val) -> str:
     return str(val)
 #end def write_int
-#mth
+
 def write_float(val) -> str:
     return str(val)
 #end def write_float

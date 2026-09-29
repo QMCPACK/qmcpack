@@ -1072,12 +1072,12 @@ class VFormattedFile(VFile):
         return lines
     #end def read_lines
 
-    #mth
+
     def join(
         self,
-        lines,  #th
-        first_line,  #th
-        last_line,  #th
+        lines,
+        first_line,
+        last_line,
         ) -> str:
         joined = ''
         for iline in range(first_line,last_line):
@@ -1087,12 +1087,12 @@ class VFormattedFile(VFile):
         return joined
     #end def join
 
-    #mth
+
     def is_empty(
         self,
         lines : list[str],
         start : np.int64 | None = None,
-        end                     = None,  #th
+        end                     = None,
         ) -> bool:
         if start is None:
             start = 0
@@ -1357,7 +1357,7 @@ for cls in Incar,Stopcar:
 
 class Iconst(VFormattedFile):  # metadynamics -> 6.62.4
     """Represent geometric constraints in an ICONST file."""
-    #mth
+
     def __init__(self, filepath = None) -> None:
         self.coordinates = obj()
         VFile.__init__(self,filepath)
@@ -1439,7 +1439,7 @@ class Kpoints(VFormattedFile):
         #end if
     #end def coord_options
 
-    #mth
+
     def __init__(self, filepath = None) -> None:
         self.mode = None  # explicit, line, auto, basis
         VFile.__init__(self,filepath)
@@ -1643,7 +1643,7 @@ class Qpoints(Kpoints):
 
 class Penaltypot(VFormattedFile):  # metadynamics -> 6.62.4 (2nd one)
     """Represent bias potentials in a PENALTYPOT file."""
-    #mth
+
     def __init__(self, filepath = None) -> None:
         self.hills = np.empty((0,0),dtype=float)
         VFile.__init__(self,filepath)
@@ -1679,7 +1679,7 @@ class Penaltypot(VFormattedFile):  # metadynamics -> 6.62.4 (2nd one)
 
 class Irccar(VFormattedFile):
     """Represent a discretized path in an IRCCAR file."""
-    #mth
+
     def __init__(self, filepath = None) -> None:
         self.points = np.empty((0,0),dtype=float)
         VFile.__init__(self,filepath)
@@ -1726,7 +1726,7 @@ Ircar = Irccar
 
 class VRawFile(VFormattedFile):
     """Preserve a VASP text file without interpreting it."""
-    #mth
+
     def __init__(self, filepath = None) -> None:
         self.text = ''
         VFile.__init__(self,filepath)
@@ -1789,7 +1789,7 @@ class Poscar(VFormattedFile):
     """Represent a VASP POSCAR file."""
 
     bool_map = MappingProxyType({True:'T',False:'F'})
-    #mth
+
     def __init__(self, filepath = None) -> None:
         self.description = None
         self.scale       = None
@@ -2202,7 +2202,7 @@ class NebPoscars(Vobj):
 
 class Potcar(VFormattedFile):
     """Represent concatenated datasets in a POTCAR file."""
-    #mth
+
     def __init__(self, filepath = None, files: list[str] | None = None) -> None:
         self.files    = files
         self.filepath = filepath
@@ -2352,10 +2352,10 @@ class VaspInput(SimulationInput,Vobj):
         )
 
     vasp_save_files = all_inputs + all_outputs
-    #mth
+
     def __init__(
         self,
-        filepath       = None,  #th
+        filepath       = None,
         prefix   : str = '',
         postfix  : str = '',
         ) -> None:

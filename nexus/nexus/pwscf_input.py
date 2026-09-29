@@ -1933,7 +1933,7 @@ class PwscfInput(SimulationInput):
 #end class PwscfInput
 
 
-#mth
+
 def generate_pwscf_input(selector: str, **kwargs) -> PwscfInput | None:
     if selector=='generic':
         return generate_any_pwscf_input(**kwargs)
@@ -2016,7 +2016,7 @@ generate_any_defaults = obj(
         use_folded        = False,
         ),
     )
-#mth
+
 def generate_any_pwscf_input(**kwargs) -> PwscfInput | None:
     #move values into a more convenient representation
     #kwargs = obj(**kwargs)
@@ -2665,16 +2665,16 @@ def generate_nscf_input(**kwargs: KwargsT) -> PwscfInput:
 
 
 
-#mth
+
 def generate_relax_input(
     *,
     prefix            : str                         = 'pwscf',
     outdir            : str                         = 'pwscf_output',
     input_dft         : str | None                  = None,
-    exx_fraction                                    = None,  #th
+    exx_fraction                                    = None,
     ecut              : int | float                 = 50.,
-    ecutrho                                         = None,  #th
-    ecutfock                                        = None,  #th
+    ecutrho                                         = None,
+    ecutfock                                        = None,
     conv_thr          : float                       = 1e-6,
     mixing_mode       : str                         = 'plain',
     mixing_beta       : float                       = .7,
@@ -2683,13 +2683,13 @@ def generate_relax_input(
     smearing          : str                         = 'fermi-dirac',
     degauss           : float                       = 0.0001,
     nosym             : bool                        = True,
-    spin_polarized                                  = None,  #th
-    assume_isolated                                 = None,  #th
+    spin_polarized                                  = None,
+    assume_isolated                                 = None,
     upscale           : int                         = 100,
     pot_extrapolation : str                         = 'second_order',
     wfc_extrapolation : str                         = 'second_order',
-    hubbard_u                                       = None,  #th
-    start_mag                                       = None,  #th
+    hubbard_u                                       = None,
+    start_mag                                       = None,
     restart_mode      : str                         = 'from_scratch',
     kgrid             : tuple[int, int, int] | None = None,
     kshift            : tuple[int, int, int] | None = None,
@@ -2697,7 +2697,7 @@ def generate_relax_input(
     system            : PhysicalSystem | None       = None,
     use_folded        : bool                        = False,
     group_atoms       : bool                        = False,
-    forc_conv_thr                                   = None,  #th
+    forc_conv_thr                                   = None,
     disk_io           : str                         = 'low',
     wf_collect        : bool                        = False,
     verbosity         : str                         = 'high',
@@ -2865,15 +2865,15 @@ def generate_relax_input(
     return pw
 #end def generate_relax_input
 
-#mth
+
 def generate_vcrelax_input(
-    press          = None,  # None = use pw.x default  #th
-    cell_factor    = None,  #th
-    cell_dofree    = None,  #th
-    forc_conv_thr  = None,  #th
-    ion_dynamics   = None,  #th
-    press_conv_thr = None,  #th
-    **kwargs,  #th
+    press          = None,  # None = use pw.x default
+    cell_factor    = None,
+    cell_dofree    = None,
+    forc_conv_thr  = None,
+    ion_dynamics   = None,
+    press_conv_thr = None,
+    **kwargs,
     ) -> PwscfInput:
 
     pw = generate_scf_input(**kwargs)

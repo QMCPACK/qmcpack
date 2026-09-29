@@ -636,16 +636,16 @@ class PseudoSet(DevBase):
         return normalized_mapping
     #end def _normalize_code_map_keys
 
-    #mth
+
     @classmethod
     def from_dir(
         cls,
-        pseudo_dir,  #th
+        pseudo_dir,
         code         : str  = "detect",
-        extension           = None,  #th
-        include             = None,  #th
-        exclude             = None,  #th
-        Zeff_map            = None,  #th
+        extension           = None,
+        include             = None,
+        exclude             = None,
+        Zeff_map            = None,
         *,
         skip_invalid : bool = False,
         ) -> PseudoSet | None:
@@ -840,16 +840,16 @@ class PseudoSet(DevBase):
             )
     #end def from_dir
 
-    #mth
+
     @classmethod
     def from_mixed_dir(
         cls,
-        pseudo_dir,  #th
-        codes                = None,  #th
-        extensions           = None,  #th
-        include              = None,  #th
-        exclude              = None,  #th
-        code_Zeff_map        = None,  #th
+        pseudo_dir,
+        codes                = None,
+        extensions           = None,
+        include              = None,
+        exclude              = None,
+        code_Zeff_map        = None,
         *,
         skip_invalid  : bool = False,
         ) -> dict[str, str | PseudoSet] | None:
@@ -1143,12 +1143,12 @@ class PseudoSet(DevBase):
             }
     #end def _get_pseudos
 
-    #mth
+
     @staticmethod
     def get_pseudos(
-        pseudos,  #th
-        system,  #th
-        code,  #th
+        pseudos,
+        system,
+        code,
         ) -> PseudosRet:
         """Get the pseudopotential files for the elements in a physical system.
 

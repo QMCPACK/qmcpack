@@ -323,13 +323,13 @@ class GaussianBasisSet(DevBase):
 
     crystal_lmap = MappingProxyType({0:'s',1:'sp',2:'p',3:'d',4:'f'})
     crystal_lmap_reverse = MappingProxyType(dict(s=0,sp=1,p=2,d=3,f=4))
-    #mth
+
     @staticmethod
     def process_float(s) -> float:
         return float(s.replace('D','e').replace('d','e'))
     #end def process_float
 
-    #mth
+
     def __init__(self, filepath = None, format: str | None = None) -> None:
         self.name  = None
         self.basis = obj()
@@ -338,7 +338,7 @@ class GaussianBasisSet(DevBase):
         #end if
     #end def __init__
 
-    #mth
+
     def read(self, filepath, format: str | None = None) -> None:
         if format is None:
             msg = (
@@ -364,7 +364,7 @@ class GaussianBasisSet(DevBase):
         self.read_text(text,format)
     #end def read
 
-    #mth
+
     def write(self, filepath = None, format: str | None = None) -> str:
         if format is None:
             msg = (
@@ -719,12 +719,11 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def remove_prims(
         self,
-        comp = None,  #th
-        keep = None,  #th
-        **lselectors,  #th
+        comp = None,
+        keep = None,
+        **lselectors,
         ) -> None:
         lbasis = self.lbasis()
         if comp is not None:
@@ -810,7 +809,6 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def remove_small_prims(self, **keep) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
@@ -823,7 +821,6 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def remove_large_prims(self, **keep) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
@@ -836,7 +833,6 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def remove_small_prims_rel(self, other, **keep) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
@@ -848,7 +844,6 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def remove_large_prims_rel(self, other, **keep) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
@@ -860,7 +855,6 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def remove_channels(self, llist) -> None:
         lbasis = self.lbasis()
         for l in llist:
@@ -882,10 +876,9 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    #mth
     def incorporate(
         self,
-        other,  #th
+        other,
         tol    : float = 1e-3,
         *,
         unique : bool  = False,

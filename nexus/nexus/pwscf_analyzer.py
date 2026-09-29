@@ -1155,16 +1155,15 @@ class PwscfXmlData(DevBase):
         self.extract_results(root)
     #end def __init__
 
-    #mth
+
     def extract_results(self, root) -> None:
         """Extract structures, energies, forces, and electronic arrays."""
         # Navigate XML elements and normalize their textual data.
-        #mth
         def tag(element) -> str:
             """Return an XML tag without its optional namespace."""
             return element.tag.rsplit('}',1)[-1]
         #end def tag
-        #mth
+
         def child(element, name: str):
             """Return a named child element, or ``None`` when absent."""
             if element is None:
@@ -1174,26 +1173,26 @@ class PwscfXmlData(DevBase):
                 None,
                 )
         #end def child
-        #mth
+
         def children(element, name: str):
             """Return all child elements with a given name."""
             if element is None:
                 return []
             return [item for item in element if tag(item)==name]
         #end def children
-        #mth
+
         def element_path(element, *names: NamesT):
             """Follow a sequence of named children from an XML element."""
             for name in names:
                 element = child(element,name)
             return element
         #end def element_path
-        #mth
+
         def scalar(
-            element,  #th
+            element,
             *,
             allow_text : bool = False,
-            ):  #th
+            ):
             """Return scalar text as a bool, float, array, or optional string."""
             text = '' if element is None else (element.text or '').strip()
             if len(text)==0:
@@ -1207,13 +1206,13 @@ class PwscfXmlData(DevBase):
                 return values[0]
             return np.array(values)
         #end def scalar
-        #mth
+
         def number(element) -> float | None:
             """Return a numeric XML scalar, excluding booleans and arrays."""
             value = scalar(element)
             return value if isinstance(value,(float,np.floating)) else None
         #end def number
-        #mth
+
         def vector(element) -> np.ndarray | None:
             """Return numeric element text as a one-dimensional float array."""
             value = scalar(element)
@@ -1221,7 +1220,7 @@ class PwscfXmlData(DevBase):
                 return None
             return np.asarray(value,dtype=float).reshape(-1)
         #end def vector
-        #mth
+
         def structure(element):
             """Return atoms, positions, and axes from an atomic-structure node."""
             atom_nodes = children(child(element,'atomic_positions'),'atom')
