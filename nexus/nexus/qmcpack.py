@@ -33,6 +33,7 @@ import numpy as np
 from .simulation import Simulation, NullSimulationAnalyzer
 from .qmcpack_input import (  # noqa: F401
     QmcpackInput,
+    QIxml,
     TracedQmcpackInput,
     loop,
     linear,
@@ -62,6 +63,7 @@ from .developer import DevBase, obj, NexusError, FileFormatError
 from .nexus_base import nexus_config
 from .pseudoset import PseudoSet
 from .physical_system import PhysicalSystem
+from .structure import Structure
 from .hdfreader import read_hdf
 from .unit_converter import convert
 from .pwscf import Pwscf
@@ -72,8 +74,11 @@ type Num      = int | float | np.int64 | np.float64
 type Fermi    = Num | np.ndarray
 type OptNum   = Num | None
 
-#mth
-def get_path(o, path: str, value = None):
+def get_path(
+    o     : dict | obj,
+    path  : str,
+    value : object = None,
+    ) -> object:
     """Retrieve a value from a nested dict-like object by slash-delimited path."""
     for key in path.split('/'):
         if key not in o:
@@ -164,8 +169,7 @@ class GCTA(DevBase):
         '''
         Read the ESHDF eigenvalues, k-point info and store the data in the GCTA instance as an attribute
         '''
-        #mth
-        def h5_scalar(i):
+        def h5_scalar(i: object) -> Num:
             value = np.array(i)
             if value.ndim == 0:
                 return value.item()
@@ -210,8 +214,7 @@ class GCTA(DevBase):
             )
         self.eig_data = res
     #end def read_eshdf_data
-    #mth
-    def unfolded_nelecs(self):
+    def unfolded_nelecs(self) -> int:
         '''
         Returns the number of electrons in the primitive cell
         '''
@@ -225,8 +228,7 @@ class GCTA(DevBase):
         nelecs = n_up + n_dn
         return nelecs
     #end def unfolded_nelecs
-    #mth
-    def unfolded_nkpoints(self):
+    def unfolded_nkpoints(self) -> int:
         '''
         Returns the number of unsymmetrized k-points when a supercell is unfolded back to the primitive cell
         '''
@@ -241,8 +243,7 @@ class GCTA(DevBase):
         nkpoints = round(nkgrid * ntile)
         return nkpoints
     #end def unfolded_nkpoints
-    #mth
-    def prim_kpoints(self):
+    def prim_kpoints(self) -> np.ndarray:
         '''
         Returns the k-points used to build the supercell in unit coordinates
         '''
@@ -315,9 +316,12 @@ class GCTA(DevBase):
         #end for
         self.gcta2conv = gcta2conv
     #end def gcta_converter_kmapping
-    #mth
     @staticmethod
-    def traceback_dependency(dependency, cls, levels: int = 1):
+    def traceback_dependency(
+        dependency : Simulation,
+        cls        : type[Simulation],
+        levels     : int = 1,
+        ) -> str:
         '''
         This function provides limited functionality to go back in dependency by a certain level
         '''
@@ -365,9 +369,11 @@ class GCTA(DevBase):
         #end if
         return scf_magnet
     #end if
-    #mth
     @staticmethod
-    def pwscf_fermi(filepath: str | Path, scf_type) -> float | np.ndarray | None:
+    def pwscf_fermi(
+        filepath : str | Path,
+        scf_type : str,
+        ) -> float | np.ndarray | None:
         file = f'{filepath}/pwscf_output/pwscf.xml'
         xml = XMLreader(file, warn=False).obj
         calculation = xml['qes:espresso']['input']['control_variables']['calculation']['text']
@@ -450,8 +456,7 @@ class GCTA(DevBase):
         fermi_level = np.array([up_fermi, dn_fermi])
         return fermi_level
     #end def adapted_fermi_level
-    #mth
-    def set_gcta_occupations(self, fermi_level) -> None:
+    def set_gcta_occupations(self, fermi_level: Fermi) -> None:
         if fermi_level is None:
             msg = f'The Fermi level can not be None. This indicates a bug in {self.flavor}'
             raise NexusError(msg)
@@ -1202,8 +1207,7 @@ class Qmcpack(Simulation):
                             #end for
                     #end if
                 #end if
-                #mth
-                def process_jastrow(wf):
+                def process_jastrow(wf: QIxml) -> dict[str, QIxml]:
                     if 'jastrow' in wf:
                         js = [wf.jastrow]
                     elif 'jastrows' in wf:
@@ -1466,8 +1470,7 @@ class Qmcpack(Simulation):
         return output_files
     #end def get_output_files
 
-    #mth
-    def post_analyze(self, analyzer) -> None:
+    def post_analyze(self, analyzer: QmcpackAnalyzer) -> None:
         if not self.has_generic_input():
             calctypes = self.input.get_output_info('calctypes')
             opt_run = calctypes is not None and 'opt' in calctypes
@@ -1900,8 +1903,7 @@ class Qmcpack(Simulation):
                 self.products.wavefunction = opt_file
     #end def fill_products
 
-    #mth
-    def receive_structure(self, struct) -> None:
+    def receive_structure(self, struct: Structure) -> None:
         struct.change_units('B')
         self.system.structure = struct
         self.system.remove_folded()
@@ -1970,8 +1972,7 @@ class Qmcpack(Simulation):
 
     #end def receive_pwscf_orbitals
 
-    #mth
-    def receive_jastrow(self, jastrow_file) -> None:
+    def receive_jastrow(self, jastrow_file: str | Path) -> None:
         opt_file     = jastrow_file
         opt          = QmcpackInput(opt_file)
         wavefunction = input.get('wavefunction')
@@ -2004,8 +2005,7 @@ class Qmcpack(Simulation):
                     for j3_id in j3_ids:
                         if 'ud' in j3_id:
                             delattr(corr, j3_id)
-        #mth
-        def process_jastrow(wf):
+        def process_jastrow(wf: QIxml) -> dict[str, QIxml]:
             if 'jastrow' in wf:
                 js = [wf.jastrow]
             elif 'jastrows' in wf:
@@ -2041,8 +2041,7 @@ class Qmcpack(Simulation):
                 wavefunction.jastrows = collection(jnew)
     #end def receive_jastrow
 
-    #mth
-    def receive_wavefunction(self, wf_file) -> None:
+    def receive_wavefunction(self, wf_file: str | Path) -> None:
         opt = QmcpackInput(wf_file)
         qs  = input.get('qmcsystem')
         wfn = deepcopy(opt.qmcsystem.wavefunction)
@@ -2055,8 +2054,7 @@ class Qmcpack(Simulation):
 #end class Qmcpack
 
 
-#mth
-def generate_qmcpack(**kwargs) -> Qmcpack:
+def generate_qmcpack(**kwargs: object) -> Qmcpack:
     pseudos = kwargs.get('pseudos',None)
     if pseudos is not None:
         system = kwargs.get('system',None)
@@ -2111,8 +2109,7 @@ def generate_qmcpack(**kwargs) -> Qmcpack:
     return qmcpack
 #end def generate_qmcpack
 
-#mth
-def generate_cusp_correction(**kwargs) -> Qmcpack:
+def generate_cusp_correction(**kwargs: object) -> Qmcpack:
     kwargs['input_type']   = 'basic'
     kwargs['bconds']       = 'nnn'
     kwargs['jastrows']     = []

@@ -46,6 +46,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import ClassVar, TYPE_CHECKING
@@ -128,12 +129,10 @@ def get_cpu_cores() -> int:
 
 
 class Options(DevBase):
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         self.add(**kwargs)
     #end def __init__
-    #mth
-    def add(self, **kwargs) -> None:
+    def add(self, **kwargs: object) -> None:
         for k,v in kwargs.items():
             self[k] = v
     #end def add
@@ -461,8 +460,7 @@ class Job(NexusCore):
         return time
     #end def zero_time
 
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         # guard against invalid keys
         invalid = set(kwargs.keys())-set(job_defaults.keys())
         if len(invalid)>0:
@@ -601,8 +599,7 @@ class Job(NexusCore):
 
     #end def __init__
 
-    #mth
-    def get_machine(self):
+    def get_machine(self) -> Machine:
         return Machine.get(self.machine)
     #end def get_machine
 
@@ -1039,9 +1036,8 @@ class Machine(NexusCore):
         return machine_name in Machine.machines
     #end def exists
 
-    #mth
     @staticmethod
-    def is_unique(machine) -> bool:
+    def is_unique(machine: Machine) -> bool:
         return id(machine)==id(Machine.machines[machine.name])
     #end def is_unique
 
@@ -1065,9 +1061,8 @@ class Machine(NexusCore):
         #end if
     #end def add
 
-    #mth
     @staticmethod
-    def get(machine_name: str):
+    def get(machine_name: str) -> Machine:
         if isinstance(machine_name,str):
             machine_name = machine_name.lower()
         else:
@@ -1087,8 +1082,7 @@ class Machine(NexusCore):
         return machine
     #end def get
 
-    #mth
-    def warn(self, *args: str, **kwargs) -> None:
+    def warn(self, *args: str, **kwargs: object) -> None:
         if Machine.allow_warnings:
             NexusCore.warn(self,*args,**kwargs)
         #end if
@@ -1115,43 +1109,37 @@ class Machine(NexusCore):
         return self.mode==self.modes.batch
     #end def in_batch_mode
 
-    #mth
-    def query_queue(self):
+    def query_queue(self) -> obj | None:
         raise NotImplementedError
     #end def query_queue
-    #mth
-    def submit_jobs(self):
+    def submit_jobs(self) -> None:
         raise NotImplementedError
     #end def submit_jobs
 
     # update all job information, must be idempotent
-    #mth
-    def process_job(self, job: Job):
+    def process_job(self, job: Job) -> None:
         raise NotImplementedError
     #end def process_job
-    #mth
-    def process_job_options(self, job: Job):
+    def process_job_options(self, job: Job) -> None:
         raise NotImplementedError
     #end def process_job_options
-    #mth
     def write_job(
         self,
         job  : Job,
         *,
         file : bool = False,
-        ):  #th
+        ) -> str:
         raise NotImplementedError
     #end def write_job
-    #mth
-    def submit_job(self, job: Job):
+    def submit_job(self, job: Job) -> None:
         raise NotImplementedError
     #end def submit_job
     def specialized_bundle_commands(
         self,
         job      : Job,
         launcher : str,
-        serial   : bool
-        ):  #th
+        serial   : bool,
+        ) -> str:
         raise NotImplementedError
     #end def specialized_bundle_commands
 
@@ -1220,8 +1208,10 @@ class Machine(NexusCore):
 
 
     allowed_user_info = frozenset({'account','local_directory','app_directory','app_directories'})
-    #mth
-    def incorporate_user_info(self, infoin) -> None:
+    def incorporate_user_info(
+        self,
+        infoin : Mapping[str, object],
+        ) -> None:
         info = obj(**infoin)
         vars = set(info.keys())
         invalid = vars-self.allowed_user_info
@@ -1513,8 +1503,7 @@ class Workstation(Machine):
 
 # test needed
 class InteractiveCluster(Workstation):
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         if len(args)==0 or not isinstance(args[0],Supercomputer):
             self.init_from_args(*args,**kwargs)
         else:
@@ -1619,7 +1608,6 @@ class Supercomputer(Machine):
         'queue_querier',
         'job_remover'
         )
-    #mth
     def __init__(
         self,
         nodes          : int | None = None,
@@ -1631,7 +1619,7 @@ class Supercomputer(Machine):
         sub_launcher   : str | None = None,
         queue_querier  : str | None = None,
         job_remover    : str | None = None,
-        name                        = None,  #th
+        name           : str | None = None,
         ) -> None:
         if name is None:
             if self.name is not None:
@@ -2281,8 +2269,7 @@ class Supercomputer(Machine):
         return c
     #end def write_job
 
-    #mth
-    def write_job_header(self, job: Job):
+    def write_job_header(self, job: Job) -> str:
         raise NotImplementedError
     #end def write_job_header
 

@@ -117,10 +117,11 @@ Module contents
 """
 
 from __future__ import annotations
+from collections.abc import Callable, Iterable
 import os
 from pathlib import Path
 from types import MappingProxyType
-from typing import TypeAlias
+from typing import TYPE_CHECKING, TypeAlias
 import numpy as np
 from copy import deepcopy
 from random import randint
@@ -135,6 +136,9 @@ from .fileio import XsfFile, PoscarFile
 from .developer import DevBase, obj, FileFormatError, NotAnElementError
 from .utilities import path_string
 from . import numpy_extensions as npe
+
+if TYPE_CHECKING:
+    from cif2cell.uctools import CellData
 
 type ShiftT        = (
     np.ndarray
@@ -223,6 +227,26 @@ type PointSets = list[list[list[Num]]] | np.ndarray
 type IndexSets = list[list[int]] | np.ndarray
 type Layers    = dict[Num, list[int] | np.ndarray] | obj
 type Weights   = list[Num] | tuple[Num, ...] | np.ndarray | None
+type Kpoints   = list[list[Num]] | tuple[tuple[Num, ...], ...] | np.ndarray | None
+type Ops       = obj | list[str] | tuple[str, ...] | None
+type CScale    = list[Num] | tuple[Num, ...] | np.ndarray | None
+type Frozen    = list[list[bool]] | np.ndarray | None
+type CifBlock  = str | None
+type CifCell   = CellData
+type TileFilter = Callable[[np.ndarray], bool | np.bool_]
+type SeekPath  = dict[str, object] | obj
+type BondRet   = (
+    tuple[np.ndarray, np.ndarray, np.ndarray]
+    | tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+    )
+type DispRet   = np.ndarray | tuple[np.ndarray, np.ndarray]
+type RmgTransformRet = (
+    tuple[Structure, obj]
+    | tuple[Structure, obj, np.ndarray | None, np.ndarray | None, str]
+    )
+type MatVars   = list[list[int]]
+type MatList   = list[list[list[int]]]
+type Structs   = list[Structure] | tuple[Structure, ...]
 
 
 
@@ -241,13 +265,12 @@ ElementOrList: TypeAlias = str | int | Elements | list[str | Elements | int]
 
 cif2cell_unit_dict = dict(angstrom='A',bohr='B',nm='nm')
 
-#mth
 def read_cif_celldata(
-    filepath : str,
+    filepath : str | Path,
     *,
-    block          = None,  #th
-    grammar  : str = '1.1',
-    ):  #th
+    block    : CifBlock = None,
+    grammar  : str      = '1.1',
+    ) -> CifCell:
     from cif2cell.uctools import CellData
     from CifFile import CifFile
     # read cif file with PyCifRW
@@ -292,14 +315,13 @@ def read_cif_celldata(
 #end def read_cif_celldata
 
 
-#mth
 def read_cif_cell(
-    filepath : str,
+    filepath : str | Path,
     *,
-    block          = None,  #th
-    grammar  : str = '1.1',
-    cell     : str = 'prim',
-    ):  #th
+    block    : CifBlock = None,
+    grammar  : str      = '1.1',
+    cell     : str      = 'prim',
+    ) -> CifCell:
     cd = read_cif_celldata(filepath,block=block,grammar=grammar)
 
     if cell.startswith('prim'):
@@ -318,14 +340,13 @@ def read_cif_cell(
 #end def read_cif_cell
 
 
-#mth
 def read_cif(
-    filepath,  #th
+    filepath  : str | CifCell,
     *,
-    block            = None,  #th
-    grammar   : str  = '1.1',
-    cell      : str  = 'prim',
-    args_only : bool = False,
+    block     : CifBlock = None,
+    grammar   : str      = '1.1',
+    cell      : str      = 'prim',
+    args_only : bool     = False,
     ) -> ReadCifRet:
     if isinstance(filepath,str):
         cell = read_cif_cell(filepath,block=block,grammar=grammar,cell=cell)
@@ -366,12 +387,10 @@ def read_cif(
     #end if
 #end def read_cif
 
-#mth
-def equate(expr):
+def equate[T](expr: T) -> T:
     return expr
 #end def equate
-#mth
-def negate(expr) -> bool:
+def negate(expr: object) -> bool:
     return not expr
 #end def negate
 
@@ -513,7 +532,7 @@ def rotate_plane(
     plane  : str,
     angle  : Num,
     points : np.ndarray,
-    units  : str        = 'degrees',
+    units  : str = 'degrees',
     ) -> np.ndarray:
     if units=='degrees':
         angle *= pi/180
@@ -640,16 +659,15 @@ class MaskFilter(DevBase):
 #end class MaskFilter
 mask_filter = MaskFilter()
 
-#mth
 def optimal_tilematrix(
-    axes   : np.ndarray,
+    axes   : np.ndarray | Structure,
     volfac : int,
-    dn     : int   = 1,
-    tol    : float = 1e-3,
-    filter         = trivial_filter,  #th
-    mask           = None,  #th
-    nc     : int   = 5,
-    Tref           = None,  #th
+    dn     : int              = 1,
+    tol    : float            = 1e-3,
+    filter : TileFilter       = trivial_filter,
+    mask   : BoolMask | None  = None,
+    nc     : int              = 5,
+    Tref   : MatrixArg | None = None,
     ) -> tuple[np.ndarray, np.float64]:
     if mask is not None:
         mask_filter.update(mask)
@@ -1040,7 +1058,6 @@ class Structure(Sobj):
             )
     #end def set_operations
 
-    #mth
     def __init__(
         self,
         *,
@@ -1052,16 +1069,16 @@ class Structure(Sobj):
         mag               : list[int | float] | None = None,
         vel               : VelT                     = None,
         center            : np.ndarray | None        = None,
-        kpoints                                      = None,  #th
-        kweights                                     = None,  #th
+        kpoints           : Kpoints                  = None,
+        kweights          : Weights                  = None,
         kgrid             : KgridT                   = None,
         kshift            : ShiftT                   = None,
-        permute                                      = None,  #th
+        permute           : PermArg | None           = None,
         units             : str | None               = None,
         tiling            : TilingT                  = None,
         rescale           : bool                     = True,
         dim               : int                      = 3,
-        operations                                   = None,  #th
+        operations        : Ops                      = None,
         background_charge : int | np.float64         = 0,
         frozen            : list[list[bool]] | None  = None,
         bconds            : BcondT                   = None,
@@ -2063,8 +2080,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def rwigner_cube(self, *args, **kwargs) -> float:
+    def rwigner_cube(self, *args: object, **kwargs: object) -> float:
         cube = Structure()
         a = self.volume()**(1./3)
         cube.set_axes([[a,0,0],[0,a,0],[0,0,a]])
@@ -2073,8 +2089,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def rinscribe_cube(self, *args, **kwargs) -> float:
+    def rinscribe_cube(self, *args: object, **kwargs: object) -> float:
         cube = Structure()
         a = self.volume()**(1./3)
         cube.set_axes([[a,0,0],[0,a,0],[0,0,a]])
@@ -2977,7 +2992,11 @@ class Structure(Sobj):
 
 
     # test needed
-    def replace_nearest(self, elem: Structure, pos = None) -> None:
+    def replace_nearest(
+        self,
+        elem : Structure | list[str] | np.ndarray,
+        pos  : PosArg | None = None,
+        ) -> None:
         if isinstance(elem,Structure):
             cell = elem
             elem = cell.elem
@@ -3026,9 +3045,9 @@ class Structure(Sobj):
     # test needed
     def point_defect(
         self,
-        identifiers              = None,
-        elem        : str | None = None,
-        dr                       = None,
+        identifiers : IdentifiersT | None    = None,
+        elem        : str | list[str] | None = None,
+        dr          : Coord | Points | None  = None,
         ) -> None:
         if isinstance(elem,str):
             elem = [elem]
@@ -3397,16 +3416,15 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
     def shells(
         self,
-        identifiers,  #th
-        radii               = None,  #th
+        identifiers : IdentifiersT,
+        radii       : RType | None = None,
         *,
-        exterior    : bool  = False,
-        cumshells   : bool  = False,
-        distances   : bool  = False,
-        dtol        : float = 1e-6,
+        exterior    : bool         = False,
+        cumshells   : bool         = False,
+        distances   : bool         = False,
+        dtol        : float        = 1e-6,
         ) -> obj | list[obj]:
         # get indices for 'core' and 'bulk'
         #   core is selected by identifiers, forms core for shells to be built around
@@ -3512,18 +3530,17 @@ class Structure(Sobj):
     #             (1,1,2) = [ (3,5,4) ]
     #           6    #   sum of vertex degrees is 6 (each atom is connected to 2 others)
     #             (2,2,2) = [ (0,1,2) ]           # graphs with vertex degree (2,2,2)
-    #mth
     def connected_graphs(
         self,
-        order,  #th
-        indices           = None,  #th
-        rmax              = None,  #th
-        nmax              = None,  #th
+        order      : int,
+        indices    : np.ndarray | None = None,
+        rmax       : Num | None        = None,
+        nmax       : int | None        = None,
         *,
-        voronoi    : bool = False,
-        degree     : bool = False,
-        site_maps  : bool = False,
-        **spec_max,  #th
+        voronoi    : bool              = False,
+        degree     : bool              = False,
+        site_maps  : bool              = False,
+        **spec_max : int,
         ) -> obj | tuple[obj, obj]:
         if indices is None:
             indices = np.arange(len(self.pos),dtype=int)
@@ -3728,8 +3745,7 @@ class Structure(Sobj):
     # returns connected graphs that are rings up to the requested order
     #   rings are constructed by pairing lines that share endpoints
     #   all vertices of a ring have degree two
-    #mth
-    def ring_graphs(self, order, **kwargs) -> obj:
+    def ring_graphs(self, order: int, **kwargs: object) -> obj:
         # get all half order connected graphs
         line_order = order//2+order%2+1
         cgraphs = self.connected_graphs(line_order,degree=True,site_maps=False,**kwargs)
@@ -4008,10 +4024,10 @@ class Structure(Sobj):
     # get all neighbors according to contacting voronoi polyhedra in PBC
     def voronoi_neighbors(
         self,
-        indices                 = None,
+        indices          : Indices | None = None,
         *,
-        restrict         : bool = False,
-        distance_ordered : bool = True,
+        restrict         : bool           = False,
+        distance_ordered : bool           = True,
         ) -> obj:
         if indices is None:
             indices = np.arange(len(self.pos))
@@ -4068,8 +4084,11 @@ class Structure(Sobj):
         return neighbors
     #end def voronoi_neighbors
 
-
-    def voronoi_vectors(self, indices = None, restrict = None) -> obj:
+    def voronoi_vectors(
+        self,
+        indices  : Indices | None = None,
+        restrict : bool           = False,
+        ) -> obj:
         ni = self.voronoi_neighbors(indices,restrict=restrict)
         vt = self.vector_table()
         vv = obj()
@@ -4079,12 +4098,11 @@ class Structure(Sobj):
         return vv
     #end def voronoi_vectors
 
-
     def voronoi_distances(
         self,
-        indices         = None,
+        indices  : Indices | None = None,
         *,
-        restrict : bool = False,
+        restrict : bool           = False,
         ) -> obj:
         vv = self.voronoi_vectors(indices,restrict=restrict)
         vd = obj()
@@ -4094,8 +4112,11 @@ class Structure(Sobj):
         return vd
     #end def voronoi_distances
 
-
-    def voronoi_radii(self, indices = None, restrict = None) -> obj:
+    def voronoi_radii(
+        self,
+        indices  : Indices | None = None,
+        restrict : bool           = False,
+        ) -> obj:
         vd = self.voronoi_distances(indices,restrict=restrict)
         vr = obj()
         for i,vdi in vd.items():
@@ -4124,14 +4145,14 @@ class Structure(Sobj):
     # get nearest neighbors according to constraints (voronoi, max distance, coord. number)
     def nearest_neighbors(
         self,
-        indices           = None,
-        rmax              = None,
-        nmax              = None,
+        indices    : np.ndarray | None = None,
+        rmax       : Num | None        = None,
+        nmax       : int | None        = None,
         *,
-        restrict   : bool = False,
-        voronoi    : bool = False,
-        distances  : bool = False,
-        **spec_max,
+        restrict   : bool              = False,
+        voronoi    : bool              = False,
+        distances  : bool              = False,
+        **spec_max : int,
         ) -> NeighborsRet:
         if indices is None:
             indices = np.arange(len(self.pos))
@@ -4203,15 +4224,15 @@ class Structure(Sobj):
     # determine local chemical coordination limited by constraints
     def chemical_coordination(
         self,
-        indices           = None,
-        nmax              = None,
-        rmax              = None,
+        indices    : np.ndarray | None = None,
+        nmax       : int | None        = None,
+        rmax       : Num | None        = None,
         *,
-        restrict   : bool = False,
-        voronoi    : bool = False,
-        neighbors  : bool = False,
-        distances  : bool = False,
-        **spec_max,
+        restrict   : bool              = False,
+        voronoi    : bool              = False,
+        neighbors  : bool              = False,
+        distances  : bool              = False,
+        **spec_max : int,
         ) -> list[obj | np.ndarray | tuple]:
         if indices is None:
             indices = np.arange(len(self.pos))
@@ -4433,7 +4454,7 @@ class Structure(Sobj):
         center   : Coord | None     = None,
         tol      : float            = 1e-8,
         *,
-        separate : bool  = False,
+        separate : bool             = False,
         ) -> list[int] | tuple[list[int], list[int]]:
         if axes is None:
             axes=self.axes
@@ -4489,8 +4510,7 @@ class Structure(Sobj):
         #end if
     #end def inside
 
-    #mth
-    def tile(self, *td, **kwargs) -> Structure:
+    def tile(self, *td: object, **kwargs: object) -> Structure:
         in_place           = kwargs.pop('in_place',False)
         check              = kwargs.pop('check',False)
 
@@ -4724,13 +4744,15 @@ class Structure(Sobj):
     #end def tile_points_brute
 
 
-    #mth
-    def opt_tilematrix(self, *args: int, **kwargs) -> tuple[np.ndarray, np.float64]:
+    def opt_tilematrix(
+        self,
+        *args    : int,
+        **kwargs : object,
+        ) -> tuple[np.ndarray, np.float64]:
         return optimal_tilematrix(self.axes,*args,**kwargs)
     #end def opt_tilematrix
 
-    #mth
-    def tile_opt(self, *args: int, **kwargs) -> Crystal:
+    def tile_opt(self, *args: int, **kwargs: object) -> Crystal:
         Topt,ropt = self.opt_tilematrix(*args,**kwargs)
         return self.tile(Topt)
     #end def tile_opt
@@ -4810,8 +4832,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def fold(self, small, *requests) -> list:
+    def fold(self, small: Structure, *requests: object) -> list:
         msg = 'fold needs a developers attention to make it equivalent with tile'
         raise NotImplementedError(msg)
         if self.dim!=3:
@@ -4946,14 +4967,13 @@ class Structure(Sobj):
         #end if
     #end def tilematrix
 
-    #mth
     def primitive(
         self,
         source    : bool | None = None,
         *,
         tmatrix   : bool        = False,
         add_kpath : bool        = False,
-        **kwargs,  #th
+        **kwargs  : object,
         ) -> Structure:
         res = None
         allowed_sources = {'seekpath'}
@@ -4993,13 +5013,12 @@ class Structure(Sobj):
         return res
     #end def primitive
 
-    #mth
     def become_primitive(
         self,
         source    : bool | None = None,
         *,
         add_kpath : bool        = False,
-        **kwargs,  #th
+        **kwargs  : object,
         ) -> None:
         prim = self.primitive(source=source,add_kpath=add_kpath,**kwargs)
         self.clone_from(prim)
@@ -5074,12 +5093,11 @@ class Structure(Sobj):
         self.add_kpoints(kmesh(self.kaxes,kgrid,kshift),unique=unique)
     #end def add_kmesh
 
-    #mth
     def add_symmetrized_kmesh(
         self,
         kgrid    : tuple[int, int, int] | None = None,
         kshift   : tuple[int, int, int]        = (0,0,0),
-        kspacing                               = None,  #th
+        kspacing : Num | None                  = None,
         ) -> None:
         import spglib
         # find kgrid from kspacing, if requested
@@ -5430,8 +5448,7 @@ class Structure(Sobj):
 
 
     # test needed
-    #mth
-    def fold_pos(self, large, tol: float = 0.001) -> None:
+    def fold_pos(self, large: Structure, tol: float = 0.001) -> None:
         vratio = large.volume()/self.volume()
         if np.abs(vratio-int(np.around(vratio)))>1e-6:
             msg = (
@@ -5560,10 +5577,10 @@ class Structure(Sobj):
     # test needed
     def bonds(
         self,
-        neighbors,
+        neighbors : int,
         *,
         vectors   : bool = False,
-        ) -> tuple:
+        ) -> BondRet:
         if self.dim!=3:
             msg = 'bonds is currently only implemented for 3 dimensions'
             raise NotImplementedError(msg)
@@ -5605,10 +5622,10 @@ class Structure(Sobj):
     # test needed
     def displacement(
         self,
-        reference,
+        reference : Structure,
         *,
         map       : bool = False,
-        ) -> tuple:
+        ) -> DispRet:
         if self.dim!=3:
             msg = 'displacement is currently only implemented for 3 dimensions'
             raise NotImplementedError(msg)
@@ -5627,13 +5644,17 @@ class Structure(Sobj):
 
 
     # test needed
-    def scalar_displacement(self, reference):
+    def scalar_displacement(self, reference: Structure) -> np.ndarray:
         return sqrt((self.displacement(reference)**2).sum(1))
     #end def scalar_displacement
 
 
     # test needed
-    def distortion(self, reference, neighbors) -> tuple[np.ndarray, np.ndarray]:
+    def distortion(
+        self,
+        reference : Structure,
+        neighbors : int,
+        ) -> tuple[np.ndarray, np.ndarray]:
         if self.dim!=3:
             msg = 'distortion is currently only implemented for 3 dimensions'
             raise NotImplementedError(msg)
@@ -5686,7 +5707,11 @@ class Structure(Sobj):
 
 
     # test needed
-    def bond_compression(self, reference, neighbors):
+    def bond_compression(
+        self,
+        reference : Structure,
+        neighbors : int,
+        ) -> np.ndarray:
         ref = reference
         rbi,rbc,rbl =  ref.bonds(neighbors)
         sbi,sbc,sbl = self.bonds(neighbors)
@@ -5775,10 +5800,10 @@ class Structure(Sobj):
     # test needed
     def shell(
         self,
-        cell,
-        neighbors,
+        cell      : Structure,
+        neighbors : int,
         direction : str = 'in',
-        ):
+        ) -> np.ndarray:
         if self.dim!=3:
             msg = 'shell is currently only implemented for 3 dimensions'
             raise NotImplementedError(msg)
@@ -5906,8 +5931,11 @@ class Structure(Sobj):
 
     # returns madelung potential constant v_M
     #   see equation 7 in PRB 78 125106 (2008)
-    #mth
-    def madelung(self, axes = None, tol: float = 1e-10) -> np.float64:
+    def madelung(
+        self,
+        axes : MatrixArg | None = None,
+        tol  : float            = 1e-10,
+        ) -> np.float64:
         from scipy.special import erfc
         if self.dim!=3:
             msg = 'madelung is currently only implemented for 3 dimensions'
@@ -5985,13 +6013,12 @@ class Structure(Sobj):
         return mp
     #end def makov_payne
 
-    #mth
     def read(
         self,
         filepath : str | Path,
-        format                      = None,  #th
+        format   : str | None       = None,
         elem     : list[str] | None = None,
-        block                       = None,  #th
+        block    : CifBlock         = None,
         grammar  : str              = '1.1',
         cell     : str              = 'prim',
         *,
@@ -6240,13 +6267,12 @@ class Structure(Sobj):
         #end if
     #end def read_poscar
 
-    #mth
     def read_cif(
         self,
-        filepath : str,
-        block          = None,  #th
-        grammar  : str = '1.1',
-        cell     : str = 'prim',
+        filepath : str | Path,
+        block    : CifBlock = None,
+        grammar  : str      = '1.1',
+        cell     : str      = 'prim',
         ) -> None:
         axes,elem,pos,units = read_cif(filepath,block=block,grammar=grammar,cell=cell,args_only=True)
         self.dim = 3
@@ -6518,13 +6544,12 @@ class Structure(Sobj):
         return c
     #end def write_fhi_aims
 
-    #mth
     def plot2d_ax(
         self,
         ix       : int = 0,
         iy       : int = 1,
-        *args,  #th
-        **kwargs,  #th
+        *args    : object,
+        **kwargs : object,
         ) -> None:
         import matplotlib.pyplot as plt
         if self.dim!=3:
@@ -6543,13 +6568,12 @@ class Structure(Sobj):
         plt.plot(pp[:,ix],pp[:,iy],*args,**kwargs)
     #end def plot2d_ax
 
-    #mth
     def plot2d_pos(
         self,
         ix       : int = 0,
         iy       : int = 1,
-        *args,  #th
-        **kwargs,  #th
+        *args    : object,
+        **kwargs : object,
         ) -> None:
         import matplotlib.pyplot as plt
         if self.dim!=3:
@@ -6565,14 +6589,13 @@ class Structure(Sobj):
         plt.plot(pp[:,ix],pp[:,iy],*args,**kwargs)
     #end def plot2d_pos
 
-    #mth
     def plot2d_points(
         self,
-        points,  #th
+        points   : Points,
         ix       : int = 0,
         iy       : int = 1,
-        *args,  #th
-        **kwargs,  #th
+        *args    : object,
+        **kwargs : object,
         ) -> None:
         import matplotlib.pyplot as plt
         if self.dim!=3:
@@ -6609,13 +6632,12 @@ class Structure(Sobj):
         plt.title('a3,a1')
     #end def plot2d
 
-    #mth
     def plot2d_kax(
         self,
-        ix,  #th
-        iy,  #th
-        *args,  #th
-        **kwargs,  #th
+        ix       : int,
+        iy       : int,
+        *args    : object,
+        **kwargs : object,
         ) -> None:
         import matplotlib.pyplot as plt
         if self.dim!=3:
@@ -6634,13 +6656,12 @@ class Structure(Sobj):
         plt.plot(pp[:,ix],pp[:,iy],*args,**kwargs)
     #end def plot2d_kax
 
-    #mth
     def plot2d_kp(
         self,
-        ix,  #th
-        iy,  #th
-        *args,  #th
-        **kwargs,  #th
+        ix       : int,
+        iy       : int,
+        *args    : object,
+        **kwargs : object,
         ) -> None:
         import matplotlib.pyplot as plt
         if self.dim!=3:
@@ -6668,8 +6689,7 @@ class Structure(Sobj):
 
 
     # minimal ASE Atoms-like interface to Structure objects for spglib
-    #mth
-    def get_cell(self):
+    def get_cell(self) -> np.ndarray:
         return self.axes.copy()
     #end def get_cell
 
@@ -6710,20 +6730,21 @@ class Structure(Sobj):
         return cell
     #end def spglib_cell
 
-    #mth
-    def get_symmetry(self, symprec: float = 1e-5):
+    def get_symmetry(
+        self,
+        symprec : float = 1e-5,
+        ) -> dict[str, np.ndarray] | None:
         import spglib
         cell = self.spglib_cell()
         return spglib.get_symmetry(cell,symprec=symprec)
     #end def get_symmetry
 
-    #mth
     def get_symmetry_dataset(
         self,
         symprec         : float = 1e-5,
         angle_tolerance : float = -1.0,
         hall_number     : int   = 0,
-        ):  #th
+        ) -> object:
         import spglib
         cell = self.spglib_cell()
         ds   = spglib.get_symmetry_dataset(
@@ -6737,8 +6758,7 @@ class Structure(Sobj):
 
 
     # functions based on direct spglib interface
-    #mth
-    def symmetry_data(self, *args, **kwargs) -> obj:
+    def symmetry_data(self, *args: object, **kwargs: object) -> obj:
         import spglib
         ds = self.get_symmetry_dataset(*args,**kwargs)
         if isinstance(ds,dict):
@@ -6833,28 +6853,26 @@ class Structure(Sobj):
         return rotations,translations
     #end def space_group_operations
 
-    #mth
     def point_group_operations(
         self,
         tol  : float = 1e-5,
         *,
         unit : bool  = False,
-        ):  #th
+        ) -> np.ndarray:
         rotations,translations = self.space_group_operations(tol=tol,unit=unit)
         no_trans = translations.max(axis=1) < tol
         return rotations[no_trans]
     #end def point_group_operations
 
-    #mth
     def check_point_group_operations(
         self,
-        rotations         = None,  #th
-        tol       : float = 1e-5,
-        dtol      : float = 1e-5,
-        ncheck    : int   = 1,
+        rotations : MatrixArg | list[np.ndarray] | None = None,
+        tol       : float                               = 1e-5,
+        dtol      : float                               = 1e-5,
+        ncheck    : int                                 = 1,
         *,
-        unit      : bool  = False,
-        exit      : bool  = False,
+        unit      : bool                                = False,
+        exit      : bool                                = False,
         ) -> bool:
         msg = "Checking point group operations is not implemented, it requires implementing a 'point' parameter!"
         raise NotImplementedError(msg)
@@ -7034,14 +7052,13 @@ class Structure(Sobj):
         #end if
     #end def rmg_lattice
 
-    #mth
     def rmg_transform(
         self,
         *,
         allow_tile    : bool = False,
         allow_general : bool = False,
         all_results   : bool = False,
-        ):  #th
+        ) -> RmgTransformRet:
         rmg_lattice,tmatrix,s,sp,bv = self.rmg_lattice(
             allow_tile  = allow_tile,
             exit        = not allow_general,
@@ -7119,7 +7136,6 @@ Structure.set_operations()
 #======================#
 #  SeeK-path functions #
 #======================#
-#mth
 def _getseekpath(
     structure          : Structure | None = None,
     recipe             : str              = 'hpkot',
@@ -7129,7 +7145,7 @@ def _getseekpath(
     angle_tolerance    : float            = 1.0,
     *,
     with_time_reversal : bool             = False,
-    ):  #th
+    ) -> SeekPath:
     from seekpath import get_explicit_k_path
     if not isinstance(structure, Structure):
         raise TypeError(
@@ -7150,12 +7166,11 @@ def _getseekpath(
     cell = (axes,unit_pos,atomic_num)
     return get_explicit_k_path(cell)
 #end def _getseekpath
-#mth
 def get_conventional_cell(
-    structure               = None,  #th
-    symprec         : float = 1E-5,
-    angle_tolerance : float = 1.0,
-    seekpathout             = None,  #th
+    structure       : Structure,
+    symprec         : float           = 1E-5,
+    angle_tolerance : float           = 1.0,
+    seekpathout     : SeekPath | None = None,
     ) -> dict[str, Structure]:
     if seekpathout is None:
         seekpathout = _getseekpath(structure=structure, symprec = symprec, angle_tolerance=angle_tolerance)
@@ -7179,13 +7194,12 @@ def get_conventional_cell(
     #end if
     return {'structure': Structure(axes=axes, elem=elem, pos=pos, background_charge = bcharge, units='A')}
 #end def get_conventional_cell
-#mth
 def get_primitive_cell(
     structure       : Structure | None = None,
     symprec         : float            = 1E-5,
     angle_tolerance : float            = 1.0,
-    seekpathout                        = None,  #th
-    ):  #th
+    seekpathout     : SeekPath | None  = None,
+    ) -> dict[str, Structure | np.ndarray]:
     if seekpathout is None:
         seekpathout = _getseekpath(structure = structure, symprec = symprec, angle_tolerance=angle_tolerance)
     #end if
@@ -7200,7 +7214,6 @@ def get_primitive_cell(
     return {'structure' : Structure(axes=axes, elem=elem, pos=pos, background_charge=bcharge, units='A'),
             'T'         : seekpathout['primitive_transformation_matrix']}
 #end def get_primitive_cell
-#mth
 def get_kpath(
     *,
     structure          : Structure | None = None,
@@ -7211,7 +7224,7 @@ def get_kpath(
     threshold          : float            = 1E-7,
     symprec            : float            = 1E-5,
     angle_tolerance    : float            = 1.0,
-    seekpathout                           = None,  #th
+    seekpathout        : SeekPath | None  = None,
     ) -> GetKpathRet:
     if seekpathout is None:
         seekpathout = _getseekpath(structure=structure, symprec = symprec, angle_tolerance=angle_tolerance,
@@ -7239,13 +7252,12 @@ def get_kpath(
             'explicit_path_linearcoords': seekpathout['explicit_kpoints_linearcoord'],
             'point_coords'              : seekpathout['point_coords']}
 #end def get_kpath
-#mth
 def get_symmetry(
-    structure               = None,  #th
-    symprec         : float = 1E-5,
-    angle_tolerance : float = 1.0,
-    seekpathout             = None,  #th
-    ) -> dict:
+    structure       : Structure,
+    symprec         : float           = 1E-5,
+    angle_tolerance : float           = 1.0,
+    seekpathout     : SeekPath | None = None,
+    ) -> dict[str, str | bool | int]:
     if seekpathout is None:
         seekpathout = _getseekpath(structure = structure, symprec = symprec, angle_tolerance=angle_tolerance)
     #end if
@@ -7256,16 +7268,15 @@ def get_symmetry(
 
     return {'sgint': sgint, 'bravais': bravais, 'inv_sym_exists': invsym, 'sgnum': sgnum}
 #end def get_symmetry
-#mth
 def get_structure_with_bands(
     *,
-    cell               : int   = 0,
-    structure                  = None,  #th
-    with_time_reversal : bool  = False,
-    reference_distance : float = 0.025,
-    threshold          : float = 1E-7,
-    symprec            : float = 1E-5,
-    angle_tolerance    : float = 1.0,
+    cell               : int              = 0,
+    structure          : Structure | None = None,
+    with_time_reversal : bool             = False,
+    reference_distance : float            = 0.025,
+    threshold          : float            = 1E-7,
+    symprec            : float            = 1E-5,
+    angle_tolerance    : float            = 1.0,
     ) -> Structure:
     if cell == 0:
         ''' Use input structure '''
@@ -7292,17 +7303,16 @@ def get_structure_with_bands(
 # test needed
 def get_band_tiling(
     *,
-    structure      : Structure | None         = None,
-    check_standard : bool                     = True,
-    use_ktol       : bool                     = True,
-    kpoints_label                             = None,
-    kpoints_rel    : list[list[float]] | None = None,
-    max_volfac     : int                      = 20,
-    min_volfac     : int                      = 0,
-    target_volfac                             = None,
+    structure      : Structure | None                   = None,
+    check_standard : bool                               = True,
+    use_ktol       : bool                               = True,
+    kpoints_label  : list[str] | tuple[str, ...] | None = None,
+    kpoints_rel    : list[list[float]] | None           = None,
+    max_volfac     : int                                = 20,
+    min_volfac     : int | None                         = 0,
+    target_volfac  : int | None                         = None,
     ) -> obj | None:
-
-    def cube_deviation(axes):
+    def cube_deviation(axes: np.ndarray) -> float | np.float64:
         a = axes
         volume = np.abs(dot(cross(axes[0,:], axes[1,:]), axes[2,:]))
         dc = volume**(1./3)*sqrt(2.)
@@ -7357,11 +7367,10 @@ def get_band_tiling(
         #end for
         return new_alphas
     #end def alphas_on_grid
-
     def find_alphas(
         structure      : Structure,
-        kpoints_label,
-        kpoints_rel    : list[list[float]],
+        kpoints_label  : list[str] | tuple[str, ...] | None,
+        kpoints_rel    : list[list[float]] | None,
         check_standard : bool,
         ) -> tuple[np.ndarray, np.ndarray]:
         # Read wavevectors from the input and return the differences between all wavevectors (alphas)
@@ -7413,14 +7422,13 @@ def get_band_tiling(
         kpt0 = list(kpts.values())[0]
         return alphas, kpt0
     #end def find_alphas
-
     def find_vars(
         alphas        : np.ndarray,
         min_volfac    : int,
         max_volfac    : int,
-        target_volfac,
+        target_volfac : int | None,
         use_ktol      : bool,
-        ) -> tuple | None:
+        ) -> tuple[MatVars, int] | None:
         '''
         Find variables to generate possible smallest matrices in the Upper Triangular Hermite Normal Form, from PHYSICAL REVIEW B 92, 184301 (2015)
         For target or min/max volumes, it returns vol_mul, which is the smallest volume multiplier to be used on the volfac here
@@ -7493,8 +7501,10 @@ def get_band_tiling(
         #end if
 
     #end def find_vars
-
-    def find_mats(mat_vars, alphas):
+    def find_mats(
+        mat_vars : MatVars,
+        alphas   : np.ndarray,
+        ) -> MatList:
         '''
         Given the variables (v), return the list of all upper triangular matrices as in  PHYSICAL REVIEW B 92, 184301 (2015)
         '''
@@ -7530,8 +7540,11 @@ def get_band_tiling(
         return mats
 
     #end def find_mats
-
-    def find_cubic_mat(mats, structure, mat_vol_mul):
+    def find_cubic_mat(
+        mats        : MatList,
+        structure   : Structure,
+        mat_vol_mul : int,
+        ) -> list[list[int]]:
         final_axes       = []
         final_t          = []
         final_cubicity   = 1e6
@@ -7550,8 +7563,11 @@ def get_band_tiling(
         #end for
         return final_t.tolist()
     #end def find_cubic_mat
-
-    def find_shift(final_mat, structure, kpt0) -> None:
+    def find_shift(
+        final_mat : MatrixArg,
+        structure : Structure,
+        kpt0      : Coord,
+        ) -> None:
         return None
     #end def find_cubic_mat
 
@@ -7566,14 +7582,13 @@ def get_band_tiling(
     o.det   = det(final_mat)
     return o
 #end def get_band_tiling
-#mth
 def get_seekpath_full(
     *,
     structure    : Structure | None = None,
-    seekpathout                     = None,  #th
+    seekpathout  : SeekPath | None  = None,
     conventional : bool             = False,
     primitive    : bool             = False,
-    **kwargs,  #th
+    **kwargs     : object,
     ) -> obj:
     if seekpathout is None:
         seekpathout = _getseekpath(structure,**kwargs)
@@ -7611,18 +7626,17 @@ skp = obj(
 #==========================#
 
 
-#mth
 def interpolate_structures(
-    struct1   : Structure | list | tuple,
+    struct1   : Structure | Structs,
     struct2   : Structure | None = None,
     *,
-    images                       = None,  #th
+    images    : int | None       = None,
     min_image : bool             = True,
     recenter  : bool             = True,
     match_com : bool             = False,
     repackage : bool             = False,
     chained   : bool             = False,
-    ):  #th
+    ) -> list[Structure]:
     if images is None:
         msg = 'images must be provided'
         raise ValueError(msg)
@@ -7706,8 +7720,11 @@ def interpolate_structures(
 
 
 # test needed
-#mth
-def structure_animation(filepath, structures, tiling = None) -> None:
+def structure_animation(
+    filepath   : str | Path,
+    structures : Iterable[Structure],
+    tiling     : TilingT = None,
+    ) -> None:
     path,file = os.path.split(filepath)
     if not file.endswith('xyz'):
         msg = 'only xyz files are supported for now'
@@ -7729,8 +7746,7 @@ def structure_animation(filepath, structures, tiling = None) -> None:
 
 
 class DefectStructure(Structure):
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         if len(args)>0 and isinstance(args[0],Structure):
             self.update(**deepcopy(args[0]))
         else:
@@ -7738,12 +7754,11 @@ class DefectStructure(Structure):
         #end if
     #end def __init__
 
-    #mth
     def defect_from_bond_compression(
         self,
-        compression_cutoff,  #th
-        bond_eq,  #th
-        neighbors,  #th
+        compression_cutoff : Num,
+        bond_eq            : Num,
+        neighbors          : int,
         ) -> Structure:
         bind,bcent,blens = self.bonds(neighbors)
         ind = bind[ np.abs(blens/bond_eq - 1.) > compression_cutoff ]
@@ -7752,20 +7767,22 @@ class DefectStructure(Structure):
         return defect
     #end def defect_from_bond_compression
 
-    #mth
-    def defect_from_displacement(self, displacement_cutoff, reference) -> Structure:
+    def defect_from_displacement(
+        self,
+        displacement_cutoff : Num,
+        reference           : Structure,
+        ) -> Structure:
         displacement = self.scalar_displacement(reference)
         idefect = displacement > displacement_cutoff
         defect = self.carve(idefect)
         return defect
     #end def defect_from_displacement
 
-    #mth
     def compare(
         self,
-        dist_cutoff,  #th
-        d1,  #th
-        d2 = None,  #th
+        dist_cutoff : Num,
+        d1          : Structure,
+        d2          : Structure | None = None,
         ) -> Sobj:
         if d2 is None:
             d2 = d1
@@ -8203,7 +8220,6 @@ class Crystal(Structure):
         #end if
     #end if
     known_crystals = MappingProxyType(known_crystals)
-    #mth
     def __init__(
         self,
         *,
@@ -8214,21 +8230,21 @@ class Crystal(Structure):
         atoms         : str | tuple[str, str] | None = None,
         basis         : BasisT                       = None,
         basis_vectors : str | None                   = None,
-        tiling                                       = None,  #th
-        cscale                                       = None,  #th
-        axes                                         = None,  #th
-        units                                        = None,  #th
+        tiling        : TilingT2                     = None,
+        cscale        : CScale                       = None,
+        axes          : AxesT                        = None,
+        units         : str | None                   = None,
         angular_units : str                          = 'degrees',
-        kpoints                                      = None,  #th
-        kgrid                                        = None,  #th
-        mag                                          = None,  #th
-        frozen                                       = None,  #th
+        kpoints       : Kpoints                      = None,
+        kgrid         : KgridT                       = None,
+        mag           : list[Num] | None             = None,
+        frozen        : Frozen                       = None,
         kshift        : tuple[int, int, int]         = (0,0,0),
-        permute                                      = None,  #th
-        operations                                   = None,  #th
-        elem                                         = None,  #th
-        pos                                          = None,  #th
-        use_prim                                     = None,  #th
+        permute       : PermArg | None               = None,
+        operations    : Ops                          = None,
+        elem          : ElemT                        = None,
+        pos           : PosT                         = None,
+        use_prim      : bool | str | None            = None,
         add_kpath     : bool                         = False,
         symm_kgrid    : bool                         = False,
         ) -> None:
@@ -8588,23 +8604,22 @@ class Crystal(Structure):
 # test needed
 class Jellium(Structure):
     prefactors = obj({1:2*pi,2:4*pi,3:4./3*pi})
-    #mth
     def __init__(
         self,
-        charge                  = None,  #th
-        background_charge       = None,  #th
-        cell                    = None,  #th
-        volume                  = None,  #th
-        density                 = None,  #th
-        rs                      = None,  #th
-        dim               : int = 3,
-        axes                    = None,  #th
-        kpoints                 = None,  #th
-        kweights                = None,  #th
-        kgrid                   = None,  #th
-        kshift                  = None,  #th
-        units                   = None,  #th
-        tiling                  = None,  #th
+        charge            : Num | None = None,
+        background_charge : Num | None = None,
+        cell              : AxesT2     = None,
+        volume            : Num | None = None,
+        density           : Num | None = None,
+        rs                : Num | None = None,
+        dim               : int        = 3,
+        axes              : AxesT2     = None,
+        kpoints           : Kpoints    = None,
+        kweights          : Weights    = None,
+        kgrid             : KgridT     = None,
+        kshift            : ShiftT     = None,
+        units             : str | None = None,
+        tiling            : TilingT    = None,
         ) -> None:
         del tiling
         if rs is not None:
@@ -8663,8 +8678,7 @@ class Jellium(Structure):
     def rs(self) -> float:
         return 1.0/(self.density()*self.prefactors[self.dim])**(1./self.dim)
     #end def rs
-    #mth
-    def tile(self):
+    def tile(self) -> None:
         raise NotImplementedError
     #end def tile
 #end class Jellium
@@ -8672,12 +8686,12 @@ class Jellium(Structure):
 
 # test needed
 def generate_cell(
-    shape,
-    tiling              = None,
-    scale       : float = 1.,
-    units               = None,
-    struct_type         = Structure,
-    ):
+    shape       : str,
+    tiling      : TilingT         = None,
+    scale       : float           = 1.,
+    units       : str | None      = None,
+    struct_type : type[Structure] = Structure,
+    ) -> Structure:
     if tiling is None:
         tiling = (1,1,1)
     #end if
@@ -8695,8 +8709,11 @@ def generate_cell(
 #end def generate_cell
 
 
-
-def generate_structure(type: str = 'crystal', *args, **kwargs) -> Structure:
+def generate_structure(
+    type     : str = 'crystal',
+    *args    : object,
+    **kwargs : object,
+    ) -> Structure:
     if type=='crystal':
         s = generate_crystal_structure(*args,**kwargs)
     elif type=='defect':
@@ -8723,17 +8740,16 @@ def generate_structure(type: str = 'crystal', *args, **kwargs) -> Structure:
     return s
 #end def generate_structure
 
-
 def generate_atom_structure(
     *,
     atom        : str | None                       = None,
     units       : str                              = 'A',
     Lbox        : float | None                     = None,
     skew        : int                              = 0,
-    axes                                           = None,
+    axes        : AxesT2                           = None,
     kgrid       : list[int] | tuple[int, int, int] = (1,1,1),
     kshift      : tuple[int, int, int]             = (0,0,0),
-    bconds      : list[int]                        = tuple('nnn'),
+    bconds      : list[str] | tuple[str, str, str] = tuple('nnn'),
     struct_type : type[Structure]                  = Structure,
     ) -> Structure:
     """Create a structure with a single atom in the center of a unit cell.
@@ -8775,7 +8791,6 @@ def generate_atom_structure(
     return s
 #end def generate_atom_structure
 
-
 def generate_dimer_structure(
     *,
     dimer       : DimerArg                         = None,
@@ -8783,7 +8798,7 @@ def generate_dimer_structure(
     separation  : float | None                     = None,
     Lbox        : float | None                     = None,
     skew        : int                              = 0,
-    axes                                           = None,
+    axes        : AxesT2                           = None,
     kgrid       : list[int] | tuple[int, int, int] = (1,1,1),
     kshift      : tuple[int, int, int]             = (0,0,0),
     bconds      : list[str] | tuple[str, str, str] = tuple('nnn'),
@@ -8849,7 +8864,6 @@ def generate_dimer_structure(
     return s
 #end def generate_dimer_structure
 
-
 def generate_trimer_structure(
     *,
     trimer        : list[str] | None                 = None,
@@ -8858,14 +8872,14 @@ def generate_trimer_structure(
     angle         : float | None                     = None,
     Lbox          : float | None                     = None,
     skew          : int                              = 0,
-    axes                                             = None,
+    axes          : AxesT2                           = None,
     kgrid         : list[int] | tuple[int, int, int] = (1,1,1),
     kshift        : tuple[int, int, int]             = (0,0,0),
     struct_type   : type[Structure]                  = Structure,
     axis          : str                              = 'x',
     axis2         : str                              = 'y',
     angular_units : str                              = 'degrees',
-    plane_rot                                        = None,
+    plane_rot     : Num | None                       = None,
     ) -> Structure:
     """Create a structure with a dimer in the center of a unit cell.
 
@@ -8988,10 +9002,9 @@ def generate_trimer_structure(
 
 
 # test needed
-def generate_jellium_structure(*args, **kwargs) -> Jellium:
+def generate_jellium_structure(*args: object, **kwargs: object) -> Jellium:
     return Jellium(*args,**kwargs)
 #end def generate_jellium_structure
-
 
 
 
@@ -9005,34 +9018,34 @@ def generate_crystal_structure(
     basis         : BasisT                       = None,
     basis_vectors : str | None                   = None,
     tiling        : TilingT2                     = None,
-    cscale                                       = None,
+    cscale        : CScale                       = None,
     axes          : AxesT                        = None,
     units         : str | None                   = None,
     angular_units : str                          = 'degrees',
     mag           : list[int | float] | None     = None,
     kpoints       : np.ndarray | None            = None,
-    kweights                                     = None,
+    kweights      : Weights                      = None,
     kgrid         : tuple[int, int, int] | None  = None,
     kshift        : KshiftT                      = (0,0,0),
-    permute                                      = None,
-    operations                                   = None,
+    permute       : PermArg | None               = None,
+    operations    : Ops                          = None,
     struct_type   : type[Crystal]                = Crystal,
     elem          : ElemT3                       = None,
     pos           : PosT3                        = None,
-    frozen                                       = None,
+    frozen        : Frozen                       = None,
     posu          : list[list[float]] | None     = None,
     elem_pos      : str | None                   = None,
     folded_elem   : list[str] | None             = None,
     folded_pos    : list[list[float]] | None     = None,
-    folded_units                                 = None,
+    folded_units  : str | None                   = None,
     use_prim      : bool | None                  = None,
     add_kpath     : bool                         = False,
     symm_kgrid    : bool                         = False,
     # legacy inputs
     structure     : str | Structure | None       = None,
-    shape                                        = None,
-    element                                      = None,
-    scale                                        = None,
+    shape         : str | None                   = None,
+    element       : str | tuple[str, str] | None = None,
+    scale         : Num | None                   = None,
     ) -> Structure:
     """Generate a crystal structure.
 
@@ -9174,20 +9187,19 @@ defects = obj(
         )
     )
 
-
 def generate_defect_structure(
     *,
-    defect,
-    structure,
-    shape                              = None,
-    element                            = None,
-    tiling                             = None,
-    scale       : float                = 1.,
-    kgrid                              = None,
-    kshift      : tuple[int, int, int] = (0,0,0),
-    units                              = None,
-    struct_type                        = DefectStructure,
-    ):
+    defect      : str,
+    structure   : str,
+    shape       : str | None                   = None,
+    element     : str | tuple[str, str] | None = None,
+    tiling      : TilingT2                     = None,
+    scale       : float                        = 1.,
+    kgrid       : KgridT                       = None,
+    kshift      : tuple[int, int, int]         = (0,0,0),
+    units       : str | None                   = None,
+    struct_type : type[DefectStructure]        = DefectStructure,
+    ) -> DefectStructure:
     if structure in defects:
         dstruct = defects[structure]
     else:
@@ -9220,12 +9232,11 @@ def generate_defect_structure(
     return ds
 #end def generate_defect_structure
 
-#mth
 def read_structure(
     filepath : str | Path,
     *,
     elem     : list[str] | None = None,
-    format                      = None,  #th
+    format   : str | None       = None,
     ) -> Structure:
     s = generate_structure('empty')
     s.read(filepath,elem=elem,format=format)

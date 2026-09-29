@@ -3234,15 +3234,13 @@ class RmgKeyword(DevBase):
 
 
 class FormattedRmgKeyword(RmgKeyword):
-    def read(self, value: str):
+    def read(self, value: str) -> ValT:
         raise NotImplementedError
     #end def read
-
-    def write(self, value: ValT):
+    def write(self, value: ValT) -> str:
         raise NotImplementedError
     #end def write
-
-    def assign(self, value):
+    def assign(self, value: ValT) -> ValT:
         raise NotImplementedError
     #end def assign
 
@@ -3259,8 +3257,7 @@ class FormattedRmgKeyword(RmgKeyword):
             return valid,f'Data for keyword "{self.key_name}" is invalid.\nInvalid value: {value}'
         #end if
     #end def valid
-
-    def valid_no_msg(self, value: obj):
+    def valid_no_msg(self, value: obj) -> bool:
         raise NotImplementedError
     #end def valid_no_msg
 #end class FormattedRmgKeyword
@@ -4088,8 +4085,7 @@ class RmgInput(SimulationInput):
 
 
 
-#mth
-def generate_rmg_input(**kwargs) -> RmgInput:
+def generate_rmg_input(**kwargs: object) -> RmgInput:
     selector = kwargs.pop('input_type','generic')
     if selector=='generic':
         return generate_any_rmg_input(**kwargs)
@@ -4111,8 +4107,7 @@ generate_any_defaults = obj(
     #    use_folded             = True,
     #    ),
     )
-#mth
-def generate_any_rmg_input(**kwargs) -> RmgInput:
+def generate_any_rmg_input(**kwargs: object) -> RmgInput:
 
     # set default values
     defaults = kwargs.pop('defaults','basic')

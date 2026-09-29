@@ -15,7 +15,9 @@ from .periodic_table import Elements
 type PrimSel  = int | list[int] | tuple[int, ...] | np.ndarray
 type Channels = list[str] | tuple[str, ...] | set[str]
 type Num      = int | float | np.int64 | np.float64
+type Int      = int | np.int64
 type Occ      = dict[str, list[Num]] | obj | None
+type KeepMap  = dict[str, int] | obj
 from .developer import DevBase, obj, nxs_print, NexusError
 from .fileio import TextFile
 from .utilities import path_string, to_str
@@ -140,8 +142,7 @@ class BasisFile(DevBase):
             self.element_label = elem_label
         #end if
     #end def __init__
-    #mth
-    def cleaned_text(self):
+    def cleaned_text(self) -> str | None:
         raise NotImplementedError
     #end def cleaned_text
 #end class BasisFile
@@ -180,8 +181,7 @@ class gaussBasisFile(BasisFile):
         self.read_file(file)
         file.close()
     #end def read
-    #mth
-    def read_file(self, file: TextFile):
+    def read_file(self, file: TextFile) -> None:
         raise NotImplementedError
     #end def read_file
 #end class gaussBasisFile
@@ -735,8 +735,8 @@ class GaussianBasisSet(DevBase):
     # test needed
     def remove_prims(
         self,
-        comp = None,
-        keep = None,
+        comp         : str | None     = None,
+        keep         : KeepMap | None = None,
         **lselectors : PrimSel,
         ) -> None:
         lbasis = self.lbasis()
@@ -823,7 +823,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_small_prims(self, **keep) -> None:
+    def remove_small_prims(self, **keep: object) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
             if l in keep:
@@ -835,7 +835,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_large_prims(self, **keep) -> None:
+    def remove_large_prims(self, **keep: object) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
             if l in keep:
@@ -847,7 +847,11 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_small_prims_rel(self, other, **keep) -> None:
+    def remove_small_prims_rel(
+        self,
+        other  : GaussianBasisSet,
+        **keep : object,
+        ) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
         for l,gw in gwidths.items():
@@ -858,7 +862,11 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_large_prims_rel(self, other, **keep) -> None:
+    def remove_large_prims_rel(
+        self,
+        other  : GaussianBasisSet,
+        **keep : object,
+        ) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
         for l,gw in gwidths.items():
@@ -892,7 +900,7 @@ class GaussianBasisSet(DevBase):
     # test needed
     def incorporate(
         self,
-        other,
+        other  : GaussianBasisSet,
         tol    : float = 1e-3,
         *,
         unique : bool  = False,
@@ -951,20 +959,19 @@ class GaussianBasisSet(DevBase):
         #end if
     #end def incorporate
 
-    #mth
     def plot(
         self,
-        r             = None,  #th
-        rmin  : float = 0.01,
-        rmax  : float = 8.0,
+        r     : np.ndarray | None = None,
+        rmin  : float             = 0.01,
+        rmax  : float             = 8.0,
         *,
-        show  : bool  = True,
-        fig   : bool  = True,
-        sep   : bool  = False,
-        prim  : bool  = False,
-        style         = None,  #th
-        fmt           = None,  #th
-        nsub          = None,  #th
+        show  : bool              = True,
+        fig   : bool              = True,
+        sep   : bool              = False,
+        prim  : bool              = False,
+        style : str | None        = None,
+        fmt   : str | None        = None,
+        nsub  : Int | None        = None,
         ) -> None:
         import matplotlib.pyplot as plt
         if r is None:
@@ -1043,18 +1050,17 @@ class GaussianBasisSet(DevBase):
         pass
     #end def plot_primitives
 
-    #mth
     def plot_prim_widths(
         self,
         *,
-        show    : bool = True,
-        fig     : bool = True,
-        sep     : bool = False,
-        style   : str  = 'o',
-        fmt            = None,  #th
-        nsub           = None,  #th
-        semilog : bool = True,
-        label   : bool = True,
+        show    : bool       = True,
+        fig     : bool       = True,
+        sep     : bool       = False,
+        style   : str        = 'o',
+        fmt     : str | None = None,
+        nsub    : Int | None = None,
+        semilog : bool       = True,
+        label   : bool       = True,
         ) -> None:
         import matplotlib.pyplot as plt
         if self.contracted():

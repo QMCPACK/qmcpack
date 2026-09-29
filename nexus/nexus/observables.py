@@ -26,13 +26,18 @@ from . import numpy_extensions as npe
 # Referenced in MomentumDistribution.backfold()
 from .debug import ci
 
-type Num    = int | float | np.int64 | np.float64
-type Vec    = list[float] | tuple[float, ...] | np.ndarray
-type VecArg = Vec | None
+type Num      = int | float | np.int64 | np.float64
+type Vec      = list[float] | tuple[float, ...] | np.ndarray
+type VecArg   = Vec | None
+type Rmax     = Num | list[Num] | dict[str, Num] | obj | None
+type InterpKw = dict[str, object] | obj | None
 
 
-#mth
-def get_path(o, path: str, value = None):
+def get_path(
+    o     : dict | obj,
+    path  : str,
+    value : object = None,
+    ) -> object:
     """Retrieve a value from a nested dict-like object by slash-delimited path."""
     for key in path.split('/'):
         if key not in o:
@@ -134,8 +139,7 @@ def set_verbosity(level: str) -> None:
 
 
 class Missing:
-    #mth
-    def __call__(self, value) -> bool:
+    def __call__(self, value: object) -> bool:
         return isinstance(value,Missing)
     #end def __call__
 #end class Missing
@@ -144,8 +148,7 @@ missing = Missing()
 
 
 class AttributeProperties(DevBase):
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         self.assigned   = set(kwargs.keys())
         self.name       = kwargs.pop('name'      , None )
         self.dest       = kwargs.pop('dest'      , None )
@@ -169,14 +172,16 @@ class AttributeProperties(DevBase):
 
 
 class DefinedAttributeBase(DevBase):
-    #mth
     @classmethod
-    def set_unassigned_default(cls, default) -> None:
+    def set_unassigned_default(cls, default: object) -> None:
         cls.unassigned_default = default
     #end def set_unassigned_default
-    #mth
     @classmethod
-    def define_attributes(cls, *other_cls, **attribute_properties: dict) -> None:
+    def define_attributes(
+        cls,
+        *other_cls             : object,
+        **attribute_properties : dict,
+        ) -> None:
         if len(other_cls)==1 and issubclass(other_cls[0],DefinedAttributeBase):
             cls.obtain_attributes(other_cls[0])
         #end if
@@ -237,9 +242,11 @@ class DefinedAttributeBase(DevBase):
             setattr(cls,k,v)
     #end def define_attributes
 
-    #mth
     @classmethod
-    def obtain_attributes(cls, super_cls) -> None:
+    def obtain_attributes(
+        cls,
+        super_cls : type[DefinedAttributeBase],
+        ) -> None:
         setattr(cls,'attribute_definitions',deepcopy(super_cls.attribute_definitions))
     #end def obtain_attributes
 
@@ -251,8 +258,7 @@ class DefinedAttributeBase(DevBase):
         #end if
     #end def __init__
 
-    #mth
-    def initialize(self, **values) -> None:
+    def initialize(self, **values: object) -> None:
         self.set_default_attributes()
         if len(values)>0:
             self.set_attributes(**values)
@@ -369,15 +375,17 @@ class DefinedAttributeBase(DevBase):
         return valid
     #end def check_attributes
 
-    #mth
-    def check_unassigned(self, value) -> bool:
+    def check_unassigned(self, value: object) -> bool:
         cls = self.__class__
         unassigned = hasattr(cls,'unassigned_default') and value is cls.unassigned_default
         return unassigned
     #end def check_unassigned
 
-    #mth
-    def set_attribute(self, name: str, value) -> None:
+    def set_attribute(
+        self,
+        name  : str,
+        value : object,
+        ) -> None:
         cls = self.__class__
         props = cls.attribute_definitions
         if name not in props:
@@ -412,14 +420,13 @@ class DefinedAttributeBase(DevBase):
         #end if
     #end def set_attribute
 
-    #mth
     def get_attribute(
         self,
         name     : str,
-        value    : int | Missing = missing,
+        value    : object | Missing = missing,
         *,
-        assigned : bool          = True,
-        ):  #th
+        assigned : bool             = True,
+        ) -> object:
         default_value    = value
         default_provided = not missing(default_value)
         require_assigned = assigned and not default_provided
@@ -527,12 +534,10 @@ class DefinedAttributeBase(DevBase):
 
 
 class Observable(DefinedAttributeBase):
-    #mth
-    def __init__(self, **values) -> None:
+    def __init__(self, **values: object) -> None:
         self.initialize(**values)
     #end def __init__
-    #mth
-    def initialize(self, **values) -> None:
+    def initialize(self, **values: object) -> None:
         DefinedAttributeBase.initialize(self,**values)
         if len(values)>0:
             self.info.initialized = True
@@ -580,13 +585,11 @@ class ObservableWithComponents(Observable):
         return name
     #end def process_component_name
 
-    #mth
-    def default_component(self):
+    def default_component(self) -> object:
         return self.component(self.default_component_name)
     #end def default_component
 
-    #mth
-    def component(self, name):
+    def component(self, name: str | None) -> object:
         if name is None:
             return self.default_component()
         #end if
@@ -642,10 +645,11 @@ class ObservableWithComponents(Observable):
 
 
 
-#mth
-def read_eshdf_nofk_data(filename: str, Ef) -> obj:
-    #mth
-    def h5int(i):
+def read_eshdf_nofk_data(
+    filename : str | Path,
+    Ef       : Num,
+    ) -> obj:
+    def h5int(i: list[int] | tuple[int, ...] | np.ndarray) -> int:
         return np.array(i,dtype=int)[0]
     #end def h5int
 
@@ -889,11 +893,10 @@ class MomentumDistribution(ObservableWithComponents):
         sys.exit()
     #end def backfold
 
-
     def plot_plane_contours(
         self,
         quantity     : str | None      = None,
-        origin                         = None,
+        origin       : VecArg          = None,
         a1           : VecArg          = None,
         a2           : VecArg          = None,
         a1_range     : tuple[int, int] = (0,1),
@@ -1081,11 +1084,10 @@ MomentumDistribution.define_attributes(
 
 
 class MomentumDistributionDFT(MomentumDistribution):
-    #mth
     def read_eshdf(
         self,
         filepath : str | Path,
-        E_fermi                      = None,  #th
+        E_fermi  : Num | None        = None,
         savefile : str | Path | None = None,
         *,
         unfold   : bool              = False,
@@ -1177,10 +1179,9 @@ MomentumDistributionDFT.define_attributes(
 
 
 class MomentumDistributionQMC(MomentumDistribution):
-    #mth
     def read_stat_h5(
         self,
-        *files,  #th
+        *files   : object,
         equil    : int               = 0,
         savefile : str | Path | None = None,
         ) -> None:
@@ -1250,8 +1251,11 @@ class Density(ObservableWithComponents):
 
     default_component_name = 'tot'
 
-
-    def read_xsf(self, filepath: XsfFile, component = None) -> None:
+    def read_xsf(
+        self,
+        filepath  : str | Path | XsfFile,
+        component : str | None = None,
+        ) -> None:
         component = self.process_component_name(component)
 
         vlog(f'Reading density data from XSF file for component "{component}"',time=True)
@@ -1354,16 +1358,15 @@ class Density(ObservableWithComponents):
         self.set_attribute('density_units',units) # Update the object info to reflect the conversion
     #end def change_density_units
 
-
     def radial_density(
         self,
         component     : str | None                       = None,
         dr            : float                            = 0.01,
         ntheta        : int                              = 100,
-        rmax          : list[str | np.float64] | None    = None,
+        rmax          : Rmax                             = None,
         *,
         single        : bool                             = False,
-        interp_kwargs                                    = None,
+        interp_kwargs : InterpKw                         = None,
         comps_return  : bool                             = False,
         species       : list[int | str | np.str_] | None = None,
         ) -> obj:
@@ -1492,14 +1495,13 @@ class Density(ObservableWithComponents):
         #end if
     #end def cumulative_radial_density
 
-
     def plot_radial_density(
         self,
-        component         = None,
+        component  : str | None = None,
         *,
-        show       : bool = True,
-        cumulative : bool = False,
-        **kwargs,
+        show       : bool       = True,
+        cumulative : bool       = False,
+        **kwargs   : object,
         ) -> None:
         import matplotlib.pyplot as plt
         vlog('Plotting radial density')
@@ -1545,12 +1547,11 @@ class Density(ObservableWithComponents):
         #end if
     #end def plot_radial_density
 
-
     def save_radial_density(
         self,
         prefix   : str,
-        rdfs = None,
-        **kwargs,
+        rdfs     : obj | None = None,
+        **kwargs : object,
         ) -> None:
         path = ''
         if '/' in prefix:
@@ -1662,8 +1663,11 @@ class StatFile(DevBase):
         observable_class_to_stat_group[cls.__name__] = name
     #end for
 
-    #mth
-    def __init__(self, filepath: str | Path | None = None, **read_kwargs) -> None:
+    def __init__(
+        self,
+        filepath      : str | Path | None = None,
+        **read_kwargs : object,
+        ) -> None:
         self.filepath = None
 
         if filepath is not None:

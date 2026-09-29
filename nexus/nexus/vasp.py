@@ -191,8 +191,7 @@ class Vasp(Simulation):
 #end class Vasp
 
 
-#mth
-def generate_vasp(**kwargs) -> Vasp:
+def generate_vasp(**kwargs: object) -> Vasp:
     pseudos = kwargs.get('pseudos',None)
     if pseudos is not None:
         system = kwargs.get('system',None)

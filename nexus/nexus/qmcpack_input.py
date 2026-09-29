@@ -135,6 +135,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Iterator, ItemsView, KeysView, ValuesView
 import os
 import sys
 from pathlib import Path
@@ -194,6 +195,33 @@ type OutputInfoRet  = (
     | set[int | str]
     )
 type OutputInfoRet2 = list[str | obj | list[str | obj] | set[str]] | set[str]
+type Key            = int | str
+type HMap           = dict[Key, object]
+type ParamVal       = (
+    Bool | ValT | list[object] | tuple[object, ...] | np.ndarray
+    )
+type WriteFunc      = Callable[[ParamVal], str]
+type QTypes         = dict[str, type[QIxml]] | obj
+type NRule          = int | dict[str, int] | dotdict | obj | None
+type Bconds         = str | list[str] | tuple[str, ...] | np.ndarray | None
+type CalcList       = list[QIxml] | tuple[QIxml, ...] | collection | None
+type Builder        = bspline_builder | heg_builder
+type Partition      = (
+    dict[int, obj] | obj | list[int] | tuple[int, ...]
+    )
+type MeshFactors    = list[Num] | tuple[Num, ...] | None
+type JastrowItem    = QIxml | dict[str, object] | obj | DescriptorT
+type JastrowIn      = (
+    str
+    | list[JastrowItem]
+    | tuple[JastrowItem, ...]
+    | collection
+    )
+type EstimatorIn    = list[str | QIxml] | tuple[str | QIxml, ...] | None
+type EstimatorList  = list[str | QIxml] | None
+type Corrections    = str | EstimatorList
+type OptCalc        = QIxml | tuple[str, int, Num, Num, Num]
+type OptCalcs       = list[OptCalc] | tuple[OptCalc, ...] | None
 
 
 yesno_dict     = {True:'yes' ,False:'no'}
@@ -302,21 +330,18 @@ bool_write_types = {yesno,onezero,truefalse}
 
 
 class hobj(obj):
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         # Route initialization through the public mapping.  Calling
         # obj.__init__ directly would place values beside hidden's internal
         # _public_ and _hidden_ objects instead of in _public_.
         self.update(*args,**kwargs)
     #end def __init__
-    #mth
     @property
-    def _dict(self):
+    def _dict(self) -> HMap:
         return self.__dict__
     #end def _dict
-    #mth
     @property
-    def _alt(self):
+    def _alt(self) -> HMap:
         return self.__dict__
     #end def _alt
 
@@ -327,34 +352,32 @@ class hobj(obj):
     def __contains__(self, name: str) -> bool:
         return name in self._dict
     #end def __contains__
-    #mth
-    def __getitem__(self, name: int | str):
+    def __getitem__(self, name: Key) -> object:
         return self._dict[name]
     #end def __getitem__
-    #mth
-    def __setitem__(self, name: int | str, value) -> None:
+    def __setitem__(
+        self,
+        name  : Key,
+        value : object,
+        ) -> None:
         self._dict[name] = value
     #end def __setitem__
 
     def __delitem__(self, name: str) -> None:
         del self._dict[name]
     #end def __delitem__
-    #mth
-    def __iter__(self):
+    def __iter__(self) -> Iterator[object]:
         for value in self._dict.values():
             yield value
         #end for
     #end def __iter__
-    #mth
-    def keys(self):
+    def keys(self) -> KeysView[Key]:
         return self._dict.keys()
     #end def keys
-    #mth
-    def values(self):
+    def values(self) -> ValuesView[object]:
         return self._dict.values()
     #end def keys
-    #mth
-    def items(self):
+    def items(self) -> ItemsView[Key, object]:
         return self._dict.items()
     #end def items
 
@@ -365,29 +388,31 @@ class hobj(obj):
     # The new obj implements these directly in terms of __dict__.  hobj must
     # instead preserve its storage indirection so that hidden exposes only its
     # public mapping.
-    #mth
-    def get(self, *args, **kwargs):
+    def get(self, *args: object, **kwargs: object) -> object:
         return self._dict.get(*args,**kwargs)
     #end def get
-    #mth
-    def pop(self, *args, **kwargs):
+    def pop(self, *args: object, **kwargs: object) -> object:
         return self._dict.pop(*args,**kwargs)
     #end def pop
-    #mth
-    def popitem(self):
+    def popitem(self) -> tuple[Key, object]:
         return self._dict.popitem()
     #end def popitem
-    #mth
-    def setdefault(self, *args, **kwargs):
+    def setdefault(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> object:
         return self._dict.setdefault(*args,**kwargs)
     #end def setdefault
-    #mth
-    def update(self, *args, **kwargs) -> None:
+    def update(self, *args: object, **kwargs: object) -> None:
         self._dict.update(*args,**kwargs)
     #end def update
-    #mth
     @classmethod
-    def fromkeys(cls, keys, value = None):
+    def fromkeys(
+        cls,
+        keys  : Iterable[Key],
+        value : object = None,
+        ) -> hobj:
         return cls(dict.fromkeys(keys,value))
     #end def fromkeys
 
@@ -466,32 +491,31 @@ class hobj(obj):
         #end for
         return s
     #end def __str__
-    #mth
-    def copy(self):
+    def copy(self) -> hobj:
         return deepcopy(self)
     #end def copy
 
     # logging and error reporting formerly inherited from generic.obj
-    #mth
-    def open_log(self, filepath) -> None:
+    def open_log(self, filepath: str | Path) -> None:
         self._logfile = open(filepath,'w')
     #end def open_log
 
     def close_log(self) -> None:
         self._logfile.close()
     #end def close_log
-    #mth
-    def write(self, s) -> None:
+    def write(self, s: str) -> None:
         self._logfile.write(s)
     #end def write
-    #mth
-    def log(self, *items, **kwargs) -> None:
+    def log(self, *items: object, **kwargs: object) -> None:
         if 'logfile' not in kwargs and '_logfile' in self.__dict__:
             kwargs['logfile'] = self._logfile
         nxs_print(*items,**kwargs)
     #end def log
-    #mth
-    def warn(self, message, header = None) -> None:
+    def warn(
+        self,
+        message : str,
+        header  : str | None = None,
+        ) -> None:
         if header is None:
             header = self.__class__.__name__
         logfile = self.__dict__.get('_logfile',None)
@@ -500,57 +524,56 @@ class hobj(obj):
 
     # access preserving functions
     #  dict interface
-    #mth
-    def _keys(self, *args, **kwargs):
+    def _keys(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> KeysView[Key]:
         return hobj.keys(self,*args,**kwargs)
-    #mth
-    def _values(self, *args, **kwargs):
+    def _values(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> ValuesView[object]:
         return hobj.values(self,*args,**kwargs)
-    #mth
-    def _items(self, *args, **kwargs):
+    def _items(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> ItemsView[Key, object]:
         return hobj.items(self,*args,**kwargs)
-    #mth
-    def _clear(self, *args, **kwargs) -> None:
+    def _clear(self, *args: object, **kwargs: object) -> None:
         hobj.clear(self,*args,**kwargs)
-    #mth
-    def _sorted_keys(self):
+    def _sorted_keys(self) -> list[Key]:
         return sorted_generic(self._dict.keys())
-    #mth
-    def _open_log(self, *args, **kwargs) -> None:
+    def _open_log(self, *args: object, **kwargs: object) -> None:
         hobj.open_log(self,*args,**kwargs)
-    #mth
-    def _close_log(self, *args, **kwargs) -> None:
+    def _close_log(self, *args: object, **kwargs: object) -> None:
         hobj.close_log(self,*args,**kwargs)
-    #mth
-    def _write(self, *args, **kwargs) -> None:
+    def _write(self, *args: object, **kwargs: object) -> None:
         hobj.write(self,*args,**kwargs)
-    #mth
-    def _log(self, *args, **kwargs) -> None:
+    def _log(self, *args: object, **kwargs: object) -> None:
         hobj.log(self,*args,**kwargs)
 #end class hobj
 
 
 
 class hidden(hobj):
-    #mth
-    def __init__(self, *vals, **kwargs) -> None:
+    def __init__(self, *vals: object, **kwargs: object) -> None:
         d = object.__getattribute__(self,'__dict__')
         d['_hidden_'] = hobj()
         d['_public_'] = hobj()
         hobj.__init__(self,*vals,**kwargs)
     #end def __init__
-    #mth
     @property
-    def _dict(self):
+    def _dict(self) -> hobj:
         return self.__dict__['_public_']
     #end def __get_dict
-    #mth
     @property
-    def _alt(self):
+    def _alt(self) -> hobj:
         return self.__dict__['_hidden_']
     #end def __alt
-    #mth
-    def __getattribute__(self, name: str):
+    def __getattribute__(self, name: str) -> object:
         d = object.__getattribute__(self,'__dict__')
         if '_public_' in d:
             p = d['_public_']
@@ -563,16 +586,18 @@ class hidden(hobj):
             return object.__getattribute__(self,name)
         #end if
     #end def __getattribute__
-    #mth
-    def __setattr__(self, name, value) -> None:
+    def __setattr__(
+        self,
+        name  : str,
+        value : object,
+        ) -> None:
         self._dict[name] = value
     #end def __setattr__
 
     def __delattr__(self, name: str) -> None:
         del self._dict[name]
     #end def __delattr__
-    #mth
-    def hidden(self):
+    def hidden(self) -> hobj:
         return self.__dict__['_hidden_']
     #end def hidden
 
@@ -583,24 +608,20 @@ class hidden(hobj):
     def _hidden(self) -> hidden:
         return hidden.hidden(self)
     #end def _hidden
-    #mth
-    def _public(self):
+    def _public(self) -> hobj:
         return hidden.public(self)
     #end def _public
-    #mth
-    def open_log(self, filepath) -> None:
+    def open_log(self, filepath: str | Path) -> None:
         self._alt._open_log(filepath)
     #end def open_log
 
     def close_log(self) -> None:
         self._alt._close_log()
     #end def close_log
-    #mth
-    def write(self, s) -> None:
+    def write(self, s: str) -> None:
         self._alt._write(s)
     #end def write
-    #mth
-    def log(self, *items, **kwargs) -> None:
+    def log(self, *items: object, **kwargs: object) -> None:
         self._alt._log(*items,**kwargs)
     #end def log
 
@@ -620,17 +641,13 @@ class hidden(hobj):
     #end def __repr__
 
     #  log, warning, and error messages
-    #mth
-    def _open_log(self, *args, **kwargs) -> None:
+    def _open_log(self, *args: object, **kwargs: object) -> None:
         hidden.open_log(self,*args,**kwargs)
-    #mth
-    def _close_log(self, *args, **kwargs) -> None:
+    def _close_log(self, *args: object, **kwargs: object) -> None:
         hidden.close_log(self,*args,**kwargs)
-    #mth
-    def _write(self, *args, **kwargs) -> None:
+    def _write(self, *args: object, **kwargs: object) -> None:
         hidden.write(self,*args,**kwargs)
-    #mth
-    def _log(self, *args, **kwargs) -> None:
+    def _log(self, *args: object, **kwargs: object) -> None:
         hidden.log(self,*args,**kwargs)
 
 #end class hidden
@@ -667,8 +684,7 @@ class meta(obj):
 
 
 class section(QIobj):
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         self.args   = args
         self.kwargs = kwargs
     #end def __init__
@@ -676,8 +692,7 @@ class section(QIobj):
 
 
 class collection(hidden):
-    #mth
-    def __init__(self, *elements) -> None:
+    def __init__(self, *elements: object) -> None:
         hidden.__init__(self)
         if len(elements)==1 and isinstance(elements[0],list):
             elements = elements[0]
@@ -689,8 +704,11 @@ class collection(hidden):
             self.add(element)
         #end for
     #end def __init__
-    #mth
-    def __setitem__(self, name: int | str, value) -> None:
+    def __setitem__(
+        self,
+        name  : Key,
+        value : QIxml,
+        ) -> None:
         #self.error('elements can only be set via the add function')
         self.add(value,key=name)
     #end def __setitem__
@@ -699,8 +717,11 @@ class collection(hidden):
         #self.error('elements can only be deleted via the remove function')
         self.remove(name)
     #end def __delitem__
-    #mth
-    def __setattr__(self, name, value) -> None:
+    def __setattr__(
+        self,
+        name  : str,
+        value : QIxml,
+        ) -> None:
         #self.error('elements can only be set via the add function')
         self.add(value,key=name)
     #end def __setattr__
@@ -709,13 +730,12 @@ class collection(hidden):
         #self.error('elements can only be deleted via the remove function')
         self.remove(name)
     #end def __delattr__
-    #mth
     def add(
         self,
-        element,  #th
+        element : QIxml,
         *,
-        strict  : bool = True,
-        key            = None,  #th
+        strict  : bool       = True,
+        key     : Key | None = None,
         ) -> bool | None:
         if not isinstance(element,QIxml):
             msg = (
@@ -797,8 +817,7 @@ class collection(hidden):
             return None
         #end if
     #end def get_single
-    #mth
-    def list(self):
+    def list(self) -> list[QIxml]:
         lst = []
         for key in self.hidden().order:
             lst.append(self[key])
@@ -815,15 +834,13 @@ class collection(hidden):
     #end def pairlist
 #end class collection
 
-#mth
-def make_collection(elements) -> collection:
+def make_collection(elements: Iterable[QIxml]) -> collection:
     return collection(*elements)
 #end def make_collection
 
 
 class classcollection(QIobj):
-    #mth
-    def __init__(self, *classes) -> None:
+    def __init__(self, *classes: object) -> None:
         if len(classes)==1 and isinstance(classes[0],list):
             classes = classes[0]
         #end if
@@ -833,8 +850,7 @@ class classcollection(QIobj):
 
 
 class QmcpackInputCollections(QIobj):
-    #mth
-    def add(self, element) -> None:
+    def add(self, element: QIxml) -> None:
         if element.tag in plurals_inv:
             cname = plurals_inv[element.tag]
             if cname not in self:
@@ -848,8 +864,11 @@ class QmcpackInputCollections(QIobj):
             #end if
         #end if
     #end def add
-    #mth
-    def get(self, cname, label = None):
+    def get(
+        self,
+        cname : str,
+        label : Key | None = None,
+        ) -> collection | QIxml | None:
         v = None
         if cname in self:
             if label is None:
@@ -878,16 +897,14 @@ class Names(QIobj):
         escaped_names[i]+='_'
     #end for
     escaped_names = frozenset(escaped_names)
-    #mth
     @staticmethod
-    def set_expanded_names(**kwargs) -> None:
+    def set_expanded_names(**kwargs: object) -> None:
         exnames = obj(**kwargs)
         Names.expanded_names = exnames
         Names.rsqmc_expanded_names = exnames
     #end def set_expanded_names
-    #mth
     @staticmethod
-    def set_afqmc_expanded_names(**kwargs) -> None:
+    def set_afqmc_expanded_names(**kwargs: object) -> None:
         Names.afqmc_expanded_names = obj(**kwargs)
     #end def set_afqmc_expanded_names
 
@@ -925,8 +942,10 @@ class Names(QIobj):
         self.condensed_names[expanded]=condensed
         return condensed
     #end def condense_name
-    #mth
-    def condense_names(self, *namelists):
+    def condense_names(
+        self,
+        *namelists : Iterable[str],
+        ) -> list[obj]:
         out = []
         for namelist in namelists:
             exp = obj()
@@ -961,8 +980,7 @@ class Names(QIobj):
 
 
 class QIxml(Names):
-    #mth
-    def init_from_args(self, args) -> None:
+    def init_from_args(self, args: tuple[object, ...]) -> None:
         print()
         print('In init from args (not implemented).')
         print('Possible reasons for incorrect entry:  ')
@@ -1147,8 +1165,7 @@ class QIxml(Names):
         return c
     #end def write
 
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         if Param.metadata is None:
             Param.metadata = meta()
         #end if
@@ -1246,8 +1263,11 @@ class QIxml(Names):
         #end if
     #end def init_from_xml
 
-    #mth
-    def init_from_inputs(self, args: tuple[()], kwargs) -> None:
+    def init_from_inputs(
+        self,
+        args   : tuple[object, ...],
+        kwargs : dict[str, object],
+        ) -> None:
         if len(args)>0:
             if len(args)==1 and isinstance(args[0],self.__class__):
                 a0 = args[0]
@@ -1262,8 +1282,7 @@ class QIxml(Names):
         self.init_from_kwargs(kwargs)
     #end def init_from_inputs
 
-    #mth
-    def init_from_kwargs(self, kwargs) -> None:
+    def init_from_kwargs(self, kwargs: dict[str, object]) -> None:
         ks=[]
         kmap = dict()
         for key,val in kwargs.items():
@@ -1427,13 +1446,12 @@ class QIxml(Names):
         #end if
     #end def check_junk
 
-    #mth
     def collect_profile(
         self,
-        xml,  #th
-        al,  #th
-        el,  #th
-        junk,  #th
+        xml  : XMLelement,
+        al   : obj,
+        el   : obj,
+        junk : set[str],
         ) -> None:
         attributes = obj(**al)
         parameters = obj()
@@ -1510,20 +1528,18 @@ class QIxml(Names):
     #end def collect_profile
 
 
-    #mth
-    def get_single(self, preference):
+    def get_single(self, preference: str | None = None) -> QIxml:
         return self
     #end def get_single
 
-    #mth
     def get(
         self,
-        names,  #th
-        namedict        = None,  #th
+        names    : str | Iterable[str],
+        namedict : dict[str, object] | obj | None = None,
         *,
-        host     : bool = False,
-        root     : bool = True,
-        ):  #th
+        host     : bool                           = False,
+        root     : bool                           = True,
+        ) -> object:
         if namedict is None:
             namedict = {}
         #end if
@@ -1645,8 +1661,7 @@ class QIxml(Names):
         #end for
     #end def remove
 
-    #mth
-    def assign(self, **kwargs) -> None:
+    def assign(self, **kwargs: object) -> None:
         for var,vnew in kwargs.items():
             if var in self:
                 val = self[var]
@@ -1671,8 +1686,7 @@ class QIxml(Names):
         #end for
     #end def assign
 
-    #mth
-    def replace(self, *args: ArgsT, **kwargs) -> None:
+    def replace(self, *args: ArgsT, **kwargs: object) -> None:
         if len(args)==2 and isinstance(args[0],str) and isinstance(args[1],str):
             vold,vnew = args
             args = [(vold,vnew)]
@@ -1717,8 +1731,7 @@ class QIxml(Names):
         #end for
     #end def replace
 
-    #mth
-    def combine(self, other) -> None:
+    def combine(self, other: QIxml) -> None:
         #elemental combine only
         for name,element in other.items():
             plural = isinstance(element,collection)
@@ -1757,8 +1770,7 @@ class QIxml(Names):
         #end for
     #end def combine
 
-    #mth
-    def move(self, **elemdests) -> None:
+    def move(self, **elemdests: object) -> None:
         names = list(elemdests.keys())
         hosts = self.get_host(names)
         dests = self.get(list(elemdests.values()))
@@ -1809,13 +1821,12 @@ class QIxml(Names):
         #end for
     #end def pluralize
 
-    #mth
     def difference(
         self,
-        other,  #th
+        other : QIxml,
         *,
         root  : bool = True,
-        ) -> tuple:
+        ) -> DiffRet:
         if root:
             q1 = deepcopy(self)
             q2 = deepcopy(other)
@@ -1981,11 +1992,10 @@ class QIxml(Names):
 
 
 class QIxmlFactory(Names):
-    #mth
     def __init__(
         self,
         name      : str,
-        types,  #th
+        types     : QTypes,
         typekey   : str        = '',
         typeindex : int        = -1,
         typekey2  : str        = '',
@@ -1998,8 +2008,7 @@ class QIxmlFactory(Names):
         self.typeindex = typeindex
         self.default = default
     #end def __init__
-    #mth
-    def __call__(self, *args, **kwargs: KwargsT) -> QIxml | None:
+    def __call__(self, *args: object, **kwargs: KwargsT) -> QIxml | None:
         #emulate QIxml.__init__
         #get the value of the typekey
         a  = args
@@ -2066,8 +2075,7 @@ class Param(Names):
         self.precision   = None
         self.prec_format = None
     #end def reset_precision
-    #mth
-    def set_precision(self, precision) -> None:
+    def set_precision(self, precision: str | None) -> None:
         if precision is None:
             self.reset_precision()
         elif not isinstance(precision,str):
@@ -2078,8 +2086,11 @@ class Param(Names):
             self.prec_format = '{0:'+precision+'}'
         #end if
     #end def set_precision
-    #mth
-    def __call__(self, *args, **kwargs: KwargsT):
+    def __call__(
+        self,
+        *args    : object,
+        **kwargs : KwargsT,
+        ) -> object:
         if len(args)==0:
             msg = 'no arguments provided, should have received one XMLelement'
             raise ValueError(msg)
@@ -2092,7 +2103,7 @@ class Param(Names):
 
     def read(
         self,
-        xml  : XMLelement | None,
+        xml : XMLelement | None,
         ) -> ReadRet:
         val = None
         attr = set(xml._attributes.keys())
@@ -2146,17 +2157,16 @@ class Param(Names):
         return val
     #end def read
 
-    #mth
     def write(
         self,
-        value,  #th
-        mode        : str        = 'attr',
-        tag         : str | None = 'parameter',
-        name        : str | None = None,
-        pad         : str        = '   ',
-        write_type               = None,  #th
+        value       : ParamVal,
+        mode        : str              = 'attr',
+        tag         : str | None       = 'parameter',
+        name        : str | None       = None,
+        pad         : str              = '   ',
+        write_type  : WriteFunc | None = None,
         *,
-        normal_elem : bool       = False,
+        normal_elem : bool             = False,
         ) -> str | None:
         c = ''
         attr_mode = mode=='attr'
@@ -3677,9 +3687,8 @@ class QmcpackInput(SimulationInput,Names):
         ionid      = dict(datatype='stringArray'),
         position   = dict(datatype='posArray', condition=0)
         )
-    #mth
     @staticmethod
-    def settings(**kwargs) -> None:
+    def settings(**kwargs: object) -> None:
         QIobj.settings(**kwargs)
     #end def settings
 
@@ -3754,8 +3763,7 @@ class QmcpackInput(SimulationInput,Names):
         #end if
         return self[elem_names[0]]
     #end def get_base
-    #mth
-    def get_basename(self):
+    def get_basename(self) -> str:
         elem_names = list(self.keys())
         elem_names.remove('_metadata')
         if len(elem_names)>1:
@@ -3939,8 +3947,7 @@ class QmcpackInput(SimulationInput,Names):
         #end for
         return obj(global_estimators=global_estimators,qmc=qmc_inputs)
     #end def get_qmc_estimator_inputs
-    #mth
-    def get(self, *names):
+    def get(self, *names: str) -> object:
         base = self.get_base()
         return base.get(names)
     #end def get
@@ -3949,18 +3956,20 @@ class QmcpackInput(SimulationInput,Names):
         base = self.get_base()
         base.remove(*names)
     #end def remove
-    #mth
-    def assign(self, **kwargs) -> None:
+    def assign(self, **kwargs: object) -> None:
         base = self.get_base()
         base.assign(**kwargs)
     #end def assign
-    #mth
-    def replace(self, *args: ArgsT, **kwargs) -> None:# input is list of keyword=(oldval,newval)
+    # input is list of keyword=(oldval,newval)
+    def replace(
+        self,
+        *args    : ArgsT,
+        **kwargs : object,
+        ) -> None:
         base = self.get_base()
         base.replace(*args,**kwargs)
     #end def replace
-    #mth
-    def move(self, **elemdests) -> None:
+    def move(self, **elemdests: object) -> None:
         base = self.get_base()
         base.move(**elemdests)
     #end def move
@@ -3990,8 +3999,7 @@ class QmcpackInput(SimulationInput,Names):
     def standard_placements(self) -> None:
         self.move(particleset='qmcsystem',wavefunction='qmcsystem',hamiltonian='qmcsystem')
     #end def standard_placements
-    #mth
-    def difference(self, other) -> DiffRet:
+    def difference(self, other: QmcpackInput) -> DiffRet:
         s1 = deepcopy(self)
         s2 = deepcopy(other)
         b1 = s1.get_basename()
@@ -4022,11 +4030,10 @@ class QmcpackInput(SimulationInput,Names):
         base = self.get_base()
         base.remove_empty()
     #end def remove_empty
-    #mth
     def read_xml(
         self,
-        filepath : str | None = None,
-        xml                   = None,  #th
+        filepath : str | Path | None = None,
+        xml      : XMLelement | None = None,
         ) -> XMLelement | None:
         if os.path.exists(filepath):
             element_joins=['qmcsystem']
@@ -4057,10 +4064,9 @@ class QmcpackInput(SimulationInput,Names):
         #end if
         return xml
     #end def read_xml
-    #mth
     def include_xml(
         self,
-        xmlfile,  #th
+        xmlfile : str | Path,
         *,
         replace : bool = True,
         exists  : bool = True,
@@ -4129,11 +4135,10 @@ class QmcpackInput(SimulationInput,Names):
     #    wavefunctions, e.g. multideterminants.
     #    Until that time, wavefunctions will be explicitly read into the full
     #    input file.
-    #mth
     def add_include(
         self,
-        element_type,  #th
-        href,  #th
+        element_type : str,
+        href         : str | Path,
         placement    : str = 'on',
         ) -> None:
         # check the element type
@@ -4351,14 +4356,13 @@ class QmcpackInput(SimulationInput,Names):
         #end if
     #end def get_output_info
 
-    #mth
     def generate_jastrows(
         self,
-        size         = None,  #th
-        j1func : str = 'bspline',
-        j1size : int = 8,
-        j2func : str = 'bspline',
-        j2size : int = 8,
+        size   : OptInt = None,
+        j1func : str    = 'bspline',
+        j1size : int    = 8,
+        j2func : str    = 'bspline',
+        j2size : int    = 8,
         ) -> None:
         if size is not None:
             j1size = size
@@ -4500,8 +4504,7 @@ class QmcpackInput(SimulationInput,Names):
         #end for
     #end def generate_jastrows
 
-    #mth
-    def incorporate_system(self, system) -> None:
+    def incorporate_system(self, system: PhysicalSystem) -> None:
         self.warn('incorporate_system may or may not work\n  please check the qmcpack input produced\n  if it is wrong, please contact the developer')
         system = deepcopy(system)
         system.check_folded_system()
@@ -4675,12 +4678,11 @@ class QmcpackInput(SimulationInput,Names):
         return input.get('particlesets').e
     #end def get_electron_particle_set
 
-    #mth
     def return_system(
         self,
         *,
         structure_only : bool = False,
-        ):  #th
+        ) -> PhysicalSystem | Structure | None:
         input = deepcopy(self)
         input.pluralize()
         axes,ps,H = input.get('lattice','particlesets','hamiltonian')
@@ -4986,8 +4988,7 @@ class QmcpackInput(SimulationInput,Names):
             for name in Jrem:
                 del J[name]
     #end def remove_J3
-    #mth
-    def gen_jastrows(self, **kwargs) -> None:
+    def gen_jastrows(self, **kwargs: object) -> None:
         self.remove_jastrows()
         system = kwargs.pop('system',None)
         if system is None:
@@ -5008,7 +5009,7 @@ class QmcpackInput(SimulationInput,Names):
     def optimize_jastrows(
         self,
         *,
-        opt  : bool = True,
+        opt : bool = True,
         ) -> None:
         opt = bool(opt)
         jastrows = self.get_jastrows()
@@ -5072,7 +5073,7 @@ class QmcpackInput(SimulationInput,Names):
     def optimize_multidet(
         self,
         *,
-        opt  : bool = True,
+        opt : bool = True,
         ) -> None:
         opt = bool(opt)
         md  = self.get_multidet()
@@ -5083,8 +5084,7 @@ class QmcpackInput(SimulationInput,Names):
         assert 'detlist' in md
         md.detlist.optimize = opt
     #end def optimize_multidet
-    #mth
-    def set_multidet_params(self, **kwargs) -> None:
+    def set_multidet_params(self, **kwargs: object) -> None:
         md = self.get_multidet()
         if md is None:
             msg = 'input file has no multideterminant'
@@ -5118,8 +5118,7 @@ class QmcpackInput(SimulationInput,Names):
         self.set_multidet_params(href=filepath)
     #end def set_multidet_h5
 
-    #mth
-    def set_pseudo_files(self, **pseudo_files) -> None:
+    def set_pseudo_files(self, **pseudo_files: object) -> None:
         pps = self.get('pseudo')
         assert pps is not None
         species = list(pps.keys())
@@ -5131,12 +5130,10 @@ class QmcpackInput(SimulationInput,Names):
                     del pps[spec2]
                     pps[spec1] = pp
     #end def set_pseudo_files
-    #mth
-    def has_qmc(self, series) -> bool:
+    def has_qmc(self, series: Int | str) -> bool:
         return self.get_qmc(series) is not None
     #end def has_qmc
-    #mth
-    def get_qmc(self, series) -> QIxml | None:
+    def get_qmc(self, series: Int | str) -> QIxml | None:
         series = int(series)
         qmc          = None
         calcs        = self.get('calculations')
@@ -5148,8 +5145,7 @@ class QmcpackInput(SimulationInput,Names):
                 qmc = calcs[series]
         return qmc
     #end def get_qmc
-    #mth
-    def remove_qmc(self, series) -> None:
+    def remove_qmc(self, series: Int | str) -> None:
         series = int(series)
         qmc          = None
         calcs        = self.get('calculations')
@@ -5182,8 +5178,7 @@ class QmcpackInput(SimulationInput,Names):
     def remove_calculations(self) -> None:
         self.remove('calculations')
     #end def remove_calculations
-    #mth
-    def gen_calculations(self, qmc, **kw) -> None:
+    def gen_calculations(self, qmc: str, **kw: object) -> None:
         allowed_qmc = ('opt','vmc','vmc_test','vmc_noJ',
                        'dmc','dmc_test','dmc_noJ')
         if qmc not in allowed_qmc:
@@ -5210,64 +5205,63 @@ class QmcpackInput(SimulationInput,Names):
         self.simulation.calculations = calcs
     #end def gen_calculations
 
-    #mth
     def modify(
         self,
         *,
-        driver                                  = None,  #th
-        remove_system       : bool              = False,
-        change_system       : bool              = False,
-        remove_jastrows     : bool              = False,
-        remove_J1           : bool              = False,
-        remove_J2           : bool              = False,
-        remove_J3           : bool              = False,
-        remove_determinants : bool              = False,
-        remove_multidet     : bool              = False,
-        remove_calculations : bool              = False,
+        driver              : str | None            = None,
+        remove_system       : bool                  = False,
+        change_system       : bool                  = False,
+        remove_jastrows     : bool                  = False,
+        remove_J1           : bool                  = False,
+        remove_J2           : bool                  = False,
+        remove_J3           : bool                  = False,
+        remove_determinants : bool                  = False,
+        remove_multidet     : bool                  = False,
+        remove_calculations : bool                  = False,
         # generate_jastrow_alt inputs
-        J1                  : bool              = False,
-        J2                  : bool              = False,
-        J3                  : bool              = False,
-        J1_size                                 = None,  #th
-        J1_rcut                                 = None,  #th
-        J1_dr               : float             = 0.5,
-        J1_opt              : bool              = True,
-        J2_size                                 = None,  #th
-        J2_rcut                                 = None,  #th
-        J2_dr               : float             = 0.5,
-        J2_init             : str               = 'zero',
-        J2_opt              : bool              = True,
-        J3_isize            : int               = 3,
-        J3_esize            : int               = 3,
-        J3_rcut             : float             = 5.0,
-        J3_opt                                  = None,  #th
-        J1_rcut_open        : float             = 5.0,
-        J2_rcut_open        : float             = 10.0,
-        J1k                 : bool              = False,
-        J1k_kcut            : float             = 5.0,
-        J1k_symm            : str               = 'crystal',
-        J1k_opt                                 = None,  #th
-        J2k                 : bool              = False,
-        J2k_kcut            : float             = 5.0,
-        J2k_symm            : str               = 'crystal',
-        J2k_opt                                 = None,  #th
-        system                                  = None,  #th
+        J1                  : bool                  = False,
+        J2                  : bool                  = False,
+        J3                  : bool                  = False,
+        J1_size             : OptInt                = None,
+        J1_rcut             : OptNum                = None,
+        J1_dr               : float                 = 0.5,
+        J1_opt              : bool                  = True,
+        J2_size             : OptInt                = None,
+        J2_rcut             : OptNum                = None,
+        J2_dr               : float                 = 0.5,
+        J2_init             : str                   = 'zero',
+        J2_opt              : bool                  = True,
+        J3_isize            : int                   = 3,
+        J3_esize            : int                   = 3,
+        J3_rcut             : float                 = 5.0,
+        J3_opt              : OptBool               = None,
+        J1_rcut_open        : float                 = 5.0,
+        J2_rcut_open        : float                 = 10.0,
+        J1k                 : bool                  = False,
+        J1k_kcut            : float                 = 5.0,
+        J1k_symm            : str                   = 'crystal',
+        J1k_opt             : OptBool               = None,
+        J2k                 : bool                  = False,
+        J2k_kcut            : float                 = 5.0,
+        J2k_symm            : str                   = 'crystal',
+        J2k_opt             : OptBool               = None,
+        system              : PhysicalSystem | None = None,
         # other jastrow
-        jastrow_opt                             = None,  #th
+        jastrow_opt         : OptBool               = None,
         # determinant inputs
-        orbitals_h5                             = None,  #th
+        orbitals_h5         : str | None            = None,
         # multidet inputs
-        multidet_h5                             = None,  #th
-        multidet_cutoff                         = None,  #th
-        multidet_opt                            = None,  #th
+        multidet_h5         : str | None            = None,
+        multidet_cutoff     : OptNum                = None,
+        multidet_opt        : OptBool               = None,
         # other wavefunction
-        optimize                                = None,  #th
+        optimize            : OptBool               = None,
         # hamiltonian
-        pseudo_files        : dict | obj | None = None,
+        pseudo_files        : dict | obj | None     = None,
         # calculations input
-        calculations                            = None,  #th
-        qmc                                     = None,  #th
-        **gen_calcs,  #th
+        calculations        : CalcList              = None,
+        qmc                 : str | None            = None,
+        **gen_calcs         : object,
         ) -> None:
         """Modify the parameters and xml elements of a QMCPACK input file.
 
@@ -5892,8 +5886,11 @@ class QmcpackInput(SimulationInput,Names):
             self.simulation.calculations = deepcopy(make_collection(calculations))
     #end def modify
 
-    #mth
-    def bundle(self, inputs, filenames) -> BundledQmcpackInput:
+    def bundle(
+        self,
+        inputs    : list[QmcpackInput] | tuple[QmcpackInput, ...],
+        filenames : list[str] | tuple[str, ...],
+        ) -> BundledQmcpackInput:
         return BundledQmcpackInput(inputs,filenames)
     #end def bundle
 
@@ -5913,8 +5910,11 @@ class QmcpackInput(SimulationInput,Names):
 # base class for bundled qmcpack input
 #  not used on its own
 class BundledQmcpackInput(SimulationInput):
-    #mth
-    def __init__(self, inputs, filenames) -> None:
+    def __init__(
+        self,
+        inputs    : list[QmcpackInput] | tuple[QmcpackInput, ...],
+        filenames : list[str] | tuple[str, ...],
+        ) -> None:
         self.inputs = obj()
         for inp in inputs:
             self.inputs[len(self.inputs)] = inp
@@ -5958,8 +5958,7 @@ class BundledQmcpackInput(SimulationInput):
         #end if
     #end def get_output_info
 
-    #mth
-    def generate_filenames(self, infile: str):
+    def generate_filenames(self, infile: str) -> None:
         raise NotImplementedError
     #end def generate_filenames
 
@@ -6069,8 +6068,11 @@ class TracedQmcpackInput(BundledQmcpackInput):
 
 
 class QmcpackInputTemplate(SimulationInputTemplate):
-    #mth
-    def preprocess(self, contents, filepath = None) -> str:
+    def preprocess(
+        self,
+        contents : str,
+        filepath : str | Path | None = None,
+        ) -> str:
         if filepath is not None:
             basepath,filename = os.path.split(filepath)
             c = contents
@@ -6101,8 +6103,7 @@ class QmcpackInputTemplate(SimulationInputTemplate):
         return contents
     #end def preprocess
 
-    #mth
-    def get_output_info(self, *args, **kwargs) -> list:
+    def get_output_info(self, *args: object, **kwargs: object) -> list:
         # just pretend
         return []
     #end def get_output_info
@@ -6111,10 +6112,10 @@ class QmcpackInputTemplate(SimulationInputTemplate):
 
 
 def generate_simulationcell(
-    bconds        : str | np.ndarray     = 'ppp',
-    lr_dim_cutoff : int                  = 15,
-    lr_tol        : OptNum               = None,
-    lr_handler    : str | None           = None,
+    bconds        : Bconds                = 'ppp',
+    lr_dim_cutoff : int                   = 15,
+    lr_tol        : OptNum                = None,
+    lr_handler    : str | None            = None,
     system        : PhysicalSystem | None = None,
     ) -> simulationcell:
     bconds = tuple(bconds)
@@ -6306,19 +6307,19 @@ def generate_particlesets(
 #end def generate_particlesets
 
 def generate_sposets(
-    type           : str | None           = None,
+    type           : str | None            = None,
     *,
-    occupation     : str | None           = None,
-    spin_polarized : bool                 = False,
-    nup            : OptInt               = None,
-    ndown          : OptInt               = None,
-    spo_up         : str                  = 'spo_u',
-    spo_down       : str                  = 'spo_d',
+    occupation     : str | None            = None,
+    spin_polarized : bool                  = False,
+    nup            : OptInt                = None,
+    ndown          : OptInt                = None,
+    spo_up         : str                   = 'spo_u',
+    spo_down       : str                   = 'spo_d',
     system         : PhysicalSystem | None = None,
-    sposets        : Sposets              = None,
-    spindatasets   : bool                 = False,
-    spinor         : OptBool              = None,
-    rotate         : bool                 = False,
+    sposets        : Sposets               = None,
+    spindatasets   : bool                  = False,
+    spinor         : OptBool               = None,
+    rotate         : bool                  = False,
     ) -> collection:
     ndn = ndown
     if type is None:
@@ -6392,8 +6393,11 @@ def generate_sposets(
     return make_collection(sposets)
 #end def generate_sposets
 
-
-def generate_sposet_builder(type: str, *args, **kwargs) -> bspline_builder:
+def generate_sposet_builder(
+    type     : str,
+    *args    : object,
+    **kwargs : object,
+    ) -> bspline_builder:
     if type=='bspline' or type=='einspline':
         return generate_bspline_builder(type,*args,**kwargs)
     elif type=='heg':
@@ -6513,12 +6517,11 @@ def generate_heg_builder(
     return hb
 #end def generate_heg_builder
 
-#mth
 def partition_sposets(
-    sposet_builder,  #th
-    partition             : dict | obj,
-    partition_meshfactors = None,  #th
-    ) -> list[composite_builder]:
+    sposet_builder        : Builder,
+    partition             : Partition,
+    partition_meshfactors : MeshFactors = None,
+    ) -> list[Builder | composite_builder]:
     ssb = sposet_builder
     spos_in =ssb.sposets
     del ssb.sposets
@@ -6588,20 +6591,19 @@ def partition_sposets(
     return [ssb,cssb]
 #end def partition_sposets
 
-#mth
 def generate_determinantset(
     *,
-    up             : str  = 'u',
-    down           : str  = 'd',
-    spo_up         : str  = 'spo_u',
-    spo_down       : str  = 'spo_d',
-    spin_polarized : bool = False,
-    delay_rank            = None,  #th
-    det_batch             = None,  #th
-    matrix_inv_cpu        = None,  #th
-    system                = None,  #th
-    spinor                = None,  #th
-    rotate         : bool = False,
+    up             : str                   = 'u',
+    down           : str                   = 'd',
+    spo_up         : str                   = 'spo_u',
+    spo_down       : str                   = 'spo_d',
+    spin_polarized : bool                  = False,
+    delay_rank     : OptInt                = None,
+    det_batch      : OptBool               = None,
+    matrix_inv_cpu : OptBool               = None,
+    system         : PhysicalSystem | None = None,
+    spinor         : OptBool               = None,
+    rotate         : bool                  = False,
     ) -> determinantset:
     if system is None:
         msg = 'generate_determinantset argument system must not be None'
@@ -6768,23 +6770,22 @@ def check_excitation_type(
     return exc_spin,exc_type,exc_spins,exc_types,exc1,exc2
 #end def check_excitation_type
 
-#mth
 def generate_determinantset_old(
-    type           : str              = 'bspline',
+    type           : str                   = 'bspline',
     *,
-    meshfactor     : float            = 1.0,
-    precision      : str              = 'float',
-    twistnum                          = None,  #th
-    twist                             = None,  #th
-    spin_polarized : bool             = False,
-    hybridrep                         = None,  #th
-    source         : str              = 'ion0',
-    href           : str              = 'MISSING.h5',
-    excitation     : list[str] | None = None,
-    delay_rank                        = None,  #th
-    gpusharing                        = None,  #th
-    system                            = None,  #th
-    spinor                            = None,  #th
+    meshfactor     : float                 = 1.0,
+    precision      : str                   = 'float',
+    twistnum       : OptInt                = None,
+    twist          : Twist                 = None,
+    spin_polarized : bool                  = False,
+    hybridrep      : bool | str | None     = None,
+    source         : str                   = 'ion0',
+    href           : str                   = 'MISSING.h5',
+    excitation     : list[str] | None      = None,
+    delay_rank     : OptInt                = None,
+    gpusharing     : OptBool               = None,
+    system         : PhysicalSystem | None = None,
+    spinor         : OptBool               = None,
     ) -> determinantset:
     if system is None:
         msg = 'generate_determinantset argument system must not be None'
@@ -7114,22 +7115,21 @@ def generate_determinantset_old(
     return dset
 #end def generate_determinantset_old
 
-#mth
 def generate_hamiltonian(
-    name         : str                      = 'h0',
-    type         : str                      = 'generic',
-    electrons    : str                      = 'e',
-    ions         : str                      = 'ion0',
-    wavefunction : str                      = 'psi0',
-    pseudos      : PseudosT                 = None,
-    algorithm                               = None,  #th
-    dla                                     = None,  #th
-    format       : str                      = 'xml',
-    estimators   : list[str | QIxml] | None = None,
-    system                                  = None,  #th
-    wf_elem      : wavefunction | None      = None,
-    interactions : str                      = 'default',
-    nrule                                   = None,  #th
+    name         : str                   = 'h0',
+    type         : str                   = 'generic',
+    electrons    : str                   = 'e',
+    ions         : str                   = 'ion0',
+    wavefunction : str                   = 'psi0',
+    pseudos      : PseudosT              = None,
+    algorithm    : str | None            = None,
+    dla          : bool | str | None     = None,
+    format       : str                   = 'xml',
+    estimators   : EstimatorIn           = None,
+    system       : PhysicalSystem | None = None,
+    wf_elem      : wavefunction | None   = None,
+    interactions : str                   = 'default',
+    nrule        : NRule                 = None,
     ) -> hamiltonian | None:
     if system is None:
         msg = 'generate_hamiltonian argument system must not be None'
@@ -7509,14 +7509,13 @@ def process_dm1b_estimator(
 #end def process_dm1b_estimator
 
 
-
 def generate_jastrows(
-    jastrows,
-    system             = None,
+    jastrows    : JastrowIn,
+    system      : PhysicalSystem | None = None,
     *,
-    return_list : bool = False,
-    check_ions  : bool = False,
-    ) -> collection | list[str | QIxml]:
+    return_list : bool                  = False,
+    check_ions  : bool                  = False,
+    ) -> collection | list[QIxml]:
     jin = []
     have_ions = True
     if check_ions and system is not None:
@@ -7747,11 +7746,10 @@ def generate_jastrows_alt(
     return jastrows
 #end def generate_jastrows_alt
 
-
 def generate_jastrow(
     descriptor : DescriptorT,
     *args      : Num | str,
-    **kwargs,
+    **kwargs   : object,
     ) -> QIxml:
     keywords = {'function','size','rcut','elements','coeff','cusp','ename',
                 'iname','spins','density','Buu','Bud','opt','system','isize','esize','init'}
@@ -7818,7 +7816,7 @@ def generate_jastrow1(
     elements   : Elems                 = None,
     system     : PhysicalSystem | None = None,
     opt        : OptBool               = None,
-    **elemargs  : J1Elem,
+    **elemargs : J1Elem,
     ) -> jastrow1:
     noelements = elements is None
     nosystem   = system is None
@@ -8025,9 +8023,9 @@ def generate_bspline_jastrow2(
 #end def generate_bspline_jastrow2
 
 def generate_pade_jastrow2(
-    Buu    : float | None           = None,
-    Bud    : float | None           = None,
-    spins  : tuple[str, str]        = ('u','d'),
+    Buu    : float | None          = None,
+    Bud    : float | None          = None,
+    spins  : tuple[str, str]       = ('u','d'),
     system : PhysicalSystem | None = None,
     ) -> jastrow2:
     if Buu is None:
@@ -8055,11 +8053,10 @@ def generate_pade_jastrow2(
 #end def generate_pade_jastrow2
 
 
-
 def generate_jastrow2(
     function : str = 'bspline',
     *args    : Num | str | QIobj,
-    **kwargs,
+    **kwargs : object,
     ) -> jastrow2 | None:
     if 'spins' not in kwargs:
         kwargs['spins'] = ('u','d')
@@ -8115,7 +8112,6 @@ def generate_jastrow2(
 #end def generate_jastrow2
 
 
-
 def generate_jastrow3(
     function : str                   = 'polynomial',
     esize    : int                   = 3,
@@ -8126,7 +8122,7 @@ def generate_jastrow3(
     spins    : tuple[str, str]       = ('u','d'),
     elements : Elems                 = None,
     system   : PhysicalSystem | None = None,
-    opt                             = None,
+    opt      : OptBool               = None,
     ) -> jastrow3:
     if elements is None and system is None:
         msg = 'must specify elements or system'
@@ -8340,14 +8336,13 @@ def count_jastrow_params(jastrows: QIxml) -> int:
     return params
 #end def count_jastrow_params
 
-
 def generate_energydensity(
     name      : str | None                  = None,
     dynamic   : str | None                  = None,
     static    : str | None                  = None,
     coord     : str | None                  = None,
     grid      : tuple[int, int, int] | None = None,
-    scale                                   = None,
+    scale     : object                      = None,
     ion_grids : IonGrids                    = None,
     system    : PhysicalSystem | None       = None,
     ) -> energydensity:
@@ -8570,8 +8565,10 @@ def generate_opt(
     return opt
 #end def generate_opt
 
-
-def generate_opts(opt_reqs, **kwargs) -> list:
+def generate_opts(
+    opt_reqs : Iterable[tuple[str]],
+    **kwargs : object,
+    ) -> list[loop]:
     opts = []
     for opt_req in opt_reqs:
         opts.append(generate_opt(*opt_req,**kwargs))
@@ -9487,14 +9484,14 @@ def generate_batched_dmc_calculations(
     vmc_substeps            : int,
     vmc_timestep            : float,
     vmc_usedrift            : bool,
-    vmc_checkpoint         : OptInt,
-    vmc_spin_mass          : OptNum,
+    vmc_checkpoint          : OptInt,
+    vmc_spin_mass           : OptNum,
     eq_dmc                  : bool,
     eq_warmupsteps          : int,
     eq_blocks               : int,
     eq_steps                : int,
     eq_timestep             : float,
-    eq_checkpoint          : OptInt,
+    eq_checkpoint           : OptInt,
     ntimesteps              : int,
     timestep_factor         : float,
     nonlocalmoves           : str,
@@ -9593,8 +9590,7 @@ def generate_batched_dmc_calculations(
 #end def generate_batched_dmc_calculations
 
 
-#mth
-def generate_qmcpack_input(**kwargs) -> QmcpackInput | None:
+def generate_qmcpack_input(**kwargs: object) -> QmcpackInput | None:
     QIcollections.clear()
     selector = kwargs.pop('input_type','basic')
     if selector=='basic':
@@ -9611,8 +9607,7 @@ def generate_qmcpack_input(**kwargs) -> QmcpackInput | None:
 #end def generate_qmcpack_input
 
 
-#mth
-def read_jastrows(filepath) -> list | None:
+def read_jastrows(filepath: str | Path) -> collection | None:
     qi = QmcpackInput(filepath)
     qi.pluralize()
     jastrows = qi.get('jastrows')
@@ -9706,8 +9701,7 @@ gen_basic_input_defaults = obj(
     gpusharing       = None,
     qmc              = None,     # opt,vmc,vmc_test,dmc,dmc_test
     )
-#mth
-def generate_basic_input(**kwargs) -> QmcpackInput | None:
+def generate_basic_input(**kwargs: object) -> QmcpackInput | None:
     # capture inputs
     kw = obj(kwargs)
     # apply general defaults
@@ -10200,8 +10194,7 @@ gen_basic_afqmc_input_defaults = obj(
     system      = None,
     run_path    = None,
     )
-#mth
-def generate_basic_afqmc_input(**kwargs) -> QmcpackInput:
+def generate_basic_afqmc_input(**kwargs: object) -> QmcpackInput:
     # capture inputs
     kw = obj(kwargs)
     gen_info = obj()
@@ -10366,37 +10359,36 @@ def generate_basic_afqmc_input(**kwargs) -> QmcpackInput:
 #end def generate_basic_afqmc_input
 
 
-#mth
 def generate_opt_jastrow_input(
-    id               : str   = 'qmc',
+    id               : str                   = 'qmc',
     *,
-    series           : int   = 0,
-    purpose          : str   = '',
-    seed                     = None,  #th
-    bconds                   = None,  #th
-    remove_cell      : bool  = False,
-    meshfactor       : float = 1.0,
-    precision        : str   = 'float',
-    twistnum                 = None,  #th
-    twist                    = None,  #th
-    spin_polarized   : bool  = False,
-    orbitals_h5      : str   = 'MISSING.h5',
-    system                   = None,  #th
-    pseudos                  = None,  #th
-    jastrows         : str   = 'generateJ12',
-    corrections              = None,  #th
-    observables              = None,  #th
-    processes                = None,  #th
-    walkers_per_proc         = None,  #th
-    threads                  = None,  #th
-    decorr           : int   = 10,
-    min_walkers              = None,  #use e.g. 128 for gpu's  #th
-    timestep         : float = 0.5,
-    nonlocalpp       : bool  = False,
-    sample_factor    : float = 1.0,
-    opt_calcs                = None,  #th
-    det_format       : str   = 'new',
-    nrule                    = None,  #th
+    series           : int                   = 0,
+    purpose          : str                   = '',
+    seed             : OptInt                = None,
+    bconds           : Bconds                = None,
+    remove_cell      : bool                  = False,
+    meshfactor       : float                 = 1.0,
+    precision        : str                   = 'float',
+    twistnum         : OptInt                = None,
+    twist            : Twist                 = None,
+    spin_polarized   : bool                  = False,
+    orbitals_h5      : str                   = 'MISSING.h5',
+    system           : PhysicalSystem | None = None,
+    pseudos          : PseudosT              = None,
+    jastrows         : JastrowIn             = 'generateJ12',
+    corrections      : Corrections           = None,
+    observables      : EstimatorList         = None,
+    processes        : OptInt                = None,
+    walkers_per_proc : OptInt                = None,
+    threads          : OptInt                = None,
+    decorr           : int                   = 10,
+    min_walkers      : OptInt                = None,  #use e.g. 128 for gpu's
+    timestep         : float                 = 0.5,
+    nonlocalpp       : bool                  = False,
+    sample_factor    : float                 = 1.0,
+    opt_calcs        : OptCalcs              = None,
+    det_format       : str                   = 'new',
+    nrule            : NRule                 = None,
     ) -> QmcpackInput:
     jastrows = generate_jastrows(jastrows,system)
 

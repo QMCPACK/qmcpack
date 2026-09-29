@@ -73,11 +73,13 @@ import shutil
 import tempfile
 import traceback
 from copy import deepcopy
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
+from types import TracebackType
 from string import Template
 from subprocess import Popen
-from typing import ClassVar
+from typing import ClassVar, Literal, NoReturn
 from .developer import DevBase, obj, FileFormatError, NexusError
 from .structure import Structure, read_structure
 from .physical_system import PhysicalSystem
@@ -92,12 +94,12 @@ type FilesRet = tuple[str | None, str | None, str | None]
 type DynKw   = dict | obj
 type Product = int | float | str | Path | Structure
 type ReqVal  = str | Structure
+type KeySet  = set[str] | frozenset[str]
 
 
 
 class SimulationInput(NexusCore):
-    #mth
-    def is_valid(self):
+    def is_valid(self) -> bool:
         raise NotImplementedError
     #end def is_valid
 
@@ -142,25 +144,28 @@ class SimulationInput(NexusCore):
     def return_structure(self) -> Structure | None:
         return self.return_system(structure_only=True)
     #end def return_structure
-    #mth
-    def read_text(self, text: str, filepath: str | None = None):
+    def read_text(
+        self,
+        text     : str,
+        filepath : str | None = None,
+        ) -> None:
         raise NotImplementedError
     #end def read_text
-    #mth
-    def write_text(self, filepath: str | Path | None = None):
+    def write_text(
+        self,
+        filepath : str | Path | None = None,
+        ) -> str | obj | None:
         raise NotImplementedError
     #end def write_text
-    #mth
-    def incorporate_system(self, system: PhysicalSystem):
+    def incorporate_system(self, system: PhysicalSystem) -> None:
         #take information from a physical system object and fill in input file
         raise NotImplementedError
     #end def incorporate_system
-    #mth
     def return_system(
         self,
         *,
         structure_only : bool = False,
-        ):  #th
+        ) -> PhysicalSystem | Structure | None:
         #create a physical system object from input file information
         raise NotImplementedError
     #end def return_system
@@ -170,12 +175,10 @@ class SimulationInput(NexusCore):
 
 
 class SimulationAnalyzer(NexusCore):
-    #mth
-    def __init__(self, sim: Simulation):
+    def __init__(self, sim: Simulation) -> None:
         raise NotImplementedError
     #end def __init__
-    #mth
-    def analyze(self):
+    def analyze(self) -> None:
         raise NotImplementedError
     #end def analyze
 #end class SimulationAnalyzer
@@ -184,8 +187,7 @@ class SimulationAnalyzer(NexusCore):
 
 
 class SimulationEmulator(NexusCore):
-    #mth
-    def run(self):
+    def run(self) -> NoReturn:
         raise NotImplementedError
     #end def run
 #end class SimulationEmulator
@@ -326,14 +328,13 @@ class Simulation(NexusCore):
     #end def code_name
 
     # test needed
-    #mth
     @classmethod
     def separate_inputs(
         cls,
-        kwargs,  #th
-        overlapping_kw : int = -1,
-        sim_kw               = None,  #th
-        ):  #th
+        kwargs         : Mapping[str, object],
+        overlapping_kw : KeySet | Literal[-1] | None = -1,
+        sim_kw         : Iterable[str] | None        = None,
+        ) -> tuple[obj, obj]:
         if overlapping_kw==-1:
             overlapping_kw = {'system'}
         elif overlapping_kw is None:
@@ -372,8 +373,7 @@ class Simulation(NexusCore):
         return sim_args,inp_args
     #end def separate_inputs
 
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         #user specified variables
         self.path          = ''     #directory where sim will be run
         self.job           = None   #Job object for machine
@@ -491,8 +491,7 @@ class Simulation(NexusCore):
         self.app_name = app_name
     #end def set_app_name
 
-    #mth
-    def set(self, **kw) -> None:
+    def set(self, **kw: object) -> None:
         cls = self.__class__
         if 'dependencies' in kw:
             self.depends(*kw['dependencies'])
@@ -676,33 +675,35 @@ class Simulation(NexusCore):
         return ready
     #end def ready
 
-    #mth
-    def check_result(self, result_name: str, sim: Simulation):
+    def check_result(
+        self,
+        result_name : str,
+        sim         : Simulation,
+        ) -> bool | None:
         raise NotImplementedError
     #end def check_result
-    #mth
-    def get_result(self, result_name: str, sim: Simulation):
+    def get_result(
+        self,
+        result_name : str,
+        sim         : Simulation,
+        ) -> obj | None:
         raise NotImplementedError
     #end def get_result
-    #mth
     def incorporate_result(
         self,
         result_name : str,
         result      : obj,
         sim         : Simulation,
-        ):  #th
+        ) -> None:
         raise NotImplementedError
     #end def incorporate_result
-    #mth
-    def app_command(self):
+    def app_command(self) -> str | None:
         raise NotImplementedError
     #end def app_command
-    #mth
-    def check_sim_status(self):
+    def check_sim_status(self) -> None:
         raise NotImplementedError
     #end def check_sim_status
-    #mth
-    def get_output_files(self): # returns list of output files to save
+    def get_output_files(self) -> list[str]: # returns output files to save
         raise NotImplementedError
     #end def get_output_files
 
@@ -742,8 +743,7 @@ class Simulation(NexusCore):
     def pre_check_status(self) -> None:
         pass
     #end def pre_check_status
-    #mth
-    def post_analyze(self, analyzer) -> None:
+    def post_analyze(self, analyzer: SimulationAnalyzer) -> None:
         pass
     #end def post_analyze
 
@@ -793,8 +793,7 @@ class Simulation(NexusCore):
         self.created_directories = True
     #end def create_directories
 
-    #mth
-    def depends(self, *dependencies) -> None:
+    def depends(self, *dependencies: object) -> None:
         if nexus_config.dynamic:
             msg = 'dynamic workflows do not allow explicit dependencies between simulations'
             raise ValueError(msg)
@@ -1015,7 +1014,7 @@ class Simulation(NexusCore):
     def save_image(
         self,
         *,
-        all  : bool = False,
+        all : bool = False,
         ) -> None:
         imagefile = os.path.join(self.imlocdir,self.sim_image)
         if os.path.exists(imagefile):
@@ -1052,8 +1051,10 @@ class Simulation(NexusCore):
         #end if
     #end def load_image
 
-    #mth
-    def load_analyzer_image(self, imagepath = None) -> SimulationAnalyzer | None:
+    def load_analyzer_image(
+        self,
+        imagepath : str | Path | None = None,
+        ) -> SimulationAnalyzer | None:
         if imagepath is None:
             imagepath = os.path.join(self.imresdir,self.analyzer_image)
         #end if
@@ -1062,8 +1063,7 @@ class Simulation(NexusCore):
         return analyzer
     #end def load_analyzer_image
 
-    #mth
-    def save_analyzer_image(self, analyzer) -> None:
+    def save_analyzer_image(self, analyzer: SimulationAnalyzer) -> None:
         analyzer.save(os.path.join(self.imresdir,self.analyzer_image))
     #end def save_analyzer_image
 
@@ -1488,11 +1488,10 @@ class Simulation(NexusCore):
         return self
     #end def reconstruct_cascade
 
-    #mth
     def traverse_cascade(
         self,
-        operation,  #th
-        *args,  #th
+        operation : Callable[..., object],
+        *args     : object,
         **kwargs  : int | str,
         ) -> None:
         if 'dependency_id' in kwargs:
@@ -1510,12 +1509,11 @@ class Simulation(NexusCore):
 
 
     # used only in tests
-    #mth
     def traverse_full_cascade(
         self,
-        operation,  #th
-        *args,  #th
-        **kwargs,  #th
+        operation : Callable[..., object],
+        *args     : object,
+        **kwargs  : object,
         ) -> None:
         operation(self,*args,**kwargs)
         for sim in self.dependents.values():
@@ -1550,8 +1548,7 @@ class Simulation(NexusCore):
         #end for
     #end def write_dependents
 
-    #mth
-    def execute(self, run_command = None) -> None:
+    def execute(self, run_command: str | None = None) -> None:
         pad = self.enter(self.locdir)
         if run_command is None:
             job = self.job
@@ -1607,12 +1604,10 @@ class Simulation(NexusCore):
 
 
     # dynamic workflow support
-    #mth
-    def fill_produces(self):
+    def fill_produces(self) -> None:
         raise NotImplementedError('fill_produces')
     #end def fill_produces
-    #mth
-    def fill_products(self):
+    def fill_products(self) -> None:
         raise NotImplementedError('fill_products')
     #end def fill_products
 #end class Simulation
@@ -1635,24 +1630,30 @@ class NullSimulationInput(SimulationInput):
     def read(self, filepath: str | Path | None) -> None:
         pass
     #end def read
-    #mth
-    def write(self, filepath = None) -> None:
+    def write(
+        self,
+        filepath : str | Path | None = None,
+        ) -> None:
         pass
     #end def write
-    #mth
-    def read_text(self, text: str | list[str], filepath = None) -> None:
+    def read_text(
+        self,
+        text     : str | list[str],
+        filepath : str | Path | None = None,
+        ) -> None:
         pass
     #end def read_text
-    #mth
-    def write_text(self, filepath = None) -> None:
+    def write_text(
+        self,
+        filepath : str | Path | None = None,
+        ) -> None:
         pass
     #end def write_text
 
     def incorporate_system(self, system: PhysicalSystem) -> None:
         pass
     #end def incorporate_system
-    #mth
-    def return_system(self):
+    def return_system(self) -> NoReturn:
         raise NotImplementedError
     #end def return_system
 #end class NullSimulationInput
@@ -1661,8 +1662,7 @@ class NullSimulationInput(SimulationInput):
 
 
 class NullSimulationAnalyzer(SimulationAnalyzer):
-    #mth
-    def __init__(self, sim) -> None:
+    def __init__(self, sim: Simulation) -> None:
         pass
     #end def __init__
 
@@ -1679,8 +1679,7 @@ class GenericSimulationInput: # marker class for generic user input
 
 class GenericSimulation(Simulation):
     allowed_inputs = Simulation.allowed_inputs | {'outfiles'}
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         import os
         self.outfiles = kwargs.pop('outfiles',[])
         if 'input' in kwargs:
@@ -1787,8 +1786,11 @@ class SimulationInputTemplateDev(SimulationInput):
         #end if
         self.values.update(**values)
     #end def assign
-    #mth
-    def read_text(self, text: str | list[str], filepath = None) -> None:
+    def read_text(
+        self,
+        text     : str | list[str],
+        filepath : str | Path | None = None,
+        ) -> None:
         text = self.preprocess(text,filepath) # for derived class intervention
         try:
             template   = Template(text)
@@ -1810,8 +1812,10 @@ class SimulationInputTemplateDev(SimulationInput):
         #end for
         self.template = template
     #end def read_text
-    #mth
-    def write_text(self, filepath = None) -> str:
+    def write_text(
+        self,
+        filepath : str | Path | None = None,
+        ) -> str:
         kw_rem = self.keywords-set(self.values.keys())
         if len(kw_rem)>0:
             msg = (
@@ -1888,8 +1892,10 @@ class SimulationInputMultiTemplateDev(SimulationInput):
         self.set_templates(**templates)
     #end def read
 
-    #mth
-    def write(self, filepath = None) -> obj:
+    def write(
+        self,
+        filepath : str | Path | None = None,
+        ) -> obj | None:
         if filepath is None:
             contents = obj()
             for name in self.filenames.keys():
@@ -1919,15 +1925,16 @@ class SimulationInputMultiTemplate(SimulationInputMultiTemplateDev,GenericSimula
 
 
 # developer functions
-#mth
-def input_template_dev(*args, **kwargs) -> SimulationInputTemplateDev:
+def input_template_dev(
+    *args    : object,
+    **kwargs : object,
+    ) -> SimulationInputTemplateDev:
     return SimulationInputTemplateDev(*args,**kwargs)
 #end def input_template_dev
 
-#mth
 def multi_input_template_dev(
-    *args,  #th
-    **kwargs,  #th
+    *args    : object,
+    **kwargs : object,
     ) -> SimulationInputMultiTemplateDev:
     return SimulationInputMultiTemplateDev(*args,**kwargs)
 #end def multi_input_template_dev
@@ -1943,23 +1950,23 @@ def input_template(*args: Path, **kwargs: str) -> SimulationInputTemplate:
     return SimulationInputTemplate(*args,**kwargs)
 #end def input_template
 
-#mth
 def multi_input_template(
-    *args,  #th
+    *args    : object,
     **kwargs : str | tuple[str, Path],
     ) -> SimulationInputMultiTemplate:
     return SimulationInputMultiTemplate(*args,**kwargs)
 #end def multi_input_template
 
-#mth
-def generate_template_input(*args, **kwargs) -> SimulationInputTemplate:
+def generate_template_input(
+    *args    : object,
+    **kwargs : object,
+    ) -> SimulationInputTemplate:
     return SimulationInputTemplate(*args,**kwargs)
 #end def generate_template_input
 
-#mth
 def generate_multi_template_input(
-    *args,  #th
-    **kwargs,  #th
+    *args    : object,
+    **kwargs : object,
     ) -> SimulationInputMultiTemplate:
     return SimulationInputMultiTemplate(*args,**kwargs)
 #end def generate_multi_template_input
@@ -1983,10 +1990,9 @@ def generate_simulation(**kwargs: KwargsT) -> GenericSimulation | None:
 
 # ability to graph simulation workflows
 exit_call = sys.exit
-#mth
 def graph_sims(
     sims     : list | None = None,
-    savefile               = None,  #th
+    savefile : str | None  = None,
     *,
     useid    : bool        = False,
     exit     : bool        = True,
@@ -2319,25 +2325,20 @@ class DynamicProcess(DevBase):
     @property
     def structure(self) -> Structure:
         return self._check_get_product('structure')
-    #mth
     @property
-    def charge_density(self):
+    def charge_density(self) -> Product:
         return self._check_get_product('charge_density')
-    #mth
     @property
-    def orbitals(self):
+    def orbitals(self) -> Product:
         return self._check_get_product('orbitals')
-    #mth
     @property
-    def jastrow(self):
+    def jastrow(self) -> Product:
         return self._check_get_product('jastrow')
-    #mth
     @property
-    def wavefunction(self):
+    def wavefunction(self) -> Product:
         return self._check_get_product('wavefunction')
-    #mth
     @property
-    def pwscf_orbitals(self):
+    def pwscf_orbitals(self) -> Product:
         return self._check_get_product('pwscf_orbitals')
 
 
@@ -2398,17 +2399,14 @@ class DynamicProcess(DevBase):
 
     # preserve Simulation UI
     #   data fields and functions
-    #mth
     @property
-    def simid(self):
+    def simid(self) -> int:
         return self.sim.simid
-    #mth
     @property
-    def identifier(self):
+    def identifier(self) -> str:
         return self.sim.identifier
-    #mth
     @property
-    def job(self):
+    def job(self) -> Job:
         return self.sim.job
 
     @property
@@ -2420,53 +2418,42 @@ class DynamicProcess(DevBase):
 
     def show_input(self) -> None:
         self.sim.show_input()
-    #mth
     @property
-    def system(self):
+    def system(self) -> PhysicalSystem | None:
         return self.sim.system
-    #mth
     @property
-    def analyzer_image(self):
+    def analyzer_image(self) -> str:
         return self.sim.analyzer_image
 
     #   status_flags
-    #mth
     @property
-    def setup(self):
+    def setup(self) -> bool:
         return self.sim.setup
-    #mth
     @property
-    def sent_files(self):
+    def sent_files(self) -> bool:
         return self.sim.sent_files
-    #mth
     @property
-    def submitted(self):
+    def submitted(self) -> bool:
         return self.sim.submitted
-    #mth
     @property
-    def finished(self):
+    def finished(self) -> bool:
         return self.sim.finished
-    #mth
     @property
-    def got_output(self):
+    def got_output(self) -> bool:
         return self.sim.got_output
-    #mth
     @property
-    def analyzed(self):
+    def analyzed(self) -> bool:
         return self.sim.analyzed
-    #mth
     @property
-    def failed(self):
+    def failed(self) -> bool:
         return self.sim.failed
 
     # execution modification
-    #mth
     @property
-    def skip_submit(self):
+    def skip_submit(self) -> bool:
         return self.sim.skip_submit
-    #mth
     @property
-    def block(self):
+    def block(self) -> bool:
         return self.sim.block
 
 
@@ -2488,19 +2475,17 @@ class DynamicProcess(DevBase):
 
 class sim_err_handler:
     """Context manager for simulation-specific error handling/logging."""
-    #mth
-    def __init__(self, sim) -> None:
+    def __init__(self, sim: Simulation) -> None:
         self.sim = sim
         self.logfile = Path(sim.remdir).resolve() / sim.nexus_logfile
 
     def __enter__(self) -> None:
         pass
-    #mth
     def __exit__(
         self,
-        exc_type,  #th
-        exc_value,  #th
-        exc_tb,  #th
+        exc_type  : type[BaseException] | None,
+        exc_value : BaseException | None,
+        exc_tb    : TracebackType | None,
         ) -> bool:
         if exc_type is None:
             return True

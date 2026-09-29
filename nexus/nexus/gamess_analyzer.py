@@ -30,11 +30,10 @@ from pathlib import Path
 type AnalyzerArg = str | Path | Simulation | None
 
 
-#mth
 def assign_value(
-    host,  #th
-    dest,  #th
-    file,  #th
+    host   : obj,
+    dest   : str,
+    file   : TextFile,
     string : str,
     ) -> None:
     if file.seek(string)!=-1:
@@ -69,7 +68,6 @@ class GamessAnalyzer(SimulationAnalyzer):
     #end for
 
 
-    #mth
     def __init__(
         self,
         arg0           : AnalyzerArg = None,
@@ -77,7 +75,7 @@ class GamessAnalyzer(SimulationAnalyzer):
         *,
         analyze        : bool        = False,
         exit           : bool        = False,
-        **outfilenames,  #th
+        **outfilenames : object,
         ) -> None:
         self.info = obj(
             exit   = exit,

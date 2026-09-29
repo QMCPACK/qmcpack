@@ -30,6 +30,8 @@ from .structure import Structure, generate_structure, read_structure
 type FoldCheck     = bool | tuple[bool | str, str | Elements]
 type ConsistentRet = bool | tuple[bool | int | str, bool | int | str | Elements]
 type Num           = int | float | np.int64 | np.float64
+type IonLabel      = str | tuple[np.uint64, np.uint64, np.uint64]
+type ZeffMap       = dict[IonLabel, int] | obj
 
 
 class PhysicalSystem(DevBase):
@@ -220,8 +222,7 @@ class PhysicalSystem(DevBase):
         #end if
     #end def rename
 
-    #mth
-    def copy(self):
+    def copy(self) -> PhysicalSystem:
         cp = deepcopy(self)
         if self.folded_system is not None and self.structure.folded_structure is not None:
             del cp.folded_system.structure
@@ -239,8 +240,7 @@ class PhysicalSystem(DevBase):
         #end if
     #end def load
 
-    #mth
-    def tile(self, *td: list[list[int]], **kwargs) -> PhysicalSystem:
+    def tile(self, *td: list[list[int]], **kwargs: object) -> PhysicalSystem:
         extensive = True
         net_spin  = None
         if 'extensive' in kwargs:
@@ -382,9 +382,8 @@ class PhysicalSystem(DevBase):
     @property
     def ion_labels(self) -> set[str | tuple[np.uint64, np.uint64, np.uint64]]:
         return set(self.structure.elem)
-    #mth
     @property
-    def Zeff(self):
+    def Zeff(self) -> ZeffMap:
         if self.valency is not None:
             return self.valency
 
@@ -407,8 +406,7 @@ ps_defaults = dict(
     tiled_spin=None,
     extensive=True
     )
-#mth
-def generate_physical_system(**kwargs) -> PhysicalSystem:
+def generate_physical_system(**kwargs: object) -> PhysicalSystem:
     for var,val in ps_defaults.items():
         if var not in kwargs:
             kwargs[var] = val
@@ -563,7 +561,7 @@ def generate_physical_system(**kwargs) -> PhysicalSystem:
 
 
 # test needed
-def ghost_atoms(*particles) -> None:
+def ghost_atoms(*particles: object) -> None:
     for particle in particles:
         PhysicalSystem.ghost_aliases.append(particle)
 #end def ghost_atoms

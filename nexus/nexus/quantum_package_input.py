@@ -574,18 +574,19 @@ class QuantumPackageInput(SimulationInput):
         return ''
     #end def write
 
-
-    def read_text(self, text: str | list[str], filepath = None):
+    def read_text(
+        self,
+        text     : str | list[str],
+        filepath : str | Path | None = None,
+        ) -> None:
         raise NotImplementedError
     #end def read_text
 
-
-    def write_text(self, filepath = None):
+    def write_text(self, filepath: str | Path | None = None) -> str:
         raise NotImplementedError
     #end def write_text
 
-
-    def incorporate_system(self, system: PhysicalSystem):
+    def incorporate_system(self, system: PhysicalSystem) -> None:
         raise NotImplementedError
     #end def incorporate_system
 

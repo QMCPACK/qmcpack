@@ -71,9 +71,11 @@ class SimStage(Flag):
     get_output  = auto()
     analyze     = auto()
     all         = setup | submit | get_output | analyze
-    #mth
     @classmethod
-    def from_list(cls, items) -> SimStage:
+    def from_list(
+        cls,
+        items : list[str] | tuple[str, ...] | set[str] | frozenset[str],
+        ) -> SimStage:
         """Join a collection of strings into a union of :class:`SimStage`."""
         if not all(isinstance(item, str) for item in items):
             msg = f"Expected a collection of strs, but got {items}"
@@ -299,8 +301,7 @@ class NexusUnpickler(pickle.Unpickler):
     before Nexus was packaged (PR #5700, December 20, 2025).
     It shouldn't touch anything but old Nexus pickles.
     """
-    #mth
-    def find_class(self, module: str, name: str):
+    def find_class(self, module: str, name: str) -> object:
         if module in nexus_modules and "nexus." not in module:
             module = "nexus." + module
         if module == "nexus.generic":
@@ -342,10 +343,9 @@ class NexusCore(DevBase):
     def mem_usage(self) -> int:
         return int(resident()/1e6)
     #end def mem_usage
-    #mth
     def nxs_print(
         self,
-        *texts,  #th
+        *texts   : object,
         n        : int  = 0,
         progress : bool = False,
         ) -> None:

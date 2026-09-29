@@ -85,6 +85,7 @@ from __future__ import annotations
 
 import sys
 import importlib
+from collections.abc import Callable
 import inspect
 import numpy as np
 from numpy import pi, exp, sqrt, sin, cos
@@ -105,11 +106,6 @@ type VinetArg      = (
     | tuple[np.float64, np.float64, np.float64, np.float64]
     )
 type EosEinfArg    = tuple[np.float64, np.float64, np.float64, np.float64]
-type CheckJackkRet = (
-    tuple[bool, bool, list[np.ndarray | None] | None, dict | None, int | None]
-    )
-
-type JackArgs = list[np.ndarray | None] | None
 
 type Num     = int | float | np.int64 | np.float64
 type Params  = list[int | float] | tuple[int | float, ...] | np.ndarray
@@ -120,27 +116,67 @@ type Axes    = (
     | tuple[tuple[int | float, ...], ...]
     | np.ndarray
     )
-type Bounds = list[int | float] | tuple[int | float, int | float] | np.ndarray | None
+type Bounds = (
+    list[int | float]
+    | tuple[int | float, int | float]
+    | np.ndarray
+    | None
+    )
+type FitFunc = Callable[[Params, np.ndarray], ScalarA]
+type CostFunc = Callable[[Params, np.ndarray, Params, FitFunc], Num]
+type CostArg  = str | CostFunc
+type JackArgs = list[object] | None
+type JackKw   = dict[str, object] | None
+type JackVal  = Num | np.ndarray | list[ScalarA]
+type JackFunc = Callable[
+    ..., np.ndarray | list[ScalarA] | tuple[ScalarA, ...]
+    ]
+type AuxFunc  = Callable[..., ScalarA]
+type AuxSpec  = (
+    AuxFunc
+    | tuple[AuxFunc]
+    | tuple[AuxFunc, JackArgs]
+    | tuple[AuxFunc, JackArgs, JackKw]
+    | tuple[AuxFunc, JackArgs, JackKw, int | str | None]
+    )
+type CheckJackkRet = tuple[
+    bool, bool, list[object], dict[str, object], int | str
+    ]
+type StatsRet = tuple[ScalarA, ScalarA, ScalarA, ScalarA]
+type SimpleStatsRet = (
+    tuple[ScalarA, ScalarA]
+    | tuple[ScalarA, ScalarA, ScalarA, float]
+    )
+type FitRet = np.ndarray | tuple[np.ndarray, np.ndarray, np.ndarray]
+type FineRet = (
+    np.ndarray
+    | tuple[np.ndarray, np.ndarray]
+    | tuple[np.ndarray, np.ndarray, np.ndarray]
+    | tuple[
+        np.ndarray, np.ndarray, np.ndarray,
+        np.ndarray, np.ndarray, np.ndarray,
+        ]
+    )
 
 
 # cost functions
 def least_squares(
-    p : np.ndarray,
-    x : np.ndarray,
-    y : np.ndarray,
-    f,
+    p         : np.ndarray,
+    x         : np.ndarray,
+    y         : np.ndarray,
+    f         : FitFunc,
     ) -> np.float64:  return ((f(p,x)-y)**2).sum()
 def absmin(
-    p : Params,
-    x : np.ndarray,
-    y : Params,
-    f,
+    p         : Params,
+    x         : np.ndarray,
+    y         : Params,
+    f         : FitFunc,
     ) -> np.float64:   return np.abs(f(p,x)-y).sum()
 def madmin(
-    p : Params,
-    x : np.ndarray,
-    y : Params,
-    f,
+    p         : Params,
+    x         : np.ndarray,
+    y         : Params,
+    f         : FitFunc,
     ) -> np.float64:   return np.abs(f(p,x)-y).max()
 
 cost_functions = obj(
@@ -153,10 +189,10 @@ cost_functions = obj(
 def curve_fit(
     x         : np.ndarray,
     y         : np.ndarray,
-    f,
+    f         : FitFunc,
     p0        : CurveFitArg,
-    cost      : str = 'least_squares',
-    optimizer : str = 'fmin',
+    cost      : CostArg = 'least_squares',
+    optimizer : str     = 'fmin',
     ) -> np.ndarray:
     if isinstance(cost,str):
         if cost not in cost_functions:
@@ -180,23 +216,52 @@ def curve_fit(
 
 
 # morse potential
-def morse(p: MorseArg, r: float | np.ndarray) -> np.float64 | np.ndarray:                    return p[2]*((1-exp(-(r-p[0])/p[1]))**2-1)+p[3] # V(r) =  De ( (1-e^-a(r-re))^2 - 1 ) + E_infinity
-def morse_re(p: tuple[float, np.float64, float, float]) -> float | np.float64:                    return p[0]                                     # equilibrium separation
-def morse_a(p: tuple[float, np.float64, float, float]) -> np.float64:                     return 1./p[1]                                  # 'a' parameter, related to well width
-def morse_De(p: tuple[float, np.float64, float, float]) -> float | np.float64:                    return p[2]                                     # 'De' parameter, related to well depth
-def morse_Einf(p: tuple[float, np.float64, float, float]) -> float | np.float64:                  return p[3]                                     # potential energy at infinite separation
+def morse(
+    p : MorseArg,
+    r : float | np.ndarray,
+    ) -> np.float64 | np.ndarray:
+    # V(r) = De ((1-e^-a(r-re))^2 - 1) + E_infinity
+    return p[2]*((1-exp(-(r-p[0])/p[1]))**2-1)+p[3]
+def morse_re(
+    p : tuple[float, np.float64, float, float],
+    ) -> float | np.float64:
+    return p[0] # equilibrium separation
+def morse_a(
+    p : tuple[float, np.float64, float, float],
+    ) -> np.float64:
+    return 1./p[1] # 'a' parameter, related to well width
+def morse_De(
+    p : tuple[float, np.float64, float, float],
+    ) -> float | np.float64:
+    return p[2] # 'De' parameter, related to well depth
+def morse_Einf(
+    p : tuple[float, np.float64, float, float],
+    ) -> float | np.float64:
+    return p[3] # potential energy at infinite separation
 def morse_width(
     p : tuple[float, np.float64, float, float],
-    ) -> float | np.float64:                 return p[1]                                     # well width
-def morse_depth(p: tuple[float, np.float64, float, float]) -> float:                 return morse_De(p)                              # well depth
-def morse_Ee(p: tuple[float, np.float64, float, float]) -> float:                    return morse_Einf(p)-morse_De(p)                # potential energy at equilibrium
-def morse_k(p: tuple[float, np.float64, float, float]) -> np.float64:                     return 2*morse_De(p)*morse_a(p)**2              # force constant k = d2V/dr2(r=re), Vh=1/2 k r^2
+    ) -> float | np.float64:
+    return p[1] # well width
+def morse_depth(
+    p : tuple[float, np.float64, float, float],
+    ) -> float:
+    return morse_De(p) # well depth
+def morse_Ee(
+    p : tuple[float, np.float64, float, float],
+    ) -> float:
+    return morse_Einf(p)-morse_De(p) # potential energy at equilibrium
+def morse_k(
+    p : tuple[float, np.float64, float, float],
+    ) -> np.float64:
+    # force constant k = d2V/dr2(r=re), Vh=1/2 k r^2
+    return 2*morse_De(p)*morse_a(p)**2
 def morse_params(
     re    : float,
     a     : np.float64,
     De    : float,
     E_inf : float,
-    ) -> tuple: return re, 1./a, De, E_inf                      # return p given standard inputs
+    ) -> tuple:
+    return re, 1./a, De, E_inf # return p given standard inputs
 
 # morse_reduced_mass gives the reduced mass in Hartree units
 #   m1 and m2 are masses or atomic symbols
@@ -355,18 +420,17 @@ def morse_rDw_fit(
 #    pf    = morse_fit(r,E)                           returns fitted parameters
 #  jackknife statistical fits, E is two dimensional with blocks as first dimension
 #    pf,pmean,perror = morse_fit(r,E,jackknife=True)  returns jackknife estimates of parameters
-#mth
 def morse_fit(
     r         : np.ndarray,
     E         : np.ndarray,
     p0        : MorseFitArg = None,
     *,
     jackknife : bool        = False,
-    cost                    = least_squares,  #th
+    cost      : CostFunc    = least_squares,
     auxfuncs  : obj | None  = None,
     auxres    : obj | None  = None,
-    capture                 = None,  #th
-    ) -> np.ndarray | tuple[np.ndarray, None, None]:
+    capture   : obj | None  = None,
+    ) -> FitRet:
     if isinstance(E,(list,tuple)):
         E = np.array(E,dtype=float)
     #end if
@@ -458,7 +522,6 @@ def morse_fit(
 # morse_fit_fine: fit data to a morse potential and interpolate on a fine grid
 #   compute direct jackknife variations in the fitted curves
 #   by using morse as an auxiliary jackknife function
-#mth
 def morse_fit_fine(
     r         : np.ndarray,
     E         : np.ndarray,
@@ -467,9 +530,9 @@ def morse_fit_fine(
     *,
     both      : bool              = False,
     jackknife : bool              = False,
-    cost                          = least_squares,  #th
-    capture                       = None,  #th
-    ) -> np.ndarray | tuple:
+    cost      : CostFunc          = least_squares,
+    capture   : obj | None        = None,
+    ) -> FineRet:
     if rfine is None:
         rfine = np.linspace(r.min(),r.max(),400)
     #end if
@@ -554,10 +617,14 @@ eos_funcs = obj(
     vinet     = vinet,
     )
 
-def eos_Einf(p: EosEinfArg) -> float | np.float64:    return p[0] # energy at infinite separation
-def eos_V(p: EosEinfArg) -> float | np.float64:       return p[1] # equilibrium volume
-def eos_B(p: EosEinfArg) -> float | np.float64:       return p[2] # bulk modulus
-def eos_Bp(p: EosEinfArg) -> float | np.float64:      return p[3] # B prime
+def eos_Einf(p: EosEinfArg) -> float | np.float64:
+    return p[0] # energy at infinite separation
+def eos_V(p: EosEinfArg) -> float | np.float64:
+    return p[1] # equilibrium volume
+def eos_B(p: EosEinfArg) -> float | np.float64:
+    return p[2] # bulk modulus
+def eos_Bp(p: EosEinfArg) -> float | np.float64:
+    return p[3] # B prime
 
 eos_param_tmp = obj(
     Einf = eos_Einf,
@@ -602,19 +669,18 @@ def eos_param(p: EosEinfArg, param: str, type: str = 'vinet') -> float:
     return eos_pfuncs[param](p)
 #end def eos_param
 
-
 def eos_fit(
     V         : np.ndarray,
     E         : np.ndarray,
-    type      : str  = 'vinet',
+    type      : str           = 'vinet',
     p0        : Params | None = None,
-    cost      : str  = 'least_squares',
+    cost      : CostArg       = 'least_squares',
     *,
-    jackknife : bool = False,
-    auxfuncs         = None,
-    auxres           = None,
-    capture          = None,
-    ) -> np.ndarray | tuple[np.ndarray, None, None]:
+    jackknife : bool          = False,
+    auxfuncs  : obj | None    = None,
+    auxres    : obj | None    = None,
+    capture   : obj | None    = None,
+    ) -> FitRet:
     if isinstance(V,(list,tuple)):
         V = np.array(V,dtype=float)
     #end if
@@ -698,8 +764,8 @@ def eos_fit(
                 num_variables = len(inspect.getargspec(auxfunc).args)
                 if num_variables > 1:
                     # Assume that the second variable is volume for the pressure fits
-                    #mth
-                    def auxfunc_p(p): return auxfunc(p, eq_vol)
+                    def auxfunc_p(p: Params) -> ScalarA:
+                        return auxfunc(p, eq_vol)
                 else:
                     auxfunc_p = auxfunc
                 #end if
@@ -746,15 +812,14 @@ def eos_fit(
 #             if integer, will be placed in args:   args[position] = input_array
 #             if string , will be placed in kwargs: kwargs[position] = input_array
 #   capture: an object that will contain most jackknife info upon exit
-#mth
 def jackknife(
     data     : np.ndarray,
-    function,  #th
-    args     : JackArgs   = None,
-    kwargs                = None,  #th
-    position : int | None = None,
-    capture  : obj | None = None,
-    ) -> tuple[np.ndarray, np.ndarray]:
+    function : JackFunc,
+    args     : JackArgs         = None,
+    kwargs   : JackKw           = None,
+    position : int | str | None = None,
+    capture  : obj | None       = None,
+    ) -> tuple[JackVal, JackVal]:
     capture_results = capture is not None
     if capture_results:
         capture.data         = data
@@ -848,15 +913,14 @@ numerics_jackknife = jackknife
 # get jackknife estimate of auxiliary quantities
 #   jsamples is a subset of jsamples data computed by jackknife above
 #   auxfunc is an additional function to get a jackknife sample of a derived quantity
-#mth
 def jackknife_aux(
     jsamples : list[np.ndarray],
-    auxfunc,  #th
-    args     = None,  #th
-    kwargs   = None,  #th
-    position = None,  #th
-    capture  = None,  #th
-    ) -> tuple[np.float64, np.float64]:
+    auxfunc  : AuxSpec,
+    args     : JackArgs         = None,
+    kwargs   : JackKw           = None,
+    position : int | str | None = None,
+    capture  : obj | None       = None,
+    ) -> tuple[ScalarA, ScalarA]:
     # unpack the argument list if compressed
     if not inspect.isfunction(auxfunc):
         if len(auxfunc)==1:
@@ -922,11 +986,10 @@ def jackknife_aux(
     return jmean,jerror
 #end def jackknife_aux
 
-#mth
 def check_jackknife_inputs(
     args     : JackArgs,
-    kwargs,  #th
-    position : int | None,
+    kwargs   : JackKw,
+    position : int | str | None,
     ) -> CheckJackkRet:
     argpos   = False
     kwargpos = False
@@ -983,8 +1046,10 @@ def check_jackknife_inputs(
 #
 #See ?ndgrid for details.
 #"""
-#mth
-def ndgrid(*args: list[int | float], **kwargs) -> list[np.ndarray] | np.ndarray:
+def ndgrid(
+    *args    : list[int | float],
+    **kwargs : object,
+    ) -> list[np.ndarray] | np.ndarray:
     """n-dimensional gridding like Matlab's NDGRID
 
     Parameters
@@ -1081,8 +1146,10 @@ def ndgrid(*args: list[int | float], **kwargs) -> list[np.ndarray] | np.ndarray:
 ############   End ndgrid
 ########################################################################
 
-#mth
-def simstats(x: np.ndarray, dim = None):
+def simstats(
+    x   : np.ndarray,
+    dim : int | None = None,
+    ) -> StatsRet:
     shape = x.shape
     ndim  = len(shape)
     if dim is None:
@@ -1188,13 +1255,12 @@ def simstats(x: np.ndarray, dim = None):
 #end def simstats
 
 
-#mth
 def simplestats(
     x    : np.ndarray,
     dim  : int | None = None,
     *,
     full : bool       = False,
-    ):  #th
+    ) -> SimpleStatsRet:
     if dim is None:
         dim=len(x.shape)-1
     #end if
@@ -1211,13 +1277,13 @@ def simplestats(
 
 def equilibration_length(
     x              : np.ndarray,
-    tail           : float = .5,
+    tail           : float  = .5,
     *,
-    plot           : bool  = False,
+    plot           : bool   = False,
     xlim           : Bounds = None,
-    bounces        : int   = 2,
-    random         : bool  = True,
-    seed_from_hash : bool  = True,
+    bounces        : int    = 2,
+    random         : bool   = True,
+    seed_from_hash : bool   = True,
     ) -> int:
     if seed_from_hash:
         np.random.seed(hash(tuple(x))%(2**32))
@@ -1520,14 +1586,13 @@ def simple_surface(
 
 # test needed
 #def least_squares(p, x, y, f): return ((f(p,x)-y)**2).sum()
-#mth
 def func_fit(
-    x,  #th
-    y,  #th
-    fitting_function,  #th
-    p0,  #th
-    cost = least_squares,  #th
-    ):  #th
+    x                : np.ndarray,
+    y                : np.ndarray,
+    fitting_function : FitFunc,
+    p0               : Params,
+    cost             : CostFunc = least_squares,
+    ) -> np.ndarray:
     from scipy.optimize import fmin
     f = fitting_function
     p = fmin(cost,p0,args=(x,y,f),maxiter=10000,maxfun=10000)
@@ -1694,14 +1759,14 @@ def convex_hull(
 
 
 def layers_1d(
-    xpoints            : np.ndarray,
-    tol                : Num,
-    xmin               : Num | None = None,
-    xmax               : Num | None = None,
+    xpoints     : np.ndarray,
+    tol         : Num,
+    xmin        : Num | None = None,
+    xmax        : Num | None = None,
     *,
-    merge       : bool = True,
-    periodic    : bool = False,
-    full_return : bool = False,
+    merge       : bool       = True,
+    periodic    : bool       = False,
+    full_return : bool       = False,
     ) -> obj | tuple[obj, Num, Num]:
 
     # Update inputs to be consistent with periodic merge, if requested

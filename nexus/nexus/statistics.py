@@ -50,6 +50,10 @@ type RollingRet    = (
     | None
     )
 type LcdRet        = np.ndarray | tuple[np.ndarray, np.ndarray] | None
+type LcdDistRet    = (
+    tuple[np.ndarray, np.ndarray]
+    | tuple[np.ndarray, np.ndarray, np.ndarray]
+    )
 type PairExpandRet = tuple[np.ndarray, np.ndarray | None] | None
 type TrimRet       = (
     tuple[np.ndarray, np.float64 | np.ndarray, int | np.ndarray]
@@ -1208,18 +1212,17 @@ def interval_dist_peak(
 #end def interval_dist_peak
 
 
-#mth
 def rolling_interval_dist_peak(
     x1             : np.ndarray,
-    x2                     = None,  #th
-    window         : int   = 10,
-    step           : int   = 5,
-    method         : str   = 'interval_mid',
-    peak_frac      : float = 0.5,
+    x2             : FloatVec | None = None,
+    window         : int             = 10,
+    step           : int             = 5,
+    method         : str             = 'interval_mid',
+    peak_frac      : float           = 0.5,
     *,
-    quad_weighting : str   = 'endpoint',
-    ret_height     : bool  = False,
-    ret_windows    : bool  = False,
+    quad_weighting : str             = 'endpoint',
+    ret_height     : bool            = False,
+    ret_windows    : bool            = False,
     ) -> RollingRet:
     """Return interval-distribution peaks for overlapping input windows.
 
@@ -1355,13 +1358,12 @@ def _perturb_constant_series(
 #end def _perturb_constant_series
 
 
-#mth
 def line_crossing_distribution(
     x     : list[float] | np.ndarray,
     nperm : bool | int = 0,
     *,
     ret_x : bool       = False,
-    ):  #th
+    ) -> LcdDistRet:
     """Return the line-crossing distribution of a series or its permutations.
 
     Parameters

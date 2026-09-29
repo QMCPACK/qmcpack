@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+from collections.abc import Iterable
 import os
 import sys
 from copy import deepcopy
@@ -83,23 +84,22 @@ from nexus.unit_converter import convert
 import h5py
 import numpy as np
 
+type Num        = int | float | np.integer | np.floating
+type H5Val      = Num | list[Num] | tuple[Num, ...] | np.ndarray
+type TypesArg   = type | tuple[type, ...]
 type DensityArg = list[float] | np.ndarray | None
 
-#mth
-def h5_int(val) -> int:
+def h5_int(val: H5Val) -> int:
     return int(np.array(val))
 #end def h5_int
-#mth
-def h5_float(val) -> float:
+def h5_float(val: H5Val) -> float:
     return float(np.array(val))
 #end def h5_float
-#mth
-def h5_array(val) -> np.ndarray:
+def h5_array(val: H5Val) -> np.ndarray:
     return np.array(val)
 #end def h5_array
 
-#mth
-def first(d):
+def first(d: dict | obj) -> object:
     return d[min(d.keys())]
 
 
@@ -135,8 +135,11 @@ def input_list(s: str) -> list[str]:
 #end def input_list
 
 
-#mth
-def qmcpack_filepath(basepath: str | Path, tokens, g: str | None = None) -> str:
+def qmcpack_filepath(
+    basepath : str | Path,
+    tokens   : Iterable[str],
+    g        : str | None = None,
+    ) -> str:
     file = ''
     for t in tokens:
         if g is not None and t.startswith('g') and t[1:].isdigit():
@@ -206,14 +209,12 @@ class QDBase(DevBase):
     verbose = None
     options = obj()
     parser  = None
-    #mth
-    def vlog(self, *args, **kwargs) -> None:
+    def vlog(self, *args: object, **kwargs: object) -> None:
         if self.verbose:
             DevBase.nxs_print(self,*args,**kwargs)
         #end if
     #end def vlog
-    #mth
-    def vmlog(self, *args, **kwargs) -> None:
+    def vmlog(self, *args: object, **kwargs: object) -> None:
         args = list(args)+[' (memory %3.2f MB)'%(memory.resident(children=True)/1e6)]
         self.vlog(*args,**kwargs)
     #end def vmlog
@@ -223,8 +224,7 @@ class QDBase(DevBase):
     #end def help
 
     # options accessor functions
-    #mth
-    def get_cell(self):
+    def get_cell(self) -> np.ndarray:
         if opt.structure is not None:
             cell = opt.structure.axes
         else:
@@ -312,13 +312,12 @@ class SingleDensity(QDBase):
         #end if
     #end def __init__
 
-    #mth
     def check_type(
         self,
         name       : str,
-        value      : str | np.ndarray | Structure | None,
+        value      : object,
         stypes     : str,
-        types,  #th
+        types      : TypesArg,
         allow_none : bool = True,
         ) -> None:
         if allow_none and value is None:
@@ -602,8 +601,11 @@ class StatFile(QDBase):
         h5.close()
     #end def write
 
-    #mth
-    def accumulate(self, stat, weight: float = 1.0) -> None:
+    def accumulate(
+        self,
+        stat   : StatFile,
+        weight : float = 1.0,
+        ) -> None:
         if 'total_weight' not in self:
             self.total_weight = 0.0
         #end if
@@ -727,8 +729,11 @@ class StatFile(QDBase):
         #end if
     #end def check_grid
 
-    #mth
-    def analyze(self, equilibration: int = 0, reblock_factor = None) -> None:
+    def analyze(
+        self,
+        equilibration  : int        = 0,
+        reblock_factor : int | None = None,
+        ) -> None:
         if not self.has_data():
             msg = 'cannot analyze results, data is not present'
             raise ValueError(msg)
@@ -951,8 +956,10 @@ class QMCDensityProcessor(QDBase):
         self.stat_files = obj()
     #end def __init__
 
-    #mth
-    def estimator_children(self, estimators):
+    def estimator_children(
+        self,
+        estimators : object | None,
+        ) -> Iterable[tuple[str, object]]:
         """Return estimator-name/XML pairs from a pluralized container.
 
         A pluralized ``<estimators>`` element retains its ``estimators``
@@ -981,10 +988,9 @@ class QMCDensityProcessor(QDBase):
         return tuple(bconds)
     #end def get_input_bconds
 
-    #mth
     def add_density_metadata(
         self,
-        estimators,  #th
+        estimators     : object | None,
         metadata       : obj,
         structure      : Structure,
         bconds         : tuple[str, str, str],

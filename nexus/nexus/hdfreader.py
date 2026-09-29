@@ -20,6 +20,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import keyword
 from inspect import getmembers
@@ -27,6 +29,9 @@ from .developer import DevBase, obj
 from .utilities import path_string, valid_variable_name
 
 from pathlib import Path
+
+if TYPE_CHECKING:
+    from h5py import Dataset, File, Group
 
 
 class HDFglobals(DevBase):
@@ -41,12 +46,14 @@ class HDFgroup(DevBase):
         #end if
         return name
     #end def escape_name
-    #mth
-    def _set_parent(self, parent) -> None:
+    def _set_parent(self, parent: HDFgroup | None) -> None:
         self._parent=parent
     #end def set_parent
-    #mth
-    def _add_dataset(self, name: str, dataset) -> None:
+    def _add_dataset(
+        self,
+        name    : str,
+        dataset : Dataset | np.ndarray,
+        ) -> None:
         self._datasets[name]=dataset
     #end def add_dataset
 
@@ -54,12 +61,10 @@ class HDFgroup(DevBase):
         group._name=name
         self._groups[name]=group
     #end def add_group
-    #mth
-    def _contains_group(self, name) -> bool:
+    def _contains_group(self, name: str) -> bool:
         return name in self._groups.keys()
     #end def _contains_group
-    #mth
-    def _contains_dataset(self, name) -> bool:
+    def _contains_dataset(self, name: str) -> bool:
         return name in self._datasets.keys()
     #end def _contains_dataset
 
@@ -250,8 +255,7 @@ class HDFgroup(DevBase):
         #self.sum(*names)
     #end def normalize
 
-    #mth
-    def sum(self, *names) -> None:
+    def sum(self, *names: object) -> None:
         for name in names:
             if name in self and isinstance(self[name],np.ndarray) and name=='value':
                 s = self[name].mean(0).sum()
@@ -347,12 +351,11 @@ class HDFreader(DevBase):
         self.ilevel-=1
         self.pad = self.ilevel*'  '
     #end def decrement_level
-    #mth
     def add_dataset(
         self,
-        cur  : HDFgroup,
-        k    : str,
-        v,  #th
+        cur : HDFgroup,
+        k   : str,
+        v   : Dataset,
         ) -> None:
         if not HDFglobals.view:
             cur[k]=np.array(v)
@@ -361,13 +364,12 @@ class HDFreader(DevBase):
         #end if
         cur._add_dataset(k,cur[k])
     #end def add_dataset
-    #mth
     def add_group(
         self,
-        hcur,  #th
+        hcur : File | Group,
         cur  : HDFgroup,
         k    : str,
-        v,  #th
+        v    : Group,
         ) -> None:
         import h5py
         cur[k] = HDFgroup()

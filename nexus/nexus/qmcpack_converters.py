@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import os
 from types import MappingProxyType
+from typing import NoReturn
 import numpy as np
 from .developer import obj, FileFormatError
 from .nexus_base import nexus_config
@@ -62,6 +63,7 @@ from .hdfreader import read_hdf
 from pathlib import Path
 
 type Energies = list[int | float] | np.ndarray
+type H5IntArg = list[int] | tuple[int, ...] | np.ndarray
 type AfqmcArg = bool | float | str | tuple[int, int]
 
 
@@ -100,8 +102,11 @@ def write_bool(val: bool) -> str:
 readval={str:read_str,int:read_int,float:read_float,bool:read_bool}
 writeval={str:write_str,int:write_int,float:write_float,bool:write_bool}
 
-#mth
-def get_path(o, path: str, value = None):
+def get_path(
+    o     : dict | obj,
+    path  : str,
+    value : object = None,
+    ) -> object:
     """Retrieve a value from a nested dict-like object by slash-delimited path."""
     for key in path.split('/'):
         if key not in o:
@@ -219,8 +224,7 @@ def read_eshdf_eig_data(
     filename : str | Path,
     Ef_list  : Energies,
     ) -> obj:
-    #mth
-    def h5int(i):
+    def h5int(i: H5IntArg) -> int:
         return np.array(i,dtype=int)[0]
     #end def h5int
 
@@ -269,8 +273,10 @@ def read_eshdf_eig_data(
     return res
 #end def read_eshdf_eig_data
 
-#mth
-def gcta_occupation(wfh5, ntwist) -> list:
+def gcta_occupation(
+    wfh5   : obj,
+    ntwist : int,
+    ) -> list[list[int]]:
   nspin = wfh5.nspins
   nk = wfh5.nkpoints
   nprim = nk//ntwist
@@ -304,14 +310,12 @@ class Pw2qmcpackAnalyzer(SimulationAnalyzer):
             self.infile = arg0
         #end if
     #end def __init__
-    #mth
-    def analyze(self, Ef_list = None) -> None:
+    def analyze(self, Ef_list: Energies | None = None) -> None:
       if Ef_list is not None:
         self.wfh5 = read_eshdf_eig_data(self.h5file, Ef_list)
       #end if
     #end def analyze
-    #mth
-    def get_result(self, result_name: str):
+    def get_result(self, result_name: str) -> NoReturn:
         raise NotImplementedError
     #end def get_result
 #end class Pw2qmcpackAnalyzer
@@ -557,8 +561,7 @@ class Pw2qmcpack(Simulation):
 
 
 
-#mth
-def generate_pw2qmcpack(**kwargs) -> Pw2qmcpack:
+def generate_pw2qmcpack(**kwargs: object) -> Pw2qmcpack:
 
     if nexus_config.dynamic:
         dp,dyn_args = DynamicProcess.check_first_gen(kwargs)
@@ -727,8 +730,7 @@ class Convert4qmcInput(SimulationInput):
         add_3body_J        = False,# deprecated
         )
 
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         # check that only allowed keyword inputs are provided
         invalid = set(kwargs.keys())-set(self.input_types.keys())
         if len(invalid)>0:
@@ -877,8 +879,7 @@ class Convert4qmc(Simulation):
     application_properties = frozenset({'serial'})
     application_results    = frozenset({'orbitals','particles','determinantset'})
     renew_app_command      = True
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         Simulation.__init__(self,*args,**kwargs)
         self.input_code = None
     #end def __init__
@@ -1050,8 +1051,7 @@ class Convert4qmc(Simulation):
 #end class Convert4qmc
 
 
-#mth
-def generate_convert4qmc(**kwargs) -> Convert4qmc:
+def generate_convert4qmc(**kwargs: object) -> Convert4qmc:
     sim_args,inp_args = Simulation.separate_inputs(kwargs)
     if 'identifier' in sim_args and 'prefix' not in inp_args:
         inp_args.prefix = sim_args.identifier
@@ -1069,8 +1069,7 @@ def generate_convert4qmc(**kwargs) -> Convert4qmc:
 
 
 class Convertpw4qmcInput(SimulationInput):
-    #mth
-    def __init__(self, data_file = None) -> None:
+    def __init__(self, data_file: str | Path | None = None) -> None:
         self.data_file=data_file
     #end def __init__
 
@@ -1082,8 +1081,7 @@ class Convertpw4qmcInput(SimulationInput):
         pass
 
 #end class Convertpw4qmcInput
-#mth
-def generate_convertpw4qmc_input(**kwargs) -> Convertpw4qmcInput:
+def generate_convertpw4qmc_input(**kwargs: object) -> Convertpw4qmcInput:
     return Convertpw4qmcInput(**kwargs)
 #end def genreate_convertpw4qmc_input
 
@@ -1233,8 +1231,7 @@ class Convertpw4qmc(Simulation):
 #end class Convertpw4qmc
 
 
-#mth
-def generate_convertpw4qmc(**kwargs) -> Convertpw4qmc:
+def generate_convertpw4qmc(**kwargs: object) -> Convertpw4qmc:
     sim_args,inp_args = Simulation.separate_inputs(kwargs)
 
     if 'input' not in sim_args:
@@ -1319,8 +1316,7 @@ class PyscfToAfqmcInput(SimulationInput):
         verbose            = False,
         )
 
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         # reassign inputs provided via short flag names
         for k,v in PyscfToAfqmcInput.input_flags.items():
             if v in kwargs:
@@ -1568,8 +1564,7 @@ class PyscfToAfqmc(Simulation):
 #end class PyscfToAfqmc
 
 
-#mth
-def generate_pyscf_to_afqmc(**kwargs) -> PyscfToAfqmc:
+def generate_pyscf_to_afqmc(**kwargs: object) -> PyscfToAfqmc:
     sim_args,inp_args = Simulation.separate_inputs(kwargs)
     if 'identifier' in sim_args:
         if 'output' not in inp_args:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
+from typing import NoReturn
 from copy import deepcopy
 from pathlib import Path
 import sys
@@ -74,6 +76,8 @@ import nexus.numpy_extensions as npe
 
 import numpy as np
 
+type Num = int | float | np.integer | np.floating
+
 
 # matplotlib imports
 matplotlib_import_success = False
@@ -92,8 +96,7 @@ except (ImportError,RuntimeError):
 def first(d: obj) -> np.ndarray:
     return d[min(d.keys())]
 
-#mth
-def sigfig_round(some_float, nsigfig: int):
+def sigfig_round(some_float: Num, nsigfig: int) -> Num:
     if nsigfig >= 1 and nsigfig == int(nsigfig):
         return round(some_float, nsigfig - int(np.floor(np.log10(abs(some_float))))-1)
     else:
@@ -203,8 +206,7 @@ class QBase(DevBase):
         # AFQMC
         el = 'EnergyEstim__nume_real'
         )
-    #mth
-    def log(self, *texts: str, **kwargs) -> None:
+    def log(self, *texts: str, **kwargs: object) -> None:
         if len(kwargs)>0:
             n = kwargs['n']
         else:
@@ -503,8 +505,11 @@ class DatAnalyzer(QBase):
         #end for
     #end def zero
 
-    #mth
-    def accumulate(self, other, weight) -> None:
+    def accumulate(
+        self,
+        other  : DatAnalyzer,
+        weight : Num,
+        ) -> None:
         self.info.weight += weight
         for q,v in other.data.items():
             d = self.data[q]
@@ -521,8 +526,7 @@ class DatAnalyzer(QBase):
         #end for
     #end def normalize
 
-    #mth
-    def join(self, others) -> None:
+    def join(self, others: Iterable[DatAnalyzer]) -> None:
         eq = self.options.equilibration
         quantities = self.data.keys()
         for q in quantities:
@@ -701,8 +705,7 @@ class DatAnalyzer(QBase):
         return line
     #end def stat_line
 
-    #mth
-    def EV_line(self, quants) -> str:
+    def EV_line(self, quants: list[str]) -> str:
         line = ''
         for qname in quants:
             qline = self.stat_line(qname,prec='8.6f')
@@ -714,11 +717,10 @@ class DatAnalyzer(QBase):
         return line
     #end def EV_line
 
-    #mth
     def plot_series(
         self,
         quantity : str,
-        style,  #th
+        style    : str,
         prefix   : str,
         ) -> tuple:
         if not quantity in self.stats:
@@ -731,14 +733,13 @@ class DatAnalyzer(QBase):
         return (s,s),(q.mean,q.mean),s,q.mean,q.error
     #end def plot_series
 
-    #mth
     def plot_trace(
         self,
         quantity : str,
         style    : str,
         prefix   : str,
         shift    : int,
-        ):  #th
+        ) -> tuple[tuple[Num, Num], tuple[Num, Num], np.ndarray, np.ndarray]:
         self.check_matplotlib_import()
         if not quantity in self.data:
             msg = 'quantity '+quantity+f' is not present in the data for {self.info.filepath}'
@@ -764,13 +765,12 @@ class DatAnalyzer(QBase):
         return xlims,ylims,s,q
     #end def plot_trace
 
-    #mth
     def plot_histogram(
         self,
         quantity : str,
-        style,  #th
+        style    : str,
         prefix   : str,
-        ):  #th
+        ) -> NoReturn:
         raise NotImplementedError
         #if not quantity in self.data:
         #    self.error('quantity '+quantity+' is not present in the data for {0}'.format(self.info.filepath),'QMCA')

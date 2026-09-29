@@ -83,6 +83,7 @@ from __future__ import annotations
 
 
 import os
+from collections.abc import Callable
 from copy import deepcopy
 from typing import TYPE_CHECKING
 from .developer import DevBase, obj, error
@@ -810,20 +811,17 @@ class GBase(PlotHandler):
     def reset_vlog() -> None:
         GBase.vlogger = None
     #end def reset_vlog
-    #mth
     @staticmethod
-    def set_vlog(vlog) -> None:
+    def set_vlog(vlog: Callable[..., object]) -> None:
         GBase.vlogger = vlog
     #end def set_vlog
-    #mth
-    def vlog(self, *args, **kwargs) -> None:
+    def vlog(self, *args: object, **kwargs: object) -> None:
         if GBase.vlogger is not None:
             GBase.vlogger(*args,**kwargs)
         #end if
     #end def vlog
 
-    #mth
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         self.reset()
 
         if len(args)>0 or len(kwargs)>0:
@@ -842,8 +840,7 @@ class GBase(PlotHandler):
         #end for
     #end def reset
 
-    #mth
-    def initialize(self, *args, **kwargs) -> None:
+    def initialize(self, *args: object, **kwargs: object) -> None:
         """
         (`Internal API`) Initialize the instance, starting from the Grid base
         class and then down the inheritance hierarchy.
@@ -981,8 +978,11 @@ class GBase(PlotHandler):
         return msgs
     #end def validity_checks
 
-    #mth
-    def initialize_local(self, *args, **kwargs):
+    def initialize_local(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> None:
         """
         (`Internal API`) Virtual function used to assign attributes local
         to the current derived class.
@@ -990,8 +990,10 @@ class GBase(PlotHandler):
         raise NotImplementedError
     #end def initialize_local
 
-    #mth
-    def local_validity_checks(self, msgs: list):
+    def local_validity_checks(
+        self,
+        msgs : list[str],
+        ) -> list[str] | None:
         """
         (`Internal API`) Virtual function used to check the validity of
         attributes local to the current derived class.
@@ -999,8 +1001,11 @@ class GBase(PlotHandler):
         raise NotImplementedError
     #end def local_validity_checks
 
-    #mth
-    def read_local(self, filepath: XsfFile, format: str):
+    def read_local(
+        self,
+        filepath : XsfFile,
+        format   : str,
+        ) -> None:
         raise NotImplementedError
     #end def read_local
 
@@ -1260,14 +1265,13 @@ class Grid(GBase):
         return points
     #end def check_valid_points
 
-
     def plot_points(
         self,
-        points                = None,
-        fig            : bool = True,
-        show           : bool = True,
-        default_marker : str  = '.',
-        **kwargs,
+        points         : ArrayArg | None = None,
+        fig            : bool            = True,
+        show           : bool            = True,
+        default_marker : str             = '.',
+        **kwargs       : object,
         ) -> None:
         """
         (`External API`)  Make a scatter plot of a set of points in 2D or 3D.
@@ -1311,8 +1315,11 @@ class Grid(GBase):
         #end if
     #end def plot_points
 
-
-    def grid_function(self, *args, **kwargs) -> ParallelotopeGridFunction:
+    def grid_function(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> ParallelotopeGridFunction:
         gf = grid_function_from_grid(self)
         return gf(*args,**kwargs)
     #end def grid_function
@@ -1460,8 +1467,7 @@ class StructuredGrid(Grid):
         return (self.bconds==self.bcond_types.periodic).all()
     #end def periodic
 
-
-    def initialize_local(self, **kwargs) -> None:
+    def initialize_local(self, **kwargs: object) -> None:
         """
         (`Internal API`) Sets `shape`, `centered`, `bconds`, and `surface`
         attributes.
@@ -1871,14 +1877,13 @@ class StructuredGrid(Grid):
         #end if
     #end def plot_boundary
 
-
     def plot_unit_points(
         self,
-        points                = None,
-        fig            : bool = True,
-        show           : bool = True,
-        default_marker : str  = '.',
-        **kwargs,
+        points         : ArrayArg | None = None,
+        fig            : bool            = True,
+        show           : bool            = True,
+        default_marker : str             = '.',
+        **kwargs       : object,
         ) -> None:
         """
         (`External API`) Make a scatter plot of a set of points in unit
@@ -1959,8 +1964,10 @@ class StructuredGrid(Grid):
         #end if
     #end def plot_unit_boundary
 
-
-    def unit_points_bare(self, points = None):
+    def unit_points_bare(
+        self,
+        points : ArrayArg | None = None,
+        ) -> np.ndarray:
         """
         (`Internal API`)  Derived class function to map points into the unit
         cube.
@@ -1968,8 +1975,7 @@ class StructuredGrid(Grid):
         raise NotImplementedError
     #end def unit_points_bare
 
-
-    def points_from_unit(self, upoints: np.ndarray):
+    def points_from_unit(self, upoints: np.ndarray) -> np.ndarray:
         """
         (`External API`) Map points from the unit space back into the full space.
 
@@ -1988,8 +1994,10 @@ class StructuredGrid(Grid):
         raise NotImplementedError
     #end def points_from_unit
 
-    #mth
-    def unit_metric_bare(self, upoints: np.ndarray | None):
+    def unit_metric_bare(
+        self,
+        upoints : np.ndarray | None,
+        ) -> np.ndarray:
         """
         (`Internal API`) Derived class function that computes the integration
         metric in the unit coordinate space for a set of points defined there.
@@ -1997,8 +2005,7 @@ class StructuredGrid(Grid):
         raise NotImplementedError
     #end def unit_metric_bare
 
-    #mth
-    def volume(self):
+    def volume(self) -> float | np.float64 | None:
         """
         (`External API`)  Compute the volume of the space bounding the grid.
 
@@ -2010,8 +2017,7 @@ class StructuredGrid(Grid):
         raise NotImplementedError
     #end def volume
 
-
-    def cell_volumes(self):
+    def cell_volumes(self) -> np.ndarray:
         """
         (`External API`) Compute the volumes of the grid cells.
 
@@ -2065,12 +2071,11 @@ class StructuredGridWithAxes(StructuredGrid):
         origin = (np.ndarray,None),
         **StructuredGrid.persistent_data_types
         )
-
     def initialize_local(
         self,
-        axes   : AxesArg | None = None,
-        origin : Coord | None   = None,
-        **kwargs,
+        axes     : AxesArg | None = None,
+        origin   : Coord | None   = None,
+        **kwargs : object,
         ) -> None:
         """
         (`Internal API`) Sets `axes` and `origin` attributes.
@@ -2355,17 +2360,16 @@ class ParallelotopeGrid(StructuredGridWithAxes):
         return self.corner + self.axes.sum(axis=0)/2
     #end def center
 
-
     def initialize_local(
         self,
-        axes     : AxesArg | None       = None,
-        shape    : ShapeArg             = None,
-        cells    : CellsT               = None,
-        dr       : tuple[float] | None  = None,
-        corner   : Coord | None         = None,
-        center   : Coord | None         = None,
-        centered : bool                 = False,
-        **kwargs,
+        axes     : AxesArg | None      = None,
+        shape    : ShapeArg            = None,
+        cells    : CellsT              = None,
+        dr       : tuple[float] | None = None,
+        corner   : Coord | None        = None,
+        center   : Coord | None        = None,
+        centered : bool                = False,
+        **kwargs : object,
         ) -> None:
         """
         (`Internal API`)  Initialize the parallelotope grid points and set the
@@ -2655,7 +2659,6 @@ class SpheroidGrid(StructuredGridWithAxes):
     def center(self) -> np.ndarray | None:
         return self.origin
     #end def center
-
     def initialize_local(
         self,
         axes     : AxesArg | None = None,
@@ -2663,7 +2666,7 @@ class SpheroidGrid(StructuredGridWithAxes):
         cells    : ShapeArg       = None,
         center   : Coord | None   = None,
         centered : bool           = False,
-        **kwargs,
+        **kwargs : object,
         ) -> None:
         """
         (`Internal API`)  Initialize the spheroid grid points.
@@ -3028,7 +3031,6 @@ class SpheroidSurfaceGrid(StructuredGridWithAxes):
     def center(self) -> np.ndarray | None:
         return self.origin
     #end def center
-
     def initialize_local(
         self,
         axes     : AxesArg | None = None,
@@ -3036,7 +3038,7 @@ class SpheroidSurfaceGrid(StructuredGridWithAxes):
         cells    : ShapeArg       = None,
         center   : Coord | None   = None,
         centered : bool           = False,
-        **kwargs,
+        **kwargs : object,
         ) -> None:
         """
         (`Internal API`)  Initialize the spheroid surface grid points.
@@ -3389,18 +3391,17 @@ class GridFunction(GBase):
         return self.values.dtype
     #end def dtype
 
-
     def initialize_local(
         self,
         grid        : StructuredGridWithAxes | None = None,
-        values      : ArrayArg | None                = None,
-        copy        : bool | None                    = None,
+        values      : ArrayArg | None               = None,
+        copy        : bool | None                   = None,
         copy_grid   : bool                          = True,
         copy_values : bool                          = True,
         dtype       : DtypeArg                      = None,
         grid_dtype  : DtypeArg                      = None,
         value_shape : ShapeArg                      = None,
-        **kwargs,
+        **kwargs    : object,
         ) -> None:
         """
         (`Internal API`) Sets `grid` and `values` attributes.
@@ -3695,13 +3696,12 @@ class StructuredGridFunction(GridFunction):
         #end for
     #end def clear_ghost
 
-
     def plot_unit_contours(
         self,
         boundary : bool = False,
         fig      : bool = True,
         show     : bool = True,
-        **kwargs,
+        **kwargs : object,
         ) -> None:
         """
         (`External API`) Make 2D contour plots in the unit coordinate space.
@@ -3738,12 +3738,11 @@ class StructuredGridFunction(GridFunction):
         #end if
     #end def plot_unit_contours
 
-
     def plot_unit_surface(
         self,
         fig      : bool = True,
         show     : bool = True,
-        **kwargs,
+        **kwargs : object,
         ) -> None:
         """
         (`External API`) Make 2D surface plots in the unit coordinate space.
@@ -3775,13 +3774,12 @@ class StructuredGridFunction(GridFunction):
         #end if
     #end def plot_unit_surface
 
-
     def plot_unit_isosurface(
         self,
-        level           = None,
-        fig      : bool = True,
-        show     : bool = True,
-        **kwargs,
+        level    : Num | None = None,
+        fig      : bool       = True,
+        show     : bool       = True,
+        **kwargs : object,
         ) -> None:
         """
         (`External API`) Make 3D isosurface plots in the unit coordinate space.
@@ -3838,13 +3836,12 @@ class StructuredGridFunctionWithAxes(StructuredGridFunction):
     This class should not be instantiated directly.
     """
 
-
     def interpolate(
         self,
         r    : Grid | np.ndarray,
         type : str | None = None,
         copy : bool       = False,
-        **kw,
+        **kw : object,
         ) -> GridFunction | np.ndarray:
         import scipy.ndimage as scipy_ndimage
         # https://stackoverflow.com/questions/16217995/fast-interpolation-of-regularly-sampled-3d-data-with-different-intervals-in-x-y
@@ -3899,7 +3896,6 @@ class StructuredGridFunctionWithAxes(StructuredGridFunction):
         #end if
     #end def interpolate
 
-
     def plot_contours(
         self,
         a1       : tuple[int, int] = (1,0),
@@ -3907,7 +3903,7 @@ class StructuredGridFunctionWithAxes(StructuredGridFunction):
         boundary : bool            = False,
         fig      : bool            = True,
         show     : bool            = True,
-        **kwargs,
+        **kwargs : object,
         ) -> None:
         """
         (`External API`) Make 2D contour plots in the full coordinate space.
@@ -3965,12 +3961,11 @@ class StructuredGridFunctionWithAxes(StructuredGridFunction):
         #end if
     #end def plot_contours
 
-
     def plot_surface(
         self,
         fig      : bool = True,
         show     : bool = True,
-        **kwargs,
+        **kwargs : object,
         ) -> None:
         """
         (`External API`) Make 2D surface plots in the full coordinate space.
@@ -4002,13 +3997,12 @@ class StructuredGridFunctionWithAxes(StructuredGridFunction):
         #end if
     #end def plot_surface
 
-
     def plot_isosurface(
         self,
-        level           = None,
-        fig      : bool = True,
-        show     : bool = True,
-        **kwargs,
+        level    : Num | None = None,
+        fig      : bool       = True,
+        show     : bool       = True,
+        **kwargs : object,
         ) -> None:
         """
         (`External API`) Make 3D isosurface plots in the full coordinate space.
@@ -4175,8 +4169,8 @@ class ParallelotopeGridFunction(StructuredGridFunctionWithAxes):
         points  : ArrayArg,
         values  : ArrayArg,
         axes    : ArrayArg,
-        tol     : float    = 1e-6,
-        average : bool     = False,
+        tol     : float = 1e-6,
+        average : bool  = False,
         ) -> None:
         self.vlog('Reading grid function values from scattered data.')
 
@@ -4551,11 +4545,10 @@ def grid_function(
     return gf
 #end def grid_function
 
-
 def grid(
     type     : str = 'parallelotope',
     loc      : str = 'grid',
-    **kwargs,
+    **kwargs : object,
     ) -> StructuredGridWithAxes | None:
     filepath = kwargs.pop('filepath',None)
     if filepath is not None:

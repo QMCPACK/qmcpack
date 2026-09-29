@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from functools import partial
 from types import MappingProxyType
@@ -40,6 +40,7 @@ type NpScalar      = np.bool_ | np.float64 | np.int64
 type RealArray     = float | list[float | str] | np.ndarray
 type ReadVal       = bool | int | float | str | np.ndarray
 type PreprocessRet = tuple[str | set[str], obj | set[str]] | None
+type Same          = Callable[[NpScalar, NpScalar], bool | np.bool_]
 
 
 # support functions for keyword files
@@ -165,10 +166,9 @@ def render_bool(v: np.bool_) -> str:
     #end if
 #end def render_bool
 
-#mth
 def write_array(
     arr        : np.ndarray,
-    same                   = equality,  #th
+    same       : Same      = equality,
     render     : type[str] = str,
     max_repeat : int       = 3,
     ) -> str:
@@ -517,8 +517,7 @@ class VFile(Vobj):
         return text
     #end def read
 
-    #mth
-    def write(self, filepath = None) -> str | None:
+    def write(self, filepath: str | Path | None = None) -> str | None:
         text = self.write_text(filepath)
         if filepath is not None:
             with open(filepath, "w") as f:
@@ -527,13 +526,15 @@ class VFile(Vobj):
         return text
     #end def write
 
-    #mth
-    def read_text(self, text: str | list[str], filepath: str = ''):
+    def read_text(
+        self,
+        text     : str | list[str],
+        filepath : str = '',
+        ) -> None:
         raise NotImplementedError
     #end def read_text
 
-    #mth
-    def write_text(self, filepath: str = ''):
+    def write_text(self, filepath: str = '') -> str:
         raise NotImplementedError
     #end def write_text
 
@@ -700,9 +701,11 @@ class VKeywordFile(VFile):
         #end for
     #end def class_init
 
-    #mth
     @classmethod
-    def block_schema(cls, name):
+    def block_schema(
+        cls,
+        name : str,
+        ) -> Mapping[str, str] | str | None:
         if name in cls.block_constructs:
             return cls.block_constructs[name]
         elif re.fullmatch(r'image_[1-9][0-9]*',name):
@@ -712,9 +715,8 @@ class VKeywordFile(VFile):
         #end if
     #end def block_schema
 
-    #mth
     @classmethod
-    def is_block_name(cls, name) -> bool:
+    def is_block_name(cls, name: str) -> bool:
         return cls.block_schema(name) is not None
     #end def is_block_name
 
@@ -766,12 +768,11 @@ class VKeywordFile(VFile):
         return output,blocks
     #end def extract_block_constructs
 
-    #mth
     def block_field_type(
         self,
         block_name : str,
         field      : str,
-        schema,  #th
+        schema     : Mapping[str, str] | str,
         ) -> str | tuple[str, str] | None:
         if schema=='keywords':
             if field not in self.keywords:
@@ -1023,8 +1024,7 @@ class VKeywordFile(VFile):
         return text
     #end def write_text
 
-    #mth
-    def assign(self, **values) -> None:
+    def assign(self, **values: object) -> None:
         for name,value in values.items():
             if self.is_block_name(name):
                 self[name] = self.assign_block_construct(name,value)
@@ -1089,7 +1089,7 @@ class VFormattedFile(VFile):
     def is_empty(
         self,
         lines : list[str],
-        start : np.int64 | None      = None,
+        start : np.int64 | None       = None,
         end   : int | np.int64 | None = None,
         ) -> bool:
         if start is None:
@@ -2480,12 +2480,11 @@ class VaspInput(SimulationInput,Vobj):
         return species
     #end def incorporate_system
 
-    #mth
     def return_system(
         self,
         *,
         structure_only : bool = False,
-        **valency,  #th
+        **valency      : object,
         ) -> PhysicalSystem | Structure:
         if 'poscar' not in self:
             self.error('POSCAR is required to generate a physical system')
@@ -2726,8 +2725,7 @@ class VaspInput(SimulationInput,Vobj):
         self.potcar = Potcar(nexus_config.pseudo_dir,ordered_pseudos)
     #end def set_potcar
 
-    #mth
-    def setup_neb(self, *structures, **interp_args) -> None:
+    def setup_neb(self, *structures: object, **interp_args: object) -> None:
         # check input types
         if len(structures)==1 and isinstance(structures[0],(list,tuple)):
             structures = structures[0]
@@ -3081,8 +3079,7 @@ class VaspInput(SimulationInput,Vobj):
 #end class VaspInput
 
 
-#mth
-def generate_vasp_input(**kwargs) -> VaspInput | None:
+def generate_vasp_input(**kwargs: object) -> VaspInput | None:
     if 'input_type' in kwargs:
         input_type = kwargs['input_type']
         del kwargs['input_type']
@@ -3120,8 +3117,7 @@ generate_any_defaults = obj(
     coord      = 'cartesian',
     set_nelect = True,
     )
-#mth
-def generate_any_vasp_input(**kwargs) -> VaspInput | None:
+def generate_any_vasp_input(**kwargs: object) -> VaspInput | None:
     # handle 'system' name collision
     system_str = kwargs.pop('title',None)
 

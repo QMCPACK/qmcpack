@@ -23,11 +23,16 @@ from .pseudoset import pp_elem_label
 from .utilities import path_string
 
 from pathlib import Path
+from typing import NoReturn
 
 type RangeRet    = tuple[np.ndarray | None, np.ndarray | None]
 type EvalL2Ret   = int | tuple[tuple, int | None] | None
 type EvalCompRet = int | tuple[int | tuple, int | None] | None
 type ChannelRet  = np.ndarray | tuple[np.ndarray | None, np.ndarray | None]
+type Num         = int | float | np.integer | np.floating
+type Coeffs      = list[Num] | tuple[Num, ...] | np.ndarray
+type NumArray    = Num | np.ndarray
+type Occ         = dict[str, list[Num]] | obj | None
 
 
 
@@ -59,7 +64,11 @@ class Pseudopotential(DevBase):
     #end def transfer_core_from
 
 
-    def read(self, filepath: Path, format: str | None = None) -> None:
+    def read(
+        self,
+        filepath : str | Path,
+        format   : str | None = None,
+        ) -> None:
         filepath = path_string(filepath)
         if self.requires_format:
             if format is None:
@@ -87,7 +96,11 @@ class Pseudopotential(DevBase):
     #end def read
 
 
-    def write(self, filepath: Path | None = None, format: str | None = None) -> str:
+    def write(
+        self,
+        filepath : str | Path | None = None,
+        format   : str | None        = None,
+        ) -> str:
         if self.requires_format:
             if format is None:
                 msg = (
@@ -111,30 +124,26 @@ class Pseudopotential(DevBase):
         return text
     #end def write
 
-    #mth
     def read_text(
         self,
         text     : str,
         format   : str | None        = None,
         filepath : str | Path | None = None,
-        ):  #th
+        ) -> None:
         raise NotImplementedError
     #end def read_text
-    #mth
-    def write_text(self, format: str | None = None):
+    def write_text(self, format: str | None = None) -> str:
         raise NotImplementedError
     #end def write_text
-    #mth
-    def convert(self, format: str):
+    def convert(self, format: str) -> NoReturn:
         raise NotImplementedError
     #end def convert
-    #mth
     def plot(
         self,
         r    : np.ndarray | None = None,
         *,
         show : bool              = True,
-        ):  #th
+        ) -> None:
         raise NotImplementedError
     #end def plot
 #end class Pseudopotential
@@ -538,13 +547,12 @@ class SemilocalPP(Pseudopotential):
 
     # evaluate r*potential based on a potential component object
     #  component representation is specific to each derived class
-    #mth
     def evaluate_comp_rV(
         self,
         r     : np.ndarray | None,
         l     : str,
         vcomp : obj | np.ndarray,
-        ):  #th
+        ) -> np.ndarray:
         raise NotImplementedError
     #end def evaluate_comp_rV
 
@@ -1306,20 +1314,22 @@ class SemilocalPP(Pseudopotential):
         # set the colormap and centre the colorbar
         import matplotlib.colors as colors
         class MidNorm(colors.Normalize):
-            #mth
             def __init__(
                 self,
-                vmin            = None,  #th
-                vmax            = None,  #th
-                midpoint        = None,  #th
+                vmin     : Num | None = None,
+                vmax     : Num | None = None,
+                midpoint : Num | None = None,
                 *,
-                clip     : bool = False,
+                clip     : bool       = False,
                 ) -> None:
                 self.midpoint = midpoint
                 colors.Normalize.__init__(self, vmin, vmax, clip)
             #end def __init__
-            #mth
-            def __call__(self, value, clip = None):
+            def __call__(
+                self,
+                value : NumArray,
+                clip  : bool | None = None,
+                ) -> np.ma.MaskedArray:
                 x, y = [self.vmin, self.midpoint, self.vmax], [0, 0.5, 1]
                 return np.ma.masked_array(np.interp(value, x, y), np.isnan(value))
             #end def __call__
@@ -1369,8 +1379,7 @@ class SemilocalPP(Pseudopotential):
         plt.legend()
 
         # function for a single polar plot
-        #mth
-        def plot_V(V, label) -> None:
+        def plot_V(V: np.ndarray, label: str) -> None:
             vmin = V.min()
             vmax = V.max()
             vm = max(np.abs(vmin),np.abs(vmax))
@@ -1828,8 +1837,11 @@ class GaussianPP(SemilocalPP):
 
 
     # test needed for crystal
-    #mth
-    def write_text(self, format: str | None = None, occ = None) -> str:
+    def write_text(
+        self,
+        format : str | None = None,
+        occ    : Occ        = None,
+        ) -> str:
         text = ''
         format = format.lower()
         if format=='qmcpack':
@@ -2047,12 +2059,11 @@ class GaussianPP(SemilocalPP):
 
 
     # test needed
-    #mth
     def ppconvert(
         self,
         outfile : str,
-        ref,  #th
-        extra = None,  #th
+        ref     : str,
+        extra   : str | None = None,
         ) -> None:
         of = outfile.lower()
         if of.endswith('.xml'):
@@ -2243,8 +2254,7 @@ class GaussianPP(SemilocalPP):
 
 
     # test needed
-    #mth
-    def is_truncated_L2(self):
+    def is_truncated_L2(self) -> bool:
         '''
         Determine if the Gaussian ECP's channels follow an L2 relationship.
         '''
@@ -2260,8 +2270,11 @@ class GaussianPP(SemilocalPP):
 
 
     # test needed
-    #mth
-    def get_unboundedness(self, db, dbs) -> int | float:
+    def get_unboundedness(
+        self,
+        db  : Num,
+        dbs : Num,
+        ) -> Num:
         '''
         This function quantifies how unbounded a truncated L2 potential is.
         This is done by constructing a function that corrects VL2 in the unbounded region.
@@ -2272,20 +2285,18 @@ class GaussianPP(SemilocalPP):
             raise RuntimeError(msg)
         #end if
         import math
-        #mth
-        def poly(x, c):
+        def poly(x: NumArray, c: Coeffs) -> NumArray:
             val=0
             for ci,cv in enumerate(c):
                 val+=cv*x**ci
             return val
         #end def
-        #mth
         def Rs(
-            x,  #th
-            dx,  #th
-            s,  #th
-            c,  #th
-            ):  #th
+            x  : Num,
+            dx : Num,
+            s  : Num,
+            c  : Coeffs,
+            ) -> Num:
             if x+1-s<-dx:
                 return 0-(1-s)
             elif x+1-s>dx:
@@ -2364,14 +2375,13 @@ class GaussianPP(SemilocalPP):
 
 
     # test needed
-    #mth
     def make_L2_bounded(
         self,
-        db,  #th
-        dbs,  #th
-        exps0        = None,  #th
+        db    : Num,
+        dbs   : Num,
+        exps0 : Coeffs | None = None,
         *,
-        plot  : bool = False,
+        plot  : bool          = False,
         ) -> None:
         '''
         For a truncated L2 potential, this function constructs a correction to VL2 in the unbounded region.
@@ -2386,20 +2396,18 @@ class GaussianPP(SemilocalPP):
             msg = 'Please provide a set of exponents to be used for correction.'
             raise ValueError(msg)
         import math
-        #mth
-        def poly(x, c):
+        def poly(x: NumArray, c: Coeffs) -> NumArray:
             val=0
             for ci,cv in enumerate(c):
                 val+=cv*x**ci
             return val
         #end def
-        #mth
         def Rs(
-            x,  #th
-            dx,  #th
-            s,  #th
-            c,  #th
-            ):  #th
+            x  : Num,
+            dx : Num,
+            s  : Num,
+            c  : Coeffs,
+            ) -> Num:
             if x+1-s<-dx:
                 return 0-(1-s)
             elif x+1-s>dx:
@@ -2411,35 +2419,36 @@ class GaussianPP(SemilocalPP):
 
             def __init__(self) -> None:
                 pass
-            #mth
             def gauss_correction(
                 self,
-                x,  #th
-                c1,  #th
-                c2,  #th
-                c3,  #th
-                ):  #th
+                x  : np.ndarray,
+                c1 : Num,
+                c2 : Num,
+                c3 : Num,
+                ) -> np.ndarray:
                 val = 0
                 for ci,c in enumerate([c1,c2,c3]):
                     val+=x**2.*c*np.exp(-self.exps[ci]*x**2.)
                 #end for
                 return val
             #end def
-            #mth
             def gauss_correction_2_param(
                 self,
-                x,  #th
-                c1,  #th
-                c2,  #th
-                ):  #th
+                x  : np.ndarray,
+                c1 : Num,
+                c2 : Num,
+                ) -> np.ndarray:
                 val = 0
                 for ci,c in enumerate([c1,c2]):
                     val+=x**2.*c*np.exp(-self.exps[ci]*x**2.)
                 #end for
                 return val
             #end def
-            #mth
-            def gauss_correction_1_param(self, x, c1):
+            def gauss_correction_1_param(
+                self,
+                x  : np.ndarray,
+                c1 : Num,
+                ) -> np.ndarray:
                 val = 0
                 for ci,c in enumerate([c1]):
                     val+=x**2.*c*np.exp(-self.exps[ci]*x**2.)

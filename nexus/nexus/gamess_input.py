@@ -33,7 +33,10 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import os
+from collections.abc import Iterable
 from copy import deepcopy
 from types import MappingProxyType
 import numpy as np
@@ -45,6 +48,9 @@ from .simulation import SimulationInput
 from .utilities import path_string
 
 from pathlib import Path
+
+if TYPE_CHECKING:
+    from .physical_system import PhysicalSystem
 
 
 
@@ -110,8 +116,9 @@ def _read_gamess_pseudopotential(filepath: str) -> obj:
     return pseudo
 #end def _read_gamess_pseudopotential
 
-#mth
-def _read_gamess_pseudopotentials(pseudo_files) -> obj:
+def _read_gamess_pseudopotentials(
+    pseudo_files : Iterable[str | Path],
+    ) -> obj:
     pseudos = obj()
     for filepath in pseudo_files:
         pseudo = _read_gamess_pseudopotential(filepath)
@@ -155,12 +162,10 @@ class Group(GIbase):
         #end if
         self.update(**kwargs)
     #end def __init__
-    #mth
-    def read(self, text: str):
+    def read(self, text: str) -> None:
         raise NotImplementedError
     #end def read
-    #mth
-    def write(self, text: str):
+    def write(self, text: str) -> str:
         raise NotImplementedError
     #end def read
 #end class Group
@@ -359,8 +364,10 @@ class CardGroup(Group):
         #end for
     #end def append_text
 
-    #mth
-    def append_list(self, lst) -> None:
+    def append_list(
+        self,
+        lst : list[list[bool | int | float | str]],
+        ) -> None:
         for tokens in lst:
             self[len(self)] = tokens
         #end for
@@ -1066,8 +1073,7 @@ class GamessInput(SimulationInput,GIbase):
         return contents
     #end def write_text
 
-    #mth
-    def incorporate_system(self, system):
+    def incorporate_system(self, system: PhysicalSystem) -> None:
         raise NotImplementedError
     #end def incorporate_system
 #end class GamessInput
@@ -1075,8 +1081,7 @@ class GamessInput(SimulationInput,GIbase):
 
 
 
-#mth
-def generate_gamess_input(**kwargs) -> GamessInput:
+def generate_gamess_input(**kwargs: object) -> GamessInput:
     if 'input_type' in kwargs:
         input_type = kwargs['input_type']
         del kwargs['input_type']
@@ -1111,8 +1116,7 @@ for var in GamessInput.all_keywords:
     kw_defaults[var]=None
 #end for
 
-#mth
-def generate_any_gamess_input(**kwargs) -> GamessInput:
+def generate_any_gamess_input(**kwargs: object) -> GamessInput:
     kwset = set(kwargs.keys())
     pskw = deepcopy(ps_defaults)
     ps_overlap = ps_inputs & kwset

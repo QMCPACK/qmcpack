@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import NoReturn
+
 from .simulation import Simulation
 from .pseudoset import PseudoSet
 from .rmg_input import RmgInput, generate_rmg_input
@@ -26,19 +28,17 @@ class Rmg(Simulation):
         return calculating_result
     #end def check_result
 
-    #mth
-    def get_result(self, result_name: str, sim: Simulation):
+    def get_result(self, result_name: str, sim: Simulation) -> NoReturn:
         result = None
         msg = 'Ability to get result '+result_name+' has not been implemented.'
         raise NotImplementedError(msg)
         return result
     #end def get_result
 
-    #mth
     def incorporate_result(
         self,
         result_name : str,
-        result,  #th
+        result      : object,
         sim         : Simulation,
         ) -> None:
         msg = 'ability to incorporate result '+result_name+' has not been implemented'
@@ -66,8 +66,7 @@ class Rmg(Simulation):
 
 
 
-#mth
-def generate_rmg(**kwargs) -> Rmg:
+def generate_rmg(**kwargs: object) -> Rmg:
     pseudos = kwargs.get('pseudos',None)
     if pseudos is not None:
         system = kwargs.get('system',None)

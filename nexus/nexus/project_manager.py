@@ -22,6 +22,7 @@ import gc
 import os
 import sys
 import time
+from collections.abc import Callable
 from typing import ClassVar,Literal,TextIO
 from . import memory
 from .developer import obj, NexusError
@@ -29,8 +30,7 @@ from .nexus_base import NexusCore, ShowStatusMode, nexus_config, dynamic_storage
 from .simulation import Simulation, sim_err_handler
 from .machines import Machine,Job
 
-#mth
-def color_status_result(result: str, logfile) -> str:
+def color_status_result(result: str, logfile: TextIO) -> str:
     """Apply a green or red background to terminal status results."""
     if result not in {'SUCCESS','FAILURE'}:
         return result
@@ -49,8 +49,11 @@ def color_status_result(result: str, logfile) -> str:
     return background+result+'\033[0m'
 #end def color_status_result
 
-#mth
-def trivial(sim, *args, **kwargs) -> None:
+def trivial(
+    sim      : Simulation,
+    *args    : object,
+    **kwargs : object,
+    ) -> None:
     pass
 #end def trivial
 
@@ -70,8 +73,7 @@ class ProjectManager(NexusCore):
         self.progressing_cascades = obj()
     #end def __init__
 
-    #mth
-    def add_simulations(self, *simulations) -> None:
+    def add_simulations(self, *simulations: object) -> None:
         if len(simulations)==0:
             self.add_simulations(Simulation.all_sims)
         #end if
@@ -285,12 +287,11 @@ class ProjectManager(NexusCore):
         #end if
     #end def check_dependencies
 
-    #mth
     def traverse_cascades(
         self,
-        operation = trivial,  #th
-        *args,  #th
-        **kwargs,  #th
+        operation : Callable[..., object] = trivial,
+        *args     : object,
+        **kwargs  : object,
         ) -> None:
         for cascade in self.cascades.values():
             cascade.reset_wait_ids()
@@ -352,8 +353,11 @@ class ProjectManager(NexusCore):
         self.nxs_print('setup, sent_files, submitted, finished, got_output, analyzed, failed',n=2)
     #end def write_simulation_status
 
-    #mth
-    def status_line(self, sim, extra: str = '') -> None:
+    def status_line(
+        self,
+        sim   : Simulation,
+        extra : str = '',
+        ) -> None:
         indicators = ('setup','sent_files','submitted','finished','got_output','analyzed')
         stats = tuple([sim[k] for k in indicators])
         status = ''
@@ -407,8 +411,7 @@ class ProjectManager(NexusCore):
 
 
     # test needed
-    #mth
-    def write_sim_dependencies(self, idkey = None) -> None:
+    def write_sim_dependencies(self, idkey: str | None = None) -> None:
         for simid in sorted(self.simulations.keys()):
             sim = self.simulations[simid]
             if idkey is None or sim.identifier==idkey:
@@ -566,8 +569,7 @@ class DynamicWorkflowManager(NexusCore):
 
 
 
-#mth
-def workflow_manager(**kw) -> DynamicWorkflowManager:
+def workflow_manager(**kw: object) -> DynamicWorkflowManager:
     if not hasattr(workflow_manager,'first'):
         workflow_manager.first = True
     else:

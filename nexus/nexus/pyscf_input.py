@@ -22,6 +22,7 @@ from copy import deepcopy
 import numpy as np
 from .developer import obj
 from .simulation import SimulationInputTemplateDev
+from .physical_system import PhysicalSystem
 
 from pathlib import Path
 
@@ -122,37 +123,36 @@ class PyscfInput(SimulationInputTemplateDev):
     mole_allowed = frozenset(mole_order)
     cell_allowed = frozenset(cell_order)
 
-    #mth
     def __init__(
         self,
-        template    : str | Path | None = None,  # path to template input file
-        prefix      : str | None        = None,  # $prefix var for file prefixes
+        template    : str | Path | None     = None,  # path to template input file
+        prefix      : str | None            = None,  # $prefix var for file prefixes
         # obj w/ $ prefixed vars in template
-        custom                          = None,  #th
-        system                          = None,  # physical system object  #th
-        units       : str | None        = None,  # input units desired
+        custom      : dict | obj | None     = None,
+        system      : PhysicalSystem | None = None,
+        units       : str | None            = None,  # input units desired
         *,
-        use_folded  : bool              = True,  # use folded system/primitive cell
-        mole        : obj | None        = None,  # obj w/ Mole variables
-        cell        : obj | None        = None,  # obj w/ Cell variables
-        sys_var     : str | None        = None,  # local var name for Mole/Cell
+        use_folded  : bool                  = True,  # use folded system/primitive cell
+        mole        : obj | None            = None,  # obj w/ Mole variables
+        cell        : obj | None            = None,  # obj w/ Cell variables
+        sys_var     : str | None            = None,  # local var name for Mole/Cell
         # local var name for Mole in written input
-        mole_var    : str               = 'mol',
+        mole_var    : str                   = 'mol',
         # local var name for Cell in written input
-        cell_var    : str               = 'cell',
-        save_qmc    : bool              = False,  # convert to QMCPACK format
-        checkpoint  : bool | str        = False,  # set $chkfile variable
+        cell_var    : str                   = 'cell',
+        save_qmc    : bool                  = False,  # convert to QMCPACK format
+        checkpoint  : bool | str            = False,  # set $chkfile variable
         # local var name for mf, used for convert
-        mf_var      : str               = 'mf',
+        mf_var      : str                   = 'mf',
         # local var name for kpts, used for convert
-        kpts_var    : str               = 'kpts',
-        filepath    : str | Path | None = None,  # alias for template
+        kpts_var    : str                   = 'kpts',
+        filepath    : str | Path | None     = None,  # alias for template
         # full text of (and alternate to) template
-        text        : str | None        = None,
-        calculation : obj | None        = None,  # obj w/ Calculation variables
-        chkfile     : str | None        = None,  # obj w/ Calculation variables
-        twist_num                       = None,  # Twist index  #th
-        python_exe  : str               = 'python3',  # Python executable
+        text        : str | None            = None,
+        calculation : obj | None            = None,  # obj w/ Calculation variables
+        chkfile     : str | None            = None,  # obj w/ Calculation variables
+        twist_num   : int | None            = None,
+        python_exe  : str                   = 'python3',  # Python executable
         ) -> None:
         if filepath is None and template is not None:
             filepath = template
@@ -569,7 +569,6 @@ $calculation
 #end class PyscfInput
 
 
-#mth
-def generate_pyscf_input(*args, **kwargs) -> PyscfInput:
+def generate_pyscf_input(*args: object, **kwargs: object) -> PyscfInput:
     return PyscfInput(*args,**kwargs)
 #end def generate_pyscf_input

@@ -39,7 +39,7 @@ from .utilities     import path_string
 
 from .nexus_base      import NexusCore, NexusConfig, SimStage, ShowStatusMode, nexus_config, write_splash
 from .machines        import Job,                    job,            Machine, Supercomputer, get_machine, get_cpu_cores, Workstation
-from .simulation      import Simulation, generate_simulation, input_template, multi_input_template, generate_template_input, generate_multi_template_input, graph_sims, DynamicProcess
+from .simulation      import Simulation, SimulationAnalyzer, SimulationInput, generate_simulation, input_template, multi_input_template, generate_template_input, generate_multi_template_input, graph_sims, DynamicProcess
 from .project_manager import ProjectManager,     DynamicWorkflowManager,     workflow_manager
 
 from .structure       import Structure,          generate_structure,         generate_cell,  read_structure
@@ -87,8 +87,7 @@ if Machine.exists(hostmachine):
 
 
 # test needed
-#mth
-def run_project(*args, **kwargs) -> ProjectManager:
+def run_project(*args: object, **kwargs: object) -> ProjectManager:
     if nexus_config.graph_sims:
         graph_sims()
     #end if
@@ -102,10 +101,9 @@ def run_project(*args, **kwargs) -> ProjectManager:
 # test needed
 # read input function
 #   place here for now as it depends on all other input functions
-#mth
 def read_input(
     filepath : str,
-    format = None,  #th
+    format   : str | None = None,
     ) -> QmcpackInput | PwscfInput | GamessInput:
     if not os.path.exists(filepath):
         msg = f'cannot read input file\nfile does not exist: {filepath}'
@@ -134,16 +132,15 @@ def read_input(
 #end def read_input
 
 
-#mth
 def analyze_output(
-    code    : str | Pwscf | None = None,
-    input   : str | Pwscf | None = None,
-    outfile : str | Path | None  = None,
+    code    : str | Simulation | None                          = None,
+    input   : str | Path | Simulation | SimulationInput | None = None,
+    outfile : str | Path | None                                = None,
     *,
-    analyze : bool               = True,
-    path    : Path | None        = None,
-    **kw    : bool,
-    ):  #th
+    analyze : bool                                             = True,
+    path    : str | Path | None                                = None,
+    **kw    : object,
+    ) -> SimulationAnalyzer:
     """Construct or load an analyzer for output from a supported code.
 
     Parameters
@@ -556,9 +553,11 @@ class Settings(NexusCore):
         | qm_package_vars
         )
 
-    #mth
     @staticmethod
-    def kw_set(vars, source = None) -> obj:
+    def kw_set(
+        vars   : Collection[str],
+        source : dict[str, object] | obj | None = None,
+        ) -> obj:
         kw = obj()
         if source is not None:
             for n in vars:

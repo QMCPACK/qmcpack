@@ -26,16 +26,16 @@ from .hdfreader import HDFreader
 from .qmcpack_analyzer_base import Checks,QAanalyzer,QAHDFdata
 from .qmcpack_property_analyzers import WavefunctionAnalyzer
 from .qmcpack_quantity_analyzers import HDFAnalyzer
+from .qmcpack_input import QIxml, QmcpackInput
 
 
 class MethodAnalyzer(QAanalyzer):
-    #mth
     def __init__(
         self,
-        series  : int | None = None,
-        calc                 = None,  #th
-        input                = None,  #th
-        nindent : int        = 0,
+        series  : int | None          = None,
+        calc    : QIxml | None        = None,
+        input   : QmcpackInput | None = None,
+        nindent : int                 = 0,
         ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         if series is not None and calc is not None and input is not None:
@@ -43,12 +43,11 @@ class MethodAnalyzer(QAanalyzer):
         #end if
     #end def __init__
 
-    #mth
     def init_sub_analyzers(
         self,
         series : int,
-        calc,  #th
-        input,  #th
+        calc   : QIxml,
+        input  : QmcpackInput,
         ) -> None:
         request  = QAanalyzer.request
         run_info = QAanalyzer.run_info
@@ -320,12 +319,11 @@ class MethodAnalyzer(QAanalyzer):
 
 
 class OptAnalyzer(MethodAnalyzer):
-    #mth
     def init_sub_analyzers(
         self,
         series : int,
-        calc,  #th
-        input,  #th
+        calc   : QIxml,
+        input  : QmcpackInput,
         ) -> None:
         MethodAnalyzer.init_sub_analyzers(self,series,calc,input)
 

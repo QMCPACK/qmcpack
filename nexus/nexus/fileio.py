@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 import mmap
 from copy import deepcopy
@@ -67,8 +68,7 @@ class TextFile(DevBase):
         self.f = f
         self.mm = mmap.mmap(fno,0,prot=mmap.PROT_READ)
     #end def open
-    #mth
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         for line in self.f:
             yield line
         #end for
@@ -200,8 +200,7 @@ class TextFile(DevBase):
 
 
     # unchanged mmap interface below
-    #mth
-    def find(self, *a: str, **kw) -> int:
+    def find(self, *a: str, **kw: object) -> int:
         args = []
         for v in a:
             if isinstance(v,str):
@@ -212,8 +211,7 @@ class TextFile(DevBase):
         #end for
         return self.mm.find(*args,**kw)
     #end def find
-    #mth
-    def flush(self, *a, **kw):
+    def flush(self, *a: object, **kw: object) -> None:
         return self.mm(*a,**kw)
     #end def flush
     def move(
@@ -230,8 +228,7 @@ class TextFile(DevBase):
     def resize(self, newsize: int) -> None:
         return self.mm.resize(newsize)
     #end def resize
-    #mth
-    def rfind(self, *a, **kw):
+    def rfind(self, *a: object, **kw: object) -> int:
         args = []
         for v in a:
             if isinstance(v,str):
@@ -249,8 +246,7 @@ class TextFile(DevBase):
     def tell(self) -> int:
         return self.mm.tell()
     #end def tell
-    #mth
-    def write(self, string: str):
+    def write(self, string: bytes) -> int:
         return self.mm.write(string)
     #end def write
     def write_byte(self, byte: int) -> None:
@@ -329,13 +325,11 @@ class StandardFile(DevBase):
         return messages
     #end def validity_checks
 
-    #mth
-    def read_text(self, text: str):
+    def read_text(self, text: str) -> None:
         raise NotImplementedError
     #end def read_text
 
-    #mth
-    def write_text(self):
+    def write_text(self) -> str:
         raise NotImplementedError
     #end def write_text
 
@@ -1584,12 +1578,11 @@ def read_poscar_chgcar(host: StandardFile, text: str) -> None:
     else:
         dynamic = None
     #end if
-    #mth
     def is_empty(
         lines : list[str],
         start : int | None = None,
         end   : int | None = None,
-        ):  #th
+        ) -> bool:
         if start is None:
             start = 0
         #end if

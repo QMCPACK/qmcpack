@@ -4,10 +4,10 @@ import subprocess
 import sys
 from os import PathLike
 from pathlib import Path
+from typing import NoReturn
 
 bin_dir = Path(__file__).parent/"bin"
-#mth
-def run(script_name) -> None:
+def run(script_name: str) -> NoReturn:
     script_path = bin_dir/script_name
     result = subprocess.run([script_path] + sys.argv[1:])
     sys.exit(result.returncode)

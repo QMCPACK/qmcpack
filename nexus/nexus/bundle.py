@@ -267,8 +267,7 @@ class SimulationBundle(Simulation):
         return Simulation.completed(self) & bsims_comp
     #end def completed
 
-    #mth
-    def check_allowed(self, indicator) -> bool:
+    def check_allowed(self, indicator: str) -> bool:
         allowed = True
         for sim in self.sims:
             allowed &= sim[indicator]
@@ -276,8 +275,7 @@ class SimulationBundle(Simulation):
         return allowed
     #end def check_allowed
 
-    #mth
-    def progress(self, dependency_id = None) -> None:
+    def progress(self, dependency_id: int | None = None) -> None:
         if dependency_id is not None and dependency_id in self.wait_ids:
             self.wait_ids.remove(dependency_id)
         #end if
@@ -318,32 +316,27 @@ class SimulationBundle(Simulation):
         #end if
     #end def progress
 
-    #mth
-    def create_directories(self, *args, **kwargs) -> None:
+    def create_directories(self, *args: object, **kwargs: object) -> None:
         if self.allow_create_directories:
             Simulation.create_directories(self,*args,**kwargs)
         #end if
     #end def create_directories
-    #mth
-    def get_dependencies(self, *args, **kwargs) -> None:
+    def get_dependencies(self, *args: object, **kwargs: object) -> None:
         if self.allow_get_dependencies:
             Simulation.get_dependencies(self,*args,**kwargs)
         #end if
     #end def get_dependencies
-    #mth
-    def write_inputs(self, *args, **kwargs) -> None:
+    def write_inputs(self, *args: object, **kwargs: object) -> None:
         if self.allow_write_inputs:
             Simulation.write_inputs(self,*args,**kwargs)
         #end if
     #end def write_inputs
-    #mth
-    def send_files(self, *args, **kwargs) -> None:
+    def send_files(self, *args: object, **kwargs: object) -> None:
         if self.allow_send_files:
             Simulation.send_files(self,*args,**kwargs)
         #end if
     #end def send_files
-    #mth
-    def submit(self, *args, **kwargs) -> None:
+    def submit(self, *args: object, **kwargs: object) -> None:
         if self.allow_submit:
             Simulation.submit(self,*args,**kwargs)
             if self.job.finished:
@@ -361,14 +354,12 @@ class SimulationBundle(Simulation):
         #end for
         self.finished = finished
     #end def check_sim_status
-    #mth
-    def get_output(self, *args, **kwargs) -> None:
+    def get_output(self, *args: object, **kwargs: object) -> None:
         if self.allow_get_output:
             Simulation.get_output(self,*args,**kwargs)
         #end if
     #end def get_output
-    #mth
-    def analyze(self, *args, **kwargs) -> None:
+    def analyze(self, *args: object, **kwargs: object) -> None:
         if self.allow_analyze:
             Simulation.analyze(self,*args,**kwargs)
         #end if

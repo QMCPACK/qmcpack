@@ -15,6 +15,8 @@ except:
     numpy_available = False
 #end try
 
+from .developer import obj
+
 
 def_atol =  0.0
 def_rtol = 1e-6
@@ -32,10 +34,9 @@ def float_diff(
 
 
 # determine if two values differ
-#mth
 def value_diff(
-    v1,  #th
-    v2,  #th
+    v1           : object,
+    v2           : object,
     atol         : float = def_atol,
     rtol         : float = def_rtol,
     *,
@@ -106,13 +107,12 @@ def value_diff(
 
 
 
-#mth
 def dict_serialize(
-    d,  #th
-    serial                 = None,  #th
-    path      : str | None = None,
-    dict_type              = None,  #th
-    ):  #th
+    d         : dict | obj,
+    serial    : dict | obj | None             = None,
+    path      : str | None                    = None,
+    dict_type : type[dict] | type[obj] | None = None,
+    ) -> dict | obj | None:
     # serialize a dict-like object (flat string_path-value mapping)
     if dict_type is None:
         dict_type = d.__class__
@@ -136,10 +136,9 @@ def dict_serialize(
 
 
 # determine if two objects differ
-#mth
 def object_diff(
-    o1,  #th
-    o2,  #th
+    o1           : dict | obj,
+    o2           : dict | obj,
     atol         : float = def_atol,
     rtol         : float = def_rtol,
     *,
@@ -274,10 +273,9 @@ def text_diff(
 
 
 # print the difference between two objects
-#mth
 def print_diff(
-    o1,  #th
-    o2,  #th
+    o1           : object,
+    o2           : object,
     atol         : float = def_atol,
     rtol         : float = def_rtol,
     *,
@@ -308,8 +306,7 @@ def print_diff(
 
 
 # check for value equality and if different, print the difference
-#mth
-def check_value_eq(v1: set[Path], v2: set[Path], **kwargs) -> bool:
+def check_value_eq(v1: set[Path], v2: set[Path], **kwargs: object) -> bool:
     verbose = kwargs.pop('verbose',False)
     same = value_eq(v1,v2,**kwargs)
     if not same and (verbose or global_data['verbose']):
@@ -328,8 +325,11 @@ def check_value_eq(v1: set[Path], v2: set[Path], **kwargs) -> bool:
 
 
 # check for object equality and if different, print the difference
-#mth
-def check_object_eq(o1, o2, **kwargs) -> bool:
+def check_object_eq(
+    o1       : dict | obj,
+    o2       : dict | obj,
+    **kwargs : object,
+    ) -> bool:
     verbose = kwargs.pop('verbose',False)
     same = object_eq(o1,o2,**kwargs)
     if not same and (verbose or global_data['verbose']):
@@ -343,10 +343,9 @@ def check_object_eq(o1, o2, **kwargs) -> bool:
 
 # additional convenience functions to use value_diff and object_diff
 value_neq = value_diff
-#mth
 def value_eq(
-    v1,  #th
-    v2,  #th
+    v1           : object,
+    v2           : object,
     atol         : float = def_atol,
     rtol         : float = def_rtol,
     *,
@@ -356,8 +355,7 @@ def value_eq(
 #end def value_eq
 
 object_neq = object_diff
-#mth
-def object_eq(*args, **kwargs) -> bool:
+def object_eq(*args: object, **kwargs: object) -> bool:
     return not object_neq(*args,**kwargs)
 #end def object_eq
 

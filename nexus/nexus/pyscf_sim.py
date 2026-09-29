@@ -146,8 +146,7 @@ class Pyscf(Simulation):
 #end class Pyscf
 
 
-#mth
-def generate_pyscf(**kwargs) -> Pyscf:
+def generate_pyscf(**kwargs: object) -> Pyscf:
     sim_args,inp_args = Pyscf.separate_inputs(kwargs)
 
     if 'input' not in sim_args:

@@ -33,6 +33,7 @@ from pathlib import Path
 
 import os
 from .developer import obj
+from .physical_system import PhysicalSystem
 from .simulation import Simulation,SimulationInput,SimulationAnalyzer
 
 
@@ -178,8 +179,7 @@ class TemplateSimulationInput(SimulationInput):
         return text
     #end def write_text
 
-    #mth
-    def incorporate_system(self, system):
+    def incorporate_system(self, system: PhysicalSystem) -> None:
         # optional
         #  only necessary if you want to populate atomic positions, etc
         #  from a PhysicalSystem object
@@ -300,13 +300,12 @@ class TemplateSimulation(Simulation):
         return result
     #end def get_result
 
-    #mth
     def incorporate_result(
         self,
         result_name : str,
         result      : obj,
         sim         : Simulation,
-        ):  #th
+        ) -> None:
         # optional
         #  only necessary if this template_simulation sim depends on another sim
         #  e.g.
@@ -354,8 +353,7 @@ class TemplateSimulation(Simulation):
 #end class TemplateSimulation
 
 
-#mth
-def generate_template_simulation(**kwargs) -> TemplateSimulation:
+def generate_template_simulation(**kwargs: object) -> TemplateSimulation:
     # optional
     #  the following code should work provided
     #  generate_template_simulation_input is suitably defined

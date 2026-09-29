@@ -86,15 +86,17 @@ except ImportError as err:
 opt = obj(
     verbose = False,
     )
-#mth
-def vlog(*args, **kwargs) -> None:
+def vlog(*args: object, **kwargs: object) -> None:
     if opt.verbose:
         nxs_print(*args,**kwargs)
     #end if
 #end def vlog
 
-#mth
-def get_path(o, path: str, value = None):
+def get_path(
+    o     : dict | obj,
+    path  : str,
+    value : object = None,
+    ) -> object:
     """Retrieve a value from a nested dict-like object by slash-delimited path."""
     for key in path.split('/'):
         if key not in o:
@@ -116,8 +118,7 @@ def read_eshdf_nofk_data(
     from numpy import array,pi,dot,sqrt,zeros
     from numpy.linalg import inv
     from nexus.unit_converter import convert
-    #mth
-    def h5int(i) -> np.int64:
+    def h5int(i: object) -> np.int64:
         return array(i,dtype=int)[0]
     #end def h5int
 

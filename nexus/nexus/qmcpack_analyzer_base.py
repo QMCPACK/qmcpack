@@ -43,9 +43,14 @@
 from __future__ import annotations
 
 import numpy as np
+
 from .developer import DevBase, obj
 from .hdfreader import HDFgroup
 from .numerics import surface_normals
+
+type Num      = int | float | np.integer | np.floating
+type Contours = int | list[Num]
+type Dims     = tuple[int, int, int] | list[int] | np.ndarray
 
 
 class Plotter(DevBase):
@@ -67,13 +72,12 @@ class Plotter(DevBase):
             self.initialized = True
         #end if
     #end def ensure_init
-    #mth
     def isosurface(
         self,
-        points,  #th
-        scalars,  #th
-        contours   : int | list,
-        dimensions,  #th
+        points     : np.ndarray,
+        scalars    : np.ndarray,
+        contours   : Contours,
+        dimensions : Dims,
         name       : str = 'val',
         ) -> None:
         self.ensure_init()
@@ -97,14 +101,13 @@ class Plotter(DevBase):
             raise TypeError(msg)
         #end if
     #end def isosurface
-    #mth
     def surface_slice(
         self,
-        x,  #th
-        y,  #th
-        z,  #th
-        scalars,  #th
-        options = None,  #th
+        x       : np.ndarray,
+        y       : np.ndarray,
+        z       : np.ndarray,
+        scalars : np.ndarray,
+        options : obj | None = None,
         ) -> None:
         scale = 1.0
         opacity= 1.0
@@ -181,9 +184,8 @@ class QAobject(QAobj_base):
         )
     for k,v in _default_settings.items():
         setattr(QAobj_base,k,v)
-    #mth
     @classmethod
-    def settings(cls, **kwargs) -> None:
+    def settings(cls, **kwargs: object) -> None:
         vars = set(kwargs.keys())
         invalid = vars-cls._allowed_settings
         if len(invalid)>0:
@@ -210,8 +212,7 @@ class Checks(DevBase):
         self._label = label
         self._exclusions = set()
     #end def __init__
-    #mth
-    def exclude(self, value) -> None:
+    def exclude(self, value: object) -> None:
         self._exclusions.add(value)
     #end def exclude
 
@@ -394,10 +395,9 @@ class QAanalyzer(QAobject):
             self.nxs_print(msg,n=self.info.nindent+n)
         #end if
     #end def vlog
-    #mth
     def reset_indicators(
         self,
-        initialized               = None,  #th
+        initialized : bool | None = None,
         data_loaded : bool | None = None,
         analyzed    : bool | None = None,
         ) -> None:
@@ -411,8 +411,7 @@ class QAanalyzer(QAobject):
             self.info.analyzed = analyzed
         #end if
     #end def reset_indicators
-    #mth
-    def init_sub_analyzers(self):
+    def init_sub_analyzers(self) -> None:
         raise NotImplementedError
     #end def init_sub_analyzers
 
@@ -462,8 +461,7 @@ class QAanalyzer(QAobject):
     #        cls.__dict__[func_name](self,**kwargs)
     #    #end if
     ##end def traverse
-    #mth
-    def propagate_indicators(self, **kwargs) -> None:
+    def propagate_indicators(self, **kwargs: object) -> None:
         self.reset_indicators(**kwargs)
         for value in self.values():
             if isinstance(value,QAanalyzer):

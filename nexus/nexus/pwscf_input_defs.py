@@ -40,16 +40,15 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
 
     Provides the ``__new__`` method for the enums.
     """
-    #mth
     def __new__(
         cls,
         input_name      : str,
         datatype        : type[bool | int | float | str],
         required        : bool,  # noqa: FBT001
-        shape                          = None,  #th
-        allowed_values  : tuple | None = None,
-        version_added   : str | None   = None,
-        version_removed : str | None   = None,
+        shape           : tuple[int, ...] | None = None,
+        allowed_values  : tuple | None           = None,
+        version_added   : str | None             = None,
+        version_removed : str | None             = None,
         ) -> NamelistEnumBase:
         definition = NamelistParamDefinition.__new__(cls)
         definition._value_ = NamelistParamDefinition(
@@ -63,9 +62,8 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
         )
         return definition
     #end def __new__
-    #mth
     @classmethod
-    def _missing_(cls, value: str):
+    def _missing_(cls, value: str) -> NamelistEnumBase:
         """Strip leading/trailing whitespace, and make lowercase."""
         val = value.strip().lower()
         if val == "lambda":

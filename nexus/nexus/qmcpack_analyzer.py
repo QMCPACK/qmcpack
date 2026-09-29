@@ -28,6 +28,7 @@ import os
 import sys
 import traceback
 import importlib
+from collections.abc import Iterable
 from pathlib import Path
 from copy import deepcopy
 import numpy as np
@@ -54,6 +55,9 @@ from .simulation import SimulationAnalyzer,Simulation
 from .qmcpack_input import QmcpackInput
 
 type AnalyzerArg = str | Path | QmcpackAnalysisRequest | Simulation | None
+type Strs        = Iterable[str] | None
+type Ints        = Iterable[int] | None
+type DMArg       = dict[str, bool | float] | obj | None
 
 
 class QmcpackAnalyzerCapabilities(QAobject):
@@ -103,24 +107,23 @@ QAanalyzer.capabilities = QmcpackAnalyzerCapabilities()
 
 
 class QmcpackAnalysisRequest(QAobject):
-    #mth
     def __init__(
         self,
         source              : str | Path | None = None,
         destination         : str | None        = None,
         savefile            : str               = '',
-        methods                                 = None,  #th
-        calculations                            = None,  #th
-        data_sources                            = None,  #th
-        quantities                              = None,  #th
-        warmup_calculations                     = None,  #th
+        methods             : Strs              = None,
+        calculations        : Ints              = None,
+        data_sources        : Strs              = None,
+        quantities          : Strs              = None,
+        warmup_calculations : Ints              = None,
         output              : tuple[str, str]   = ('averages','samples'),
         ndmc_blocks         : int               = 1000,
         equilibration       : int | None        = None,
-        group_num                               = None,  #th
+        group_num           : int | None        = None,
         *,
         traces              : bool              = False,
-        dm_settings                             = None,  #th
+        dm_settings         : DMArg             = None,
         ) -> None:
         self.source          = source if not isinstance(source, Path) else str(source.resolve())
         self.destination     = destination
@@ -197,11 +200,10 @@ class QmcpackAnalyzer
        |  Each observable is calculated by an object contained in results
 """
 class QmcpackAnalyzer(SimulationAnalyzer,QAanalyzer):
-    #mth
     def __init__(
         self,
         arg0     : AnalyzerArg = None,
-        **kwargs,  #th
+        **kwargs : object,
         ) -> None:
 
         verbose = False

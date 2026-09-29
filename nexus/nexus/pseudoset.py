@@ -19,11 +19,6 @@ from .physical_system import PhysicalSystem
 from .utilities import is_valid_filename
 from .nexus_base import nexus_config
 
-type NormalizeCRet = (
-    dict[str, str | Path | dict[str, int] | list[str] | set[str] | tuple[str]]
-    | None
-    )
-
 type PspArg     = int | str | Path | list[str | Path]
 type PseudosRet = dict[str, int | float | str | Path]
 
@@ -324,9 +319,8 @@ def read_potcar_z_valence(file: Path) -> int | float:
 #end def read_potcar_z_valence
 
 
-#mth
 @nxs_deprecate(since="2.4.0", replacement="generate_pseudoset")
-def ppset(label, **codes_pps) -> None:
+def ppset(label: str, **codes_pps: object) -> None:
     """Register pseudopotentials for codes with a label.
 
     This is intended as a backwards-compatible interface to not break existing
@@ -459,11 +453,10 @@ class PseudoSet(DevBase):
 
     pseudo_files      : ClassVar[dict[str, str]] = {}
     labeled_pseudosets: ClassVar[dict[str, dict[str, PseudoSet]]] = {}
-    #mth
     def __init__(
         self,
-        pseudos,  #th
-        codes        : str | set[str | Path] = "detect",
+        pseudos      : PseudosArg,
+        codes        : str | Strs            = "detect",
         Zeff_map     : dict[str, int] | None = None,
         *,
         skip_invalid : bool                  = False,
@@ -563,11 +556,10 @@ class PseudoSet(DevBase):
                 self.pseudo_dirs.add(pseudo.parent)
     #end def __init__
 
-    #mth
     @staticmethod
     def _detect_pseudo_code(
-        pseudos,  #th
-        ) -> set[str | Path] | None:
+        pseudos : Mapping[str, str | Path] | Collection[str | Path],
+        ) -> set[str]:
         """Detect the code based on the suffix of the pseudos."""
         codes = set()
         suffixes = set()
@@ -602,9 +594,8 @@ class PseudoSet(DevBase):
         return codes
     #end def _detect_pseudo_code
 
-    #mth
     @staticmethod
-    def _check_code_str(code) -> str | None:
+    def _check_code_str(code: str) -> str:
         """Check to make sure a code string is in the set of known codes.
 
         Returns
@@ -630,9 +621,10 @@ class PseudoSet(DevBase):
             return clow
     #end def _check_code_str
 
-    #mth
     @staticmethod
-    def _normalize_code_map_keys(mapping) -> NormalizeCRet:
+    def _normalize_code_map_keys[T](
+        mapping : Mapping[str, T],
+        ) -> dict[str, T]:
         """Take a dict with any code keys and normalize them.
 
         Normalizing in this case means checking the keys and making sure they
@@ -657,12 +649,12 @@ class PseudoSet(DevBase):
         cls,
         pseudo_dir   : str | Path,
         code         : str            = "detect",
-        extension    : ExtArg          = None,
-        include      : str | None      = None,
-        exclude      : str | None      = None,
-        Zeff_map     : ZeffMap | None  = None,
+        extension    : ExtArg         = None,
+        include      : str | None     = None,
+        exclude      : str | None     = None,
+        Zeff_map     : ZeffMap | None = None,
         *,
-        skip_invalid : bool            = False,
+        skip_invalid : bool           = False,
         ) -> PseudoSet:
         """Read in pseudopotentials from a directory.
 
@@ -1441,15 +1433,14 @@ class PseudoSet(DevBase):
     #end def __repr__
 #end class PseudoSet
 
-#mth
 def generate_pseudoset(
-    pseudo_dir   : str | Path | None     = None,
+    pseudo_dir   : str | Path | None       = None,
     *,
-    code         : str | set[str] | None = None,
-    extension    : dict[str, str] | None = None,
-    include                              = None,  #th
-    exclude                              = None,  #th
-    Zeff_map                             = None,  #th
+    code         : str | Strs | None       = None,
+    extension    : CodeMapArg | None       = None,
+    include      : PattMapArg | str | None = None,
+    exclude      : PattMapArg | str | None = None,
+    Zeff_map     : ZeffMapArg | None       = None,
     **codes_psps : PspArg,
     ) -> dict[str, PseudoSet] | None:
     """Generate a dictionary of :class:`PseudoSet`.

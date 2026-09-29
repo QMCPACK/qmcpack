@@ -367,20 +367,16 @@ class PwscfInputBase(DevBase):
 
 class Element(PwscfInputBase):
     name = None
-    #mth
-    def add(self, **variables) -> None:
+    def add(self, **variables: object) -> None:
         self.update(**variables)
     #end def add
-    #mth
-    def read(self, lines: NmlLines):
+    def read(self, lines: NmlLines) -> None:
         raise NotImplementedError
     #end def read
-    #mth
-    def write(self, parent: PwscfInput):
+    def write(self, parent: PwscfInput) -> str:
         raise NotImplementedError
     #end def write
-    #mth
-    def post_process_read(self, parent) -> None:
+    def post_process_read(self, parent: PwscfInput) -> None:
         pass
     #end def post_process_read
 #end class Element
@@ -621,20 +617,20 @@ class Card(Element):
         c += self.write_text()+'\n'
         return c
     #end def write
-    #mth
-    def read_text(self, lines: CardLines):
+    def read_text(self, lines: CardLines) -> None:
         raise NotImplementedError
     #end def read_text
-    #mth
-    def write_text(self):
+    def write_text(self) -> str | None:
         raise NotImplementedError
     #end def write_text
-    #mth
-    def change_specifier(self, new_specifier: str):
+    def change_specifier(self, new_specifier: str) -> None:
         raise NotImplementedError
     #end def change_specifier
-    #mth
-    def change_option(self, *args: bool | PwscfInput | Elements, **kwargs) -> None:
+    def change_option(
+        self,
+        *args    : bool | PwscfInput | Elements,
+        **kwargs : object,
+        ) -> None:
         self.change_specifier(*args,**kwargs)
     #end def change_option
 #end class Card
@@ -659,8 +655,7 @@ class system(Section):
         )
 
     # specialized read for partial array variables (hubbard U, starting mag, etc)
-    #mth
-    def post_process_read(self, parent) -> None:
+    def post_process_read(self, parent: PwscfInput) -> None:
         if 'atomic_species' in parent:
             keys = self.keys()
             for alias,name in self.atomic_variables.items():
@@ -698,8 +693,7 @@ class system(Section):
 
 
     # specialized write for odd handling of hubbard U
-    #mth
-    def write_old(self, parent) -> str:
+    def write_old(self, parent: PwscfInput) -> str:
         cls = self.__class__
         c='&'+self.name.upper()+'\n'
         vars = list(self.keys())
@@ -1458,8 +1452,7 @@ class PwscfInput(SimulationInput):
     element_types.update(**card_types)
 
     required_elements = ('control','system','electrons','atomic_species','atomic_positions','k_points')
-    #mth
-    def __init__(self, *elements) -> None:
+    def __init__(self, *elements: object) -> None:
         elements = list(elements)
         if len(elements)==1 and os.path.exists(elements[0]):
             self.read(elements[0])
@@ -1607,16 +1600,18 @@ class PwscfInput(SimulationInput):
         #end if
         return vals
     #end def get_common_vars
-    #mth
-    def incorporate_hubbard(self, hubbard_result) -> None:
+    def incorporate_hubbard(self, hubbard_result: str) -> None:
         hub_obj = hubbard()
         hubbard_result = hubbard_result.split('\n')
         hub_obj.specifier = hubbard_result[1].split()[-1]
         hub_obj.read_text(hubbard_result[2:])
         self.hubbard = hub_obj
     #end def incorporate_hubbard
-    #mth
-    def incorporate_system(self, system: PhysicalSystem, elem_order = None) -> None:
+    def incorporate_system(
+        self,
+        system     : PhysicalSystem,
+        elem_order : list[str] | tuple[str, ...] | None = None,
+        ) -> None:
         system.check_folded_system()
         system.change_units('B')
         s  = system.structure
@@ -1719,11 +1714,10 @@ class PwscfInput(SimulationInput):
         #end if
     #end def incorporate_system
 
-    #mth
     def incorporate_system_old(
         self,
         system         : PhysicalSystem,
-        spin_polarized = None,  #th
+        spin_polarized : bool | None = None,
         ) -> None:
         system.check_folded_system()
         system.change_units('B')
@@ -1816,12 +1810,11 @@ class PwscfInput(SimulationInput):
 
 
     # test needed
-    #mth
     def return_system(
         self,
         *,
         structure_only : bool = False,
-        **valency,  #th
+        **valency      : object,
         ) -> PhysicalSystem | Structure:
         ibrav = self.system.ibrav
         if ibrav!=0:
@@ -1933,8 +1926,7 @@ class PwscfInput(SimulationInput):
 #end class PwscfInput
 
 
-
-def generate_pwscf_input(selector: str, **kwargs) -> PwscfInput | None:
+def generate_pwscf_input(selector: str, **kwargs: object) -> PwscfInput | None:
     if selector=='generic':
         return generate_any_pwscf_input(**kwargs)
     if selector=='scf':
@@ -2016,8 +2008,7 @@ generate_any_defaults = obj(
         use_folded        = False,
         ),
     )
-
-def generate_any_pwscf_input(**kwargs) -> PwscfInput | None:
+def generate_any_pwscf_input(**kwargs: object) -> PwscfInput | None:
     #move values into a more convenient representation
     #kwargs = obj(**kwargs)
     # enforce lowercase internally, but remain case insensitive to user input
@@ -2408,44 +2399,44 @@ def generate_any_pwscf_input(**kwargs) -> PwscfInput | None:
 
 def generate_scf_input(
     *,
-    prefix           : str                         = 'pwscf',
-    outdir           : str                         = 'pwscf_output',
-    input_dft        : str | None                  = None,
-    exx_fraction     : float | None                = None,
-    exxdiv_treatment : str | None                  = None,
-    ecut             : Num                         = 200.,
-    ecutrho          : Num | None                  = None,
-    ecutfock         : Num | None                  = None,
-    occupations      : str                         = 'smearing',
-    smearing         : str                         = 'fermi-dirac',
-    degauss          : float                       = 0.0001,
-    nosym            : bool                        = False,
-    spin_polarized   : bool | None                 = None,
-    assume_isolated  : str | None                  = None,
-    wf_collect       : bool                        = True,
-    hubbard_u        : AtomVals | None             = None,
-    start_mag        : AtomVals | None             = None,
-    restart_mode     : str                         = 'from_scratch',
-    tstress          : bool                        = True,
-    tprnfor          : bool                        = True,
-    disk_io          : str                         = 'low',
-    verbosity        : str                         = 'high',
-    ibrav            : int                         = 0,
-    conv_thr         : float                       = 1e-10,
-    electron_maxstep : int                         = 1000,
-    mixing_mode      : str                         = 'plain',
-    mixing_beta      : float                       = .7,
-    diagonalization  : str                         = 'david',
-    kgrid            : Vec3i | None                = None,
-    kshift           : Vec3i | None                = None,
-    pseudos          : PseudoArg | None            = None,
-    system           : PhysicalSystem | None       = None,
-    use_folded       : bool                        = True,
-    group_atoms      : bool                        = False,
-    la2F             : bool | None                 = None,
-    nbnd             : int | None                  = None,
-    lspinorb         : bool                        = False,
-    noncolin         : bool                        = False,
+    prefix           : str                   = 'pwscf',
+    outdir           : str                   = 'pwscf_output',
+    input_dft        : str | None            = None,
+    exx_fraction     : float | None          = None,
+    exxdiv_treatment : str | None            = None,
+    ecut             : Num                   = 200.,
+    ecutrho          : Num | None            = None,
+    ecutfock         : Num | None            = None,
+    occupations      : str                   = 'smearing',
+    smearing         : str                   = 'fermi-dirac',
+    degauss          : float                 = 0.0001,
+    nosym            : bool                  = False,
+    spin_polarized   : bool | None           = None,
+    assume_isolated  : str | None            = None,
+    wf_collect       : bool                  = True,
+    hubbard_u        : AtomVals | None       = None,
+    start_mag        : AtomVals | None       = None,
+    restart_mode     : str                   = 'from_scratch',
+    tstress          : bool                  = True,
+    tprnfor          : bool                  = True,
+    disk_io          : str                   = 'low',
+    verbosity        : str                   = 'high',
+    ibrav            : int                   = 0,
+    conv_thr         : float                 = 1e-10,
+    electron_maxstep : int                   = 1000,
+    mixing_mode      : str                   = 'plain',
+    mixing_beta      : float                 = .7,
+    diagonalization  : str                   = 'david',
+    kgrid            : Vec3i | None          = None,
+    kshift           : Vec3i | None          = None,
+    pseudos          : PseudoArg | None      = None,
+    system           : PhysicalSystem | None = None,
+    use_folded       : bool                  = True,
+    group_atoms      : bool                  = False,
+    la2F             : bool | None           = None,
+    nbnd             : int | None            = None,
+    lspinorb         : bool                  = False,
+    noncolin         : bool                  = False,
     ) -> PwscfInput:
     if pseudos is None:
         pseudos = []
@@ -2864,15 +2855,14 @@ def generate_relax_input(
     return pw
 #end def generate_relax_input
 
-
 def generate_vcrelax_input(
-    press          = None,  # None = use pw.x default
-    cell_factor    = None,
-    cell_dofree    = None,
-    forc_conv_thr  = None,
-    ion_dynamics   = None,
-    press_conv_thr = None,
-    **kwargs,
+    press          : Num | None = None,  # None = use pw.x default
+    cell_factor    : Num | None = None,
+    cell_dofree    : str | None = None,
+    forc_conv_thr  : Num | None = None,
+    ion_dynamics   : str | None = None,
+    press_conv_thr : Num | None = None,
+    **kwargs       : object,
     ) -> PwscfInput:
 
     pw = generate_scf_input(**kwargs)

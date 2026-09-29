@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 
 if sys.version_info[0:3] < (3, 10, 0):
@@ -201,12 +202,11 @@ all_fit_functions = obj(
 fit_functions = obj()
 
 
-#mth
 def qmcfit(
     q         : np.ndarray,
     E         : np.ndarray,
-    fname     : str = 'linear',
-    minimizer       = least_squares,  #th
+    fname     : str                       = 'linear',
+    minimizer : Callable[..., np.ndarray] = least_squares,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, obj]:
     # ensure data is in proper array format
     if isinstance(E,(list,tuple)):
@@ -266,13 +266,12 @@ def qmcfit(
 
 
 # Reads scalar.dat files and extracts energy series
-#mth
 def process_scalar_files(
     scalar_files    : list[str],
     equils          : np.int64 | None      = None,
     reblock_factors : int | np.int_ | None = None,
     series_start    : int | None           = None,
-    ):  #th
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str]]:
     if len(scalar_files)==0:
         msg = 'must provide at least one scalar file'
         raise ValueError(msg)
@@ -517,8 +516,7 @@ def timestep_fit(args: argparse.Namespace) -> None:
         plt.show()
     #end if
 #end def timestep_fit
-#mth
-def hubbard_u_fit(args) -> None:
+def hubbard_u_fit(args: argparse.Namespace) -> None:
     opt = obj(**args.__dict__)
     scalar_files = sorted(opt.scalar_files)
     if opt.fit_function not in fit_functions:
@@ -632,8 +630,7 @@ def hubbard_u_fit(args) -> None:
         plt.show()
     #end if
 #end def hubbard_u_fit
-#mth
-def eos_fit(args) -> None:
+def eos_fit(args: argparse.Namespace) -> None:
     opt = obj(**args.__dict__)
     scalar_files = sorted(opt.scalar_files)
     if opt.fit_function not in fit_functions:

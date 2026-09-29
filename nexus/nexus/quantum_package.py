@@ -435,8 +435,7 @@ class QuantumPackage(Simulation):
 #end class QuantumPackage
 
 
-#mth
-def generate_quantum_package(**kwargs) -> QuantumPackage:
+def generate_quantum_package(**kwargs: object) -> QuantumPackage:
     sim_args,inp_args = QuantumPackage.separate_inputs(kwargs)
 
     if 'input' not in sim_args:

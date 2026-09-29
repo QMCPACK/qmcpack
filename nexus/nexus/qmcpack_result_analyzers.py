@@ -32,7 +32,11 @@ import numpy as np
 from copy import deepcopy
 from .developer import obj
 from .unit_converter import convert
-from .qmcpack_analyzer_base import QAobject,QAanalyzer
+from .qmcpack_analyzer_base import QAobject, QAanalyzer
+from .qmcpack_analyzer_base import QAanalyzerCollection
+from .qmcpack_input import QmcpackInput
+
+type Num = int | float | np.integer | np.floating
 
 
 class ResultAnalyzer(QAanalyzer):
@@ -41,14 +45,13 @@ class ResultAnalyzer(QAanalyzer):
 
 
 class OptimizationAnalyzer(ResultAnalyzer):
-    #mth
     def __init__(
         self,
-        input,  #th
-        opts,  #th
-        energy_weight         = None,  #th
-        variance_weight       = None,  #th
-        nindent         : int = 0,
+        input           : QmcpackInput,
+        opts            : QAanalyzerCollection,
+        energy_weight   : Num | None = None,
+        variance_weight : Num | None = None,
+        nindent         : int        = 0,
         ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
 
@@ -419,8 +422,11 @@ class OptimizationAnalyzer(ResultAnalyzer):
 
 
 class TimestepStudyAnalyzer(ResultAnalyzer):
-    #mth
-    def __init__(self, dmc, nindent: int = 0) -> None:
+    def __init__(
+        self,
+        dmc     : QAanalyzerCollection,
+        nindent : int = 0,
+        ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         self.update(
             dmc = dmc,

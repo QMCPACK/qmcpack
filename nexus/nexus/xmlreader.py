@@ -127,8 +127,7 @@ class XMLelement(DevBase):
         #end if
         return name
     #end def escape_name
-    #mth
-    def _set_parent(self, parent) -> None:
+    def _set_parent(self, parent: XMLelement | None) -> None:
         self._parent=parent
     #end def set_parent
 
@@ -524,14 +523,13 @@ class XMLreader(DevBase):
             #end if
         #end if
     #end def found_text
-    #mth
     def found_attribute(
         self,
-        ename,  #th
-        aname,  #th
-        atype,  #th
-        default,  #th
-        required,  #th
+        ename    : str,
+        aname    : str,
+        atype    : str,
+        default  : str | None,
+        required : bool,
         ) -> None:
         pass
     #end def found_attribute
@@ -539,7 +537,7 @@ class XMLreader(DevBase):
 
 
 def readxml(
-    fpath           : Path | None            = None,
+    fpath           : Path | None           = None,
     *,
     element_joins   : list[str] | None      = None,
     element_aliases : dict[str, str] | None = None,

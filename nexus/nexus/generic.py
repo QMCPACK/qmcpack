@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import functools
+from collections.abc import Callable
 import os
 import sys
 import traceback
@@ -50,8 +51,8 @@ class NexusDevWarning(Warning):
     def __init__(
         self,
         msg    : str,
-        indent : str = "    ",
-        cls          = None,
+        indent : str        = "    ",
+        cls    : str | None = None,
         ) -> None:
         self.message = msg
         self.indent  = indent
@@ -65,14 +66,13 @@ class NexusUserWarning(NexusDevWarning):
 
 
 # Hook for replacing `warnings.showwarning`
-#mth
 def __nexus_showwarning(
-    message,  #th
-    category,  #th
+    message  : Warning | str,
+    category : type[Warning],
     filename : str,
     lineno   : int,
-    file = None,  #th
-    line = None,  #th
+    file     : TextIO | None = None,
+    line     : str | None    = None
     ) -> None:  # noqa: ARG001
     if file is None:
         file = sys.stdout
@@ -113,17 +113,15 @@ warnings.showwarning = __nexus_showwarning
 
 exit_call = sys.exit
 
-#mth
-def nocopy(value):
+def nocopy[T](value: T) -> T:
     return value
 #end def nocopy
 
-#mth
 def nxs_print(
-    *items,  #th
-    indent  : str | None = None,
-    logfile              = None,  #th
-    n       : int        = 0,
+    *items  : object,
+    indent  : str | None    = None,
+    logfile : TextIO | None = None,
+    n       : int           = 0,
     ) -> None:
     logfile = logfile if logfile is not None else sys.stdout
     if n!=0:
@@ -149,13 +147,12 @@ def nxs_print(
     logfile.write(s)
 #end def log
 
-#mth
 def message(
     msg         : str,
-    header      : str | None = None,
-    post_header : str        = ' message:',
-    indent      : str        = '    ',
-    logfile                  = None,  #th
+    header      : str | None    = None,
+    post_header : str           = ' message:',
+    indent      : str           = '    ',
+    logfile     : TextIO | None = None,
     ) -> None:
     if logfile is None:
         logfile = sys.stdout
@@ -172,9 +169,9 @@ def message(
 
 def warn(
     msg       : str,
-    indent    : str = "    ",
-    warn_type : str = "user",
-    cls             = None,
+    indent    : str        = "    ",
+    warn_type : str        = "user",
+    cls       : str | None = None,
     ) -> None:
     """Report a warning.
 
@@ -232,12 +229,11 @@ def warn(
             warnings.warn(msg, stacklevel=3)
 #end def warn
 
-#mth
-def nxs_deprecate(
+def nxs_deprecate[**P, R](
     since       : str,
     replacement : str,
     indent      : str = "    ",
-    ):  #th
+    ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for signaling the deprecation of a Nexus function.
 
     This should itself be deprecated when the minimum Python version is
@@ -252,11 +248,9 @@ def nxs_deprecate(
     indent : str, default = "    "
         Indentation to go before the warning.
     """
-    #mth
-    def inner(f):
-        #mth
+    def inner(f: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(f)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             warn_msg = f"{f.__qualname__} is deprecated as of Nexus version {since}, and will be removed in a future update."
             if replacement is not None:
                 warn_msg += f"\nPlease use {replacement} instead."

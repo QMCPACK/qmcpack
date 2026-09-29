@@ -52,9 +52,11 @@ class Gamess(Simulation):
 
     ericfmt = None
     mcppath = None
-    #mth
     @staticmethod
-    def settings(ericfmt = None, mcppath = None) -> None:
+    def settings(
+        ericfmt : str | None = None,
+        mcppath : str | None = None,
+        ) -> None:
         Gamess.ericfmt = ericfmt
         Gamess.mcppath = mcppath
     #end def settings
@@ -65,8 +67,7 @@ class Gamess(Simulation):
         Gamess.mcppath = None
     #end def restore_default_settings
 
-    #mth
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: object) -> None:
         self.mo_reorder = None
         mo_reorder = kwargs.pop('mo_reorder',None)
         if mo_reorder is not None:
@@ -287,8 +288,7 @@ class Gamess(Simulation):
         return filename
     #end def output_filename
 
-    #mth
-    def output_filepath(self, name) -> str:
+    def output_filepath(self, name: str) -> str:
         filename = self.output_filename(name)
         filepath = os.path.join(self.locdir,filename)
         filepath = os.path.abspath(filepath)
@@ -296,8 +296,7 @@ class Gamess(Simulation):
     #end def
 #end class Gamess
 
-#mth
-def generate_gamess(**kwargs) -> Gamess:
+def generate_gamess(**kwargs: object) -> Gamess:
     sim_args,inp_args = Gamess.separate_inputs(kwargs,sim_kw=['mo_reorder'])
 
     if 'input' not in sim_args:

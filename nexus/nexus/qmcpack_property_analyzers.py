@@ -37,13 +37,15 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 import numpy as np
-from .qmcpack_input import QmcpackInput
+from .qmcpack_input import QIxml, QmcpackInput
 from .qmcpack_analyzer_base import QAobject,QAanalyzer
 from . import numpy_extensions as npe
 
-type Num   = int | float | np.int64 | np.float64
-type Coeff = list[float] | tuple[float, ...] | np.ndarray
+type Num      = int | float | np.int64 | np.float64
+type Coeff    = list[float] | tuple[float, ...] | np.ndarray
+type PlotFunc = Callable[..., object]
 
 
 class Bspline(QAobject):
@@ -165,14 +167,13 @@ class RadialJastrow(QAobject):
         d0,d1,d2 = self.function.evaluate(r)
         return r,d0,d1,d2
     #end def interpolate
-    #mth
     def plot(
         self,
-        r1          = None,  #th
-        r2          = None,  #th
-        color : str = 'b',
-        ptype       = None,  #th
-        ):  #th
+        r1    : Num | None      = None,
+        r2    : Num | None      = None,
+        color : str             = 'b',
+        ptype : PlotFunc | None = None,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         import matplotlib.pyplot as plt
         if ptype is None:
             ptype = plt.plot
@@ -186,12 +187,11 @@ class RadialJastrow(QAobject):
 #end class RadialJastrow
 
 class Jastrow1B(RadialJastrow):
-    #mth
     def __init__(
         self,
-        ftype,  #th
-        coeff,  #th
-        rcut,  #th
+        ftype : str,
+        coeff : Coeff,
+        rcut  : Num,
         ) -> None:
         cusp = 0.0
         RadialJastrow.__init__(self,ftype,coeff,cusp,rcut)
@@ -225,13 +225,12 @@ class PropertyAnalyzer(QAanalyzer):
 class WavefunctionAnalyzer(PropertyAnalyzer):
 
     jastrow_types = ('J1','J2','J3')
-    #mth
     def __init__(
         self,
-        arg0                = None,  #th
+        arg0         : str | QIxml | None = None,
         *,
-        load_jastrow : bool = False,
-        nindent      : int  = 0,
+        load_jastrow : bool               = False,
+        nindent      : int                = 0,
         ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         self.info.load_jastrow = load_jastrow
@@ -366,8 +365,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
         plt.show()
     #end def plot_jastrow_data
 
-    #mth
-    def plot_jastrows(self, ptype = None) -> None:
+    def plot_jastrows(self, ptype: PlotFunc | None = None) -> None:
         import matplotlib.pyplot as plt
         if ptype is None:
             ptype = plt.plot
@@ -388,5 +386,3 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
     #end def plot_jastrows
 
 #end class WavefunctionAnalyzer
-
-

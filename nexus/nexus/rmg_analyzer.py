@@ -28,6 +28,7 @@ from pathlib import Path
 type CellEvents    = list[int | float | str | tuple[int, np.ndarray]]
 type IonRecords    = tuple[str | list[obj | np.float64] | np.ndarray, str | obj]
 type QuantitiesArg = tuple[str | None] | tuple[str, str]
+type QueryRet      = bool | float | np.ndarray | Structure | None
 type OutputFileRet = (
     tuple[float | str | list[str] | np.float64 | np.ndarray | None, str]
     )
@@ -1125,8 +1126,7 @@ class RmgOutData(DevBase):
         lines : list of str
             Complete RMG log split into lines.
         """
-        #mth
-        def assigned_value(text: str, lower: str, *labels) -> float | None:
+        def assigned_value(text: str, lower: str, *labels: object) -> float | None:
             """Return a numeric value following a labeled assignment."""
             for label in labels:
                 index = lower.find(label)
@@ -2358,8 +2358,11 @@ class RmgAnalyzer(SimulationAnalyzer):
             raise RuntimeError(msg)
     #end def _unavailable
 
-    #mth
-    def _query_value(self, quantity: str, *args: int | str):
+    def _query_value(
+        self,
+        quantity : str,
+        *args    : int | str,
+        ) -> QueryRet:
         """Return a query value without applying public missing-data policy."""
         self._query_depth += 1
         try:
@@ -2441,8 +2444,7 @@ class RmgAnalyzer(SimulationAnalyzer):
         return all(self._query_value(name) is not None for name in names)
     #end def available
 
-    #mth
-    def initial_structure(self, units: str = 'A'):
+    def initial_structure(self, units: str = 'A') -> Structure | None:
         """Return the initial structure.
 
         Parameters
@@ -2732,8 +2734,7 @@ class RmgAnalyzer(SimulationAnalyzer):
         return bool(np.any(~(empty|full)))
     #end def fractional_occs
 
-    #mth
-    def relaxed_structure(self, units: str = 'A'):
+    def relaxed_structure(self, units: str = 'A') -> Structure | None:
         """Return the final ionic structure.
 
         Parameters

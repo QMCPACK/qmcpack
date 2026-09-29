@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import copy
 import pickle
-from collections.abc import MutableMapping
+from collections.abc import (
+    Callable, Iterable, ItemsView, Iterator, KeysView, MutableMapping, ValuesView,
+    )
+from typing import NoReturn
 from numbers import Number
 
 from pathlib import Path
@@ -21,20 +24,23 @@ class Unset:
 unset = Unset()
 
 
+type DictCmp = Callable[[dict, dict], bool]
+
+
 # attempt to regain python 2 sorting
 # code below is from https://stackoverflow.com/questions/26575183/how-can-i-get-2-x-like-sorting-behaviour-in-python-3-x
 #===========================
 
 # decorator for type to function mapping special cases
-#mth
-def per_type_cmp(type_: type[dict]):
+def per_type_cmp(
+    type_ : type[dict],
+    ) -> Callable[[DictCmp], DictCmp]:
     try:
         mapping = per_type_cmp.mapping
     except AttributeError:
         mapping = per_type_cmp.mapping = {}
     #end try
-    #mth
-    def decorator(cmpfunc):
+    def decorator(cmpfunc: DictCmp) -> DictCmp:
         mapping[type_] = cmpfunc
         return cmpfunc
     #end def decorator
@@ -102,9 +108,12 @@ class python2_sort_key(object):
         return id(type(self)) < id(type(other))
     #end def __lt__
 #end class python2_sort_key
-#mth
 @per_type_cmp(dict)
-def dict_cmp(a: dict, b: dict, _s = object()) -> bool:
+def dict_cmp(
+    a  : dict,
+    b  : dict,
+    _s : object = object(),
+    ) -> bool:
     if len(a) != len(b):
         return len(a) < len(b)
     #end if
@@ -119,20 +128,17 @@ def dict_cmp(a: dict, b: dict, _s = object()) -> bool:
     #end if
     return python2_sort_key(a[adiff]) < python2_sort_key(b[bdiff])
 #end def dict_cmp
-#mth
-def sorted_py2(iterable) -> list[int | str | tuple[int, int, int]]:
+def sorted_py2(iterable: Iterable[object]) -> list[object]:
     return sorted(iterable,key=python2_sort_key)
 #end def sorted_py2
 #===========================
 
 
-#mth
-def save(o, filepath: str | Path) -> None:
+def save(o: object, filepath: str | Path) -> None:
     with open(filepath,'wb') as f:
         binary = pickle.HIGHEST_PROTOCOL
         pickle.dump(o,f,binary)
-#mth
-def load(filepath: str | Path):
+def load(filepath: str | Path) -> object:
     with open(filepath,'rb') as f:
         dl = pickle.load(f)
     return dl
@@ -224,8 +230,7 @@ class dotdict(dict):
     >>> data.extra
     1
     """
-    #mth
-    def __getattr__(self, item: str):
+    def __getattr__(self, item: str) -> object:
         return self[item]
     __setattr__ = dict.__setitem__
     __delattr__ = dict.__delitem__
@@ -305,45 +310,70 @@ class obj:
       end o2
     """
     # dict interface
-    #mth
     @classmethod
-    def fromkeys(cls, keys, value = None) -> obj:
+    def fromkeys(
+        cls,
+        keys  : Iterable[object],
+        value : object = None,
+        ) -> obj:
         return cls(dict.fromkeys(keys, value))
-    #mth
-    def __init__(self, *args, **kwargs) -> None:   self.__dict__.update(dict(*args,**kwargs))
-    #mth
-    def items(self):              return self.__dict__.items()
+    def __init__(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> None:
+        self.__dict__.update(dict(*args,**kwargs))
+    def items(self) -> ItemsView[object, object]:
+        return self.__dict__.items()
     def clear(self) -> None:              return self.__dict__.clear()
-    #mth
-    def copy(self):               return self.__class__(self.__dict__)
-    #mth
-    def get(self, *a, **kw):        return self.__dict__.get(*a,**kw)
-    #mth
-    def keys(self):               return self.__dict__.keys()
-    #mth
-    def pop(self, *a, **kw):        return self.__dict__.pop(*a,**kw)
-    #mth
-    def values(self):             return self.__dict__.values()
-    #mth
-    def popitem(self, *a, **kw) -> tuple[str, int] | None:    return self.__dict__.popitem(*a,**kw)
-    #mth
-    def setdefault(self, *a, **kw) -> int: return self.__dict__.setdefault(*a,**kw)
-    #mth
-    def update(self, *a, **kw) -> None:     return self.__dict__.update(*a,**kw)
+    def copy(self) -> obj:
+        return self.__class__(self.__dict__)
+    def get(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> object:
+        return self.__dict__.get(*a,**kw)
+    def keys(self) -> KeysView[object]:
+        return self.__dict__.keys()
+    def pop(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> object:
+        return self.__dict__.pop(*a,**kw)
+    def values(self) -> ValuesView[object]:
+        return self.__dict__.values()
+    def popitem(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> tuple[object, object]:
+        return self.__dict__.popitem(*a,**kw)
+    def setdefault(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> object:
+        return self.__dict__.setdefault(*a,**kw)
+    def update(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> None:
+        return self.__dict__.update(*a,**kw)
 
     # basic functions, including dot access
     def __len__(self) -> int:               return len(self.__dict__)
-    #mth
-    def __contains__(self, key) -> bool:      return key in self.__dict__
-    #mth
-    def __getitem__(self, key):       return self.__dict__[key]
-    #mth
-    def __setitem__(self, key, value) -> None: self.__dict__[key]=value
-    def __delitem__(self, key: int | str | tuple[str, str, str]) -> None:       del self.__dict__[key]
-    #mth
-    def __eq__(self, other) -> bool:          return self.__dict__==other
-    #mth
-    def __iter__(self):              return iter(self.__dict__)
+    def __contains__(self, key: object) -> bool:      return key in self.__dict__
+    def __getitem__(self, key: object) -> object:       return self.__dict__[key]
+    def __setitem__(self, key: object, value: object) -> None:
+        self.__dict__[key] = value
+    def __delitem__(self, key: int | str | tuple[str, str, str]) -> None:
+        del self.__dict__[key]
+    def __eq__(self, other: object) -> bool:          return self.__dict__==other
+    def __iter__(self) -> Iterator[object]:
+        return iter(self.__dict__)
 
     # pretty print
     __repr__ = _pp_repr
@@ -355,28 +385,26 @@ class obj:
 class DevBase:
     # similar to/same as dict
     def __len__(self) -> int:               return len(self.__dict__)
-    #mth
-    def __contains__(self, key) -> bool:      return key in self.__dict__
-    #mth
-    def __getitem__(self, key):       return self.__dict__[key]
-    #mth
-    def __setitem__(self, key, value) -> None: self.__dict__[key]=value
-    #mth
-    def __delitem__(self, key) -> None:       del self.__dict__[key]
-    #mth
-    def keys(self):                  return self.__dict__.keys()
-    #mth
-    def values(self):                return self.__dict__.values()
-    #mth
-    def items(self):                 return self.__dict__.items()
-    #mth
-    def update(self, *a, **kw):        return self.__dict__.update(*a,**kw)
-    #mth
-    def clear(self):                 return self.__dict__.clear()
+    def __contains__(self, key: object) -> bool:      return key in self.__dict__
+    def __getitem__(self, key: object) -> object:       return self.__dict__[key]
+    def __setitem__(self, key: object, value: object) -> None:
+        self.__dict__[key] = value
+    def __delitem__(self, key: object) -> None:       del self.__dict__[key]
+    def keys(self) -> KeysView[object]:                  return self.__dict__.keys()
+    def values(self) -> ValuesView[object]:
+        return self.__dict__.values()
+    def items(self) -> ItemsView[object, object]:
+        return self.__dict__.items()
+    def update(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> None:
+        return self.__dict__.update(*a,**kw)
+    def clear(self) -> None:                 return self.__dict__.clear()
 
     # protect against bare iteration
-    #mth
-    def __iter__(self):
+    def __iter__(self) -> NoReturn:
         raise RuntimeError('DevBase does not support bare iteration')
 
     # pretty print
@@ -384,14 +412,17 @@ class DevBase:
     __str__  = _pp_str
 
     # protected dict interface
-    #mth
-    def _keys(self):               return self.__dict__.keys()
-    #mth
-    def _values(self):             return self.__dict__.values()
-    #mth
-    def _items(self):              return self.__dict__.items()
-    #mth
-    def _update(self, *a, **kw: int) -> None:     return self.__dict__.update(*a,**kw)
+    def _keys(self) -> KeysView[object]:               return self.__dict__.keys()
+    def _values(self) -> ValuesView[object]:
+        return self.__dict__.values()
+    def _items(self) -> ItemsView[object, object]:
+        return self.__dict__.items()
+    def _update(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> None:
+        return self.__dict__.update(*a,**kw)
     def _clear(self) -> None:              return self.__dict__.clear()
 
 
