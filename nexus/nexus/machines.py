@@ -68,7 +68,6 @@ if TYPE_CHECKING:
 
 type SplitNodesRet = tuple[str | Job | obj, str | Job | obj]
 type Num           = int | float | np.int64 | np.float64
-type Int           = int | np.int64
 
 
 def our_load_source(modname: str, filename: str) -> ModuleType:
@@ -2304,7 +2303,7 @@ class Supercomputer(Machine):
         #end try
     #end def walltime_to_seconds
     @staticmethod
-    def seconds_to_walltime(seconds: Int) -> str:
+    def seconds_to_walltime(seconds: int) -> str:
         """
         Convert total seconds to walltime string
         Handles formats: 'dd:hh:mm:ss', 'hh:mm:ss', 'mm:ss', 'seconds'

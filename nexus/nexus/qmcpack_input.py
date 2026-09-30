@@ -168,10 +168,8 @@ type DescriptorT = (
     )
 
 type Num            = int | float | np.int64 | np.float64
-type Int            = int | np.int64
 type Bool           = bool | np.bool_
 type OptNum         = Num | None
-type OptInt         = Int | None
 type OptBool        = Bool | None
 type Coeff          = list[Num] | tuple[Num, ...] | np.ndarray
 type Coeffs         = dict[str, Coeff] | list[Coeff] | tuple[Coeff, ...] | None
@@ -4358,11 +4356,11 @@ class QmcpackInput(SimulationInput,Names):
 
     def generate_jastrows(
         self,
-        size   : OptInt = None,
-        j1func : str    = 'bspline',
-        j1size : int    = 8,
-        j2func : str    = 'bspline',
-        j2size : int    = 8,
+        size   : int | None = None,
+        j1func : str        = 'bspline',
+        j1size : int        = 8,
+        j2func : str        = 'bspline',
+        j2size : int        = 8,
         ) -> None:
         if size is not None:
             j1size = size
@@ -5130,10 +5128,10 @@ class QmcpackInput(SimulationInput,Names):
                     del pps[spec2]
                     pps[spec1] = pp
     #end def set_pseudo_files
-    def has_qmc(self, series: Int | str) -> bool:
+    def has_qmc(self, series: int | str) -> bool:
         return self.get_qmc(series) is not None
     #end def has_qmc
-    def get_qmc(self, series: Int | str) -> QIxml | None:
+    def get_qmc(self, series: int | str) -> QIxml | None:
         series = int(series)
         qmc          = None
         calcs        = self.get('calculations')
@@ -5145,7 +5143,7 @@ class QmcpackInput(SimulationInput,Names):
                 qmc = calcs[series]
         return qmc
     #end def get_qmc
-    def remove_qmc(self, series: Int | str) -> None:
+    def remove_qmc(self, series: int | str) -> None:
         series = int(series)
         qmc          = None
         calcs        = self.get('calculations')
@@ -5222,11 +5220,11 @@ class QmcpackInput(SimulationInput,Names):
         J1                  : bool                  = False,
         J2                  : bool                  = False,
         J3                  : bool                  = False,
-        J1_size             : OptInt                = None,
+        J1_size             : int | None            = None,
         J1_rcut             : OptNum                = None,
         J1_dr               : float                 = 0.5,
         J1_opt              : bool                  = True,
-        J2_size             : OptInt                = None,
+        J2_size             : int | None            = None,
         J2_rcut             : OptNum                = None,
         J2_dr               : float                 = 0.5,
         J2_init             : str                   = 'zero',
@@ -6311,8 +6309,8 @@ def generate_sposets(
     *,
     occupation     : str | None            = None,
     spin_polarized : bool                  = False,
-    nup            : OptInt                = None,
-    ndown          : OptInt                = None,
+    nup            : int | None            = None,
+    ndown          : int | None            = None,
     spo_up         : str                   = 'spo_u',
     spo_down       : str                   = 'spo_d',
     system         : PhysicalSystem | None = None,
@@ -6598,7 +6596,7 @@ def generate_determinantset(
     spo_up         : str                   = 'spo_u',
     spo_down       : str                   = 'spo_d',
     spin_polarized : bool                  = False,
-    delay_rank     : OptInt                = None,
+    delay_rank     : int | None            = None,
     det_batch      : OptBool               = None,
     matrix_inv_cpu : OptBool               = None,
     system         : PhysicalSystem | None = None,
@@ -6775,14 +6773,14 @@ def generate_determinantset_old(
     *,
     meshfactor     : float                 = 1.0,
     precision      : str                   = 'float',
-    twistnum       : OptInt                = None,
+    twistnum       : int | None            = None,
     twist          : Twist                 = None,
     spin_polarized : bool                  = False,
     hybridrep      : bool | str | None     = None,
     source         : str                   = 'ion0',
     href           : str                   = 'MISSING.h5',
     excitation     : list[str] | None      = None,
-    delay_rank     : OptInt                = None,
+    delay_rank     : int | None            = None,
     gpusharing     : OptBool               = None,
     system         : PhysicalSystem | None = None,
     spinor         : OptBool               = None,
@@ -7605,11 +7603,11 @@ def generate_jastrows_alt(
     J1           : bool                  = False,
     J2           : bool                  = False,
     J3           : bool                  = False,
-    J1_size      : OptInt                = None,
+    J1_size      : int | None            = None,
     J1_rcut      : float | None          = None,
     J1_dr        : float                 = 0.5,
     J1_opt       : OptBool               = None,
-    J2_size      : OptInt                = None,
+    J2_size      : int | None            = None,
     J2_rcut      : float | None          = None,
     J2_dr        : float                 = 0.5,
     J2_init      : str                   = 'zero',
@@ -8470,22 +8468,22 @@ opt_map = dict(linear=linear,cslinear=cslinear,linear_batch=linear_batch)
 def generate_opt(
     method           : str,
     *,
-    repeat           : int      = 1,
-    energy           : OptNum   = None,
-    rw_variance      : OptNum   = None,
-    urw_variance     : OptNum   = None,
-    params           : OptInt   = None,
-    jastrows         : Jastrows = None,
-    processes        : OptInt   = None,
-    walkers_per_proc : OptInt   = None,
-    threads          : OptInt   = None,
-    blocks           : int      = 2000,
+    repeat           : int        = 1,
+    energy           : OptNum     = None,
+    rw_variance      : OptNum     = None,
+    urw_variance     : OptNum     = None,
+    params           : int | None = None,
+    jastrows         : Jastrows   = None,
+    processes        : int | None = None,
+    walkers_per_proc : int | None = None,
+    threads          : int | None = None,
+    blocks           : int        = 2000,
     # steps            = 5,
-    decorr           : int      = 10,
-    min_walkers      : OptInt   = None,  #use e.g. 128 for gpu's
-    timestep         : float    = .5,
-    nonlocalpp       : bool     = False,
-    sample_factor    : float    = 1.0,
+    decorr           : int        = 10,
+    min_walkers      : int | None = None,  #use e.g. 128 for gpu's
+    timestep         : float      = .5,
+    nonlocalpp       : bool       = False,
+    sample_factor    : float      = 1.0,
     ) -> loop:
     if method not in opt_map:
         msg = 'section cannot be generated for optimization method '+method
@@ -9016,9 +9014,9 @@ def generate_legacy_opt_calculations(
     cost            : CostArg,
     cycles          : int,
     var_cycles      : int,
-    var_samples     : OptInt,
+    var_samples     : int | None,
     init_cycles     : int,
-    init_samples    : OptInt,
+    init_samples    : int | None,
     init_minwalkers : float,
     **opt_inputs    : OptVal,
     ) -> list[loop]:
@@ -9177,7 +9175,7 @@ def generate_legacy_dmc_calculations(
     timestep_factor         : float,
     nonlocalmoves           : str,
     branching_cutoff_scheme : str | None,
-    maxage                  : OptInt,
+    maxage                  : int | None,
     feedback                : OptNum,
     sigmabound              : OptNum,
     max_seconds             : OptNum,
@@ -9274,10 +9272,10 @@ def generate_batched_opt_calculations(
     cost             : CostArg,
     cycles           : int,
     var_cycles       : int,
-    var_samples      : OptInt,
+    var_samples      : int | None,
     init_cycles      : int,
-    init_samples     : OptInt,
-    init_steps       : OptInt,
+    init_samples     : int | None,
+    init_steps       : int | None,
     init_minwalkers  : float,
     init_line_search : bool,
     init_sr_tau      : float,
@@ -9422,7 +9420,7 @@ def generate_batched_opt_calculations(
 
 
 def generate_batched_vmc_calculations(
-    total_walkers    : OptInt,
+    total_walkers    : int | None,
     walkers_per_rank : int | None,
     warmupsteps      : int,
     blocks           : int,
@@ -9430,9 +9428,9 @@ def generate_batched_vmc_calculations(
     substeps         : int,
     timestep         : float,
     usedrift         : bool,
-    checkpoint       : OptInt,
-    maxcpusecs       : OptInt,
-    crowds           : OptInt,
+    checkpoint       : int | None,
+    maxcpusecs       : int | None,
+    crowds           : int | None,
     spin_mass        : OptNum,
     ) -> list[vmc]:
 
@@ -9470,36 +9468,36 @@ def generate_batched_vmc_calculations(
 
 
 def generate_batched_dmc_calculations(
-    total_walkers           : OptInt,
+    total_walkers           : int | None,
     walkers_per_rank        : int,
     warmupsteps             : int,
     blocks                  : int,
     steps                   : int,
-    substeps                : OptInt,
+    substeps                : int | None,
     timestep                : float,
-    checkpoint              : OptInt,
+    checkpoint              : int | None,
     vmc_warmupsteps         : int,
     vmc_blocks              : int,
     vmc_steps               : int,
     vmc_substeps            : int,
     vmc_timestep            : float,
     vmc_usedrift            : bool,
-    vmc_checkpoint          : OptInt,
+    vmc_checkpoint          : int | None,
     vmc_spin_mass           : OptNum,
     eq_dmc                  : bool,
     eq_warmupsteps          : int,
     eq_blocks               : int,
     eq_steps                : int,
     eq_timestep             : float,
-    eq_checkpoint           : OptInt,
+    eq_checkpoint           : int | None,
     ntimesteps              : int,
     timestep_factor         : float,
     nonlocalmoves           : str,
     branching_cutoff_scheme : str | None,
     crowd_serialize_walkers : OptBool,
-    crowds                  : OptInt,
+    crowds                  : int | None,
     reconfiguration         : OptBool,
-    maxage                  : OptInt,
+    maxage                  : int | None,
     feedback                : OptNum,
     sigmabound              : OptNum,
     spin_mass               : OptNum,
@@ -10364,12 +10362,12 @@ def generate_opt_jastrow_input(
     *,
     series           : int                   = 0,
     purpose          : str                   = '',
-    seed             : OptInt                = None,
+    seed             : int | None            = None,
     bconds           : Bconds                = None,
     remove_cell      : bool                  = False,
     meshfactor       : float                 = 1.0,
     precision        : str                   = 'float',
-    twistnum         : OptInt                = None,
+    twistnum         : int | None            = None,
     twist            : Twist                 = None,
     spin_polarized   : bool                  = False,
     orbitals_h5      : str                   = 'MISSING.h5',
@@ -10378,11 +10376,11 @@ def generate_opt_jastrow_input(
     jastrows         : JastrowIn             = 'generateJ12',
     corrections      : Corrections           = None,
     observables      : EstimatorList         = None,
-    processes        : OptInt                = None,
-    walkers_per_proc : OptInt                = None,
-    threads          : OptInt                = None,
+    processes        : int | None            = None,
+    walkers_per_proc : int | None            = None,
+    threads          : int | None            = None,
     decorr           : int                   = 10,
-    min_walkers      : OptInt                = None,  #use e.g. 128 for gpu's
+    min_walkers      : int | None            = None,  #use e.g. 128 for gpu's
     timestep         : float                 = 0.5,
     nonlocalpp       : bool                  = False,
     sample_factor    : float                 = 1.0,

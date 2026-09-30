@@ -90,7 +90,6 @@ from . import numpy_extensions as npe
 
 type VecArg      = list[float] | tuple[float, ...] | np.ndarray | None
 type ScalarCheck = tuple[bool | None, bool | None]
-type Int         = int | np.int64
 type Files       = list[str] | tuple[str, ...]
 type Settings    = dict[str, bool | float] | obj | None
 type Domain      = int | slice | list[int] | np.ndarray | None
@@ -955,7 +954,7 @@ class TracesFileHDF(QAobject):
     def __init__(
         self,
         filepath : str | Path | None = None,
-        blocks   : Int | None        = None,
+        blocks   : int | None        = None,
         ) -> None:
         self.info = obj(
             filepath    = filepath,

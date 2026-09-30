@@ -72,7 +72,6 @@ type FileQueryRet = (
     tuple[float | str | list[float | str] | None, int | float | str]
     )
 type Num          = int | float | np.int64 | np.float64
-type OptInt       = int | np.int64 | None
 type InputArg     = Simulation | PwscfInput | str | Path | None
 type Bounds       = list[Num] | tuple[Num, Num] | None
 type KLabels      = list[str] | tuple[str, ...] | None
@@ -365,7 +364,7 @@ class PwscfOutData(DevBase):
             self.md_stats = self.md_statistics()
     #end def read_md
 
-    def md_statistics(self, equil: OptInt = None) -> obj | None:
+    def md_statistics(self, equil: int | None = None) -> obj | None:
         """Return mean and standard error for each MD history."""
         if self.md_data is None:
             return None
@@ -2807,7 +2806,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
         self.results_xml.update(data=data,kpoints=kpoints)
     #end def analyze_legacy_xml
 
-    def md_statistics(self, equil: OptInt = None) -> obj | None:
+    def md_statistics(self, equil: int | None = None) -> obj | None:
         """Return summary statistics for parsed molecular-dynamics histories."""
         if self.results_out is None or 'md_data' not in self.results_out:
             return None

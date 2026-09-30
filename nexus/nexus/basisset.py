@@ -15,7 +15,6 @@ from .periodic_table import Elements
 type PrimSel  = int | list[int] | tuple[int, ...] | np.ndarray
 type Channels = list[str] | tuple[str, ...] | set[str]
 type Num      = int | float | np.int64 | np.float64
-type Int      = int | np.int64
 type Occ      = dict[str, list[Num]] | obj | None
 type KeepMap  = dict[str, int] | obj
 from .developer import DevBase, obj, nxs_print, NexusError
@@ -971,7 +970,7 @@ class GaussianBasisSet(DevBase):
         prim  : bool              = False,
         style : str | None        = None,
         fmt   : str | None        = None,
-        nsub  : Int | None        = None,
+        nsub  : int | None        = None,
         ) -> None:
         import matplotlib.pyplot as plt
         if r is None:
@@ -1058,7 +1057,7 @@ class GaussianBasisSet(DevBase):
         sep     : bool       = False,
         style   : str        = 'o',
         fmt     : str | None = None,
-        nsub    : Int | None = None,
+        nsub    : int | None = None,
         semilog : bool       = True,
         label   : bool       = True,
         ) -> None:
