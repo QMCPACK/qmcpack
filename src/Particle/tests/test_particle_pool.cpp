@@ -128,18 +128,40 @@ TEST_CASE("ParticleSetPool random", "[qmcapp]")
 
 TEST_CASE("Initialize electrons in the padded ion volume", "[qmcapp]")
 {
+  const char* lattice       = "20 0 0  0 20 0  0 0 20";
+  const char* ion_positions = "6 6 6  14 14 14";
+  ParticleSet::PosType lower(4.0);
+  ParticleSet::PosType upper(16.0);
+  SECTION("Padding stays inside the cell") {}
+  SECTION("Padding is clipped at the cell faces")
+  {
+    ion_positions = "1 5 1  11 19 19";
+    lower         = ParticleSet::PosType(0.0, 3.0, 0.0);
+    upper         = ParticleSet::PosType(13.0, 20.0, 20.0);
+  }
+  SECTION("Cell axis is narrower than the padding")
+  {
+    // The x interval has width 1 bohr, less than the 2-bohr padding.
+    lattice       = "1 0 0  0 20 0  0 0 20";
+    ion_positions = "0.25 6 6  0.75 14 14";
+    lower[0]      = 0.0;
+    upper[0]      = 1.0;
+  }
+
   ParticleSetPool pool(*OHMMS::Controller);
-  Libxml2Document doc;
-  REQUIRE(doc.parseFromString(R"(
+  std::ostringstream xml;
+  xml << R"(
 <tmp>
   <simulationcell>
-    <parameter name="lattice">20 0 0  0 20 0  0 0 20</parameter>
+    <parameter name="lattice">)"
+      << lattice << R"(</parameter>
     <parameter name="bconds">p p p</parameter>
   </simulationcell>
   <particleset name="ion0">
     <group name="He" size="2">
       <parameter name="charge">2</parameter>
-      <attrib name="position" datatype="posArray">6 6 6  14 14 14</attrib>
+      <attrib name="position" datatype="posArray">)"
+      << ion_positions << R"(</attrib>
     </group>
   </particleset>
   <particleset name="elec">
@@ -149,7 +171,9 @@ TEST_CASE("Initialize electrons in the padded ion volume", "[qmcapp]")
   </particleset>
   <init source="ion0" target="elec" use_volume="yes"/>
 </tmp>
-)"));
+)";
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(xml.str()));
   xmlNodePtr cell      = xmlFirstElementChild(doc.getRoot());
   xmlNodePtr ions      = xmlNextElementSibling(cell);
   xmlNodePtr electrons = xmlNextElementSibling(ions);
@@ -158,19 +182,6 @@ TEST_CASE("Initialize electrons in the padded ion volume", "[qmcapp]")
   REQUIRE(pool.put(electrons));
   ParticleSet* elec = pool.getParticleSet("elec");
   REQUIRE(elec != nullptr);
-
-  ParticleSet::PosType lower(4.0);
-  ParticleSet::PosType upper(16.0);
-  SECTION("Padding stays inside the cell") {}
-  SECTION("Padding is clipped at the cell faces")
-  {
-    ParticleSet* ion_set = pool.getParticleSet("ion0");
-    REQUIRE(ion_set != nullptr);
-    ion_set->R[0] = ParticleSet::PosType(1.0, 5.0, 1.0);
-    ion_set->R[1] = ParticleSet::PosType(11.0, 19.0, 19.0);
-    lower         = ParticleSet::PosType(0.0, 3.0, 0.0);
-    upper         = ParticleSet::PosType(13.0, 20.0, 20.0);
-  }
 
   constexpr auto seed = 42;
   std::vector<RandomGenerator::uint_type> previous_state;
