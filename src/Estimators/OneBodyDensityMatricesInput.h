@@ -80,7 +80,7 @@ public:
       enums         = {"integrator", "evaluator"};
       strings       = {"name"};
       multi_strings = {"basis"};
-      integers      = {"points", "samples"};
+      integers      = {"points", "samples", "warmup"};
       reals         = {"scale", "timestep"};
       positions     = {"center", "corner"};
       required      = {"name", "basis"};
