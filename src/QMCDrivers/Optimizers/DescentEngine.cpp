@@ -663,9 +663,9 @@ void DescentEngine::updateParameters(RandomBase<FullPrecRealType>& rng)
     if (my_comm_.rank() == 0)
       for (int i = 0; i < num_params_; i++)
       {
-        const RealType magnitude     = std::abs(cur_deriv_set[i]);
-        const FullPrecRealType alpha = rng();
-        const ValueType sign         = magnitude == 0 ? ValueType(rng() < 0.5 ? -1 : 1) : magnitude / cur_deriv_set[i];
+        const RealType magnitude = std::abs(cur_deriv_set[i]);
+        const RealType alpha     = static_cast<RealType>(rng());
+        const ValueType sign     = magnitude == 0 ? ValueType(rng() < 0.5 ? -1 : 1) : magnitude / cur_deriv_set[i];
         current_params_[i] -= setStepSize(i) * alpha * sign;
       }
     my_comm_.bcast(current_params_);
