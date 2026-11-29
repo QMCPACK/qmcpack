@@ -10,7 +10,9 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "PairCorrelationEstimator.h"
+#include <limits>
 #include <set>
+#include "CPU/math.hpp"
 #include "OperatorEstBase.h"
 #include <DistanceTable.h>
 
@@ -43,6 +45,12 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
     volume_ = 1.0;
   }
 
+  if (!qmcplusplus::isfinite(rmax_) || rmax_ <= 0 ||
+      (input_.get_explicit_set_delta() &&
+       (!qmcplusplus::isfinite(input_.get_delta()) || input_.get_delta() <= 0)) ||
+      input_.get_nbins() <= 0)
+    throw UniformCommunicateError("PairCorrelation requires positive, finite rmax and dr and a positive bin count");
+
   // This reproduces as well I as I could figure it out the behavior
   // of the legacy gofr wrt different combinations of input atrributes
   if (input_.get_explicit_set_nbins() && !(input_.get_explicit_set_delta()))
@@ -52,8 +60,11 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
   }
   else if (!(input_.get_explicit_set_nbins()) && input_.get_explicit_set_delta())
   {
-    delta_    = input_.get_delta();
-    num_bins_ = static_cast<int>(rmax_ / delta_);
+    delta_ = input_.get_delta();
+    const Real bins = std::floor(rmax_ / delta_);
+    if (!qmcplusplus::isfinite(bins) || bins < 1 || bins > static_cast<double>(std::numeric_limits<int>::max()))
+      throw UniformCommunicateError("PairCorrelation rmax/dr does not yield a supported number of full bins");
+    num_bins_ = static_cast<int>(bins);
   }
   else if (input_.get_explicit_set_nbins() && input_.get_explicit_set_delta())
   {
@@ -78,6 +89,7 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
     delta_    = rmax_ / static_cast<Real>(num_bins_);
   }
 
+  rmax_ = std::min(rmax_, static_cast<Real>(num_bins_) * delta_);
   delta_inv_ = 1.0 / delta_;
 
   std::map<int, int> pair_map;
@@ -176,7 +188,7 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
         const Real r = dist[j];
         if (r < rmax_)
         {
-          const int loc     = static_cast<int>(delta_inv_ * r);
+          const int loc     = std::min(static_cast<int>(delta_inv_ * r), num_bins_ - 1);
           const int jg      = pset.GroupID[j];
           const int pair_id = gen_pair_id(ig, jg, num_species_);
           data_[pair_id * num_bins_ + loc] += norm_factor_(pair_id + 1, loc);
@@ -198,7 +210,7 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
           if (r < rmax_)
           {
             int toff = (gid[j] + koff) * num_bins_;
-            int loc  = static_cast<int>(delta_inv_ * r);
+            int loc  = std::min(static_cast<int>(delta_inv_ * r), num_bins_ - 1);
             data_[toff + loc] += norm_factor_(0, loc) * overNI;
           }
         }
