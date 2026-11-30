@@ -16,6 +16,7 @@
 #include "QMCDrivers/Optimizers/DescentEngine.h"
 #include "VariableSet.h"
 #include "Message/Communicate.h"
+#include "Utilities/FakeRandom.h"
 
 namespace qmcplusplus
 {
@@ -62,7 +63,8 @@ TEST_CASE("DescentEngine RMSprop update", "[drivers][descent]")
   descentEngineObj->setupUpdate(myVars);
 
   descentEngineObj->storeDerivRecord();
-  descentEngineObj->updateParameters();
+  FakeRandom<QMCTraits::FullPrecRealType> rng;
+  descentEngineObj->updateParameters(rng);
 
   std::vector<ValueType> results = descentEngineObj->retrieveNewParams();
 
@@ -102,4 +104,37 @@ TEST_CASE("DescentEngine RMSprop update", "[drivers][descent]")
   CHECK(std::real(stdErr) == Approx(0.0));
 }
 #endif
+
+TEST_CASE("DescentEngine Random update", "[drivers][descent]")
+{
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(R"(<optimize><parameter name="flavor">Random</parameter></optimize>)"));
+  DescentEngine engine(*OHMMS::Controller, doc.getRoot());
+
+  optimize::VariableSet vars;
+  vars.insert("first", 1.0);
+  vars.insert("second", -2.0);
+  engine.setupUpdate(vars);
+  std::vector<ValueType> derivatives{2.0, 0.0};
+  engine.setDerivs(derivatives);
+  engine.storeDerivRecord();
+
+  FakeRandom<QMCTraits::FullPrecRealType> rng;
+  SECTION("negative fallback sign")
+  {
+    rng.set_value(0.25);
+    engine.updateParameters(rng);
+    const auto results = engine.retrieveNewParams();
+    CHECK(std::real(results[0]) == Approx(0.99975));
+    CHECK(std::real(results[1]) == Approx(-1.99975));
+  }
+  SECTION("positive fallback sign")
+  {
+    rng.set_value(0.75);
+    engine.updateParameters(rng);
+    const auto results = engine.retrieveNewParams();
+    CHECK(std::real(results[0]) == Approx(0.99925));
+    CHECK(std::real(results[1]) == Approx(-2.00075));
+  }
+}
 } // namespace qmcplusplus
