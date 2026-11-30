@@ -38,17 +38,10 @@ namespace qmcplusplus
 
 ///free function to create a distable table of s-s
 std::unique_ptr<DistanceTableAA> createDistanceTableAA(const ParticleSet& s, std::ostream& description);
-std::unique_ptr<DistanceTableAA> createDistanceTableAAOMPTarget(const ParticleSet& s, std::ostream& description);
 
 inline std::unique_ptr<DistanceTableAA> createDistanceTable(const ParticleSet& s, std::ostream& description)
 {
-  // during P-by-P move, the cost of single particle evaluation of distance tables
-  // is determined by the number of source particles.
-  // Thus the implementation selection is determined by the source particle set.
-  if (s.getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD)
-    return createDistanceTableAAOMPTarget(s, description);
-  else
-    return createDistanceTableAA(s, description);
+  return createDistanceTableAA(s, description);
 }
 
 ///free function create a distable table of s-t

@@ -270,10 +270,28 @@ public:
    */
   const DisplRow& getOldDispls() const { return old_dr_; }
 
-  /// return multi walker temporary pair distance table data pointer
-  [[noreturn]] virtual const RealType* getMultiWalkerTempDataPtr() const
+  /** compute multi-walker new distances & displacements for moving particle iat into caller-provided buffer
+   * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
+   * @param iat moving particle index
+   * @param r_dr_ptr caller-owned offload-mapped output buffer of size >= nw * (DIM + 1) * num_padded
+   */
+  virtual void mw_evalNewDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                               IndexType iat,
+                               RealType* r_dr_ptr) const
   {
-    throw std::runtime_error(name_ + " multi walker data pointer for temp not supported");
+    throw std::runtime_error(name_ + " mw_evalNewDists not supported");
+  }
+
+  /** compute multi-walker old distances & displacements for moving particle iat into caller-provided buffer
+   * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
+   * @param iat moving particle index
+   * @param r_dr_ptr caller-owned offload-mapped output buffer of size >= nw * (DIM + 1) * num_padded
+   */
+  virtual void mw_evalOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                               IndexType iat,
+                               RealType* r_dr_ptr) const
+  {
+    throw std::runtime_error(name_ + " mw_evalOldDists not supported");
   }
 
   /** compute multi-walker distances for target particles in [range_begin, range_end) into caller-provided buffer
