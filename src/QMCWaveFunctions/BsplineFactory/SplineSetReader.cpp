@@ -27,6 +27,7 @@
 #include "Message/CommOperators.h"
 #include "spline2/SplineUtils.h"
 #include "spline2/MultiBspline.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "spline2/MultiBsplineOffloadMapper.hpp"
 #if defined(HAVE_MPI)
 #include "spline2/MultiBsplineMPIShared.hpp"
@@ -230,19 +231,23 @@ void SplineSetReader<ST>::initialize_spline_pio_gather(const int spin,
     auto& group_leader_comm = band_group_comm.getInterGroupComm();
     hdf_archive h5f;
     h5f.open(mybuilder->H5FileName, H5F_ACC_RDONLY);
-    for (int iorb = iorb_first; iorb < iorb_last; iorb++)
     {
-      const auto& cur_band = cur_bands[band_index_map[iorb]];
-      const int ti         = cur_band.TwistIndex;
-      readOneOrbitalCoefs(psi_g_path(ti, spin, cur_band.BandIndex), h5f, cG);
-      oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
-      if (use_duplex_splines_)
+      const size_t splines_per_orbital = use_duplex_splines_ ? 2 : 1;
+      MultiBsplineSetter<ST> spline_setter(multi_splines, (iorb_last - iorb_first) * splines_per_orbital);
+      for (int iorb = iorb_first; iorb < iorb_last; iorb++)
       {
-        multi_splines.setOneSpline(oneband.get_spline_r(), iorb * 2);
-        multi_splines.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+        const auto& cur_band = cur_bands[band_index_map[iorb]];
+        const int ti         = cur_band.TwistIndex;
+        readOneOrbitalCoefs(psi_g_path(ti, spin, cur_band.BandIndex), h5f, cG);
+        oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
+        if (use_duplex_splines_)
+        {
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb * 2);
+          spline_setter.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+        }
+        else
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb);
       }
-      else
-        multi_splines.setOneSpline(oneband.get_spline_r(), iorb);
     }
 
     {
