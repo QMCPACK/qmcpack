@@ -727,8 +727,8 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
       const size_t last            = std::min(first + chunk_size, total_num_half);
       const size_t this_chunk_size = last - first;
 
+      dtaa_leader.mw_evalDistsInRange(dt_list, p_list, first, last, mw_distances_subset);
       auto* mw_dist = mw_distances_subset.data();
-      dtaa_leader.mw_evalDistsInRange(dt_list, p_list, first, last, mw_dist);
 
       ScopedTimer offload_scope(caa_leader.offload_timer_);
 

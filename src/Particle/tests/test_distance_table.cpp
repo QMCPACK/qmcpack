@@ -876,11 +876,11 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
   const auto& dt_leader = electrons.getDistTableAA(ee_tid);
 
   // 1. Verify mw_evalNewDists and mw_evalOldDists against host NEED_TEMP_DATA_ON_HOST results
-  Vector<DistanceTable::RealType, OffloadPinnedAllocator<DistanceTable::RealType>> mw_new(nw * stride_size);
-  Vector<DistanceTable::RealType, OffloadPinnedAllocator<DistanceTable::RealType>> mw_old(nw * stride_size);
+  DistanceTableAA::OffloadVector mw_new;
+  DistanceTableAA::OffloadVector mw_old;
 
-  dt_leader.mw_evalNewDists(p_list, 0, mw_new.data());
-  dt_leader.mw_evalOldDists(p_list, 0, mw_old.data());
+  dt_leader.mw_evalNewDists(p_list, 0, mw_new);
+  dt_leader.mw_evalOldDists(p_list, 0, mw_old);
   mw_new.updateFrom();
   mw_old.updateFrom();
 
@@ -907,9 +907,8 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
     dt_list.push_back(p.getDistTable(ee_tid));
 
   const size_t total_num_half = (n + 1) / 2;
-  Vector<DistanceTable::RealType, OffloadPinnedAllocator<DistanceTable::RealType>> mw_range(nw * total_num_half *
-                                                                                          n_padded);
-  dt_leader.mw_evalDistsInRange(dt_list, p_list, 0, total_num_half, mw_range.data());
+  DistanceTableAA::OffloadVector mw_range;
+  dt_leader.mw_evalDistsInRange(dt_list, p_list, 0, total_num_half, mw_range);
   mw_range.updateFrom();
 
   DistanceTable::DistRow host_r(n);

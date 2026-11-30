@@ -21,6 +21,7 @@
 #include "OhmmsPETE/OhmmsVector.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "CPU/SIMD/aligned_allocator.hpp"
+#include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include "OhmmsSoA/VectorSoaContainer.h"
 #include "DTModes.h"
 
@@ -270,14 +271,16 @@ public:
    */
   const DisplRow& getOldDispls() const { return old_dr_; }
 
+  using OffloadVector = Vector<RealType, OffloadAllocator<RealType>>;
+
   /** compute multi-walker new distances & displacements for moving particle iat into caller-provided buffer
    * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
    * @param iat moving particle index
-   * @param r_dr_ptr caller-owned offload-mapped output buffer of size >= nw * (DIM + 1) * num_padded
+   * @param mw_dist_displ caller-owned offload output buffer, resized to nw * (DIM + 1) * num_padded
    */
-  virtual void mw_evalNewDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                               IndexType iat,
-                               RealType* r_dr_ptr) const
+  [[noreturn]] virtual void mw_evalNewDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                                            IndexType iat,
+                                            OffloadVector& mw_dist_displ) const
   {
     throw std::runtime_error(name_ + " mw_evalNewDists not supported");
   }
@@ -285,11 +288,11 @@ public:
   /** compute multi-walker old distances & displacements for moving particle iat into caller-provided buffer
    * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
    * @param iat moving particle index
-   * @param r_dr_ptr caller-owned offload-mapped output buffer of size >= nw * (DIM + 1) * num_padded
+   * @param mw_dist_displ caller-owned offload output buffer, resized to nw * (DIM + 1) * num_padded
    */
-  virtual void mw_evalOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                               IndexType iat,
-                               RealType* r_dr_ptr) const
+  [[noreturn]] virtual void mw_evalOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                                            IndexType iat,
+                                            OffloadVector& mw_dist_displ) const
   {
     throw std::runtime_error(name_ + " mw_evalOldDists not supported");
   }
@@ -299,13 +302,13 @@ public:
    * @param p_list particle sets across walkers
    * @param range_begin start of target particle range (inclusive)
    * @param range_end end of target particle range (exclusive)
-   * @param mw_dist caller-owned offload-mapped output buffer of size >= nw * (range_end - range_begin) * num_padded
+   * @param mw_dist caller-owned offload output buffer, resized to nw * (range_end - range_begin) * num_padded
    */
-  virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
-                                   const RefVectorWithLeader<ParticleSet>& p_list,
-                                   size_t range_begin,
-                                   size_t range_end,
-                                   RealType* mw_dist) const
+  [[noreturn]] virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                                                const RefVectorWithLeader<ParticleSet>& p_list,
+                                                size_t range_begin,
+                                                size_t range_end,
+                                                OffloadVector& mw_dist) const
   {
     throw std::runtime_error(name_ + " mw_evalDistsInRange not supported");
   }

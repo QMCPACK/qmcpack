@@ -86,7 +86,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
                            const RefVectorWithLeader<ParticleSet>& p_list,
                            size_t range_begin,
                            size_t range_end,
-                           RealType* dist_ranged) const override
+                           OffloadVector& mw_dist) const override
   {
     assert(use_offload_);
     auto& dt_leader          = dt_list.getCastedLeader<SoaDistanceTableAA>();
@@ -99,6 +99,8 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     const size_t nw              = dt_list.size();
     const auto num_sources_local = pset_leader.getTotalNum();
     const auto num_padded        = dt_leader.num_targets_padded_;
+    mw_dist.resize(nw * subset_size * num_padded);
+    auto* dist_ranged = mw_dist.data();
 
     const int ChunkSizePerTeam = 512;
     const size_t num_teams     = (num_sources_local + ChunkSizePerTeam - 1) / ChunkSizePerTeam;
@@ -150,7 +152,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
   /// evaluate multi-walker new distances and displacements on device into caller-provided buffer
   void mw_evalNewDists(const RefVectorWithLeader<ParticleSet>& p_list,
                        IndexType iat,
-                       RealType* r_dr_ptr) const override
+                       OffloadVector& mw_dist_displ) const override
   {
     assert(use_offload_);
     ScopedTimer local_timer(move_timer_);
@@ -160,6 +162,8 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     const size_t num_sources_loc = pset_leader.getTotalNum();
     const size_t num_padded      = num_targets_padded_;
     const size_t stride_size     = num_padded * (D + 1);
+    mw_dist_displ.resize(nw * stride_size);
+    auto* r_dr_ptr = mw_dist_displ.data();
 
     const int ChunkSizePerTeam = 512;
     const size_t num_teams     = (num_sources_loc + ChunkSizePerTeam - 1) / ChunkSizePerTeam;
@@ -197,7 +201,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
   /// evaluate multi-walker old distances and displacements on device into caller-provided buffer
   void mw_evalOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
                        IndexType iat,
-                       RealType* r_dr_ptr) const override
+                       OffloadVector& mw_dist_displ) const override
   {
     assert(use_offload_);
     ScopedTimer local_timer(move_timer_);
@@ -207,6 +211,8 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     const size_t num_sources_loc = pset_leader.getTotalNum();
     const size_t num_padded      = num_targets_padded_;
     const size_t stride_size     = num_padded * (D + 1);
+    mw_dist_displ.resize(nw * stride_size);
+    auto* r_dr_ptr = mw_dist_displ.data();
 
     const int ChunkSizePerTeam = 512;
     const size_t num_teams     = (num_sources_loc + ChunkSizePerTeam - 1) / ChunkSizePerTeam;

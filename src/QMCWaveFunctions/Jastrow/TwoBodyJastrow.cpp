@@ -486,7 +486,7 @@ void TwoBodyJastrow<FT>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComp
   auto& mw_cur_allu       = mw_res.mw_cur_allu;
   auto& mw_new_dist_displ = mw_res.mw_new_dist_displ;
 
-  dt_leader.mw_evalNewDists(p_list, iat, mw_new_dist_displ.data());
+  dt_leader.mw_evalNewDists(p_list, iat, mw_new_dist_displ);
 
   FT::mw_evaluateVGL(iat, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
                      mw_vgl.data(), N_padded, mw_new_dist_displ.data(), mw_cur_allu.data(),
@@ -572,7 +572,7 @@ void TwoBodyJastrow<FT>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComp
   auto& mw_cur_allu       = mw_res.mw_cur_allu;
   auto& mw_new_dist_displ = mw_res.mw_new_dist_displ;
 
-  dt_leader.mw_evalNewDists(p_list, iat, mw_new_dist_displ.data());
+  dt_leader.mw_evalNewDists(p_list, iat, mw_new_dist_displ);
 
   FT::mw_evaluateVGL(iat, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
                      mw_vgl.data(), N_padded, mw_new_dist_displ.data(), mw_cur_allu.data(),
@@ -671,7 +671,7 @@ void TwoBodyJastrow<FT>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunc
   }
 
   if (std::any_of(isAccepted.begin(), isAccepted.end(), [](bool a) { return a; }))
-    dt_leader.mw_evalOldDists(p_list, iat, mw_old_dist_displ.data());
+    dt_leader.mw_evalOldDists(p_list, iat, mw_old_dist_displ);
 
   // this call may go asynchronous, then need to wait at mw_calcRatio mw_ratioGrad and mw_completeUpdates
   FT::mw_updateVGL(iat, isAccepted, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N,
