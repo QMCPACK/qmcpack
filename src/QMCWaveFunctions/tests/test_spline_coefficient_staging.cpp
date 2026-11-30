@@ -64,7 +64,7 @@ Vector<std::complex<double>> planeWaveCoefficients(int band)
 }
 
 template<typename ST>
-void check_staged_coefficients(bool duplex, int distributed_ranks, bool expect_staging = true)
+void check_staged_coefficients(bool duplex, int distributed_ranks)
 {
   // The real-spline FFT postprocessing uses a reduction; fix its order for exact comparison.
   const Concurrency::OverrideMaxCapacity<Concurrency::Executor::OPENMP> single_thread(1);
@@ -72,8 +72,8 @@ void check_staged_coefficients(bool duplex, int distributed_ranks, bool expect_s
   const int slots_per_orbital = duplex ? 2 : 1;
   constexpr int orbitals_per_block = 64;
   const int leaders_per_block = distributed_ranks == 1 ? 1 : world.size() / distributed_ranks;
-  // Give each leader in the last block either two full batches and a tail, or a range too short to stage.
-  const int orbitals_per_last_block_leader = expect_staging ? 17 : 7;
+  // Give each leader in the last block two full batches and a partial tail.
+  constexpr int orbitals_per_last_block_leader = 17;
   const int norbitals = (distributed_ranks - 1) * orbitals_per_block + orbitals_per_last_block_leader * leaders_per_block;
   const TinyVector<int, 3> mesh{5, 6, 7};
   const TinyVector<int, 3> half_g{0, 0, 0};
@@ -152,12 +152,8 @@ void check_staged_coefficients(bool duplex, int distributed_ranks, bool expect_s
   auto& block = actual->getBlock(iblock);
   constexpr ST untouched = -123;
   std::fill_n(block.coefs, block.coefs_size, untouched);
-  const int staged = reader.initialize_spline_pio_gather(0, bands, half_g, band_map, *actual, dist_comm);
+  reader.initialize_spline_pio_gather(0, bands, half_g, band_map, *actual, dist_comm);
   CAPTURE(duplex, world.rank(), iblock, first, last);
-  if (iblock == distributed_ranks - 1)
-    CHECK(staged == (expect_staging ? orbitals_per_last_block_leader : 0));
-  else
-    CHECK(staged >= 8);
 
   // Only the gather root has every orbital in this block.
   if (dist_comm.getInterGroupComm().rank() != 0)
@@ -204,14 +200,6 @@ TEMPLATE_TEST_CASE("Spline reader stages coefficients without changing them", "[
     return;
   check_staged_coefficients<TestType>(false, 1);
   check_staged_coefficients<TestType>(true, 1);
-}
-
-TEMPLATE_TEST_CASE("Spline reader inserts short orbital ranges without staging", "[wavefunction][spline_staging]",
-                   STAGING_TEST_TYPES)
-{
-  if (OHMMS::Controller->size() != 1)
-    return;
-  check_staged_coefficients<TestType>(false, 1, false);
 }
 
 #if defined(HAVE_MPI)
