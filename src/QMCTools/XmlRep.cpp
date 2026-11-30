@@ -56,24 +56,6 @@ string XmlStream::getTagName(const string& tagstr, tagType type) const
   return tagName;
 }
 
-int XmlStream::startComment(long position, long length) const
-{
-  int isCommentStart    = 0;
-  std::streampos curLoc = stream_->tellg();
-  if ((length - position) > 4)
-  {
-    char buf[4];
-    if (!stream_->read(buf, 4))
-      throw std::runtime_error("Could not read XML comment opener");
-    if (strncmp(buf, "<!--", 4) == 0)
-    {
-      isCommentStart = 1;
-    }
-  }
-  stream_->seekg(curLoc);
-  return isCommentStart;
-}
-
 int XmlStream::endComment(long position, long length) const
 {
   int isCommentEnd      = 0;
@@ -330,31 +312,6 @@ void XmlStream::findChildElements(int start, vector<int>& childIndices, int& pod
       exit(1);
     }
     index++;
-  }
-}
-
-void XmlStream::listAll() const
-{
-  for (int i = 0; i < elements.size(); i++)
-  {
-    std::cout << i << "   ";
-    tagType tt = elements[i].type;
-    if (tt == tagType::opening)
-    {
-      std::cout << "opening, name = " << elements[i].name << std::endl;
-    }
-    else if (tt == tagType::closing)
-    {
-      std::cout << "closing, name = " << elements[i].name << std::endl;
-    }
-    else if (tt == tagType::selfClosing)
-    {
-      std::cout << "selfClosing, name = " << elements[i].name << std::endl;
-    }
-    else if (tt == tagType::pod)
-    {
-      std::cout << "POD" << std::endl;
-    }
   }
 }
 
@@ -717,8 +674,6 @@ XmlNode::XmlNode(const XmlNode& c) : stream_(c.stream_)
 XmlNode::XmlNode(istream* _stream, int start, bool deferValue) : stream_(_stream)
 {
   XmlStream xl(_stream);
-  //cout << "Finished creating stream object" << endl;
-  //xl.listAll();
   createFromStream(xl, start, deferValue);
 }
 
