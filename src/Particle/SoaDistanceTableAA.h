@@ -54,6 +54,50 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
                                              distances_[iat].data(), displacements_[iat], 0, iat, iat);
   }
 
+  void evalRow(const DynamicCoordinates& coords,
+               IndexType iat,
+               DistRow& r,
+               DisplRow& dr,
+               IndexType first,
+               IndexType last) const override
+  {
+    assert(iat >= 0 && static_cast<size_t>(iat) < coords.size());
+    assert(first >= 0 && first <= last && static_cast<size_t>(last) <= coords.size());
+    assert(static_cast<size_t>(last) <= r.size() && static_cast<size_t>(last) <= dr.size());
+    if (first == last)
+      return;
+    DTD_BConds<T, D, SC>::computeDistances(coords.getOneParticlePos(iat), coords.getAllParticlePos(), r.data(), dr,
+                                           first, last, iat);
+  }
+
+  void evalPair(const DynamicCoordinates& coords, IndexType iat, IndexType jat, RealType& r, PosType& dr) const override
+  {
+    assert(iat >= 0 && static_cast<size_t>(iat) < coords.size());
+    assert(jat >= 0 && static_cast<size_t>(jat) < coords.size());
+    struct SinglePointSoa
+    {
+      struct alignas(QMC_SIMD_ALIGNMENT) AlignedScalar
+      {
+        T val;
+      };
+      AlignedScalar data_[D];
+      T* data(unsigned d) { return &data_[d].val; }
+      const T* data(unsigned d) const { return &data_[d].val; }
+    };
+    const PosType pos_i = coords.getOneParticlePos(iat);
+    const PosType pos_j = coords.getOneParticlePos(jat);
+    SinglePointSoa r0_soa;
+    SinglePointSoa dr_soa;
+    for (unsigned d = 0; d < D; ++d)
+      r0_soa.data_[d].val = pos_j[d];
+    alignas(QMC_SIMD_ALIGNMENT) T r_buf[1];
+    const int flip_ind = (jat < iat) ? 1 : 0;
+    DTD_BConds<T, D, SC>::computeDistances(pos_i, r0_soa, r_buf, dr_soa, 0, 1, flip_ind);
+    r = r_buf[0];
+    for (unsigned d = 0; d < D; ++d)
+      dr[d] = dr_soa.data_[d].val;
+  }
+
   ///evaluate the temporary pair relations
   inline void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old) override
   {

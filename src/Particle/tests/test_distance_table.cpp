@@ -740,4 +740,89 @@ TEST_CASE("test_distance_pbc_diamond", "[distance_table][xml]")
   elecs.addTable(elecs);
   elecs.update();
 }
+
+void check_dtaa_on_the_fly(const ParticleSet& pset, int aa_tid)
+{
+  const auto& dtaa = pset.getDistTableAA(aa_tid);
+  const int n      = pset.getTotalNum();
+
+  DistanceTable::DistRow r_row(n);
+  DistanceTable::DisplRow dr_row(n);
+
+  // Verify evalRow([0, iat)) and evalPair against stored lower triangle
+  for (int iat = 1; iat < n; ++iat)
+  {
+    dtaa.evalRow(pset, iat, r_row, dr_row, 0, iat);
+    const auto& stored_r  = dtaa.getDistRow(iat);
+    const auto& stored_dr = dtaa.getDisplRow(iat);
+    for (int jat = 0; jat < iat; ++jat)
+    {
+      CHECK(r_row[jat] == Approx(stored_r[jat]));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(dr_row[jat][d] == Approx(stored_dr[jat][d]));
+
+      DistanceTable::RealType r_pair;
+      DistanceTable::PosType dr_pair;
+      dtaa.evalPair(pset, iat, jat, r_pair, dr_pair);
+      CHECK(r_pair == Approx(stored_r[jat]));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(dr_pair[d] == Approx(stored_dr[jat][d]));
+
+      // Check antisymmetry: dr(jat, iat) == -dr(iat, jat)
+      DistanceTable::RealType r_rev;
+      DistanceTable::PosType dr_rev;
+      dtaa.evalPair(pset, jat, iat, r_rev, dr_rev);
+      CHECK(r_rev == Approx(r_pair));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(dr_rev[d] == Approx(-dr_pair[d]));
+    }
+  }
+
+  // Verify full-row evalRow([0, n)) and get_first_neighbor(..., false)
+  for (int iat = 0; iat < n; ++iat)
+  {
+    dtaa.evalRow(pset, iat, r_row, dr_row, 0, n);
+    CHECK(r_row[iat] == Approx(0.0));
+
+    DistanceTable::RealType r_min;
+    DistanceTable::PosType dr_min;
+    const int nb = dtaa.get_first_neighbor(iat, r_min, dr_min, false);
+    REQUIRE(nb >= 0);
+    REQUIRE(nb != iat);
+    CHECK(r_min == Approx(r_row[nb]));
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      CHECK(dr_min[d] == Approx(dr_row[nb][d]));
+    for (int jat = 0; jat < n; ++jat)
+      if (jat != iat)
+        CHECK(r_min <= r_row[jat] + 1e-12);
+  }
+}
+
+TEST_CASE("distance_table_AA_on_the_fly", "[distance_table]")
+{
+  // 1. Non-orthorhombic 3D PBC (diamond C 1x1x1)
+  {
+    auto pset_pool = MinimalParticlePool::make_diamondC_1x1x1(*OHMMS::Controller);
+    auto& elecs    = *pset_pool.getParticleSet("e");
+    const int tid  = elecs.addTable(elecs);
+    elecs.update();
+    check_dtaa_on_the_fly(elecs, tid);
+  }
+
+  // 2. Open BC and both coordinate kinds (DC_POS and DC_POS_OFFLOAD)
+  for (auto kind : {DynamicCoordinateKind::DC_POS, DynamicCoordinateKind::DC_POS_OFFLOAD})
+  {
+    const SimulationCell simulation_cell;
+    ParticleSet ptcl(simulation_cell, kind);
+    ptcl.setName("e");
+    ptcl.create({4});
+    ptcl.R[0]     = {0.0, 0.0, 0.0};
+    ptcl.R[1]     = {1.0, 0.5, -0.5};
+    ptcl.R[2]     = {-0.3, 2.0, 0.7};
+    ptcl.R[3]     = {0.2, -1.2, 1.5};
+    const int tid = ptcl.addTable(ptcl);
+    ptcl.update();
+    check_dtaa_on_the_fly(ptcl, tid);
+  }
+}
 } // namespace qmcplusplus

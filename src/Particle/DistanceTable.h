@@ -316,10 +316,56 @@ public:
     return nullptr;
   }
 
+  /** compute a row of distances and displacements for particle iat against [first, last)
+   * @param coords particle coordinates
+   * @param iat reference particle index
+   * @param r caller-owned output distances (must have size >= last)
+   * @param dr caller-owned output displacements (must have size >= last)
+   * @param first start of target particle range (inclusive)
+   * @param last end of target particle range (exclusive)
+   *
+   * Thread-safe when each thread supplies its own r and dr buffers.
+   * Displacement convention matches getDisplRow(iat): dr[j] = r_j - r_iat (minimum image).
+   */
+  virtual void evalRow(const DynamicCoordinates& coords,
+                       IndexType iat,
+                       DistRow& r,
+                       DisplRow& dr,
+                       IndexType first,
+                       IndexType last) const = 0;
+
+  /// convenience overload accepting ParticleSet
+  void evalRow(const ParticleSet& P, IndexType iat, DistRow& r, DisplRow& dr, IndexType first, IndexType last) const
+  {
+    evalRow(P.getCoordinates(), iat, r, dr, first, last);
+  }
+
+  /** compute distance and displacement for a single pair (iat, jat)
+   * @param coords particle coordinates
+   * @param iat reference particle index
+   * @param jat target particle index
+   * @param r output distance |r_jat - r_iat|
+   * @param dr output displacement r_jat - r_iat (minimum image)
+   *
+   * Thread-safe and allocation-free.
+   */
+  virtual void evalPair(const DynamicCoordinates& coords,
+                        IndexType iat,
+                        IndexType jat,
+                        RealType& r,
+                        PosType& dr) const = 0;
+
+  /// convenience overload accepting ParticleSet
+  void evalPair(const ParticleSet& P, IndexType iat, IndexType jat, RealType& r, PosType& dr) const
+  {
+    evalPair(P.getCoordinates(), iat, jat, r, dr);
+  }
+
   int get_first_neighbor(IndexType iat, RealType& r, PosType& dr, bool newpos) const final
   {
+    const size_t n = origin_.getTotalNum();
     //ensure there are neighbors
-    assert(num_targets_ > 1);
+    assert(n > 1);
     RealType min_dist = std::numeric_limits<RealType>::max();
     int index         = -1;
     if (newpos)
@@ -335,23 +381,17 @@ public:
     }
     else
     {
-      for (int jat = 0; jat < iat; ++jat)
-        if (distances_[iat][jat] < min_dist)
+      DistRow row_r(n);
+      DisplRow row_dr(n);
+      evalRow(origin_.getCoordinates(), iat, row_r, row_dr, 0, static_cast<IndexType>(n));
+      for (int jat = 0; jat < static_cast<int>(n); ++jat)
+        if (row_r[jat] < min_dist && jat != iat)
         {
-          min_dist = distances_[iat][jat];
-          index    = jat;
-        }
-      for (int jat = iat + 1; jat < num_targets_; ++jat)
-        if (distances_[jat][iat] < min_dist)
-        {
-          min_dist = distances_[jat][iat];
+          min_dist = row_r[jat];
           index    = jat;
         }
       assert(index != iat && index >= 0);
-      if (index < iat)
-        dr = displacements_[iat][index];
-      else
-        dr = displacements_[index][iat];
+      dr = row_dr[index];
     }
     r = min_dist;
     return index;
