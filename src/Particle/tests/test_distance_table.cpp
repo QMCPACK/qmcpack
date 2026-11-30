@@ -749,7 +749,7 @@ void check_dtaa_on_the_fly(const ParticleSet& pset, int aa_tid)
   DistanceTable::DistRow r_row(n);
   DistanceTable::DisplRow dr_row(n);
 
-  // Verify evalRow([0, iat)) and evalPair against stored lower triangle
+  // Verify evalRow([0, iat)) against stored lower triangle
   for (int iat = 1; iat < n; ++iat)
   {
     dtaa.evalRow(pset, iat, r_row, dr_row, 0, iat);
@@ -760,29 +760,23 @@ void check_dtaa_on_the_fly(const ParticleSet& pset, int aa_tid)
       CHECK(r_row[jat] == Approx(stored_r[jat]));
       for (int d = 0; d < OHMMS_DIM; ++d)
         CHECK(dr_row[jat][d] == Approx(stored_dr[jat][d]));
-
-      DistanceTable::RealType r_pair;
-      DistanceTable::PosType dr_pair;
-      dtaa.evalPair(pset, iat, jat, r_pair, dr_pair);
-      CHECK(r_pair == Approx(stored_r[jat]));
-      for (int d = 0; d < OHMMS_DIM; ++d)
-        CHECK(dr_pair[d] == Approx(stored_dr[jat][d]));
-
-      // Check antisymmetry: dr(jat, iat) == -dr(iat, jat)
-      DistanceTable::RealType r_rev;
-      DistanceTable::PosType dr_rev;
-      dtaa.evalPair(pset, jat, iat, r_rev, dr_rev);
-      CHECK(r_rev == Approx(r_pair));
-      for (int d = 0; d < OHMMS_DIM; ++d)
-        CHECK(dr_rev[d] == Approx(-dr_pair[d]));
     }
   }
 
-  // Verify full-row evalRow([0, n)) and get_first_neighbor(..., false)
+  // Verify full-row evalRow([0, n)), antisymmetry, and get_first_neighbor(..., false)
+  DistanceTable::DistRow r_rev(n);
+  DistanceTable::DisplRow dr_rev(n);
   for (int iat = 0; iat < n; ++iat)
   {
     dtaa.evalRow(pset, iat, r_row, dr_row, 0, n);
     CHECK(r_row[iat] == Approx(0.0));
+    for (int jat = 0; jat < iat; ++jat)
+    {
+      dtaa.evalRow(pset, jat, r_rev, dr_rev, iat, iat + 1);
+      CHECK(r_rev[iat] == Approx(r_row[jat]));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(dr_rev[iat][d] == Approx(-dr_row[jat][d]));
+    }
 
     DistanceTable::RealType r_min;
     DistanceTable::PosType dr_min;

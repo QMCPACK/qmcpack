@@ -67,11 +67,11 @@ ExampleHeComponent::LogValue ExampleHeComponent::evaluateLog(const ParticleSet& 
                                                              ParticleSet::ParticleLaplacian& L)
 {
   const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
-  DistanceTable::RealType r12_raw;
-  DistanceTable::PosType displ12;
-  ee_table.evalPair(P, 1, 0, r12_raw, displ12);
-  double r12  = r12_raw;
-  auto rhat12 = displ12 / r12;
+  DistanceTable::DistRow ee_dist(2);
+  DistanceTable::DisplRow ee_displ(2);
+  ee_table.evalRow(P, 1, ee_dist, ee_displ, 0, 1);
+  double r12  = ee_dist[0];
+  auto rhat12 = ee_displ[0] / r12;
 
   const auto& ei_table  = P.getDistTableAB(my_table_ei_idx_);
   const auto& ei_dists  = ei_table.getDistances();
@@ -116,10 +116,10 @@ ExampleHeComponent::PsiValue ExampleHeComponent::ratio(ParticleSet& P, int iat)
   const auto& ee_table  = P.getDistTableAA(my_table_ee_idx_);
   const auto& ee_temp_r = ee_table.getTempDists();
 
-  DistanceTable::RealType r12_old_raw;
-  DistanceTable::PosType displ12_old;
-  ee_table.evalPair(P, 1, 0, r12_old_raw, displ12_old);
-  double r12_old = r12_old_raw;
+  DistanceTable::DistRow ee_dist(2);
+  DistanceTable::DisplRow ee_displ(2);
+  ee_table.evalRow(P, 1, ee_dist, ee_displ, 0, 1);
+  double r12_old = ee_dist[0];
   double r12_new = ee_temp_r[iat == 0 ? 1 : 0];
 
   const auto& ei_table  = P.getDistTableAB(my_table_ei_idx_);
@@ -148,11 +148,11 @@ ExampleHeComponent::GradType ExampleHeComponent::evalGrad(ParticleSet& P, int ia
   auto rhat = ei_displs[iat][0] / r;
 
   const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
-  DistanceTable::RealType r12_raw;
-  DistanceTable::PosType displ12;
-  ee_table.evalPair(P, 1, 0, r12_raw, displ12);
-  double r12  = r12_raw;
-  auto rhat12 = (iat == 0 ? -displ12 : displ12) / r12;
+  DistanceTable::DistRow ee_dist(2);
+  DistanceTable::DisplRow ee_displ(2);
+  ee_table.evalRow(P, 1, ee_dist, ee_displ, 0, 1);
+  double r12  = ee_dist[0];
+  auto rhat12 = (iat == 0 ? -ee_displ[0] : ee_displ[0]) / r12;
 
   double du = A / ((B * r12 + 1) * (B * r12 + 1));
 
@@ -166,10 +166,10 @@ ExampleHeComponent::PsiValue ExampleHeComponent::ratioGrad(ParticleSet& P, int i
   const auto& ee_temp_dr = ee_table.getTempDispls();
 
   const int jat = (iat == 0 ? 1 : 0);
-  DistanceTable::RealType r12_old_raw;
-  DistanceTable::PosType displ12_old;
-  ee_table.evalPair(P, 1, 0, r12_old_raw, displ12_old);
-  double r12_old = r12_old_raw;
+  DistanceTable::DistRow ee_dist(2);
+  DistanceTable::DisplRow ee_displ(2);
+  ee_table.evalRow(P, 1, ee_dist, ee_displ, 0, 1);
+  double r12_old = ee_dist[0];
   double r12_new = ee_temp_r[jat];
 
   auto rhat12 = ee_temp_dr[jat] / r12_new;
@@ -231,11 +231,11 @@ void ExampleHeComponent::evaluateDerivatives(ParticleSet& P,
   double tmpB = std::real(optvars[0]);
 
   const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
-  DistanceTable::RealType r12_raw;
-  DistanceTable::PosType displ12;
-  ee_table.evalPair(P, 1, 0, r12_raw, displ12);
-  double r12  = r12_raw;
-  auto rhat12 = displ12 / r12;
+  DistanceTable::DistRow ee_dist(2);
+  DistanceTable::DisplRow ee_displ(2);
+  ee_table.evalRow(P, 1, ee_dist, ee_displ, 0, 1);
+  double r12  = ee_dist[0];
+  auto rhat12 = ee_displ[0] / r12;
 
   const auto& ei_table   = P.getDistTableAB(my_table_ei_idx_);
   const auto& ei_dists   = ei_table.getDistances();

@@ -340,27 +340,6 @@ public:
     evalRow(P.getCoordinates(), iat, r, dr, first, last);
   }
 
-  /** compute distance and displacement for a single pair (iat, jat)
-   * @param coords particle coordinates
-   * @param iat reference particle index
-   * @param jat target particle index
-   * @param r output distance |r_jat - r_iat|
-   * @param dr output displacement r_jat - r_iat (minimum image)
-   *
-   * Thread-safe and allocation-free.
-   */
-  virtual void evalPair(const DynamicCoordinates& coords,
-                        IndexType iat,
-                        IndexType jat,
-                        RealType& r,
-                        PosType& dr) const = 0;
-
-  /// convenience overload accepting ParticleSet
-  void evalPair(const ParticleSet& P, IndexType iat, IndexType jat, RealType& r, PosType& dr) const
-  {
-    evalPair(P.getCoordinates(), iat, jat, r, dr);
-  }
-
   int get_first_neighbor(IndexType iat, RealType& r, PosType& dr, bool newpos) const final
   {
     const size_t n = origin_.getTotalNum();

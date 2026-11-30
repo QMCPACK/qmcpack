@@ -391,6 +391,8 @@ public:
     constexpr valT cone(1);
 
     const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     TinyVector<valT, 3> u3grad;
     Tensor<valT, 3> u3hess;
@@ -411,6 +413,7 @@ public:
           const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
           const posT disp_Ij  = elecs_inside_displ(jg, iat)[jind];
           const valT r_Ij_inv = cone / r_Ij;
+          ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
           for (int kg = 0; kg < eGroups; ++kg)
             for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -422,11 +425,8 @@ public:
                 const posT disp_Ik  = elecs_inside_displ(kg, iat)[kind];
                 const valT r_Ik_inv = cone / r_Ik;
 
-                DistanceTable::RealType r_jk_raw;
-                DistanceTable::PosType disp_jk_raw;
-                ee_table.evalPair(P, jel, kel, r_jk_raw, disp_jk_raw);
-                const valT r_jk     = r_jk_raw;
-                const posT disp_jk  = disp_jk_raw;
+                const valT r_jk     = ee_dist[kel];
+                const posT disp_jk  = ee_displ[kel];
                 const valT r_jk_inv = cone / r_jk;
 
                 const FT& feeI(*F(ig, jg, kg));
@@ -939,6 +939,8 @@ public:
       constexpr valT lapfac = OHMMS_DIM - cone;
 
       const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+      DistanceTable::DistRow ee_dist(Nelec);
+      DistanceTable::DisplRow ee_displ(Nelec);
 
       build_compact_list(P);
 
@@ -956,6 +958,7 @@ public:
             const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
             const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
             const valT r_Ij_inv = cone / r_Ij;
+            ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
             for (int kg = 0; kg < eGroups; ++kg)
               for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -967,11 +970,8 @@ public:
                   const posT disp_Ik  = cminus * elecs_inside_displ(kg, iat)[kind];
                   const valT r_Ik_inv = cone / r_Ik;
 
-                  DistanceTable::RealType r_jk_raw;
-                  DistanceTable::PosType disp_jk_raw;
-                  ee_table.evalPair(P, jel, kel, r_jk_raw, disp_jk_raw);
-                  const valT r_jk     = r_jk_raw;
-                  const posT disp_jk  = disp_jk_raw;
+                  const valT r_jk     = ee_dist[kel];
+                  const posT disp_jk  = ee_displ[kel];
                   const valT r_jk_inv = cone / r_jk;
 
                   FT& func = *F(ig, jg, kg);
@@ -1056,6 +1056,8 @@ public:
       constexpr valT lapfac = OHMMS_DIM - cone;
 
       const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+      DistanceTable::DistRow ee_dist(Nelec);
+      DistanceTable::DisplRow ee_displ(Nelec);
 
       build_compact_list(P);
 
@@ -1073,6 +1075,7 @@ public:
             const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
             const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
             const valT r_Ij_inv = cone / r_Ij;
+            ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
             for (int kg = 0; kg < eGroups; ++kg)
               for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -1084,11 +1087,8 @@ public:
                   const posT disp_Ik  = cminus * elecs_inside_displ(kg, iat)[kind];
                   const valT r_Ik_inv = cone / r_Ik;
 
-                  DistanceTable::RealType r_jk_raw;
-                  DistanceTable::PosType disp_jk_raw;
-                  ee_table.evalPair(P, jel, kel, r_jk_raw, disp_jk_raw);
-                  const valT r_jk     = r_jk_raw;
-                  const posT disp_jk  = disp_jk_raw;
+                  const valT r_jk     = ee_dist[kel];
+                  const posT disp_jk  = ee_displ[kel];
                   const valT r_jk_inv = cone / r_jk;
 
                   FT& func = *F(ig, jg, kg);
@@ -1214,6 +1214,8 @@ public:
     constexpr valT lapfac = OHMMS_DIM - cone;
 
     const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     TinyVector<RealType, 3> u3grad;
     Tensor<RealType, 3> u3hess;
@@ -1228,6 +1230,7 @@ public:
         const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
         const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
         const valT r_Ij_inv = cone / r_Ij;
+        ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
         for (int kg = 0; kg < eGroups; ++kg)
           for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -1240,11 +1243,8 @@ public:
               const posT disp_Ik  = cminus * elecs_inside_displ(kg, iat)[kind];
               const valT r_Ik_inv = cone / r_Ik;
 
-              DistanceTable::RealType r_jk_raw;
-              DistanceTable::PosType disp_jk_raw;
-              ee_table.evalPair(P, jel, kel, r_jk_raw, disp_jk_raw);
-              const valT r_jk     = r_jk_raw;
-              const posT disp_jk  = disp_jk_raw;
+              const valT r_jk     = ee_dist[kel];
+              const posT disp_jk  = ee_displ[kel];
               const valT r_jk_inv = cone / r_jk;
               feeI.evaluate(r_jk, r_Ij, r_Ik, u3grad, u3hess);
               ion_deriv += u3grad[1] * disp_Ij * r_Ij_inv + u3grad[2] * disp_Ik * r_Ik_inv;
@@ -1267,6 +1267,8 @@ public:
     constexpr valT lapfac = OHMMS_DIM - cone;
 
     const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     ParticleSet::ParticleGradient G;
     ParticleSet::ParticleLaplacian L;
@@ -1295,6 +1297,7 @@ public:
         const posT disp_Ij      = cminus * elecs_inside_displ(jg, iat)[jind];
         const valT r_Ij_inv     = cone / r_Ij;
         const posT disp_Ij_unit = disp_Ij * r_Ij_inv;
+        ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
         for (int kg = 0; kg < eGroups; ++kg)
           for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -1308,11 +1311,8 @@ public:
               const valT r_Ik_inv     = cone / r_Ik;
               const posT disp_Ik_unit = disp_Ik * r_Ik_inv;
 
-              DistanceTable::RealType r_jk_raw;
-              DistanceTable::PosType disp_jk_raw;
-              ee_table.evalPair(P, jel, kel, r_jk_raw, disp_jk_raw);
-              const valT r_jk         = r_jk_raw;
-              const posT disp_jk      = disp_jk_raw;
+              const valT r_jk         = ee_dist[kel];
+              const posT disp_jk      = ee_displ[kel];
               const valT r_jk_inv     = cone / r_jk;
               const posT disp_jk_unit = disp_jk * r_jk_inv;
 
