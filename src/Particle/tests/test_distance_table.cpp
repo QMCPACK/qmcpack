@@ -19,6 +19,7 @@
 #include "ParticleIO/XMLParticleIO.h"
 #include "ParticleIO/LatticeIO.h"
 #include "Particle/DistanceTable.h"
+#include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include <ResourceCollection.h>
 #include <MinimalParticlePool.h>
 
@@ -832,6 +833,103 @@ TEST_CASE("distance_table_AA_on_the_fly", "[distance_table]")
     const int tid = ptcl.addTable(ptcl);
     ptcl.update();
     check_dtaa_on_the_fly(ptcl, tid);
+  }
+}
+
+TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
+{
+  const SimulationCell simulation_cell(parse_pbc_fcc_lattice());
+  ParticleSet ions(simulation_cell), electrons(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+  parse_electron_ion_pbc_z(ions, electrons);
+  ions.update();
+
+  const int ee_tid = electrons.addTable(electrons, DTModes::NEED_TEMP_DATA_ON_HOST);
+  electrons.update();
+
+  // Shift electron 0 to avoid box edges and give distinct walker configs
+  ParticleSet electrons_clone(electrons);
+  electrons.makeMove(0, {0.1, 0.2, -0.1});
+  electrons.accept_rejectMove(0, true, false);
+  electrons.donePbyP();
+  electrons_clone.makeMove(0, {-0.15, 0.05, 0.25});
+  electrons_clone.accept_rejectMove(0, true, false);
+  electrons_clone.donePbyP();
+
+  RefVectorWithLeader<ParticleSet> p_list(electrons);
+  p_list.push_back(electrons);
+  p_list.push_back(electrons_clone);
+
+  ResourceCollection pset_res("test_pset_offload_mw_res");
+  electrons.createResource(pset_res);
+  ResourceCollectionTeamLock<ParticleSet> mw_pset_lock(pset_res, p_list);
+
+  ParticleSet::mw_update(p_list);
+
+  const size_t nw          = p_list.size();
+  const size_t n           = electrons.getTotalNum();
+  const size_t n_padded    = getAlignedSize<DistanceTable::RealType>(n);
+  const size_t stride_size = n_padded * (OHMMS_DIM + 1);
+
+  std::vector<ParticleSet::SingleParticlePos> disp{{0.2, 0.1, 0.3}, {-0.1, 0.25, -0.2}};
+  ParticleSet::mw_makeMove(p_list, 0, disp);
+
+  const auto& dt_leader = electrons.getDistTableAA(ee_tid);
+
+  // 1. Verify mw_evalNewDists and mw_evalOldDists against host NEED_TEMP_DATA_ON_HOST results
+  Vector<DistanceTable::RealType, OffloadPinnedAllocator<DistanceTable::RealType>> mw_new(nw * stride_size);
+  Vector<DistanceTable::RealType, OffloadPinnedAllocator<DistanceTable::RealType>> mw_old(nw * stride_size);
+
+  dt_leader.mw_evalNewDists(p_list, 0, mw_new.data());
+  dt_leader.mw_evalOldDists(p_list, 0, mw_old.data());
+  mw_new.updateFrom();
+  mw_old.updateFrom();
+
+  for (size_t iw = 0; iw < nw; ++iw)
+  {
+    const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
+    const auto* r_new = mw_new.data() + iw * stride_size;
+    const auto* r_old = mw_old.data() + iw * stride_size;
+    for (size_t j = 1; j < n; ++j)
+    {
+      CHECK(r_new[j] == Approx(dt_iw.getTempDists()[j]));
+      CHECK(r_old[j] == Approx(dt_iw.getOldDists()[j]));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+      {
+        CHECK(r_new[(d + 1) * n_padded + j] == Approx(dt_iw.getTempDispls()[j][d]));
+        CHECK(r_old[(d + 1) * n_padded + j] == Approx(dt_iw.getOldDispls()[j][d]));
+      }
+    }
+  }
+
+  // 2. Verify mw_evalDistsInRange against host evalRow
+  RefVectorWithLeader<DistanceTable> dt_list(p_list.getLeader().getDistTable(ee_tid));
+  for (ParticleSet& p : p_list)
+    dt_list.push_back(p.getDistTable(ee_tid));
+
+  const size_t total_num_half = (n + 1) / 2;
+  Vector<DistanceTable::RealType, OffloadPinnedAllocator<DistanceTable::RealType>> mw_range(nw * total_num_half *
+                                                                                          n_padded);
+  dt_leader.mw_evalDistsInRange(dt_list, p_list, 0, total_num_half, mw_range.data());
+  mw_range.updateFrom();
+
+  DistanceTable::DistRow host_r(n);
+  DistanceTable::DisplRow host_dr(n);
+  for (size_t iw = 0; iw < nw; ++iw)
+  {
+    const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
+    for (size_t irow = 0; irow < total_num_half; ++irow)
+    {
+      const auto* dev_row = mw_range.data() + (irow + total_num_half * iw) * n_padded;
+      for (size_t jcol = 0; jcol < n; ++jcol)
+      {
+        if (irow == jcol || (irow * 2 + 1 == n && jcol > irow))
+          continue;
+        const size_t i = irow < jcol ? jcol : n - 1 - jcol;
+        const size_t j = irow < jcol ? irow : n - 1 - irow;
+        dt_iw.evalRow(p_list[iw], i, host_r, host_dr, 0, i);
+        CHECK(dev_row[jcol] == Approx(host_r[j]));
+      }
+    }
   }
 }
 } // namespace qmcplusplus
