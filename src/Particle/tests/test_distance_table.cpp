@@ -504,15 +504,19 @@ TEST_CASE("distance_pbc_z", "[distance_table][xml]")
   disp[1] = 0.1;
   disp[2] = 0.3;
 
+  DistanceTable::DistRow aa_r(electrons.getTotalNum());
+  DistanceTable::DisplRow aa_dr(electrons.getTotalNum());
+
   electrons.makeMove(0, disp, false);
   CHECK(ee_dtable.getTempDists()[1] == Approx(2.7239676944));
   CHECK(ee_dtable.getTempDispls()[1][0] == Approx(2.7));
   CHECK(ee_dtable.getTempDispls()[1][1] == Approx(-0.3));
   CHECK(ee_dtable.getTempDispls()[1][2] == Approx(-0.2));
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.908607914));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.9));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.2));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(-0.1));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.908607914));
+  CHECK(aa_dr[0][0] == Approx(-2.9));
+  CHECK(aa_dr[0][1] == Approx(0.2));
+  CHECK(aa_dr[0][2] == Approx(-0.1));
   electrons.rejectMove(0);
 
   electrons.makeMove(0, disp);
@@ -524,16 +528,18 @@ TEST_CASE("distance_pbc_z", "[distance_table][xml]")
   CHECK(ee_dtable.getOldDispls()[1][0] == Approx(2.9));
   CHECK(ee_dtable.getOldDispls()[1][1] == Approx(-0.2));
   CHECK(ee_dtable.getOldDispls()[1][2] == Approx(0.1));
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.908607914));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.9));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.2));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(-0.1));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.908607914));
+  CHECK(aa_dr[0][0] == Approx(-2.9));
+  CHECK(aa_dr[0][1] == Approx(0.2));
+  CHECK(aa_dr[0][2] == Approx(-0.1));
   electrons.acceptMove(0);
 
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.7239676944));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.7));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.3));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(0.2));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 
   // revert previous move
   electrons.makeMove(0, -disp);
@@ -543,17 +549,19 @@ TEST_CASE("distance_pbc_z", "[distance_table][xml]")
   electrons.makeMove(0, disp);
   electrons.accept_rejectMove(0, true, true);
 
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.908607914));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.9));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.2));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(-0.1));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 
   electrons.makeMove(1, disp);
   electrons.accept_rejectMove(1, false, true);
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.7239676944));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.7));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.3));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(0.2));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 } // TEST_CASE distance_pbc_z
 
 void test_distance_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
@@ -567,7 +575,7 @@ void test_distance_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
 
   // calculate particle distances
   ions.update();
-  const int ee_tid = electrons.addTable(electrons, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP);
+  const int ee_tid = electrons.addTable(electrons);
   // get target particle set's distance table data
   const auto& ee_dtable = electrons.getDistTableAA(ee_tid);
   CHECK(ee_dtable.getName() == "e_e");
@@ -597,10 +605,13 @@ void test_distance_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
   ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false}, true);
 
   ParticleSet::mw_donePbyP(p_list);
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.7239676944));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.7));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.3));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(0.2));
+  DistanceTable::DistRow aa_r(electrons.getTotalNum());
+  DistanceTable::DisplRow aa_dr(electrons.getTotalNum());
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 } // test_distance_pbc_z_batched_APIs
 
 void test_distance_fcc_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
@@ -614,7 +625,7 @@ void test_distance_fcc_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
 
   // calculate particle distances
   ions.update();
-  const int ee_tid = electrons.addTable(electrons, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP);
+  const int ee_tid = electrons.addTable(electrons);
   // get target particle set's distance table data
   const auto& ee_dtable = electrons.getDistTableAA(ee_tid);
   CHECK(ee_dtable.getName() == "e_e");
@@ -644,10 +655,13 @@ void test_distance_fcc_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
   ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false}, true);
 
   ParticleSet::mw_donePbyP(p_list);
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.7239676944));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.7));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.3));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(0.2));
+  DistanceTable::DistRow aa_r(electrons.getTotalNum());
+  DistanceTable::DisplRow aa_dr(electrons.getTotalNum());
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 } // test_distance_pbc_z_batched_APIs
 
 TEST_CASE("distance_pbc_z batched APIs", "[distance_table][xml]")
@@ -694,6 +708,8 @@ void test_distance_pbc_z_batched_APIs_ee_NEED_TEMP_DATA_ON_HOST(DynamicCoordinat
 
   ParticleSet::mw_update(p_list);
   ParticleSet::mw_makeMove(p_list, 0, disp);
+  DistanceTable::DistRow aa_r(electrons.getTotalNum());
+  DistanceTable::DisplRow aa_dr(electrons.getTotalNum());
   CHECK(ee_dtable.getTempDists()[1] == Approx(2.7239676944));
   CHECK(ee_dtable.getTempDispls()[1][0] == Approx(2.7));
   CHECK(ee_dtable.getTempDispls()[1][1] == Approx(-0.3));
@@ -702,23 +718,26 @@ void test_distance_pbc_z_batched_APIs_ee_NEED_TEMP_DATA_ON_HOST(DynamicCoordinat
   CHECK(ee_dtable.getOldDispls()[1][0] == Approx(2.9));
   CHECK(ee_dtable.getOldDispls()[1][1] == Approx(-0.2));
   CHECK(ee_dtable.getOldDispls()[1][2] == Approx(0.1));
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.908607914));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.9));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.2));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(-0.1));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.908607914));
+  CHECK(aa_dr[0][0] == Approx(-2.9));
+  CHECK(aa_dr[0][1] == Approx(0.2));
+  CHECK(aa_dr[0][2] == Approx(-0.1));
   ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true}, true);
 
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.908607914));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.9));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.2));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(-0.1));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 
   ParticleSet::mw_makeMove(p_list, 1, disp);
   ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false}, true);
-  CHECK(ee_dtable.getDistRow(1)[0] == Approx(2.7239676944));
-  CHECK(ee_dtable.getDisplRow(1)[0][0] == Approx(-2.7));
-  CHECK(ee_dtable.getDisplRow(1)[0][1] == Approx(0.3));
-  CHECK(ee_dtable.getDisplRow(1)[0][2] == Approx(0.2));
+  ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
+  CHECK(aa_r[0] == Approx(2.7239676944));
+  CHECK(aa_dr[0][0] == Approx(-2.7));
+  CHECK(aa_dr[0][1] == Approx(0.3));
+  CHECK(aa_dr[0][2] == Approx(0.2));
 } // test_distance_pbc_z_batched_APIs_ee_NEED_TEMP_DATA_ON_HOST
 
 TEST_CASE("distance_pbc_z batched APIs ee NEED_TEMP_DATA_ON_HOST", "[distance_table][xml]")
@@ -749,33 +768,29 @@ void check_dtaa_on_the_fly(const ParticleSet& pset, int aa_tid)
   DistanceTable::DistRow r_row(n);
   DistanceTable::DisplRow dr_row(n);
 
-  // Verify evalRow([0, iat)) against stored lower triangle
-  for (int iat = 1; iat < n; ++iat)
-  {
-    dtaa.evalRow(pset, iat, r_row, dr_row, 0, iat);
-    const auto& stored_r  = dtaa.getDistRow(iat);
-    const auto& stored_dr = dtaa.getDisplRow(iat);
-    for (int jat = 0; jat < iat; ++jat)
-    {
-      CHECK(r_row[jat] == Approx(stored_r[jat]));
-      for (int d = 0; d < OHMMS_DIM; ++d)
-        CHECK(dr_row[jat][d] == Approx(stored_dr[jat][d]));
-    }
-  }
-
-  // Verify full-row evalRow([0, n)), antisymmetry, and get_first_neighbor(..., false)
+  // Verify evalRow([0, iat)) matches evalRow([0, n)), antisymmetry, and get_first_neighbor(..., false)
+  DistanceTable::DistRow r_full(n);
+  DistanceTable::DisplRow dr_full(n);
   DistanceTable::DistRow r_rev(n);
   DistanceTable::DisplRow dr_rev(n);
   for (int iat = 0; iat < n; ++iat)
   {
-    dtaa.evalRow(pset, iat, r_row, dr_row, 0, n);
-    CHECK(r_row[iat] == Approx(0.0));
-    for (int jat = 0; jat < iat; ++jat)
+    dtaa.evalRow(pset, iat, r_full, dr_full, 0, n);
+    CHECK(r_full[iat] == Approx(0.0));
+    if (iat > 0)
     {
-      dtaa.evalRow(pset, jat, r_rev, dr_rev, iat, iat + 1);
-      CHECK(r_rev[iat] == Approx(r_row[jat]));
-      for (int d = 0; d < OHMMS_DIM; ++d)
-        CHECK(dr_rev[iat][d] == Approx(-dr_row[jat][d]));
+      dtaa.evalRow(pset, iat, r_row, dr_row, 0, iat);
+      for (int jat = 0; jat < iat; ++jat)
+      {
+        CHECK(r_row[jat] == Approx(r_full[jat]));
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          CHECK(dr_row[jat][d] == Approx(dr_full[jat][d]));
+
+        dtaa.evalRow(pset, jat, r_rev, dr_rev, iat, iat + 1);
+        CHECK(r_rev[iat] == Approx(r_row[jat]));
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          CHECK(dr_rev[iat][d] == Approx(-dr_row[jat][d]));
+      }
     }
 
     DistanceTable::RealType r_min;
@@ -783,12 +798,12 @@ void check_dtaa_on_the_fly(const ParticleSet& pset, int aa_tid)
     const int nb = dtaa.get_first_neighbor(iat, r_min, dr_min, false);
     REQUIRE(nb >= 0);
     REQUIRE(nb != iat);
-    CHECK(r_min == Approx(r_row[nb]));
+    CHECK(r_min == Approx(r_full[nb]));
     for (int d = 0; d < OHMMS_DIM; ++d)
-      CHECK(dr_min[d] == Approx(dr_row[nb][d]));
+      CHECK(dr_min[d] == Approx(dr_full[nb][d]));
     for (int jat = 0; jat < n; ++jat)
       if (jat != iat)
-        CHECK(r_min <= r_row[jat] + 1e-12);
+        CHECK(r_min <= r_full[jat] + 1e-12);
   }
 }
 

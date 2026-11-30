@@ -232,26 +232,12 @@ public:
   {}
 };
 
-/** AA type of DistanceTable containing storage. 'source' and 'target' are the same set of particles.*/
+/** AA type of DistanceTable. 'source' and 'target' are the same set of particles.
+ * Full-table distances/displacements are not stored; consumers compute rows on the fly via evalRow().
+ */
 class DistanceTableAA : public DistanceTable
 {
 protected:
-  /** distances_[num_targets_][num_sources_], [i][3][j] = |r_A2[j] - r_A1[i]|
-   *  Note: Derived classes decide if it is a memory view or the actual storage
-   *        For only the lower triangle (j<i) data can be accessed safely.
-   *            There is no bound check to protect j>=i terms as the nature of operator[].
-   *            When the storage of the table is allocated as a single memory segment,
-   *            out-of-bound access is still within the segment and
-   *            thus doesn't trigger an alarm by the address sanitizer.
-   */
-  std::vector<DistRow> distances_;
-
-  /** displacements_[num_targets_][3][num_sources_], [i][3][j] = r_A2[j] - r_A1[i]
-   *  Note: Derived classes decide if it is a memory view or the actual storage
-   *        only the lower triangle (j<i) is defined. See the note of distances_.
-   */
-  std::vector<DisplRow> displacements_;
-
   /// temp_r
   DistRow temp_r_;
 
@@ -267,22 +253,6 @@ protected:
 public:
   ///constructor using source and target ParticleSet
   DistanceTableAA(const ParticleSet& target, DTModes modes) : DistanceTable(target, target.getName(), modes) {}
-
-  /** return full table distances
-   */
-  const std::vector<DistRow>& getDistances() const { return distances_; }
-
-  /** return full table displacements
-   */
-  const std::vector<DisplRow>& getDisplacements() const { return displacements_; }
-
-  /** return a row of distances for a given target particle
-   */
-  const DistRow& getDistRow(int iel) const { return distances_[iel]; }
-
-  /** return a row of displacements for a given target particle
-   */
-  const DisplRow& getDisplRow(int iel) const { return displacements_[iel]; }
 
   /** return the temporary distances when a move is proposed
    */

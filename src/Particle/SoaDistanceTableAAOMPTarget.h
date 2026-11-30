@@ -32,8 +32,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
   template<typename DT>
   using OffloadPinnedVector = Vector<DT, OffloadPinnedAllocator<DT>>;
 
-  /// actual memory for dist and displacements_
-  aligned_vector<RealType> memory_pool_;
   /// actual memory for temp_r_
   DistRow temp_r_mem_;
   /// actual memory for temp_dr_
@@ -69,14 +67,9 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
       : DTD_BConds<T, D, SC>(target.getLattice()),
         DistanceTableAA(target, DTModes::ALL_OFF),
         num_targets_padded_(getAlignedSize<T>(num_sources_)),
-#if !defined(NDEBUG)
-        old_prepared_elec_id_(-1),
-#endif
         offload_timer_(createGlobalTimer("DTAAOMPTarget::offload_" + name_, timer_level_fine)),
         evaluate_timer_(createGlobalTimer("DTAAOMPTarget::evaluate_" + name_, timer_level_fine)),
-        move_timer_(createGlobalTimer("DTAAOMPTarget::move_" + name_, timer_level_fine)),
-        update_timer_(createGlobalTimer("DTAAOMPTarget::update_" + name_, timer_level_fine))
-
+        move_timer_(createGlobalTimer("DTAAOMPTarget::move_" + name_, timer_level_fine))
   {
     auto* coordinates_soa = dynamic_cast<const RealSpacePositionsOMPTarget*>(&target.getCoordinates());
     if (!coordinates_soa)
@@ -145,16 +138,11 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
 
   inline void evaluate(const DynamicCoordinates& coords) override
   {
-    ScopedTimer local_timer(evaluate_timer_);
     if (num_targets_ != coords.size())
       resize(coords.size());
-
-    constexpr T BigR = std::numeric_limits<T>::max();
-    for (int iat = 1; iat < num_targets_; ++iat)
-      DTD_BConds<T, D, SC>::computeDistances(coords.getOneParticlePos(iat), coords.getAllParticlePos(),
-                                             distances_[iat].data(), displacements_[iat], 0, iat, iat);
   }
 
+  using DistanceTableAA::evalRow;
   void evalRow(const DynamicCoordinates& coords,
                IndexType iat,
                DistRow& r,
@@ -251,9 +239,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
     assert(num_targets_ > 0);
     ScopedTimer local_timer(move_timer_);
 
-#if !defined(NDEBUG)
-    old_prepared_elec_id_ = prepare_old ? iat : -1;
-#endif
     temp_r_.attachReference(temp_r_mem_.data(), temp_r_mem_.size());
     temp_dr_.attachReference(temp_dr_mem_.size(), temp_dr_mem_.capacity(), temp_dr_mem_.data());
 
@@ -365,98 +350,25 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
     }
   }
 
-  /** After accepting the iat-th particle, update the iat-th row of distances_ and displacements_.
-   * Upper triangle is not needed in the later computation and thus not updated
-   */
-  inline void update(IndexType iat) override
-  {
-    ScopedTimer local_timer(update_timer_);
-    //update [0, iat) columns
-    const int nupdate = iat;
-    //copy row
-    assert(nupdate <= temp_r_.size());
-    std::copy_n(temp_r_.data(), nupdate, distances_[iat].data());
-    for (int idim = 0; idim < D; ++idim)
-      std::copy_n(temp_dr_.data(idim), nupdate, displacements_[iat].data(idim));
-    //copy column
-    for (size_t i = iat + 1; i < num_targets_; ++i)
-    {
-      distances_[i][iat]     = temp_r_[i];
-      displacements_[i](iat) = -temp_dr_[i];
-    }
-  }
+  inline void update(IndexType iat) override {}
 
-  void updatePartial(IndexType jat, bool from_temp) override
-  {
-    ScopedTimer local_timer(update_timer_);
-
-    //update [0, jat)
-    const int nupdate = jat;
-    if (from_temp)
-    {
-      //copy row
-      assert(nupdate <= temp_r_.size());
-      std::copy_n(temp_r_.data(), nupdate, distances_[jat].data());
-      for (int idim = 0; idim < D; ++idim)
-        std::copy_n(temp_dr_.data(idim), nupdate, displacements_[jat].data(idim));
-    }
-    else
-    {
-      assert(old_prepared_elec_id_ == jat);
-      //copy row
-      assert(nupdate <= old_r_.size());
-      std::copy_n(old_r_.data(), nupdate, distances_[jat].data());
-      for (int idim = 0; idim < D; ++idim)
-        std::copy_n(old_dr_.data(idim), nupdate, displacements_[jat].data(idim));
-    }
-  }
+  void updatePartial(IndexType jat, bool from_temp) override {}
 
   void mw_updatePartial(const RefVectorWithLeader<DistanceTable>& dt_list,
                         IndexType jat,
                         const std::vector<bool>& from_temp) override
-  {
-    // if temp data on host is not updated by mw_move during p-by-p moves, there is no need to update distance table
-    if (!(modes_ & DTModes::NEED_TEMP_DATA_ON_HOST))
-      return;
-
-    for (int iw = 0; iw < dt_list.size(); iw++)
-      dt_list[iw].updatePartial(jat, from_temp[iw]);
-  }
+  {}
 
   void mw_finalizePbyP(const RefVectorWithLeader<DistanceTable>& dt_list,
                        const RefVectorWithLeader<ParticleSet>& p_list) const override
-  {
-    // if the distance table is not updated by mw_move during p-by-p, needs to recompute the whole table
-    // before being used by Hamiltonian if requested
-    if (!(modes_ & DTModes::NEED_TEMP_DATA_ON_HOST) && (modes_ & DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP))
-      mw_evaluate(dt_list, p_list);
-  }
+  {}
 
   size_t get_num_particls_stored() const override { return num_particls_stored; }
-
-  /// compute internal storage size
-  size_t compute_size(int N) const
-  {
-    const size_t num_padded = getAlignedSize<T>(N);
-    const size_t Alignment  = getAlignment<T>();
-    return (num_padded * (2 * N - num_padded + 1) + (Alignment - 1) * num_padded) / 2;
-  }
 
 private:
   void resize(const size_t num_targets) override
   {
     num_targets_ = num_targets;
-    // initialize memory containers and views
-    const size_t total_size = compute_size(num_targets_);
-    memory_pool_.resize(total_size * (1 + D));
-    distances_.resize(num_targets_);
-    displacements_.resize(num_targets_);
-    for (int i = 0; i < num_targets_; ++i)
-    {
-      distances_[i].attachReference(memory_pool_.data() + compute_size(i), i);
-      displacements_[i].attachReference(i, total_size, memory_pool_.data() + total_size + compute_size(i));
-    }
-
     old_r_mem_.resize(num_targets_);
     old_dr_mem_.resize(num_targets_);
     temp_r_mem_.resize(num_targets_);
@@ -465,20 +377,12 @@ private:
 
   ///number of targets with padding
   const size_t num_targets_padded_;
-#if !defined(NDEBUG)
-  /** set to particle id after move() with prepare_old = true. -1 means not prepared.
-   * It is intended only for safety checks, not for codepath selection.
-   */
-  int old_prepared_elec_id_;
-#endif
   /// timer for offload portion
   NewTimer& offload_timer_;
   /// timer for evaluate()
   NewTimer& evaluate_timer_;
   /// timer for move()
   NewTimer& move_timer_;
-  /// timer for update()
-  NewTimer& update_timer_;
   /// the particle count of the internal stored distances.
   const size_t num_particls_stored = 64;
 };
