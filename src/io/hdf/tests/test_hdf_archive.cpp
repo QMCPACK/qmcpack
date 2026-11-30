@@ -640,6 +640,20 @@ TEST_CASE("hdf_archive_string_vector", "[hdf]")
 
   bool okay = hd.writeEntry(strings, "string_vector");
   REQUIRE(okay);
+  REQUIRE(hd.writeEntry(std::vector<std::string>{}, "empty_vector"));
+
+  hid_t variable_type = H5Tcopy(H5T_C_S1);
+  REQUIRE(variable_type >= 0);
+  REQUIRE(H5Tset_size(variable_type, H5T_VARIABLE) >= 0);
+  const hsize_t dims[] = {2, 2};
+  hid_t matrix_space   = H5Screate_simple(2, dims, nullptr);
+  REQUIRE(matrix_space >= 0);
+  hid_t matrix =
+      H5Dcreate2(hd.getFileID(), "string_matrix", variable_type, matrix_space, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+  REQUIRE(matrix >= 0);
+  REQUIRE(H5Dclose(matrix) >= 0);
+  REQUIRE(H5Sclose(matrix_space) >= 0);
+  REQUIRE(H5Tclose(variable_type) >= 0);
 
   hd.close();
 
@@ -654,6 +668,11 @@ TEST_CASE("hdf_archive_string_vector", "[hdf]")
   REQUIRE(strings2.size() == 2);
   REQUIRE(strings2[0] == "first");
   REQUIRE(strings2[1] == "really long string");
+
+  strings2.clear();
+  CHECK(hd2.readEntry(strings2, "empty_vector"));
+  CHECK_FALSE(hd2.readEntry(strings2, "string_matrix"));
+  CHECK(strings2.empty());
 }
 
 TEST_CASE("hdf_archive_dataset_existence_checking", "[hdf]")
