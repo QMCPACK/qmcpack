@@ -91,6 +91,21 @@ TEST_CASE("Project date formatting preserves long output", "[ohmmsapp]")
   CHECK(formatted.size() == prefix.size() + 4);
 }
 
+TEST_CASE("ProjectData preserves long project IDs in the output root", "[ohmmsapp]")
+{
+  for (const int length : {250, 300})
+  {
+    CAPTURE(length);
+    const std::string title(length, 'x');
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString("<project id=\"" + title + "\" series=\"12\"/>"));
+
+    ProjectData project;
+    REQUIRE(project.put(doc.getRoot()));
+    CHECK(project.currentMainRoot() == title + ".s012");
+  }
+}
+
 TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")
 {
   using DV = ProjectData::DriverVersion;

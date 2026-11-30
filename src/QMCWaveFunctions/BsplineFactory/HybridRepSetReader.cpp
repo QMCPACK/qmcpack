@@ -35,6 +35,7 @@
 #include "Message/CommOperators.h"
 #include "Message/UniformCommunicateError.h"
 #include "spline2/MultiBspline.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "Utilities/FairDivide.h"
 
 namespace qmcplusplus
@@ -709,24 +710,30 @@ void HybridRepSetReader<ST>::initialize_hybrid_pio_gather(const int spin,
   const std::vector<BandInfo>& cur_bands = bandgroup.myBands;
   if (band_group_comm.isGroupLeader())
     h5f.open(mybuilder->H5FileName, H5F_ACC_RDONLY);
-  for (int iorb = iorb_first; iorb < iorb_last; iorb++)
   {
-    if (band_group_comm.isGroupLeader())
+    const size_t splines_per_orbital = use_duplex_splines_ ? 2 : 1;
+    MultiBsplineSetter<ST> spline_setter(multi_splines,
+                                         band_group_comm.isGroupLeader() ? (iorb_last - iorb_first) * splines_per_orbital
+                                                                         : 0);
+    for (int iorb = iorb_first; iorb < iorb_last; iorb++)
     {
-      const auto& cur_band = cur_bands[band_index_map[iorb]];
-      const int ti         = cur_band.TwistIndex;
-      readOneOrbitalCoefs(psi_g_path(ti, spin, cur_band.BandIndex), h5f, cG);
-      oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
-      if (use_duplex_splines_)
+      if (band_group_comm.isGroupLeader())
       {
-        multi_splines.setOneSpline(oneband.get_spline_r(), iorb * 2);
-        multi_splines.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+        const auto& cur_band = cur_bands[band_index_map[iorb]];
+        const int ti         = cur_band.TwistIndex;
+        readOneOrbitalCoefs(psi_g_path(ti, spin, cur_band.BandIndex), h5f, cG);
+        oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
+        if (use_duplex_splines_)
+        {
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb * 2);
+          spline_setter.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+        }
+        else
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb);
       }
-      else
-        multi_splines.setOneSpline(oneband.get_spline_r(), iorb);
+      band_group_comm.bcast(cG);
+      create_atomic_centers_Gspace(cG, band_group_comm, iorb, oneband.getRotatePhase(), half_g, multi_atomic_splines);
     }
-    band_group_comm.bcast(cG);
-    create_atomic_centers_Gspace(cG, band_group_comm, iorb, oneband.getRotatePhase(), half_g, multi_atomic_splines);
   }
 
   myComm.barrier();
