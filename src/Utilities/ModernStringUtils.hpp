@@ -36,7 +36,12 @@ namespace qmcplusplus
  */
 std::string lowerCase(const std::string_view s);
 
-/** Preserve printf field widths without imposing a maximum output length. */
+/** Preserve printf field widths without imposing a maximum output length.
+ *
+ *  For example, formatString("%5s %8.2f", "E", -1.25) returns "    E    -1.25".
+ *  Field widths are minimum widths: formatString("%3s", "energy") returns "energy"
+ *  without truncation, and the returned string grows to hold the full output.
+ */
 std::string formatString(const char* format, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 1, 2)))
