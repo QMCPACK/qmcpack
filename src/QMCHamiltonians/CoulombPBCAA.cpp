@@ -41,7 +41,7 @@ struct CoulombPBCAA::CoulombPBCAAMultiWalkerResource : public Resource
   Vector<CoulombPBCAA::Return_t, OffloadPinnedAllocator<CoulombPBCAA::Return_t>> values_offload;
 
   /// scratch buffer for chunked multi-walker AA pair distances on device
-  Vector<RealType, OffloadPinnedAllocator<RealType>> mw_distances_subset;
+  Vector<RealType, OffloadAllocator<RealType>> mw_distances_subset;
 
   /// a walkers worth of per particle coulomb AA potential values
   Vector<RealType> v_sample;

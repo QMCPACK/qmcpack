@@ -41,9 +41,9 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
   /// memory pool for cur_u, cur_du, cur_d2u [3][Nw][N_padded]. 3 is for value, first and second derivatives.
   Vector<T, OffloadPinnedAllocator<T>> mw_cur_allu;
   /// device buffer for multi-walker new distances & displacements [Nw][DIM+1][N_padded]
-  Vector<T, OffloadPinnedAllocator<T>> mw_new_dist_displ;
+  Vector<T, OffloadAllocator<T>> mw_new_dist_displ;
   /// device buffer for multi-walker old distances & displacements [Nw][DIM+1][N_padded]
-  Vector<T, OffloadPinnedAllocator<T>> mw_old_dist_displ;
+  Vector<T, OffloadAllocator<T>> mw_old_dist_displ;
 
   TwoBodyJastrowMultiWalkerMem() : Resource("TwoBodyJastrowMultiWalkerMem") {}
 
