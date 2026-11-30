@@ -14,7 +14,9 @@
 
 #include "Message/Communicate.h"
 #include "OhmmsData/Libxml2Doc.h"
+#include "Particle/InitMolecularSystem.h"
 #include "Particle/ParticleSetPool.h"
+#include "Utilities/RandomGenerator.h"
 
 
 #include <stdio.h>
@@ -122,6 +124,82 @@ TEST_CASE("ParticleSetPool random", "[qmcapp]")
 
   REQUIRE(elec->R[0][0] != 0.0);
   REQUIRE(elec->spins[0] != 0.0);
+}
+
+TEST_CASE("Initialize electrons in the padded ion volume", "[qmcapp]")
+{
+  const char* lattice       = "20 0 0  0 20 0  0 0 20";
+  const char* ion_positions = "6 6 6  14 14 14";
+  ParticleSet::PosType lower(4.0);
+  ParticleSet::PosType upper(16.0);
+  SECTION("Padding stays inside the cell") {}
+  SECTION("Padding is clipped at the cell faces")
+  {
+    ion_positions = "1 5 1  11 19 19";
+    lower         = ParticleSet::PosType(0.0, 3.0, 0.0);
+    upper         = ParticleSet::PosType(13.0, 20.0, 20.0);
+  }
+  SECTION("Cell axis is narrower than the padding")
+  {
+    // The x interval has width 1 bohr, less than the 2-bohr padding.
+    lattice       = "1 0 0  0 20 0  0 0 20";
+    ion_positions = "0.25 6 6  0.75 14 14";
+    lower[0]      = 0.0;
+    upper[0]      = 1.0;
+  }
+
+  ParticleSetPool pool(*OHMMS::Controller);
+  std::ostringstream xml;
+  xml << R"(
+<tmp>
+  <simulationcell>
+    <parameter name="lattice">)"
+      << lattice << R"(</parameter>
+    <parameter name="bconds">p p p</parameter>
+  </simulationcell>
+  <particleset name="ion0">
+    <group name="He" size="2">
+      <parameter name="charge">2</parameter>
+      <attrib name="position" datatype="posArray">)"
+      << ion_positions << R"(</attrib>
+    </group>
+  </particleset>
+  <particleset name="elec">
+    <group name="u" size="2">
+      <parameter name="charge">-1</parameter>
+    </group>
+  </particleset>
+  <init source="ion0" target="elec" use_volume="yes"/>
+</tmp>
+)";
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(xml.str()));
+  xmlNodePtr cell      = xmlFirstElementChild(doc.getRoot());
+  xmlNodePtr ions      = xmlNextElementSibling(cell);
+  xmlNodePtr electrons = xmlNextElementSibling(ions);
+  REQUIRE(pool.readSimulationCellXML(cell));
+  REQUIRE(pool.put(ions));
+  REQUIRE(pool.put(electrons));
+  ParticleSet* elec = pool.getParticleSet("elec");
+  REQUIRE(elec != nullptr);
+
+  constexpr auto seed = 42;
+  std::vector<RandomGenerator::uint_type> previous_state;
+  Random.save(previous_state);
+  Random.seed(seed);
+  InitMolecularSystem initialize(pool);
+  const bool initialized = initialize.put(xmlNextElementSibling(electrons));
+  Random.load(previous_state);
+  REQUIRE(initialized);
+  REQUIRE(elec->R.size() == 2);
+
+  RandomGenerator reference_rng(seed);
+  for (size_t electron = 0; electron < elec->R.size(); ++electron)
+    for (int dim = 0; dim < OHMMS_DIM; ++dim)
+    {
+      CAPTURE(electron, dim);
+      CHECK(elec->R[electron][dim] == Approx(lower[dim] + (upper[dim] - lower[dim]) * reference_rng()));
+    }
 }
 
 TEST_CASE("ParticleSetPool putLattice", "[qmcapp]")
