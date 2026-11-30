@@ -40,6 +40,9 @@ struct CoulombPBCAA::CoulombPBCAAMultiWalkerResource : public Resource
 
   Vector<CoulombPBCAA::Return_t, OffloadPinnedAllocator<CoulombPBCAA::Return_t>> values_offload;
 
+  /// scratch buffer for chunked multi-walker AA pair distances on device
+  Vector<RealType, OffloadPinnedAllocator<RealType>> mw_distances_subset;
+
   /// a walkers worth of per particle coulomb AA potential values
   Vector<RealType> v_sample;
 
@@ -691,15 +694,16 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
 
   auto& dtaa_leader = dynamic_cast<DistanceTableAA&>(p_leader.getDistTable(caa_leader.d_aa_ID));
 
-  const size_t chunk_size = dtaa_leader.get_num_particls_stored();
-  if (chunk_size == 0)
-    throw std::runtime_error("bug dtaa_leader.get_num_particls_stored() == 0");
+  constexpr size_t chunk_size = 64;
 
-  auto& values_offload        = caa_leader.mw_res_handle_.getResource().values_offload;
+  auto& mw_res                = caa_leader.mw_res_handle_.getResource();
+  auto& values_offload        = mw_res.values_offload;
+  auto& mw_distances_subset   = mw_res.mw_distances_subset;
   const size_t total_num      = p_leader.getTotalNum();
   const size_t total_num_half = (total_num + 1) / 2;
   const size_t num_padded     = getAlignedSize<RealType>(total_num);
   const size_t num_chunks     = (total_num_half + chunk_size - 1) / chunk_size;
+  mw_distances_subset.resize(nw * std::min(chunk_size, total_num_half) * num_padded);
 
   const auto m_Y         = caa_leader.rVs_offload->get_m_Y().data();
   const auto m_Y2        = caa_leader.rVs_offload->get_m_Y2().data();
@@ -723,7 +727,8 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
       const size_t last            = std::min(first + chunk_size, total_num_half);
       const size_t this_chunk_size = last - first;
 
-      auto* mw_dist = dtaa_leader.mw_evalDistsInRange(dt_list, p_list, first, last);
+      auto* mw_dist = mw_distances_subset.data();
+      dtaa_leader.mw_evalDistsInRange(dt_list, p_list, first, last, mw_dist);
 
       ScopedTimer offload_scope(caa_leader.offload_timer_);
 

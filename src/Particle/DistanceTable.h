@@ -270,20 +270,26 @@ public:
    */
   const DisplRow& getOldDispls() const { return old_dr_; }
 
-  virtual size_t get_num_particls_stored() const { return 0; }
-
   /// return multi walker temporary pair distance table data pointer
   [[noreturn]] virtual const RealType* getMultiWalkerTempDataPtr() const
   {
     throw std::runtime_error(name_ + " multi walker data pointer for temp not supported");
   }
 
-  virtual const RealType* mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
-                                              const RefVectorWithLeader<ParticleSet>& p_list,
-                                              size_t range_begin,
-                                              size_t range_end) const
+  /** compute multi-walker distances for target particles in [range_begin, range_end) into caller-provided buffer
+   * @param dt_list distance tables across walkers
+   * @param p_list particle sets across walkers
+   * @param range_begin start of target particle range (inclusive)
+   * @param range_end end of target particle range (exclusive)
+   * @param mw_dist caller-owned offload-mapped output buffer of size >= nw * (range_end - range_begin) * num_padded
+   */
+  virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                                   const RefVectorWithLeader<ParticleSet>& p_list,
+                                   size_t range_begin,
+                                   size_t range_end,
+                                   RealType* mw_dist) const
   {
-    return nullptr;
+    throw std::runtime_error(name_ + " mw_evalDistsInRange not supported");
   }
 
   /** compute a row of distances and displacements for particle iat against [first, last)

@@ -47,13 +47,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
     ///dist displ for temporary and old pairs
     OffloadPinnedVector<RealType> mw_new_old_dist_displ;
 
-    /** distances from a range of indics to the source.
-     * for original particle index i (row) and source particle id j (col)
-     * j < i,  the element data is dist(r_i - r_j)
-     * j > i,  the element data is dist(r_(n - 1 - i) - r_(n - 1 - j))
-     */
-    OffloadPinnedVector<RealType> mw_distances_subset;
-
     DTAAMultiWalkerMem() : Resource("DTAAMultiWalkerMem") {}
 
     DTAAMultiWalkerMem(const DTAAMultiWalkerMem&) : DTAAMultiWalkerMem() {}
@@ -159,30 +152,29 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
                                            first, last, iat);
   }
 
-  /** compute distances from particles in [range_begin, range_end) to all the particles.
-   * Although [range_begin, range_end) and be any particle [0, num_sources), it is only necessary to compute
-   * half of the table due to the symmetry of AA table. See note of the output data object mw_distances_subset
-   * To keep resident memory minimal on the device, range_end - range_begin < num_particls_stored is required.
+  /** compute distances from particles in [range_begin, range_end) to all the particles into caller-owned dist_ranged.
+   * Although [range_begin, range_end) can be any particle [0, num_sources), it is only necessary to compute
+   * half of the table due to the symmetry of AA table:
+   * for original particle index i (row) and source particle id j (col),
+   *   j < i: dist(r_i - r_j)
+   *   j > i: dist(r_(n - 1 - i) - r_(n - 1 - j))
    */
-  const RealType* mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
-                                      const RefVectorWithLeader<ParticleSet>& p_list,
-                                      size_t range_begin,
-                                      size_t range_end) const override
+  void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                           const RefVectorWithLeader<ParticleSet>& p_list,
+                           size_t range_begin,
+                           size_t range_end,
+                           RealType* dist_ranged) const override
   {
     auto& dt_leader          = dt_list.getCastedLeader<SoaDistanceTableAAOMPTarget>();
     const size_t subset_size = range_end - range_begin;
-    if (subset_size > dt_leader.num_particls_stored)
-      throw std::runtime_error("not enough internal buffer");
 
     ScopedTimer local_timer(dt_leader.evaluate_timer_);
 
-    DTAAMultiWalkerMem& mw_mem = dt_leader.mw_mem_handle_;
-    auto& pset_leader          = p_list.getLeader();
+    auto& pset_leader = p_list.getLeader();
 
     const size_t nw              = dt_list.size();
     const auto num_sources_local = dt_leader.num_targets_;
     const auto num_padded        = dt_leader.num_targets_padded_;
-    mw_mem.mw_distances_subset.resize(nw * subset_size * num_padded);
 
     const int ChunkSizePerTeam = 512;
     const size_t num_teams     = (num_sources_local + ChunkSizePerTeam - 1) / ChunkSizePerTeam;
@@ -190,7 +182,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
     auto& coordinates_leader = static_cast<const RealSpacePositionsOMPTarget&>(pset_leader.getCoordinates());
 
     auto* rsoa_dev_list_ptr = coordinates_leader.getMultiWalkerRSoADevicePtrs().data();
-    auto* dist_ranged       = mw_mem.mw_distances_subset.data();
     {
       ScopedTimer offload(dt_leader.offload_timer_);
       PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(nw * num_teams)")
@@ -230,7 +221,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
           }
         }
     }
-    return mw_mem.mw_distances_subset.data();
   }
 
   ///evaluate the temporary pair relations
@@ -281,9 +271,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
     for (int iw = 0; iw < nw; iw++)
     {
       auto& dt = dt_list.getCastedElement<SoaDistanceTableAAOMPTarget>(iw);
-#if !defined(NDEBUG)
-      dt.old_prepared_elec_id_ = prepare_old ? iat : -1;
-#endif
       assert(dt.num_targets_ > 0);
     }
 
@@ -363,8 +350,6 @@ struct SoaDistanceTableAAOMPTarget : public DTD_BConds<T, D, SC>, public Distanc
                        const RefVectorWithLeader<ParticleSet>& p_list) const override
   {}
 
-  size_t get_num_particls_stored() const override { return num_particls_stored; }
-
 private:
   void resize(const size_t num_targets) override
   {
@@ -383,8 +368,6 @@ private:
   NewTimer& evaluate_timer_;
   /// timer for move()
   NewTimer& move_timer_;
-  /// the particle count of the internal stored distances.
-  const size_t num_particls_stored = 64;
 };
 } // namespace qmcplusplus
 #endif
