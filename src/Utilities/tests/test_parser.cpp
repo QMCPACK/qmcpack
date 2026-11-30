@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Utilities/SimpleParser.h"
+#include "Utilities/string_utils.h"
 #include <stdio.h>
 #include <string>
 #include <sstream>
@@ -179,6 +180,39 @@ TEST_CASE("readLine", "[utilities]")
   }
 }
 
+
+TEST_CASE("Parsers preserve long input lines", "[utilities]")
+{
+  const std::string word(1200, 'x');
+  std::vector<std::string> words;
+  std::istringstream input(word + "\\\n tail;next\n");
+  std::string line;
+  REQUIRE(getwords(words, input, line) == 2);
+  CHECK(line == word + " tail");
+  CHECK(words == std::vector<std::string>{word, "tail"});
+  REQUIRE(getwords(words, input) == 1);
+  CHECK(words.front() == "next");
+
+  const std::string field(140, 'f');
+  std::istringstream tagged(word + "\n</" + field + ">\n");
+  REQUIRE(getwords(words, tagged, field.c_str(), "<end>") == 1);
+  CHECK(words.front() == word);
+  std::istringstream missing_end(word + "\n");
+  CHECK_THROWS_AS(getwords(words, missing_end, field.c_str(), "<end>"), std::runtime_error);
+
+  OhmmsAsciiParser parser;
+  std::istringstream values(word + "\n" + std::string(220, ' ') + "17 23\n");
+  parser.skiplines(values, 1);
+  int first, second;
+  parser.getValue(values, first, second);
+  CHECK(first == 17);
+  CHECK(second == 23);
+
+  qmcplusplus::astring text;
+  std::istringstream attr(word + " tail\n");
+  REQUIRE(static_cast<bool>(attr >> text));
+  CHECK(text.s == word + " tail");
+}
 
 TEST_CASE("getwords", "[utilities]")
 {

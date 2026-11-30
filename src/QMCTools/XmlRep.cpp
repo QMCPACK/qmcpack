@@ -13,6 +13,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdexcept>
 using namespace std;
 
 string XmlStream::getTagName(const string& tagstr, tagType type) const
@@ -62,7 +63,8 @@ int XmlStream::startComment(long position, long length) const
   if ((length - position) > 4)
   {
     char buf[4];
-    stream_->read(buf, 4);
+    if (!stream_->read(buf, 4))
+      throw std::runtime_error("Could not read XML comment opener");
     if (strncmp(buf, "<!--", 4) == 0)
     {
       isCommentStart = 1;
@@ -79,7 +81,8 @@ int XmlStream::endComment(long position, long length) const
   if ((length - position) > 3)
   {
     char buf[3];
-    stream_->read(buf, 3);
+    if (!stream_->read(buf, 3))
+      throw std::runtime_error("Could not read XML comment closer");
     if (strncmp(buf, "-->", 3) == 0)
     {
       isCommentEnd = 1;

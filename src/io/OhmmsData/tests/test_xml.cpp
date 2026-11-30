@@ -149,4 +149,10 @@ TEST_CASE("XPathObject", "[xml]")
   REQUIRE(xpath.empty() == false);
   REQUIRE(xpath.size() == 1);
   REQUIRE(xpath[0] != NULL);
+
+  const std::string expression = "//parameter[" + std::string(130, ' ') + "@name='p1']";
+  OhmmsXPathObject relative_xpath(expression.c_str(), doc.getRoot());
+  REQUIRE(relative_xpath.size() == 1);
+  CHECK(relative_xpath[0] == xpath[0]);
+  CHECK_THROWS_AS(OhmmsXPathObject("//parameter[", doc.getRoot()), std::runtime_error);
 }
