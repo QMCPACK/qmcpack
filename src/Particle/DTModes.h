@@ -30,9 +30,8 @@ enum class DTModes : uint_fast8_t
    */
   NEED_VP_FULL_TABLE_ON_HOST = 0x2,
   /** whether temporary data set on the host is updated or not when a move is proposed.
-   * Considering transferring data from accelerator to host is relatively expensive,
-   * only request this when data on host is needed for unoptimized code path.
-   * This flag affects three subroutines mw_move, mw_updatePartial, mw_finalizePbyP in DistanceTable.
+   * Only request this when host temporary pair data is needed by a consumer.
+   * This flag affects mw_move in DistanceTableAA.
    */
   NEED_TEMP_DATA_ON_HOST = 0x4,
   /** skip data transfer back to host after mw_evalaute full distance table.

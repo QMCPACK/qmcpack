@@ -319,7 +319,7 @@ public:
    * @param last end of target particle range (exclusive)
    *
    * Thread-safe when each thread supplies its own r and dr buffers.
-   * Displacement convention matches getDisplRow(iat): dr[j] = r_j - r_iat (minimum image).
+   * Displacement convention: dr[j] = r_j - r_iat (minimum image).
    */
   virtual void evalRow(const DynamicCoordinates& coords,
                        IndexType iat,
