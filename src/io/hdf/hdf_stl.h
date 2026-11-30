@@ -277,13 +277,21 @@ struct h5data_proxy<std::vector<std::string>>
         H5Tclose(datatype);
         return false;
       }
-      int ndims = H5Sget_simple_extent_dims(dataspace, &dim_out, NULL);
-      if (ndims < 0)
+      if (H5Sget_simple_extent_ndims(dataspace) != 1 || H5Sget_simple_extent_dims(dataspace, &dim_out, nullptr) != 1 ||
+          dim_out > char_list.max_size())
       {
         H5Sclose(dataspace);
         H5Dclose(dataset);
         H5Tclose(datatype);
         return false;
+      }
+
+      if (dim_out == 0)
+      {
+        H5Sclose(dataspace);
+        H5Dclose(dataset);
+        H5Tclose(datatype);
+        return true;
       }
 
       char_list.resize(dim_out);
