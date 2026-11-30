@@ -162,13 +162,13 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
                                           const RefVector<QMCHamiltonian>& hams,
                                           RandomBase<FullPrecReal>& rng)
 {
+  DistanceTable::DistRow dist(n_e_);
+  DistanceTable::DisplRow displ(n_e_);
   for (int iw = 0; iw < walkers.size(); ++iw)
   {
     Real weight       = walkers[iw].get().Weight;
     ParticleSet& pset = psets[iw];
     const auto& dii(pset.getDistTableAA(d_aa_id_));
-    DistanceTable::DistRow dist(dii.centers());
-    DistanceTable::DisplRow displ(dii.centers());
     for (int iat = 1; iat < dii.centers(); ++iat)
     {
       dii.evalRow(pset, iat, dist, displ, 0, iat);
