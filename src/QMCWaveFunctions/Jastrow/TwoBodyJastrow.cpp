@@ -663,18 +663,20 @@ template<typename FT>
 void TwoBodyJastrow<FT>::recompute(const ParticleSet& P)
 {
   const auto& d_table = P.getDistTableAA(my_table_ID_);
+  DistanceTable::DistRow dist(N);
+  DistanceTable::DisplRow displ(N);
   for (int ig = 0; ig < NumGroups; ++ig)
   {
     for (int iat = P.first(ig), last = P.last(ig); iat < last; ++iat)
     {
-      computeU3(P, iat, d_table.getDistRow(iat), cur_u.data(), cur_du.data(), cur_d2u.data(), true);
+      d_table.evalRow(P, iat, dist, displ, 0, iat);
+      computeU3(P, iat, dist, cur_u.data(), cur_du.data(), cur_d2u.data(), true);
       Uat[iat] = simd::accumulate_n(cur_u.data(), iat, valT());
       posT grad;
       valT lap(0);
       const valT* restrict u   = cur_u.data();
       const valT* restrict du  = cur_du.data();
       const valT* restrict d2u = cur_d2u.data();
-      const auto& displ        = d_table.getDisplRow(iat);
 #pragma omp simd reduction(+ : lap) aligned(du, d2u : QMC_SIMD_ALIGNMENT)
       for (int jat = 0; jat < iat; ++jat)
         lap += d2u[jat] + lapfac * du[jat];
@@ -814,12 +816,13 @@ void TwoBodyJastrow<FT>::evaluateHessian(ParticleSet& P, HessVector& grad_grad_p
   grad_grad_psi = 0.0;
   ident.diagonal(1.0);
 
+  DistanceTable::DistRow dist(N);
+  DistanceTable::DisplRow displ(N);
   for (int i = 1; i < N; ++i)
   {
-    const auto& dist  = d_ee.getDistRow(i);
-    const auto& displ = d_ee.getDisplRow(i);
-    auto ig           = P.GroupID[i];
-    const int igt     = ig * NumGroups;
+    d_ee.evalRow(P, i, dist, displ, 0, i);
+    auto ig       = P.GroupID[i];
+    const int igt = ig * NumGroups;
     for (int j = 0; j < i; ++j)
     {
       auto r    = dist[j];
@@ -920,11 +923,12 @@ void TwoBodyJastrow<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
     constexpr RealType cone(1);
     const size_t n  = d_table.sources();
     const size_t ng = P.groups();
+    DistanceTable::DistRow dist(n);
+    DistanceTable::DisplRow displ(n);
     for (size_t i = 1; i < n; ++i)
     {
-      const size_t ig   = P.GroupID[i] * ng;
-      const auto& dist  = d_table.getDistRow(i);
-      const auto& displ = d_table.getDisplRow(i);
+      const size_t ig = P.GroupID[i] * ng;
+      d_table.evalRow(P, i, dist, displ, 0, i);
       for (size_t j = 0; j < i; ++j)
       {
         const size_t ptype = ig + P.GroupID[j];
@@ -1012,6 +1016,9 @@ void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
     const auto& d_table = VP.getDistTableAB(my_table_ID_);
     const size_t n      = d_table.sources();
     const size_t nt     = VP.getTotalNum();
+    DistanceTable::DistRow ref_dists(n);
+    DistanceTable::DisplRow ref_displs(n);
+    VP.getRefPS().getDistTableAA(my_table_ID_).evalRow(VP.getRefPS(), VP.refPtcl, ref_dists, ref_displs, 0, n);
     for (size_t i = 0; i < n; ++i)
     {
       if (i == VP.refPtcl)
@@ -1019,8 +1026,7 @@ void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
       const size_t ptype = VP.getRefPS().GroupID[i] * VP.getRefPS().groups() + VP.getRefPS().GroupID[VP.refPtcl];
       if (!RecalcSwitch[ptype])
         continue;
-      const auto dist_ref = i < VP.refPtcl ? VP.getRefPS().getDistTableAA(my_table_ID_).getDistRow(VP.refPtcl)[i]
-                                           : VP.getRefPS().getDistTableAA(my_table_ID_).getDistRow(i)[VP.refPtcl];
+      const auto dist_ref = ref_dists[i];
       //first calculate the old derivatives VP.refPtcl.
       std::fill(derivs_ref.begin(), derivs_ref.end(), 0.0);
       F[ptype]->evaluateDerivatives(dist_ref, derivs_ref);

@@ -66,12 +66,12 @@ ExampleHeComponent::LogValue ExampleHeComponent::evaluateLog(const ParticleSet& 
                                                              ParticleSet::ParticleGradient& G,
                                                              ParticleSet::ParticleLaplacian& L)
 {
-  const auto& ee_table  = P.getDistTableAA(my_table_ee_idx_);
-  const auto& ee_dists  = ee_table.getDistances();
-  const auto& ee_displs = ee_table.getDisplacements();
-  // Only the lower triangle is up-to-date after particle-by-particle moves
-  double r12  = ee_dists[1][0];
-  auto rhat12 = ee_displs[1][0] / r12;
+  const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
+  DistanceTable::RealType r12_raw;
+  DistanceTable::PosType displ12;
+  ee_table.evalPair(P, 1, 0, r12_raw, displ12);
+  double r12  = r12_raw;
+  auto rhat12 = displ12 / r12;
 
   const auto& ei_table  = P.getDistTableAB(my_table_ei_idx_);
   const auto& ei_dists  = ei_table.getDistances();
@@ -114,11 +114,12 @@ ExampleHeComponent::LogValue ExampleHeComponent::evaluateLog(const ParticleSet& 
 ExampleHeComponent::PsiValue ExampleHeComponent::ratio(ParticleSet& P, int iat)
 {
   const auto& ee_table  = P.getDistTableAA(my_table_ee_idx_);
-  const auto& ee_dists  = ee_table.getDistances();
   const auto& ee_temp_r = ee_table.getTempDists();
 
-  // only the lower triangle of e-e Distances and Displacements can be used.
-  double r12_old = ee_dists[1][0];
+  DistanceTable::RealType r12_old_raw;
+  DistanceTable::PosType displ12_old;
+  ee_table.evalPair(P, 1, 0, r12_old_raw, displ12_old);
+  double r12_old = r12_old_raw;
   double r12_new = ee_temp_r[iat == 0 ? 1 : 0];
 
   const auto& ei_table  = P.getDistTableAB(my_table_ei_idx_);
@@ -146,13 +147,12 @@ ExampleHeComponent::GradType ExampleHeComponent::evalGrad(ParticleSet& P, int ia
   double r  = ei_dists[iat][0];
   auto rhat = ei_displs[iat][0] / r;
 
-  const auto& ee_table  = P.getDistTableAA(my_table_ee_idx_);
-  const auto& ee_dists  = ee_table.getDistances();
-  const auto& ee_displs = ee_table.getDisplacements();
-
-  // only the lower triangle of e-e Distances and Displacements can be used.
-  double r12  = ee_dists[1][0];
-  auto rhat12 = (iat == 0 ? -ee_displs[1][0] : ee_displs[1][0]) / r12;
+  const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
+  DistanceTable::RealType r12_raw;
+  DistanceTable::PosType displ12;
+  ee_table.evalPair(P, 1, 0, r12_raw, displ12);
+  double r12  = r12_raw;
+  auto rhat12 = (iat == 0 ? -displ12 : displ12) / r12;
 
   double du = A / ((B * r12 + 1) * (B * r12 + 1));
 
@@ -162,14 +162,14 @@ ExampleHeComponent::GradType ExampleHeComponent::evalGrad(ParticleSet& P, int ia
 ExampleHeComponent::PsiValue ExampleHeComponent::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
 {
   const auto& ee_table   = P.getDistTableAA(my_table_ee_idx_);
-  const auto& ee_dists   = ee_table.getDistances();
-  const auto& ee_displs  = ee_table.getDisplacements();
   const auto& ee_temp_r  = ee_table.getTempDists();
   const auto& ee_temp_dr = ee_table.getTempDispls();
 
   const int jat = (iat == 0 ? 1 : 0);
-  // only the lower triangle of e-e Distances and Displacements can be used.
-  double r12_old = ee_dists[1][0];
+  DistanceTable::RealType r12_old_raw;
+  DistanceTable::PosType displ12_old;
+  ee_table.evalPair(P, 1, 0, r12_old_raw, displ12_old);
+  double r12_old = r12_old_raw;
   double r12_new = ee_temp_r[jat];
 
   auto rhat12 = ee_temp_dr[jat] / r12_new;
@@ -230,14 +230,12 @@ void ExampleHeComponent::evaluateDerivatives(ParticleSet& P,
 
   double tmpB = std::real(optvars[0]);
 
-  const auto& ee_table   = P.getDistTableAA(my_table_ee_idx_);
-  const auto& ee_dists   = ee_table.getDistances();
-  const auto& ee_displs  = ee_table.getDisplacements();
-  const auto& ee_temp_r  = ee_table.getTempDists();
-  const auto& ee_temp_dr = ee_table.getTempDispls();
-
-  double r12  = ee_dists[1][0];
-  auto rhat12 = ee_displs[1][0] / r12;
+  const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
+  DistanceTable::RealType r12_raw;
+  DistanceTable::PosType displ12;
+  ee_table.evalPair(P, 1, 0, r12_raw, displ12);
+  double r12  = r12_raw;
+  auto rhat12 = displ12 / r12;
 
   const auto& ei_table   = P.getDistTableAB(my_table_ei_idx_);
   const auto& ei_dists   = ei_table.getDistances();
