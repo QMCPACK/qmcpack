@@ -36,7 +36,6 @@
 #include "OhmmsData/ParameterSet.h"
 #include "Numerics/LinearFit.h"
 
-#include <array>
 
 namespace qmcplusplus
 {
@@ -540,11 +539,10 @@ void BackflowBuilder::makeLongRange_twoBody(xmlNodePtr cur, Backflow_ee_kSpace* 
       offsets.push_back(tbfks->numParams);
       if (OHMMS::Controller->rank() == 0)
       {
-        std::array<char, 16> fname;
-        if (std::snprintf(fname.data(), fname.size(), "RPABFee-LR.%s.dat", (spA + spB).c_str()) < 0)
-          throw std::runtime_error("Error generating filename");
-
-        std::ofstream fout(fname.data());
+        const std::string filename = "RPABFee-LR." + spA + spB + ".dat";
+        std::ofstream fout(filename);
+        if (!fout)
+          app_warning() << "Could not open backflow diagnostic " << filename << '\n';
         fout.setf(std::ios::scientific, std::ios::floatfield);
         fout << "# Backflow longrange  \n";
         for (int i = 0; i < tbfks->NumKShells; i++)

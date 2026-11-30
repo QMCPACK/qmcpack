@@ -4,7 +4,7 @@
  * @brief Top level class for AFQMC. Parses input and performs setup of classes.
  */
 
-#include <array>
+#include "Utilities/ModernStringUtils.hpp"
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -202,8 +202,6 @@ bool AFQMCFactory::execute(xmlNodePtr cur)
   if (cur == nullptr)
     return false;
 
-  std::array<char, 256> fileroot;
-
   xmlNodePtr curRoot = cur;
   cur                = curRoot->children;
   while (cur != nullptr)
@@ -211,14 +209,11 @@ bool AFQMCFactory::execute(xmlNodePtr cur)
     std::string cname((const char*)(cur->name));
     if (cname == "execute")
     {
-      int length = std::snprintf(fileroot.data(), fileroot.size(), "%s%s.s%03d", project_title.c_str(),
-                                 qmc_common.get_filename_infix_for_ensemble_jobs().c_str(), m_series);
-
-      if (length < 0)
-        throw std::runtime_error("Error generating fileroot");
+      const std::string fileroot =
+          project_title + qmc_common.get_filename_infix_for_ensemble_jobs() + ".s" + zeroPadInteger(m_series, 3);
 
       // execute driver
-      if (!DriverFac.executeDriver(std::string(fileroot.data(), length), m_series, cur))
+      if (!DriverFac.executeDriver(fileroot, m_series, cur))
       {
         app_error() << "Error in DriverFactory::executeDriver::run()" << std::endl;
         return false;

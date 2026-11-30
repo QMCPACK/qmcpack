@@ -23,6 +23,15 @@
 namespace qmcplusplus
 {
 
+/** Format an integer with a minimum width, padding after the sign. */
+inline std::string zeroPadInteger(int value, std::size_t width)
+{
+  std::string text = std::to_string(value);
+  if (text.size() < width)
+    text.insert(value < 0 ? 1 : 0, width - text.size(), '0');
+  return text;
+}
+
 /** @ingroup C++17 string utility functions
  *  @{
  */
