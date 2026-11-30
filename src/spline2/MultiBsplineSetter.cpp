@@ -10,7 +10,7 @@
 // File created by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
 
-#include "MultiBsplineStager.hpp"
+#include "MultiBsplineSetter.hpp"
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -19,12 +19,12 @@ namespace qmcplusplus
 {
 
 template<typename T>
-MultiBsplineStager<T>::MultiBsplineStager(MultiBsplineBase<T>& multi_splines)
-    : MultiBsplineStager(multi_splines, multi_splines.num_splines())
+MultiBsplineSetter<T>::MultiBsplineSetter(MultiBsplineBase<T>& multi_splines)
+    : MultiBsplineSetter(multi_splines, multi_splines.num_splines())
 {}
 
 template<typename T>
-MultiBsplineStager<T>::MultiBsplineStager(MultiBsplineBase<T>& multi_splines,
+MultiBsplineSetter<T>::MultiBsplineSetter(MultiBsplineBase<T>& multi_splines,
                                           size_t expected_num_splines,
                                           size_t batch_size,
                                           size_t max_staging_bytes)
@@ -35,19 +35,19 @@ MultiBsplineStager<T>::MultiBsplineStager(MultiBsplineBase<T>& multi_splines,
 {}
 
 template<typename T>
-MultiBsplineStager<T>::~MultiBsplineStager()
+MultiBsplineSetter<T>::~MultiBsplineSetter()
 {
   flush();
 }
 
 template<typename T>
-size_t MultiBsplineStager<T>::findBlock(int i) const
+size_t MultiBsplineSetter<T>::findBlock(int i) const
 {
   const auto& offsets        = multi_splines_.getBlockOffsets();
   const size_t num_blocks    = multi_splines_.getNumBlocks();
   const size_t total_splines = num_blocks > 0 ? offsets[num_blocks] : 0;
   if (i < 0 || static_cast<size_t>(i) >= total_splines)
-    throw std::runtime_error("MultiBsplineStager::setOneSpline: spline index " + std::to_string(i) +
+    throw std::runtime_error("MultiBsplineSetter::setOneSpline: spline index " + std::to_string(i) +
                              " is out of range [0, " + std::to_string(total_splines) + ")");
   const size_t index = static_cast<size_t>(i);
   size_t iblock      = 0;
@@ -57,7 +57,7 @@ size_t MultiBsplineStager<T>::findBlock(int i) const
 }
 
 template<typename T>
-size_t MultiBsplineStager<T>::gridPoints(const SplineType& block)
+size_t MultiBsplineSetter<T>::gridPoints(const SplineType& block)
 {
   const size_t nx = static_cast<size_t>(block.x_grid.num) + 3;
   const size_t ny = static_cast<size_t>(block.y_grid.num) + 3;
@@ -66,12 +66,12 @@ size_t MultiBsplineStager<T>::gridPoints(const SplineType& block)
 }
 
 template<typename T>
-bool MultiBsplineStager<T>::canStageBlock(const SplineType& block, size_t points) const
+bool MultiBsplineSetter<T>::canStageBlock(const SplineType& block, size_t points) const
 {
   if (batch_size_ == 0 || static_cast<size_t>(block.z_stride) < default_min_z_stride)
     return false;
 
-  // Match setOneSpline's grid traversal, including the three boundary points per axis,
+  // Match the direct 3D grid traversal, including the three boundary points per axis,
   // and require consecutive grid points in the destination table for the flat transpose.
   const size_t ny       = static_cast<size_t>(block.y_grid.num) + 3;
   const size_t nz       = static_cast<size_t>(block.z_grid.num) + 3;
@@ -84,7 +84,7 @@ bool MultiBsplineStager<T>::canStageBlock(const SplineType& block, size_t points
 }
 
 template<typename T>
-bool MultiBsplineStager<T>::isContiguousSource(const UBspline_3d_d& single, const SplineType& block, size_t points)
+bool MultiBsplineSetter<T>::isContiguousSource(const UBspline_3d_d& single, const SplineType& block, size_t points)
 {
   const intptr_t ny = block.y_grid.num + 3;
   const intptr_t nz = block.z_grid.num + 3;
@@ -94,23 +94,49 @@ bool MultiBsplineStager<T>::isContiguousSource(const UBspline_3d_d& single, cons
 }
 
 template<typename T>
-void MultiBsplineStager<T>::setOneSpline(const UBspline_3d_d& single, int i)
+void MultiBsplineSetter<T>::setOneSplineDirect(const UBspline_3d_d& single, size_t iblock, size_t local_i)
 {
+  auto& multi = multi_splines_.getBlock(iblock);
+
+  if (single.x_grid.num != multi.x_grid.num || single.y_grid.num != multi.y_grid.num ||
+      single.z_grid.num != multi.z_grid.num)
+    throw std::runtime_error("Cannot copy a single spline to MultiSpline with a different grid!\n");
+
+  const intptr_t x_stride_in  = single.x_stride;
+  const intptr_t y_stride_in  = single.y_stride;
+  const intptr_t x_stride_out = multi.x_stride;
+  const intptr_t y_stride_out = multi.y_stride;
+  const intptr_t z_stride_out = multi.z_stride;
+  const intptr_t istart       = static_cast<intptr_t>(local_i);
+  const intptr_t n0 = multi.x_grid.num + 3, n1 = multi.y_grid.num + 3, n2 = multi.z_grid.num + 3;
+  for (intptr_t ix = 0; ix < n0; ++ix)
+    for (intptr_t iy = 0; iy < n1; ++iy)
+    {
+      auto* __restrict__ out      = multi.coefs + ix * x_stride_out + iy * y_stride_out + istart;
+      const auto* __restrict__ in = single.coefs + ix * x_stride_in + iy * y_stride_in;
+      for (intptr_t iz = 0; iz < n2; ++iz)
+        out[iz * z_stride_out] = in[iz];
+    }
+}
+
+template<typename T>
+void MultiBsplineSetter<T>::setOneSpline(const UBspline_3d_d& single, int i)
+{
+  const size_t iblock  = findBlock(i);
+  const size_t local_i = static_cast<size_t>(i) - multi_splines_.getBlockOffsets()[iblock];
+
   if (!staging_allowed_)
   {
-    multi_splines_.setOneSpline(single, i);
+    setOneSplineDirect(single, iblock, local_i);
     return;
   }
 
-  const size_t iblock  = findBlock(i);
-  const auto& block    = multi_splines_.getBlock(iblock);
-  const size_t local_i = static_cast<size_t>(i) - multi_splines_.getBlockOffsets()[iblock];
-
+  const auto& block   = multi_splines_.getBlock(iblock);
   const size_t points = gridPoints(block);
   if (!canStageBlock(block, points) || !isContiguousSource(single, block, points))
   {
     flush();
-    multi_splines_.setOneSpline(single, i);
+    setOneSplineDirect(single, iblock, local_i);
     return;
   }
 
@@ -137,7 +163,7 @@ void MultiBsplineStager<T>::setOneSpline(const UBspline_3d_d& single, int i)
 }
 
 template<typename T>
-void MultiBsplineStager<T>::flush()
+void MultiBsplineSetter<T>::flush()
 {
   if (staged_count_ == 0)
     return;
@@ -164,7 +190,7 @@ void MultiBsplineStager<T>::flush()
   staged_count_ = 0;
 }
 
-template class MultiBsplineStager<float>;
-template class MultiBsplineStager<double>;
+template class MultiBsplineSetter<float>;
+template class MultiBsplineSetter<double>;
 
 } // namespace qmcplusplus

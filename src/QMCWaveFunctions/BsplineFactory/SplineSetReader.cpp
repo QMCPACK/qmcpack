@@ -27,7 +27,7 @@
 #include "Message/CommOperators.h"
 #include "spline2/SplineUtils.h"
 #include "spline2/MultiBspline.hpp"
-#include "spline2/MultiBsplineStager.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "spline2/MultiBsplineOffloadMapper.hpp"
 #if defined(HAVE_MPI)
 #include "spline2/MultiBsplineMPIShared.hpp"
@@ -233,7 +233,7 @@ void SplineSetReader<ST>::initialize_spline_pio_gather(const int spin,
     h5f.open(mybuilder->H5FileName, H5F_ACC_RDONLY);
     {
       const size_t splines_per_orbital = use_duplex_splines_ ? 2 : 1;
-      MultiBsplineStager<ST> spline_stager(multi_splines, (iorb_last - iorb_first) * splines_per_orbital);
+      MultiBsplineSetter<ST> spline_setter(multi_splines, (iorb_last - iorb_first) * splines_per_orbital);
       for (int iorb = iorb_first; iorb < iorb_last; iorb++)
       {
         const auto& cur_band = cur_bands[band_index_map[iorb]];
@@ -242,13 +242,13 @@ void SplineSetReader<ST>::initialize_spline_pio_gather(const int spin,
         oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
         if (use_duplex_splines_)
         {
-          spline_stager.setOneSpline(oneband.get_spline_r(), iorb * 2);
-          spline_stager.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb * 2);
+          spline_setter.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
         }
         else
-          spline_stager.setOneSpline(oneband.get_spline_r(), iorb);
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb);
       }
-      spline_stager.flush();
+      spline_setter.flush();
     }
 
     {

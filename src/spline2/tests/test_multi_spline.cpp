@@ -13,6 +13,7 @@
 
 #include "OhmmsSoA/VectorSoaContainer.h"
 #include "spline2/MultiBspline.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "spline2/MultiBsplineOffloadMapper.hpp"
 #include "spline2/MultiBsplineEval.hpp"
 #include "QMCWaveFunctions/BsplineFactory/contraction_helper.hpp"
@@ -164,8 +165,11 @@ struct test_splines : public test_splines_base<T, GRID_SIZE, NUM_SPLINES>
 
     UBspline_3d_d* aspline = create_UBspline_3d_d(grid[0], grid[1], grid[2], bc[0], bc[1], bc[2], data.data());
 
-    for (int i = 0; i < num_splines; i++)
-      bs.setOneSpline(*aspline, i);
+    {
+      MultiBsplineSetter<T> setter(bs, num_splines);
+      for (int i = 0; i < num_splines; i++)
+        setter.setOneSpline(*aspline, i);
+    }
 
     destroy_Bspline(aspline);
 
@@ -218,8 +222,11 @@ struct test_splines<T, 5, 1> : public test_splines_base<T, 5, 1>
 
     UBspline_3d_d* aspline = create_UBspline_3d_d(grid[0], grid[1], grid[2], bc[0], bc[1], bc[2], data.data());
 
-    for (int i = 0; i < num_splines; i++)
-      bs.setOneSpline(*aspline, i);
+    {
+      MultiBsplineSetter<T> setter(bs, num_splines);
+      for (int i = 0; i < num_splines; i++)
+        setter.setOneSpline(*aspline, i);
+    }
 
     destroy_Bspline(aspline);
 

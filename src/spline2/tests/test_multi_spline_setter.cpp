@@ -13,7 +13,7 @@
 #include <vector>
 #include "einspline/bspline_create.h"
 #include "spline2/MultiBspline.hpp"
-#include "spline2/MultiBsplineStager.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #if defined(HAVE_MPI)
 #include "Message/Communicate.h"
 #include "spline2/MultiBsplineMPIShared.hpp"
@@ -91,8 +91,8 @@ void checkBlocksIdentical(const typename bspline_traits<T, 3>::SplineType& actua
 }
 } // namespace
 
-TEMPLATE_TEST_CASE("MultiBsplineStager stages full and partial batches identically to setOneSpline",
-                   "[spline2][stager]",
+TEMPLATE_TEST_CASE("MultiBsplineSetter stages full and partial batches identically to direct copy",
+                   "[spline2][setter]",
                    float,
                    double)
 {
@@ -110,21 +110,23 @@ TEMPLATE_TEST_CASE("MultiBsplineStager stages full and partial batches identical
 
   constexpr int start_slot = 3;
   constexpr int count      = 17; // 2 full batches of 8 + 1 partial tail
-  MultiBsplineStager<TestType> stager(actual, count);
+  MultiBsplineSetter<TestType> setter(actual, count);
+  MultiBsplineSetter<TestType> direct(expected, 0, 0);
   for (int k = 0; k < count; ++k)
   {
     auto data = makeSplineData(nx, ny, nz, k + 1);
     UniqueUBspline3d single(grid, bc, data.data());
-    stager.setOneSpline(*single.ptr, start_slot + k);
-    expected.setOneSpline(*single.ptr, start_slot + k);
+    setter.setOneSpline(*single.ptr, start_slot + k);
+    direct.setOneSpline(*single.ptr, start_slot + k);
   }
-  stager.flush();
+  setter.flush();
 
-  CHECK(stager.getNumStagedSplines() == count);
+  CHECK(setter.getNumStagedSplines() == count);
+  CHECK(direct.getNumStagedSplines() == 0);
   checkBlocksIdentical<TestType>(actual.getBlock(0), expected.getBlock(0));
 }
 
-TEMPLATE_TEST_CASE("MultiBsplineStager flushes automatically on destruction", "[spline2][stager]", float, double)
+TEMPLATE_TEST_CASE("MultiBsplineSetter flushes automatically on destruction", "[spline2][setter]", float, double)
 {
   constexpr int nx = 4, ny = 5, nz = 6;
   constexpr int num_splines = 64;
@@ -139,13 +141,14 @@ TEMPLATE_TEST_CASE("MultiBsplineStager flushes automatically on destruction", "[
   std::fill_n(expected.getBlock(0).coefs, expected.getBlock(0).coefs_size, untouched);
 
   {
-    MultiBsplineStager<TestType> stager(actual);
+    MultiBsplineSetter<TestType> setter(actual);
+    MultiBsplineSetter<TestType> direct(expected, 0, 0);
     for (int k = 0; k < 11; ++k)
     {
       auto data = makeSplineData(nx, ny, nz, k + 10);
       UniqueUBspline3d single(grid, bc, data.data());
-      stager.setOneSpline(*single.ptr, k);
-      expected.setOneSpline(*single.ptr, k);
+      setter.setOneSpline(*single.ptr, k);
+      direct.setOneSpline(*single.ptr, k);
     }
     // Intentionally omit explicit flush(); destructor must flush remaining 3 splines.
   }
@@ -153,8 +156,8 @@ TEMPLATE_TEST_CASE("MultiBsplineStager flushes automatically on destruction", "[
   checkBlocksIdentical<TestType>(actual.getBlock(0), expected.getBlock(0));
 }
 
-TEMPLATE_TEST_CASE("MultiBsplineStager falls back to direct copy when staging is ineligible",
-                   "[spline2][stager]",
+TEMPLATE_TEST_CASE("MultiBsplineSetter falls back to direct copy when staging is ineligible",
+                   "[spline2][setter]",
                    float,
                    double)
 {
@@ -171,16 +174,17 @@ TEMPLATE_TEST_CASE("MultiBsplineStager falls back to direct copy when staging is
     std::fill_n(actual.getBlock(0).coefs, actual.getBlock(0).coefs_size, untouched);
     std::fill_n(expected.getBlock(0).coefs, expected.getBlock(0).coefs_size, untouched);
 
-    MultiBsplineStager<TestType> stager(actual, 7);
+    MultiBsplineSetter<TestType> setter(actual, 7);
+    MultiBsplineSetter<TestType> direct(expected, 0, 0);
     for (int k = 0; k < 7; ++k)
     {
       auto data = makeSplineData(nx, ny, nz, k);
       UniqueUBspline3d single(grid, bc, data.data());
-      stager.setOneSpline(*single.ptr, k);
-      expected.setOneSpline(*single.ptr, k);
+      setter.setOneSpline(*single.ptr, k);
+      direct.setOneSpline(*single.ptr, k);
     }
-    stager.flush();
-    CHECK(stager.getNumStagedSplines() == 0);
+    setter.flush();
+    CHECK(setter.getNumStagedSplines() == 0);
     checkBlocksIdentical<TestType>(actual.getBlock(0), expected.getBlock(0));
   }
 
@@ -192,16 +196,17 @@ TEMPLATE_TEST_CASE("MultiBsplineStager falls back to direct copy when staging is
     std::fill_n(actual.getBlock(0).coefs, actual.getBlock(0).coefs_size, untouched);
     std::fill_n(expected.getBlock(0).coefs, expected.getBlock(0).coefs_size, untouched);
 
-    MultiBsplineStager<TestType> stager(actual, 16);
+    MultiBsplineSetter<TestType> setter(actual, 16);
+    MultiBsplineSetter<TestType> direct(expected, 0, 0);
     for (int k = 0; k < 16; ++k)
     {
       auto data = makeSplineData(nx, ny, nz, k);
       UniqueUBspline3d single(grid, bc, data.data());
-      stager.setOneSpline(*single.ptr, k);
-      expected.setOneSpline(*single.ptr, k);
+      setter.setOneSpline(*single.ptr, k);
+      direct.setOneSpline(*single.ptr, k);
     }
-    stager.flush();
-    CHECK(stager.getNumStagedSplines() == 0);
+    setter.flush();
+    CHECK(setter.getNumStagedSplines() == 0);
     checkBlocksIdentical<TestType>(actual.getBlock(0), expected.getBlock(0));
   }
 
@@ -213,22 +218,23 @@ TEMPLATE_TEST_CASE("MultiBsplineStager falls back to direct copy when staging is
     std::fill_n(actual.getBlock(0).coefs, actual.getBlock(0).coefs_size, untouched);
     std::fill_n(expected.getBlock(0).coefs, expected.getBlock(0).coefs_size, untouched);
 
-    MultiBsplineStager<TestType> stager(actual, 10, MultiBsplineStager<TestType>::default_batch_size, 1024);
+    MultiBsplineSetter<TestType> setter(actual, 10, MultiBsplineSetter<TestType>::default_batch_size, 1024);
+    MultiBsplineSetter<TestType> direct(expected, 0, 0);
     for (int k = 0; k < 10; ++k)
     {
       auto data = makeSplineData(nx, ny, nz, k);
       UniqueUBspline3d single(grid, bc, data.data());
-      stager.setOneSpline(*single.ptr, k);
-      expected.setOneSpline(*single.ptr, k);
+      setter.setOneSpline(*single.ptr, k);
+      direct.setOneSpline(*single.ptr, k);
     }
-    stager.flush();
-    CHECK(stager.getNumStagedSplines() == 0);
+    setter.flush();
+    CHECK(setter.getNumStagedSplines() == 0);
     checkBlocksIdentical<TestType>(actual.getBlock(0), expected.getBlock(0));
   }
 }
 
-TEMPLATE_TEST_CASE("MultiBsplineStager handles non-contiguous and out-of-order spline indices",
-                   "[spline2][stager]",
+TEMPLATE_TEST_CASE("MultiBsplineSetter handles non-contiguous and out-of-order spline indices",
+                   "[spline2][setter]",
                    float,
                    double)
 {
@@ -245,21 +251,25 @@ TEMPLATE_TEST_CASE("MultiBsplineStager handles non-contiguous and out-of-order s
   std::fill_n(expected.getBlock(0).coefs, expected.getBlock(0).coefs_size, untouched);
 
   const std::vector<int> slots{0, 1, 2, 10, 11, 5, 6, 7, 8, 9};
-  MultiBsplineStager<TestType> stager(actual, slots.size());
+  MultiBsplineSetter<TestType> setter(actual, slots.size());
+  MultiBsplineSetter<TestType> direct(expected, 0, 0);
   for (size_t idx = 0; idx < slots.size(); ++idx)
   {
     auto data = makeSplineData(nx, ny, nz, static_cast<int>(idx) + 1);
     UniqueUBspline3d single(grid, bc, data.data());
-    stager.setOneSpline(*single.ptr, slots[idx]);
-    expected.setOneSpline(*single.ptr, slots[idx]);
+    setter.setOneSpline(*single.ptr, slots[idx]);
+    direct.setOneSpline(*single.ptr, slots[idx]);
   }
-  stager.flush();
+  setter.flush();
 
-  CHECK(stager.getNumStagedSplines() == slots.size());
+  CHECK(setter.getNumStagedSplines() == slots.size());
   checkBlocksIdentical<TestType>(actual.getBlock(0), expected.getBlock(0));
 }
 
-TEMPLATE_TEST_CASE("MultiBsplineStager throws on out-of-bounds spline index", "[spline2][stager]", float, double)
+TEMPLATE_TEST_CASE("MultiBsplineSetter throws on out-of-bounds index or mismatched grid",
+                   "[spline2][setter]",
+                   float,
+                   double)
 {
   constexpr int nx = 4, ny = 4, nz = 4;
   constexpr int num_splines = 64;
@@ -271,14 +281,21 @@ TEMPLATE_TEST_CASE("MultiBsplineStager throws on out-of-bounds spline index", "[
   auto data = makeSplineData(nx, ny, nz, 1);
   UniqueUBspline3d single(grid, bc, data.data());
 
-  MultiBsplineStager<TestType> stager(actual, num_splines);
-  CHECK_THROWS_AS(stager.setOneSpline(*single.ptr, -1), std::runtime_error);
-  CHECK_THROWS_AS(stager.setOneSpline(*single.ptr, num_splines), std::runtime_error);
+  MultiBsplineSetter<TestType> setter(actual, num_splines);
+  CHECK_THROWS_AS(setter.setOneSpline(*single.ptr, -1), std::runtime_error);
+  CHECK_THROWS_AS(setter.setOneSpline(*single.ptr, num_splines), std::runtime_error);
+
+  Ugrid other_grid[3]{};
+  BCtype_d other_bc[3]{};
+  makePeriodicGrid(other_grid, other_bc, nx + 1, ny, nz);
+  auto other_data = makeSplineData(nx + 1, ny, nz, 1);
+  UniqueUBspline3d mismatched(other_grid, other_bc, other_data.data());
+  CHECK_THROWS_AS(setter.setOneSpline(*mismatched.ptr, 0), std::runtime_error);
 }
 
 #if defined(HAVE_MPI)
-TEMPLATE_TEST_CASE("MultiBsplineStager stages into multi-block MPI-shared splines",
-                   "[spline2][stager]",
+TEMPLATE_TEST_CASE("MultiBsplineSetter stages into multi-block MPI-shared splines",
+                   "[spline2][setter]",
                    float,
                    double)
 {
@@ -310,24 +327,26 @@ TEMPLATE_TEST_CASE("MultiBsplineStager stages into multi-block MPI-shared spline
     std::fill_n(expected_b1.getBlock(0).coefs, expected_b1.getBlock(0).coefs_size, untouched);
 
     constexpr int per_block_count = 10;
-    MultiBsplineStager<TestType> stager(actual, per_block_count * num_blocks);
+    MultiBsplineSetter<TestType> setter(actual, per_block_count * num_blocks);
+    MultiBsplineSetter<TestType> direct_b0(expected_b0, 0, 0);
+    MultiBsplineSetter<TestType> direct_b1(expected_b1, 0, 0);
     for (int k = 0; k < per_block_count; ++k)
     {
       auto data0 = makeSplineData(nx, ny, nz, k + 1);
       UniqueUBspline3d single0(grid, bc, data0.data());
-      stager.setOneSpline(*single0.ptr, static_cast<int>(offsets[0]) + k);
-      expected_b0.setOneSpline(*single0.ptr, k);
+      setter.setOneSpline(*single0.ptr, static_cast<int>(offsets[0]) + k);
+      direct_b0.setOneSpline(*single0.ptr, k);
     }
     for (int k = 0; k < per_block_count; ++k)
     {
       auto data1 = makeSplineData(nx, ny, nz, k + 100);
       UniqueUBspline3d single1(grid, bc, data1.data());
-      stager.setOneSpline(*single1.ptr, static_cast<int>(offsets[1]) + k);
-      expected_b1.setOneSpline(*single1.ptr, k);
+      setter.setOneSpline(*single1.ptr, static_cast<int>(offsets[1]) + k);
+      direct_b1.setOneSpline(*single1.ptr, k);
     }
-    stager.flush();
+    setter.flush();
 
-    CHECK(stager.getNumStagedSplines() == per_block_count * num_blocks);
+    CHECK(setter.getNumStagedSplines() == per_block_count * num_blocks);
     checkBlocksIdentical<TestType>(actual.getBlock(0), expected_b0.getBlock(0));
     checkBlocksIdentical<TestType>(actual.getBlock(1), expected_b1.getBlock(0));
   }

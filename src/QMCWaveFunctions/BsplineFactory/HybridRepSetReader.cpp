@@ -35,7 +35,7 @@
 #include "Message/CommOperators.h"
 #include "Message/UniformCommunicateError.h"
 #include "spline2/MultiBspline.hpp"
-#include "spline2/MultiBsplineStager.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "Utilities/FairDivide.h"
 
 namespace qmcplusplus
@@ -712,7 +712,7 @@ void HybridRepSetReader<ST>::initialize_hybrid_pio_gather(const int spin,
     h5f.open(mybuilder->H5FileName, H5F_ACC_RDONLY);
   {
     const size_t splines_per_orbital = use_duplex_splines_ ? 2 : 1;
-    MultiBsplineStager<ST> spline_stager(multi_splines,
+    MultiBsplineSetter<ST> spline_setter(multi_splines,
                                          band_group_comm.isGroupLeader() ? (iorb_last - iorb_first) * splines_per_orbital
                                                                          : 0);
     for (int iorb = iorb_first; iorb < iorb_last; iorb++)
@@ -725,16 +725,16 @@ void HybridRepSetReader<ST>::initialize_hybrid_pio_gather(const int spin,
         oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
         if (use_duplex_splines_)
         {
-          spline_stager.setOneSpline(oneband.get_spline_r(), iorb * 2);
-          spline_stager.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb * 2);
+          spline_setter.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
         }
         else
-          spline_stager.setOneSpline(oneband.get_spline_r(), iorb);
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb);
       }
       band_group_comm.bcast(cG);
       create_atomic_centers_Gspace(cG, band_group_comm, iorb, oneband.getRotatePhase(), half_g, multi_atomic_splines);
     }
-    spline_stager.flush();
+    spline_setter.flush();
   }
 
   myComm.barrier();

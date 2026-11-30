@@ -23,6 +23,7 @@
 #include "QMCWaveFunctions/BsplineFactory/SplineSetReader.h"
 #include "io/hdf/hdf_archive.h"
 #include "spline2/MultiBspline.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #if defined(HAVE_MPI)
 #include "spline2/MultiBsplineMPIShared.hpp"
 #endif
@@ -162,14 +163,15 @@ void check_staged_coefficients(bool duplex, int distributed_ranks)
   MultiBspline<ST> expected(grid, bc, offsets[iblock + 1] - offsets[iblock]);
   auto& reference = expected.getBlock(0);
   std::fill_n(reference.coefs, reference.coefs_size, untouched);
+  MultiBsplineSetter<ST> expected_setter(expected, 0, 0);
   OneSplineOrbData orbital(mesh, half_g, duplex);
   for (int iorb = first; iorb < last; ++iorb)
   {
     orbital.fft_spline(planeWaveCoefficients(band_map[iorb]), gvecs, twist, false);
     const int slot = (iorb - first) * slots_per_orbital;
-    expected.setOneSpline(orbital.get_spline_r(), slot);
+    expected_setter.setOneSpline(orbital.get_spline_r(), slot);
     if (duplex)
-      expected.setOneSpline(orbital.get_spline_i(), slot + 1);
+      expected_setter.setOneSpline(orbital.get_spline_i(), slot + 1);
   }
   CHECK(block.coefs_size == reference.coefs_size);
   if (block.coefs_size != reference.coefs_size)
