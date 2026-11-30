@@ -36,6 +36,13 @@ namespace qmcplusplus
  */
 std::string lowerCase(const std::string_view s);
 
+/** Preserve printf field widths without imposing a maximum output length. */
+std::string formatString(const char* format, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 1, 2)))
+#endif
+    ;
+
 /** prevent clash with string_utils.h */
 namespace modernstrutil
 {
