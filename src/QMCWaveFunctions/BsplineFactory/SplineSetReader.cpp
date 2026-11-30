@@ -248,7 +248,6 @@ void SplineSetReader<ST>::initialize_spline_pio_gather(const int spin,
         else
           spline_setter.setOneSpline(oneband.get_spline_r(), iorb);
       }
-      spline_setter.flush();
     }
 
     {

@@ -50,11 +50,11 @@ namespace qmcplusplus
  *   before starting a new batch, so untouched spline slots are never overwritten.
  *
  * Lifetime and flushing semantics:
- * - Call flush() explicitly before any downstream consumer reads the table (for example, before
- *   an MPI barrier or SplineUtils::gatherv).
- * - The destructor also calls flush() as an RAII safety net. Scoping the setter around the
- *   population loop both flushes any partial trailing batch and releases the temporary staging
- *   buffer before subsequent operations.
+ * - MultiBsplineSetter uses RAII: the destructor automatically flushes any partial trailing
+ *   batch into the destination table and releases the temporary staging buffer.
+ * - Scope the setter tightly around the population loop so that all coefficients are flushed
+ *   and the staging buffer is freed before any downstream consumer reads the table (for example,
+ *   before an MPI barrier or SplineUtils::gatherv).
  * - Copying and assignment are deleted to prevent aliasing of the destination reference and
  *   internal staging state.
  *
@@ -115,25 +115,22 @@ public:
    */
   void setOneSpline(const UBspline_3d_d& single, int i);
 
-  /** @brief Transpose and write any currently buffered splines into the destination table.
+  /** @brief Return the cumulative number of splines routed through the staged transpose path.
    *
-   * Safe to call multiple times or when no splines are buffered. Must be called (or the setter
-   * destroyed) before external code reads the destination table.
-   */
-  void flush();
-
-  /** @brief Return the cumulative number of splines written via the staged transpose path.
-   *
-   * Note that splines still sitting in the buffer are counted once flush() writes them to the
-   * destination table.
-   *
-   * @return Total number of splines flushed through the staging buffer.
+   * @return Total number of splines staged so far (including any currently buffered in the active batch).
    */
   size_t getNumStagedSplines() const { return staged_splines_total_; }
 
 private:
   /// Underlying einspline 3D multi-B-spline block type for storage precision @c T.
   using SplineType = typename bspline_traits<T, 3>::SplineType;
+
+  /** @brief Transpose and write any currently buffered splines into the destination table.
+   *
+   * Safe to call when no splines are buffered. Called automatically when a batch fills, when
+   * an incoming spline index is non-contiguous with the active batch, and on destruction.
+   */
+  void flush();
 
   /** @brief Compute the flattened 3D grid point count (including 3 boundary points per axis) for @p block.
    * @param block Destination multi-spline block.

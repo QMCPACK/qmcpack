@@ -157,6 +157,7 @@ void MultiBsplineSetter<T>::setOneSpline(const UBspline_3d_d& single, int i)
   // overwrites its single-spline workspace.
   std::copy_n(single.coefs, points, staging_.data() + staged_count_ * points);
   ++staged_count_;
+  ++staged_splines_total_;
 
   if (staged_count_ == batch_size_)
     flush();
@@ -186,7 +187,6 @@ void MultiBsplineSetter<T>::flush()
       out[s] = src[s * points + point];
   }
 
-  staged_splines_total_ += count;
   staged_count_ = 0;
 }
 
