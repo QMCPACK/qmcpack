@@ -21,7 +21,6 @@
 #include "Message/CommOperators.h"
 #include "QMCDrivers/DriftOperators.h"
 
-#include <array>
 
 namespace qmcplusplus
 {
@@ -73,26 +72,19 @@ CSEnergyEstimator* CSEnergyEstimator::clone() { return new CSEnergyEstimator(*th
    */
 void CSEnergyEstimator::add2Record(RecordNamedProperty<RealType>& record)
 {
-  std::array<char, 80> aname;
   FirstIndex = record.size();
 
   for (int i = 0; i < NumCopies; ++i)
   {
     for (int k = 0; k < h_components.size(); ++k)
     {
-      int length = std::snprintf(aname.data(), aname.size(), "%s_%i", h_components[k].c_str(), i);
-      if (length < 0)
-        throw std::runtime_error("Error generating record name");
-      record.add(std::string(aname.data(), length));
+      record.add(h_components[k] + "_" + std::to_string(i));
     }
   }
 
   for (int i = 0; i < NumCopies; ++i)
   {
-    int length = std::snprintf(aname.data(), aname.size(), "wpsi_%i", i);
-    if (length < 0)
-      throw std::runtime_error("Error generating record name");
-    record.add(std::string(aname.data(), length));
+    record.add("wpsi_" + std::to_string(i));
   }
 
   for (int i = 0; i < NumCopies; i++)
@@ -101,10 +93,7 @@ void CSEnergyEstimator::add2Record(RecordNamedProperty<RealType>& record)
     {
       for (int k = 0; k < h_components.size(); ++k)
       {
-        int length = std::snprintf(aname.data(), aname.size(), "d%s_%d_%d", h_components[k].c_str(), i, j);
-        if (length < 0)
-          throw std::runtime_error("Error generating record name");
-        record.add(std::string(aname.data(), length));
+        record.add("d" + h_components[k] + "_" + std::to_string(i) + "_" + std::to_string(j));
       }
     }
   }
