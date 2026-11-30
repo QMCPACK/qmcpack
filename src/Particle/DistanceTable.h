@@ -343,7 +343,8 @@ public:
     int index         = -1;
     if (newpos)
     {
-      for (int jat = 0; jat < num_targets_; ++jat)
+      assert(temp_r_.size() == n);
+      for (int jat = 0; jat < static_cast<int>(n); ++jat)
         if (temp_r_[jat] < min_dist && jat != iat)
         {
           min_dist = temp_r_[jat];

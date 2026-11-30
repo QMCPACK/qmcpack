@@ -14,6 +14,7 @@
 
 
 #include "TwoBodyJastrow.h"
+#include <algorithm>
 #include "CPU/SIMD/algorithm.hpp"
 #include "SoaDistanceTableABOMPTarget.h"
 #include "ResourceCollection.h"

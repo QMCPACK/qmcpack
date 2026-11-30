@@ -243,17 +243,28 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
   ///evaluate the temporary pair relations on host
   inline void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old) override
   {
-    assert(num_targets_ > 0);
+    const size_t n = P.getTotalNum();
+    assert(n > 0);
     ScopedTimer local_timer(move_timer_);
 
-    DTD_BConds<T, D, SC>::computeDistances(rnew, P.getCoordinates().getAllParticlePos(), temp_r_.data(), temp_dr_, 0,
-                                           num_targets_, iat);
+    if (temp_r_.size() != n)
+    {
+      temp_r_.resize(n);
+      temp_dr_.resize(n);
+    }
+    DTD_BConds<T, D, SC>::computeDistances(rnew, P.getCoordinates().getAllParticlePos(), temp_r_.data(), temp_dr_, 0, n,
+                                           iat);
     // set up old_r_ and old_dr_ for moves may get accepted.
     if (prepare_old)
     {
+      if (old_r_.size() != n)
+      {
+        old_r_.resize(n);
+        old_dr_.resize(n);
+      }
       //recompute from scratch
       DTD_BConds<T, D, SC>::computeDistances(P.R[iat], P.getCoordinates().getAllParticlePos(), old_r_.data(), old_dr_,
-                                             0, num_targets_, iat);
+                                             0, n, iat);
       old_r_[iat] = std::numeric_limits<T>::max(); //assign a big number
     }
   }
@@ -286,14 +297,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
   {}
 
 private:
-  void resize(const size_t num_targets) override
-  {
-    num_targets_ = num_targets;
-    old_r_.resize(num_targets_);
-    old_dr_.resize(num_targets_);
-    temp_r_.resize(num_targets_);
-    temp_dr_.resize(num_targets_);
-  }
+  void resize(const size_t num_targets) override { num_targets_ = num_targets; }
 
   /// whether the owning ParticleSet uses OpenMP target offload coordinates
   const bool use_offload_;
