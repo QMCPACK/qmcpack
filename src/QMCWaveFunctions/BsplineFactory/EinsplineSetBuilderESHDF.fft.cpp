@@ -18,6 +18,7 @@
 #include "DistanceTable.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Utilities/Timer.h"
+#include "Utilities/ModernStringUtils.hpp"
 #include "Message/Communicate.h"
 #include "Message/CommOperators.h"
 #include "Message/UniformCommunicateError.h"
@@ -25,8 +26,6 @@
 #include "Particle/createDistanceTable.h"
 #include "Utilities/qmc_common.h"
 
-#include <array>
-#include <string_view>
 
 namespace qmcplusplus
 {
@@ -59,26 +58,14 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
   H5File.read(Lattice, "/supercell/primitive_vectors");
   RecipLattice = 2.0 * M_PI * inverse(Lattice);
   SuperLattice = dot(TileMatrix, Lattice);
-  std::array<char, 1000> buff;
-  int length = std::snprintf(buff.data(), buff.size(),
-                             "  Lattice = \n    [ %9.6f %9.6f %9.6f\n"
-                             "      %9.6f %9.6f %9.6f\n"
-                             "      %9.6f %9.6f %9.6f ]\n",
-                             Lattice(0, 0), Lattice(0, 1), Lattice(0, 2), Lattice(1, 0), Lattice(1, 1), Lattice(1, 2),
-                             Lattice(2, 0), Lattice(2, 1), Lattice(2, 2));
-  if (length < 0)
-    throw std::runtime_error("Error converting lattice to a string");
-  app_log() << std::string_view(buff.data(), length);
-  length =
-      std::snprintf(buff.data(), buff.size(),
-                    "  SuperLattice = \n    [ %9.6f %9.6f %9.6f\n"
-                    "      %9.6f %9.6f %9.6f\n"
-                    "      %9.6f %9.6f %9.6f ]\n",
-                    SuperLattice(0, 0), SuperLattice(0, 1), SuperLattice(0, 2), SuperLattice(1, 0), SuperLattice(1, 1),
-                    SuperLattice(1, 2), SuperLattice(2, 0), SuperLattice(2, 1), SuperLattice(2, 2));
-  if (length < 0)
-    throw std::runtime_error("Error converting SuperLattice to a string");
-  app_log() << std::string_view(buff.data(), length) << std::endl;
+  const auto format_lattice = [](const char* name, const auto& lattice) {
+    return formatString("  %s = \n    [ %9.6f %9.6f %9.6f\n"
+                        "      %9.6f %9.6f %9.6f\n"
+                        "      %9.6f %9.6f %9.6f ]\n",
+                        name, lattice(0, 0), lattice(0, 1), lattice(0, 2), lattice(1, 0), lattice(1, 1), lattice(1, 2),
+                        lattice(2, 0), lattice(2, 1), lattice(2, 2));
+  };
+  app_log() << format_lattice("Lattice", Lattice) << format_lattice("SuperLattice", SuperLattice) << std::endl;
   if (!CheckLattice())
     throw std::runtime_error("CheckLattice failed");
   PrimCell.set(Lattice);
