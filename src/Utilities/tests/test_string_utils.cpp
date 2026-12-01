@@ -17,6 +17,21 @@
 namespace qmcplusplus
 {
 
+TEST_CASE("astring reads complete lines and preserves stream state", "[utilities]")
+{
+  std::istringstream input("\n" + std::string(1200, 'x') + " tail\nlast line");
+  astring text;
+  text.s = "old";
+  REQUIRE(static_cast<bool>(input >> text));
+  CHECK(text.s.empty());
+  REQUIRE(static_cast<bool>(input >> text));
+  CHECK(text.s == std::string(1200, 'x') + " tail");
+  REQUIRE(static_cast<bool>(input >> text));
+  CHECK(text.s == "last line");
+  CHECK(input.eof());
+  CHECK_FALSE(static_cast<bool>(input >> text));
+}
+
 TEST_CASE("string_utils_streamToVec", "[utilities]")
 {
   { // empty string
