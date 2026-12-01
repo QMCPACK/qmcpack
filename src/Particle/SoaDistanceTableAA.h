@@ -52,11 +52,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     }
   }
 
-  inline void evaluate(const DynamicCoordinates& coords) override
-  {
-    if (num_targets_ != coords.size())
-      resize(coords.size());
-  }
+  inline void evaluate(const DynamicCoordinates& coords) override { assert(coords.size() == num_targets_); }
 
   using DistanceTableAA::evalRow;
   void evalRow(const DynamicCoordinates& coords,
@@ -267,8 +263,6 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
   {}
 
 private:
-  void resize(const size_t num_targets) override { num_targets_ = num_targets; }
-
   /// whether the owning ParticleSet uses OpenMP target offload coordinates
   const bool use_offload_;
   /// number of targets with padding

@@ -47,10 +47,6 @@ public:
   using DistRow   = Vector<RealType, aligned_allocator<RealType>>;
   using DisplRow  = VectorSoaContainer<RealType, DIM>;
 
-private:
-  /// resize based on number of target particles
-  virtual void resize(const size_t num_targets) = 0;
-
 protected:
   /// source particleset
   const ParticleSet& origin_;
@@ -253,7 +249,10 @@ protected:
 
 public:
   ///constructor using source and target ParticleSet
-  DistanceTableAA(const ParticleSet& target, DTModes modes) : DistanceTable(target, target.getName(), modes) {}
+  DistanceTableAA(const ParticleSet& target, DTModes modes) : DistanceTable(target, target.getName(), modes)
+  {
+    num_targets_ = num_sources_;
+  }
 
   /** return the temporary distances when a move is proposed
    */
@@ -367,6 +366,10 @@ public:
 /** AB type of DistanceTable containing storage. 'source' and 'target' are different sets of particles. */
 class DistanceTableAB : public DistanceTable
 {
+private:
+  /// resize based on number of target particles
+  virtual void resize(const size_t num_targets) = 0;
+
 protected:
   /** distances_[num_targets_][num_sources_], [i][3][j] = |r_A2[j] - r_A1[i]|
    *  Note: Derived classes decide if it is a memory view or the actual storage
