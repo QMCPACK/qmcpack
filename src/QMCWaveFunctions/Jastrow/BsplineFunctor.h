@@ -361,7 +361,7 @@ struct BsplineFunctor : public OptimizableFunctorBase
    * @param mw_cur_allu Multi walker value, first and second derivatives of pair potentials [nw][DIM][n_padded]
    * @param transfer_buffer temporary transfer buffer
    *
-   * If mw_dist_new / mw_dist_old are dual space, up-to-date data is assumed on device.
+   * If mw_dist is dual space, up-to-date data is assumed on device.
    * If mw_cur_allu is dual space, data on the device is consumed and no transfer is needed.
    */
   static void mw_updateVGL(const int iat,
@@ -373,10 +373,9 @@ struct BsplineFunctor : public OptimizableFunctorBase
                            const int nw,
                            REAL* mw_vgl, // [nw][DIM+2]
                            const int n_padded,
-                           const REAL* mw_dist_new, // [nw][DIM+1][n_padded]
-                           const REAL* mw_dist_old, // [nw][DIM+1][n_padded]
-                           REAL* mw_allUat,         // [nw][DIM+2][n_padded]
-                           REAL* mw_cur_allu,       // [nw][3][n_padded]
+                           const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
+                           REAL* mw_allUat,     // [nw][DIM+2][n_padded]
+                           REAL* mw_cur_allu,   // [nw][3][n_padded]
                            Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
 
   inline bool evaluateDerivatives(Real r, std::vector<TinyVector<Real, 3>>& derivs) override

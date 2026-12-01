@@ -14,7 +14,6 @@
 
 
 #include "TwoBodyJastrow.h"
-#include <algorithm>
 #include "CPU/SIMD/algorithm.hpp"
 #include "SoaDistanceTableABOMPTarget.h"
 #include "ResourceCollection.h"
@@ -40,10 +39,8 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
   Vector<T, OffloadPinnedAllocator<T>> mw_allUat;
   /// memory pool for cur_u, cur_du, cur_d2u [3][Nw][N_padded]. 3 is for value, first and second derivatives.
   Vector<T, OffloadPinnedAllocator<T>> mw_cur_allu;
-  /// device buffer for multi-walker new distances & displacements [Nw][DIM+1][N_padded]
-  Vector<T, OffloadAllocator<T>> mw_new_dist_displ;
-  /// device buffer for multi-walker old distances & displacements [Nw][DIM+1][N_padded]
-  Vector<T, OffloadAllocator<T>> mw_old_dist_displ;
+  /// device buffer for multi-walker new and old distances & displacements [2][Nw][DIM+1][N_padded]
+  Vector<T, OffloadAllocator<T>> mw_new_old_dist_displ;
 
   TwoBodyJastrowMultiWalkerMem() : Resource("TwoBodyJastrowMultiWalkerMem") {}
 
@@ -88,8 +85,7 @@ void TwoBodyJastrow<FT>::acquireResource(ResourceCollection& collection,
     wfc.d2Uat.attachReference(mw_allUat.data() + nw * N_padded * (DIM + 1) + iw * N_padded, N);
   }
   wfc_leader.mw_mem_handle_.getResource().mw_cur_allu.resize(N_padded * 3 * nw);
-  wfc_leader.mw_mem_handle_.getResource().mw_new_dist_displ.resize(nw * N_padded * (DIM + 1));
-  wfc_leader.mw_mem_handle_.getResource().mw_old_dist_displ.resize(nw * N_padded * (DIM + 1));
+  wfc_leader.mw_mem_handle_.getResource().mw_new_old_dist_displ.resize(2 * nw * N_padded * (DIM + 1));
 }
 
 template<typename FT>
@@ -481,15 +477,15 @@ void TwoBodyJastrow<FT>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComp
   auto& mw_vgl = wfc_leader.mw_mem_handle_.getResource().mw_vgl;
   mw_vgl.resize(nw, DIM + 2);
 
-  auto& mw_res            = wfc_leader.mw_mem_handle_.getResource();
-  auto& mw_allUat         = mw_res.mw_allUat;
-  auto& mw_cur_allu       = mw_res.mw_cur_allu;
-  auto& mw_new_dist_displ = mw_res.mw_new_dist_displ;
+  auto& mw_res                = wfc_leader.mw_mem_handle_.getResource();
+  auto& mw_allUat             = mw_res.mw_allUat;
+  auto& mw_cur_allu           = mw_res.mw_cur_allu;
+  auto& mw_new_old_dist_displ = mw_res.mw_new_old_dist_displ;
 
-  dt_leader.mw_evalNewDists(p_list, iat, mw_new_dist_displ);
+  dt_leader.mw_evalNewOldDists(p_list, iat, mw_new_old_dist_displ);
 
   FT::mw_evaluateVGL(iat, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
-                     mw_vgl.data(), N_padded, mw_new_dist_displ.data(), mw_cur_allu.data(),
+                     mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_cur_allu.data(),
                      mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
@@ -567,15 +563,15 @@ void TwoBodyJastrow<FT>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComp
   auto& mw_vgl = wfc_leader.mw_mem_handle_.getResource().mw_vgl;
   mw_vgl.resize(nw, DIM + 2);
 
-  auto& mw_res            = wfc_leader.mw_mem_handle_.getResource();
-  auto& mw_allUat         = mw_res.mw_allUat;
-  auto& mw_cur_allu       = mw_res.mw_cur_allu;
-  auto& mw_new_dist_displ = mw_res.mw_new_dist_displ;
+  auto& mw_res                = wfc_leader.mw_mem_handle_.getResource();
+  auto& mw_allUat             = mw_res.mw_allUat;
+  auto& mw_cur_allu           = mw_res.mw_cur_allu;
+  auto& mw_new_old_dist_displ = mw_res.mw_new_old_dist_displ;
 
-  dt_leader.mw_evalNewDists(p_list, iat, mw_new_dist_displ);
+  dt_leader.mw_evalNewOldDists(p_list, iat, mw_new_old_dist_displ);
 
   FT::mw_evaluateVGL(iat, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
-                     mw_vgl.data(), N_padded, mw_new_dist_displ.data(), mw_cur_allu.data(),
+                     mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_cur_allu.data(),
                      mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
@@ -652,17 +648,15 @@ void TwoBodyJastrow<FT>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunc
   }
 
   assert(this == &wfc_list.getLeader());
-  auto& wfc_leader      = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
-  auto& p_leader        = p_list.getLeader();
-  const auto& dt_leader = p_leader.getDistTableAA(my_table_ID_);
-  const int nw          = wfc_list.size();
+  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& p_leader   = p_list.getLeader();
+  const int nw     = wfc_list.size();
 
-  auto& mw_res            = wfc_leader.mw_mem_handle_.getResource();
-  auto& mw_vgl            = mw_res.mw_vgl;
-  auto& mw_allUat         = mw_res.mw_allUat;
-  auto& mw_cur_allu       = mw_res.mw_cur_allu;
-  auto& mw_new_dist_displ = mw_res.mw_new_dist_displ;
-  auto& mw_old_dist_displ = mw_res.mw_old_dist_displ;
+  auto& mw_res                = wfc_leader.mw_mem_handle_.getResource();
+  auto& mw_vgl                = mw_res.mw_vgl;
+  auto& mw_allUat             = mw_res.mw_allUat;
+  auto& mw_cur_allu           = mw_res.mw_cur_allu;
+  auto& mw_new_old_dist_displ = mw_res.mw_new_old_dist_displ;
 
   for (int iw = 0; iw < nw; iw++)
   {
@@ -670,13 +664,10 @@ void TwoBodyJastrow<FT>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunc
     wfc.log_value_ += wfc.Uat[iat] - mw_vgl[iw][0];
   }
 
-  if (std::any_of(isAccepted.begin(), isAccepted.end(), [](bool a) { return a; }))
-    dt_leader.mw_evalOldDists(p_list, iat, mw_old_dist_displ);
-
   // this call may go asynchronous, then need to wait at mw_calcRatio mw_ratioGrad and mw_completeUpdates
   FT::mw_updateVGL(iat, isAccepted, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N,
-                   grp_ids.data(), nw, mw_vgl.data(), N_padded, mw_new_dist_displ.data(), mw_old_dist_displ.data(),
-                   mw_allUat.data(), mw_cur_allu.data(), mw_res.mw_update_buffer);
+                   grp_ids.data(), nw, mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_allUat.data(),
+                   mw_cur_allu.data(), mw_res.mw_update_buffer);
 }
 
 template<typename FT>

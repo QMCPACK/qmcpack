@@ -149,10 +149,10 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     }
   }
 
-  /// evaluate multi-walker new distances and displacements on device into caller-provided buffer
-  void mw_evalNewDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                       IndexType iat,
-                       OffloadVector& mw_dist_displ) const override
+  /// evaluate multi-walker new and old distances and displacements on device into caller-provided buffer [2][nw][D+1][num_padded]
+  void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                          IndexType iat,
+                          OffloadVector& mw_new_old_dist_displ) const override
   {
     assert(use_offload_);
     ScopedTimer local_timer(move_timer_);
@@ -162,8 +162,8 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     const size_t num_sources_loc = pset_leader.getTotalNum();
     const size_t num_padded      = num_targets_padded_;
     const size_t stride_size     = num_padded * (D + 1);
-    mw_dist_displ.resize(nw * stride_size);
-    auto* r_dr_ptr = mw_dist_displ.data();
+    mw_new_old_dist_displ.resize(2 * nw * stride_size);
+    auto* r_dr_ptr = mw_new_old_dist_displ.data();
 
     const int ChunkSizePerTeam = 512;
     const size_t num_teams     = (num_sources_loc + ChunkSizePerTeam - 1) / ChunkSizePerTeam;
@@ -183,65 +183,29 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
           const size_t first   = ChunkSizePerTeam * team_id;
           const size_t last    = omptarget::min(first + ChunkSizePerTeam, num_sources_loc);
 
-          auto* r_iw_ptr  = r_dr_ptr + iw * stride_size;
-          auto* dr_iw_ptr = r_dr_ptr + iw * stride_size + num_padded;
+          auto* new_r_iw_ptr  = r_dr_ptr + iw * stride_size;
+          auto* new_dr_iw_ptr = new_r_iw_ptr + num_padded;
+          auto* old_r_iw_ptr  = r_dr_ptr + (iw + nw) * stride_size;
+          auto* old_dr_iw_ptr = old_r_iw_ptr + num_padded;
 
-          T pos[D];
+          T new_pos[D];
+          T old_pos[D];
           for (int idim = 0; idim < D; idim++)
-            pos[idim] = new_pos_ptr[idim * new_pos_stride + iw];
+          {
+            new_pos[idim] = new_pos_ptr[idim * new_pos_stride + iw];
+            old_pos[idim] = source_pos_ptr[idim * num_padded + iat];
+          }
 
           PRAGMA_OFFLOAD("omp parallel for")
           for (int iel = first; iel < last; iel++)
-            DTD_BConds<T, D, SC>::computeDistancesOffload(pos, source_pos_ptr, num_padded, r_iw_ptr, dr_iw_ptr,
-                                                          num_padded, iel, iat);
-        }
-    }
-  }
-
-  /// evaluate multi-walker old distances and displacements on device into caller-provided buffer
-  void mw_evalOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                       IndexType iat,
-                       OffloadVector& mw_dist_displ) const override
-  {
-    assert(use_offload_);
-    ScopedTimer local_timer(move_timer_);
-
-    auto& pset_leader            = p_list.getLeader();
-    const size_t nw              = p_list.size();
-    const size_t num_sources_loc = pset_leader.getTotalNum();
-    const size_t num_padded      = num_targets_padded_;
-    const size_t stride_size     = num_padded * (D + 1);
-    mw_dist_displ.resize(nw * stride_size);
-    auto* r_dr_ptr = mw_dist_displ.data();
-
-    const int ChunkSizePerTeam = 512;
-    const size_t num_teams     = (num_sources_loc + ChunkSizePerTeam - 1) / ChunkSizePerTeam;
-
-    auto& coordinates_leader = static_cast<const RealSpacePositionsOMPTarget&>(pset_leader.getCoordinates());
-    auto* rsoa_dev_list_ptr  = coordinates_leader.getMultiWalkerRSoADevicePtrs().data();
-
-    {
-      ScopedTimer offload(offload_timer_);
-      PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(nw * num_teams)")
-      for (int iw = 0; iw < nw; ++iw)
-        for (int team_id = 0; team_id < num_teams; team_id++)
-        {
-          auto* source_pos_ptr = rsoa_dev_list_ptr[iw];
-          const size_t first   = ChunkSizePerTeam * team_id;
-          const size_t last    = omptarget::min(first + ChunkSizePerTeam, num_sources_loc);
-
-          auto* r_iw_ptr  = r_dr_ptr + iw * stride_size;
-          auto* dr_iw_ptr = r_dr_ptr + iw * stride_size + num_padded;
-
-          T pos[D];
-          for (int idim = 0; idim < D; idim++)
-            pos[idim] = source_pos_ptr[idim * num_padded + iat];
-
-          PRAGMA_OFFLOAD("omp parallel for")
-          for (int iel = first; iel < last; iel++)
-            DTD_BConds<T, D, SC>::computeDistancesOffload(pos, source_pos_ptr, num_padded, r_iw_ptr, dr_iw_ptr,
-                                                          num_padded, iel, iat);
-          r_iw_ptr[iat] = std::numeric_limits<T>::max(); //assign a big number
+          {
+            DTD_BConds<T, D, SC>::computeDistancesOffload(new_pos, source_pos_ptr, num_padded, new_r_iw_ptr,
+                                                          new_dr_iw_ptr, num_padded, iel, iat);
+            DTD_BConds<T, D, SC>::computeDistancesOffload(old_pos, source_pos_ptr, num_padded, old_r_iw_ptr,
+                                                          old_dr_iw_ptr, num_padded, iel, iat);
+          }
+          if (iat >= first && iat < last)
+            old_r_iw_ptr[iat] = std::numeric_limits<T>::max(); //assign a big number
         }
     }
   }

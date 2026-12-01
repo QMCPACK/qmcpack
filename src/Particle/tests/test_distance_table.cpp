@@ -875,20 +875,17 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
 
   const auto& dt_leader = electrons.getDistTableAA(ee_tid);
 
-  // 1. Verify mw_evalNewDists and mw_evalOldDists against host NEED_TEMP_DATA_ON_HOST results
-  DistanceTableAA::OffloadVector mw_new;
-  DistanceTableAA::OffloadVector mw_old;
+  // 1. Verify mw_evalNewOldDists against host NEED_TEMP_DATA_ON_HOST results
+  DistanceTableAA::OffloadVector mw_new_old;
 
-  dt_leader.mw_evalNewDists(p_list, 0, mw_new);
-  dt_leader.mw_evalOldDists(p_list, 0, mw_old);
-  mw_new.updateFrom();
-  mw_old.updateFrom();
+  dt_leader.mw_evalNewOldDists(p_list, 0, mw_new_old);
+  mw_new_old.updateFrom();
 
   for (size_t iw = 0; iw < nw; ++iw)
   {
     const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
-    const auto* r_new = mw_new.data() + iw * stride_size;
-    const auto* r_old = mw_old.data() + iw * stride_size;
+    const auto* r_new = mw_new_old.data() + iw * stride_size;
+    const auto* r_old = mw_new_old.data() + (iw + nw) * stride_size;
     for (size_t j = 1; j < n; ++j)
     {
       CHECK(r_new[j] == Approx(dt_iw.getTempDists()[j]));

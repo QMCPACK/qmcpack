@@ -273,28 +273,17 @@ public:
 
   using OffloadVector = Vector<RealType, OffloadAllocator<RealType>>;
 
-  /** compute multi-walker new distances & displacements for moving particle iat into caller-provided buffer
+  /** compute multi-walker new and old distances & displacements for moving particle iat into caller-provided buffer
    * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
    * @param iat moving particle index
-   * @param mw_dist_displ caller-owned offload output buffer, resized to nw * (DIM + 1) * num_padded
+   * @param mw_new_old_dist_displ caller-owned offload output buffer, resized to 2 * nw * (DIM + 1) * num_padded
+   *        with layout [2 (new, old)][nw][DIM + 1][num_padded]
    */
-  [[noreturn]] virtual void mw_evalNewDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                                            IndexType iat,
-                                            OffloadVector& mw_dist_displ) const
+  [[noreturn]] virtual void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                                               IndexType iat,
+                                               OffloadVector& mw_new_old_dist_displ) const
   {
-    throw std::runtime_error(name_ + " mw_evalNewDists not supported");
-  }
-
-  /** compute multi-walker old distances & displacements for moving particle iat into caller-provided buffer
-   * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
-   * @param iat moving particle index
-   * @param mw_dist_displ caller-owned offload output buffer, resized to nw * (DIM + 1) * num_padded
-   */
-  [[noreturn]] virtual void mw_evalOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                                            IndexType iat,
-                                            OffloadVector& mw_dist_displ) const
-  {
-    throw std::runtime_error(name_ + " mw_evalOldDists not supported");
+    throw std::runtime_error(name_ + " mw_evalNewOldDists not supported");
   }
 
   /** compute multi-walker distances for target particles in [range_begin, range_end) into caller-provided buffer
