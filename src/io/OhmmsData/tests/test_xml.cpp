@@ -66,6 +66,9 @@ TEST_CASE("XMLParsingString", "[xml]")
   const std::string attr_string(getXMLAttributeValue(root, "name"));
   REQUIRE(attr_string == "qmc");
 
+  const std::string_view attr_name = std::string_view("name_suffix").substr(0, 4);
+  CHECK(getXMLAttributeValue(root, attr_name) == "qmc");
+
   const std::string attr_string_missing(getXMLAttributeValue(root, "not_here"));
   REQUIRE(attr_string_missing.empty());
 }

@@ -32,7 +32,7 @@
 #include "OhmmsData/AttributeSet.h"
 #include "Estimators/CSEnergyEstimator.h"
 
-#include <array>
+#include "Utilities/ModernStringUtils.hpp"
 #include <cassert>
 #include <functional>
 
@@ -179,11 +179,12 @@ void EstimatorManagerBase::start(int blocks, const std::string& root_name, bool 
 #if defined(DEBUG_ESTIMATOR_ARCHIVE)
   if (record && !DebugArchive)
   {
-    std::array<char, 128> fname;
-    if (std::snprintf(fname.data(), fname.size(), "%s.p%03d.scalar.dat", root_name.c_str(), myComm->rank()) < 0)
-      throw std::runtime_error("Error generating filename");
-    DebugArchive = std::make_unique<std::ofstream>(fname.data());
-    addHeader(*DebugArchive);
+    const std::string fname = root_name + ".p" + zeroPadInteger(myComm->rank(), 3) + ".scalar.dat";
+    DebugArchive            = std::make_unique<std::ofstream>(fname);
+    if (*DebugArchive)
+      addHeader(*DebugArchive);
+    else
+      app_warning() << "Could not open estimator debug archive " << fname << '\n';
   }
 #endif
   //set Options[RECORD] to enable/disable output
