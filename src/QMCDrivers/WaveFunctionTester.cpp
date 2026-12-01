@@ -29,7 +29,7 @@
 #include "QMCWaveFunctions/Fermion/SlaterDet.h"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 #include "Numerics/DeterminantOperators.h"
-#include <array>
+#include "Utilities/ModernStringUtils.hpp"
 #include <sstream>
 
 namespace qmcplusplus
@@ -98,13 +98,11 @@ WaveFunctionTester::~WaveFunctionTester() {}
 
 void WaveFunctionTester::run()
 {
-  std::array<char, 16> fname;
-  if (std::snprintf(fname.data(), fname.size(), "wftest.%03d", OHMMS::Controller->rank()) < 0)
-    throw std::runtime_error("Error generating filename");
-  fout.open(fname.data());
+  const std::string fname = "wftest." + zeroPadInteger(OHMMS::Controller->rank(), 3);
+  fout.open(fname);
   fout.precision(15);
 
-  app_log() << "Starting a Wavefunction tester.  Additional information in " << fname.data() << std::endl;
+  app_log() << "Starting a Wavefunction tester.  Additional information in " << fname << std::endl;
 
   put(qmcNode);
 
@@ -1613,10 +1611,8 @@ void WaveFunctionTester::runZeroVarianceTest()
   W.R[7] = PosType(4.690, 5.901, 4.989);
   for (int i = 1; i < 8; i++)
     W.R[i] -= PosType(2.5, 2.5, 2.5);
-  std::array<char, 32> fname;
-  if (std::snprintf(fname.data(), fname.size(), "ZVtest.%03d.dat", OHMMS::Controller->rank()) < 0)
-    throw std::runtime_error("Error generating filename");
-  FILE* fzout = fopen(fname.data(), "w");
+  const std::string fname = "ZVtest." + zeroPadInteger(OHMMS::Controller->rank(), 3) + ".dat";
+  FILE* fzout             = fopen(fname.c_str(), "w");
   TinyVector<ParticleSet::ParticleGradient, OHMMS_DIM> grad_grad;
   TinyVector<ParticleSet::ParticleLaplacian, OHMMS_DIM> lapl_grad;
   TinyVector<ParticleSet::ParticleGradient, OHMMS_DIM> grad_grad_FD;
@@ -1793,11 +1789,7 @@ void WaveFunctionTester::runDerivTest()
 void WaveFunctionTester::runDerivNLPPTest()
 {
   app_log() << " ===== runDerivNLPPTest =====\n";
-  std::array<char, 16> fname;
-  if (std::snprintf(fname.data(), fname.size(), "nlpp.%03d", OHMMS::Controller->rank()) < 0)
-    throw std::runtime_error("Error generating name");
-
-  std::ofstream nlout(fname.data());
+  std::ofstream nlout("nlpp." + zeroPadInteger(OHMMS::Controller->rank(), 3));
   nlout.precision(15);
 
   app_log() << " Testing derivatives" << std::endl;

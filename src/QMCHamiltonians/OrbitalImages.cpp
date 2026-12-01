@@ -14,8 +14,8 @@
 #include "OrbitalImages.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Utilities/unit_conversion.h"
+#include "Utilities/ModernStringUtils.hpp"
 
-#include <array>
 
 namespace qmcplusplus
 {
@@ -462,51 +462,23 @@ void OrbitalImages::write_orbital_xsf(const std::string& sponame,
   using Units::B;
   using Units::convert;
 
-  //generate file name
-  std::array<char, 100> filename;
-  int file_len{0};
-  if (derivative_type == value_d)
-  {
-    if (value_type == real_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d.xsf", sponame.c_str(), index);
-    else if (value_type == imag_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_imag.xsf", sponame.c_str(), index);
-    else if (value_type == abs_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_abs.xsf", sponame.c_str(), index);
-    else if (value_type == abs2_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_abs2.xsf", sponame.c_str(), index);
-  }
-  else if (derivative_type == gradient_d)
-  {
-    if (value_type == real_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d.xsf", sponame.c_str(), index,
-                               dimension);
-    else if (value_type == imag_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d_imag.xsf", sponame.c_str(),
-                               index, dimension);
-    else if (value_type == abs_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d_abs.xsf", sponame.c_str(),
-                               index, dimension);
-    else if (value_type == abs2_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d_abs2.xsf", sponame.c_str(),
-                               index, dimension);
-  }
+  std::string output_name = sponame + "_orbital_" + zeroPadInteger(index, 4);
+  if (derivative_type == gradient_d)
+    output_name += "_grad" + std::to_string(dimension);
   else if (derivative_type == laplacian_d)
-  {
-    if (value_type == real_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap.xsf", sponame.c_str(), index);
-    else if (value_type == imag_val)
-      file_len =
-          std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap_imag.xsf", sponame.c_str(), index);
-    else if (value_type == abs_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap_abs.xsf", sponame.c_str(), index);
-    else if (value_type == abs2_val)
-      file_len =
-          std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap_abs2.xsf", sponame.c_str(), index);
-  }
-  if (file_len < 0)
-    throw std::runtime_error("Error generating filename");
-  std::string output_name(filename.data(), file_len);
+    output_name += "_lap";
+  else if (derivative_type != value_d)
+    throw std::runtime_error("Invalid orbital image derivative type");
+
+  if (value_type == imag_val)
+    output_name += "_imag";
+  else if (value_type == abs_val)
+    output_name += "_abs";
+  else if (value_type == abs2_val)
+    output_name += "_abs2";
+  else if (value_type != real_val)
+    throw std::runtime_error("Invalid orbital image value type");
+  output_name += ".xsf";
   app_log() << "      writing file: " << output_name << std::endl;
 
   //get the cell containing the ion positions

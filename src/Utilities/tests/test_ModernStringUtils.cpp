@@ -56,6 +56,12 @@ TEST_CASE("ModernStringUtils_strToLower", "[utilities]")
         "not_just_ascii");
 }
 
+TEST_CASE("ModernStringUtils_zeroPadInteger", "[utilities]")
+{
+  CHECK(zeroPadInteger(7, 3) == "007");
+  CHECK(zeroPadInteger(-7, 3) == "-07");
+}
+
 TEST_CASE("ModernStringUtils_split", "[utilities]")
 {
   using modernstrutil::split;

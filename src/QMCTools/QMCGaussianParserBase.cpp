@@ -1425,17 +1425,8 @@ void QMCGaussianParserBase::createShellH5(int n, int ig, int off_, int numelem)
   int gid(gShell[ig]);
   int ng(gNumber[ig]);
 
-  std::array<char, 4> l_name;
-  int l_len = std::snprintf(l_name.data(), l_name.size(), "%d", gShellID[gid]);
-  if (l_len < 0)
-    throw std::runtime_error("Error generating l_name");
-  std::string al_name(l_name.data(), l_len);
-
-  std::array<char, 4> n_name;
-  int n_len = std::snprintf(n_name.data(), n_name.size(), "%d", n);
-  if (n_len < 0)
-    throw std::runtime_error("Error generating n_name");
-  std::string an_name(n_name.data(), n_len);
+  const std::string al_name = std::to_string(gShellID[gid]);
+  const std::string an_name = std::to_string(n);
 
   std::string aa_name = CurrentCenter;
   aa_name.append(an_name).append(al_name);
@@ -1513,17 +1504,8 @@ void QMCGaussianParserBase::createShell(int n, int ig, int off_, xmlNodePtr abas
   xmlNodePtr ag  = xmlNewNode(NULL, (const xmlChar*)"basisGroup");
   xmlNodePtr ag1 = 0;
 
-  std::array<char, 4> l_name;
-  int l_len = std::snprintf(l_name.data(), l_name.size(), "%d", gShellID[gid]);
-  if (l_len < 0)
-    throw std::runtime_error("Error generating l_name");
-  std::string al_name(l_name.data(), l_len);
-
-  std::array<char, 4> n_name;
-  int n_len = std::snprintf(n_name.data(), n_name.size(), "%d", n);
-  if (n_len < 0)
-    throw std::runtime_error("Error generating n_name");
-  std::string an_name(n_name.data(), n_len);
+  const std::string al_name = std::to_string(gShellID[gid]);
+  const std::string an_name = std::to_string(n);
 
   std::string aa_name = CurrentCenter;
   aa_name.append(an_name).append(al_name);
