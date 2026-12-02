@@ -47,7 +47,7 @@ SplineSetReader<ST>::SplineSetReader(EinsplineSetBuilder* e, bool use_duplex_spl
 template<typename ST>
 std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string& my_name,
                                                                int spin,
-                                                               const std::pair<int, int>& distributed_and_shared_ranks,
+                                                               const SplineMemDistribution& mem_dist,
                                                                const BandInfoGroup& bandgroup)
 {
   if (use_offload)
@@ -55,27 +55,34 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   else
     app_summary() << "    Running on CPU." << std::endl;
 
-  auto [distributed_ranks, shared_ranks] = distributed_and_shared_ranks;
+  auto [distributed_ranks, host_shared_ranks, device_shared_ranks] = mem_dist;
 
 #if !defined(QMC_CCL)
   if (use_offload)
   {
     if (distributed_ranks > 1)
-      app_warning() << "Offload implemenation doesn't support distributing the memory of spline "
+      app_warning() << "Offload implementation doesn't support distributing the memory of spline "
                        "coefficients. Overriding distributed_ranks to 1."
                     << std::endl;
     distributed_ranks = 1;
+    if (device_shared_ranks > 1)
+      app_warning() << "Offload implementation doesn't support sharing device memory of spline "
+                       "coefficients across ranks. Overriding device_shared_ranks to 1."
+                    << std::endl;
+    device_shared_ranks = 1;
   }
 #endif
 
-  auto dist_comm_ptr =
-      std::make_unique<Communicate>(myComm.split(myComm.size() / (distributed_ranks * shared_ranks)));
+  auto host_dist_comm_ptr =
+      std::make_unique<Communicate>(myComm.split(myComm.size() / (distributed_ranks * host_shared_ranks)));
 
   app_log() << "  Using " << (use_duplex_splines_ ? "complex" : "real") << " einspline table." << std::endl;
   if (distributed_ranks > 1)
     app_log() << "  Distributed across " << distributed_ranks << " MPI ranks." << std::endl;
-  if (shared_ranks > 1)
-    app_log() << "  Shared across " << shared_ranks << " MPI ranks." << std::endl;
+  if (host_shared_ranks > 1)
+    app_log() << "  Host memory shared across " << host_shared_ranks << " MPI ranks." << std::endl;
+  if (use_offload && device_shared_ranks > 1)
+    app_log() << "  Device memory shared across " << device_shared_ranks << " MPI ranks." << std::endl;
 
   const TinyVector<int, 3> half_g = use_duplex_splines_
       ? TinyVector<int, 3>(0, 0, 0)
@@ -91,22 +98,10 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   std::unique_ptr<MultiBsplineBase<ST>> multi_splines_ptr;
   std::unique_ptr<MultiBsplineOffloadMapperBase<ST>> offload_mapper;
 #if defined(HAVE_MPI)
-  if (distributed_ranks * shared_ranks > 1)
-  {
-    auto mpi_shared_splines = std::make_unique<MultiBsplineMPIShared<ST>>(xyz_grid, xyz_bc, num_splines,
-                                                                          std::move(dist_comm_ptr), distributed_ranks,
-                                                                          true);
-#if defined(QMC_CCL)
-    if (use_offload && distributed_ranks > 1)
-    {
-      auto device_dist_comm_ptr =
-          std::make_unique<Communicate>(myComm.split(myComm.size() / (distributed_ranks * shared_ranks)));
-      offload_mapper = std::make_unique<MultiBsplineOffloadMapperCCLShared<ST>>(
-          *mpi_shared_splines, std::move(device_dist_comm_ptr), mpi_shared_splines->getContiguousShared());
-    }
-#endif
-    multi_splines_ptr = std::move(mpi_shared_splines);
-  }
+  if (distributed_ranks * host_shared_ranks > 1)
+    multi_splines_ptr = std::make_unique<MultiBsplineMPIShared<ST>>(xyz_grid, xyz_bc, num_splines,
+                                                                    std::move(host_dist_comm_ptr), distributed_ranks,
+                                                                    true);
   else
 #endif
     multi_splines_ptr = std::make_unique<MultiBspline<ST>>(xyz_grid, xyz_bc, num_splines);
@@ -115,6 +110,15 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   app_log() << "MEMORY " << multi_splines.sizeInByte() / (1 << 20) << " MB allocated "
             << "for the coefficients in 3D spline orbital representation" << std::endl;
 
+#if defined(HAVE_MPI) && defined(QMC_CCL)
+  if (use_offload && distributed_ranks * device_shared_ranks > 1)
+  {
+    auto device_dist_comm_ptr =
+        std::make_unique<Communicate>(myComm.split(myComm.size() / (distributed_ranks * device_shared_ranks)));
+    offload_mapper = std::make_unique<MultiBsplineOffloadMapperCCLShared<ST>>(
+        *multi_splines_ptr, std::move(device_dist_comm_ptr), true);
+  }
+#endif
   if (use_offload && !offload_mapper)
     offload_mapper = std::make_unique<MultiBsplineOffloadMapper<ST>>(*multi_splines_ptr);
 
@@ -157,12 +161,12 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   }
 
   /* create a sub communicator. spline table is shared across contiguous MPI ranks (identical subcomm rank id).
-   *  myComm.size() == 12 ; shared_ranks = 2; distributed_ranks = 3;
+   *  myComm.size() == 12 ; host_shared_ranks = 2; distributed_ranks = 3;
    *          | group 0 | group 1 |
    *          |  0 2 4  |  1 3 5  |
    *          |  6 8 10 |  7 9 11 |
    */
-  Communicate shared_comm(myComm.splitByStride(shared_ranks, 1));
+  Communicate shared_comm(myComm.splitByStride(host_shared_ranks, 1));
   Communicate dist_comm(shared_comm.split(shared_comm.size() / distributed_ranks));
 
   if (!foundspline)

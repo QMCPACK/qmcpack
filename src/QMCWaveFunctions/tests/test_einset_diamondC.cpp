@@ -32,7 +32,10 @@ using std::string;
 
 namespace qmcplusplus
 {
-void test_einset_diamond_1x1x1(bool use_offload, int distributed_ranks = 1, int shared_ranks = 1)
+void test_einset_diamond_1x1x1(bool use_offload,
+                               int distributed_ranks   = 1,
+                               int shared_ranks        = 1,
+                               int device_shared_ranks = 1)
 {
   Communicate& c(*OHMMS::Controller);
 
@@ -74,7 +77,7 @@ void test_einset_diamond_1x1x1(bool use_offload, int distributed_ranks = 1, int 
   std::string spo_xml = R"XML(
 <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget">
     <sposet name="updet" size="8">
-        <coefs_mem distributed_ranks="DISTRIBUTED_RANKS" shared_ranks="SHARED_RANKS"/>
+        <coefs_mem distributed_ranks="DISTRIBUTED_RANKS" shared_ranks="SHARED_RANKS" device_shared_ranks="DEVICE_SHARED_RANKS"/>
     </sposet>
 </sposet_collection>)XML";
 
@@ -83,6 +86,7 @@ void test_einset_diamond_1x1x1(bool use_offload, int distributed_ranks = 1, int 
 
   spo_xml = std::regex_replace(spo_xml, std::regex("DISTRIBUTED_RANKS"), std::to_string(distributed_ranks));
   spo_xml = std::regex_replace(spo_xml, std::regex("SHARED_RANKS"), std::to_string(shared_ranks));
+  spo_xml = std::regex_replace(spo_xml, std::regex("DEVICE_SHARED_RANKS"), std::to_string(device_shared_ranks));
 
   Libxml2Document doc;
   REQUIRE(doc.parseFromString(spo_xml));
@@ -321,6 +325,7 @@ TEST_CASE("Einspline SPO from HDF diamond_1x1x1", "[wavefunction]")
   {
     test_einset_diamond_1x1x1(true, 2, 3);
     test_einset_diamond_1x1x1(false, 2, 3);
+    test_einset_diamond_1x1x1(true, 2, 3, 3);
     test_einset_diamond_1x1x1(true, 3, 2);
     test_einset_diamond_1x1x1(false, 3, 2);
   }
