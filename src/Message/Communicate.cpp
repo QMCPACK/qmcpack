@@ -69,23 +69,6 @@ Communicate::Communicate(mpi3::communicator&& in_comm)
     : Communicate(std::move(in_comm), getUniformNodeRankCount(in_comm))
 {}
 
-Communicate Communicate::splitByStride(int nparts, int stride) const
-{
-  assert(stride >= 1);
-  assert(size() % stride == 0);
-
-  // group index
-  const int gid = rank() / stride % nparts;
-  Communicate comm_split(comm.split(gid, rank()), 1);
-  comm_split.d_groupid = gid;
-  comm_split.d_ngroups = nparts;
-
-  // create an inter group communicator
-  comm_split.inter_group_comm_ =
-      std::unique_ptr<Communicate>(new Communicate(comm.split(comm_split.comm.rank(), rank()), 1));
-  return comm_split;
-}
-
 Communicate Communicate::split(int nparts, int multiple) const
 {
   assert(multiple >= 1);
@@ -167,18 +150,6 @@ std::pair<int, int> Communicate::getMinMaxNodeRankCount() const
 void Communicate::abort() const { std::_Exit(EXIT_FAILURE); }
 
 void Communicate::barrier() const {}
-
-
-Communicate Communicate::splitByStride(int nparts, int stride) const
-{
-  assert(stride >= 1);
-  assert(size() % stride == 0);
-
-  Communicate comm_split;
-  comm_split.d_ngroups = nparts;
-  comm_split.inter_group_comm_ = std::make_unique<Communicate>();
-  return comm_split;
-}
 
 Communicate Communicate::split(int nparts, int multiple) const
 {

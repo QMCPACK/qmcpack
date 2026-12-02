@@ -160,18 +160,19 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
                 << now.elapsed() << " sec." << std::endl;
   }
 
-  /* create a sub communicator. spline table is shared across contiguous MPI ranks (identical subcomm rank id).
+  /* Group contiguous ranks that share each spline block; group leaders form the active communicator.
    *  myComm.size() == 12 ; host_shared_ranks = 2; distributed_ranks = 3;
-   *          | group 0 | group 1 |
-   *          |  0 2 4  |  1 3 5  |
-   *          |  6 8 10 |  7 9 11 |
+   *  shared_comm groups:   {0, 1}, {2, 3}, {4, 5}, {6, 7}, {8, 9}, {10, 11}
+   *  active_comm (leaders): {0, 2, 4, 6, 8, 10}
+   *  dist_comm groups:      {0, 2, 4}, {6, 8, 10}
    */
-  Communicate shared_comm(myComm.splitByStride(host_shared_ranks, 1));
-  Communicate dist_comm(shared_comm.split(shared_comm.size() / distributed_ranks));
+  Communicate shared_comm(myComm.split(myComm.size() / host_shared_ranks));
+  auto& active_comm = shared_comm.getInterGroupComm();
+  Communicate dist_comm(active_comm.split(active_comm.size() / distributed_ranks));
 
   if (!foundspline)
   {
-    if (shared_comm.getGroupID() == 0)
+    if (shared_comm.isGroupLeader())
     {
       multi_splines.flush_zero(dist_comm.rank());
       Timer now;
@@ -199,7 +200,7 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   {
     myComm.barrier();
     Timer now;
-    if (shared_comm.getGroupID() == 0)
+    if (shared_comm.isGroupLeader())
       SplineUtils<ST>::bcast(multi_splines, dist_comm.rank(), dist_comm.getInterGroupComm());
     myComm.barrier();
     app_log() << "  Time to bcast the table = " << now.elapsed() << std::endl;
