@@ -16,8 +16,9 @@
 #ifndef QMCPLUSPLUS_MULTIEINSPLINEOFFLOADMAPPER_CCLSHARED_HPP
 #define QMCPLUSPLUS_MULTIEINSPLINEOFFLOADMAPPER_CCLSHARED_HPP
 
+#include <memory>
 #include "MultiBsplineOffloadMapperBase.hpp"
-#include "MultiBsplineMPIShared.hpp"
+#include "Message/Communicate.h"
 #include "ccl_wrapper.hpp"
 
 namespace qmcplusplus
@@ -36,15 +37,16 @@ template<typename T>
 class MultiBsplineOffloadMapperCCLShared : public MultiBsplineOffloadMapperBase<T>
 {
 private:
-  using Base                 = MultiBsplineOffloadMapperBase<T>;
-  using HostBsplineMPIShared = MultiBsplineMPIShared<T>;
+  using Base = MultiBsplineOffloadMapperBase<T>;
   using Base::block_coefs_dev_;
   using Base::host_bsplines_;
 
-  /// Reference to the host distributed and shared splines.
-  const HostBsplineMPIShared& host_bsplines_shared_;
+  /// Communicator covering all participating ranks for GPU/CCL sharing.
+  const std::unique_ptr<Communicate> comm_;
+  /// Whether ranks sharing memory are contiguous (true) or distributed allocating ranks are contiguous (false).
+  const bool contiguous_shared_;
 
-  /// CCL communicator created from the host MPI communicator.
+  /// CCL communicator created from the MPI communicator.
   cclComm_t ccl_comm_{nullptr};
   /// CCL memory window handle.
   cclWindow_t win_{nullptr};
@@ -65,7 +67,9 @@ private:
   void checkAndCoordinateError(bool local_failed, const std::string& local_err_msg);
 
 public:
-  MultiBsplineOffloadMapperCCLShared(const MultiBsplineMPIShared<T>& host_bsplines);
+  MultiBsplineOffloadMapperCCLShared(const MultiBsplineBase<T>& host_bsplines,
+                                     std::unique_ptr<Communicate> comm_distributed_and_shared,
+                                     bool contiguous_shared = true);
 
   ~MultiBsplineOffloadMapperCCLShared() override;
 

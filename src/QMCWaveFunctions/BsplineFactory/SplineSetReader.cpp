@@ -97,7 +97,12 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
                                                                           std::move(dist_comm_ptr), distributed_ranks);
 #if defined(QMC_CCL)
     if (use_offload && distributed_ranks > 1)
-      offload_mapper = std::make_unique<MultiBsplineOffloadMapperCCLShared<ST>>(*mpi_shared_splines);
+    {
+      auto device_dist_comm_ptr =
+          std::make_unique<Communicate>(myComm.split(myComm.size() / (distributed_ranks * shared_ranks)));
+      offload_mapper = std::make_unique<MultiBsplineOffloadMapperCCLShared<ST>>(
+          *mpi_shared_splines, std::move(device_dist_comm_ptr), mpi_shared_splines->getContiguousShared());
+    }
 #endif
     multi_splines_ptr = std::move(mpi_shared_splines);
   }
