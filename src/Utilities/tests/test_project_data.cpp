@@ -14,6 +14,7 @@
 #include "OhmmsData/Libxml2Doc.h"
 #include "ProjectData.h"
 #include "Utilities/qmc_common.h"
+#include "Platforms/Host/sysutil.h"
 
 
 #include <stdio.h>
@@ -80,6 +81,29 @@ TEST_CASE("ProjectData::put with series", "[ohmmsapp]")
   REQUIRE(proj.getTitle() == std::string("test1"));
 
   // host and date nodes get added for output to the .cont.xml file
+}
+
+TEST_CASE("Project date formatting preserves long output", "[ohmmsapp]")
+{
+  const std::string prefix(64, 'x');
+  const std::string formatted = getDateAndTime((prefix + "%Y").c_str());
+  CHECK(formatted.substr(0, prefix.size()) == prefix);
+  CHECK(formatted.size() == prefix.size() + 4);
+}
+
+TEST_CASE("ProjectData preserves long project IDs in the output root", "[ohmmsapp]")
+{
+  for (const int length : {250, 300})
+  {
+    CAPTURE(length);
+    const std::string title(length, 'x');
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString("<project id=\"" + title + "\" series=\"12\"/>"));
+
+    ProjectData project;
+    REQUIRE(project.put(doc.getRoot()));
+    CHECK(project.currentMainRoot() == title + ".s012");
+  }
 }
 
 TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")

@@ -1007,7 +1007,7 @@ void QMCFixedSampleLinearOptimizeBatched::descent_run()
   //Store the derivatives and then compute parameter updates
   descentEngineObj->storeDerivRecord();
 
-  descentEngineObj->updateParameters();
+  descentEngineObj->updateParameters(rngs_.front());
 
   std::vector<ValueType> results = descentEngineObj->retrieveNewParams();
 

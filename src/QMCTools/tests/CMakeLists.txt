@@ -32,6 +32,10 @@ if(USE_OBJECT_TARGET)
 endif()
 add_unit_test(BASENAME deterministic-unit_test_convert4qmc TEST_BINARY $<TARGET_FILE:test_convert4qmc>)
 
+add_executable(test_xml_rep test_xml_rep.cpp ../XmlRep.cpp)
+target_link_libraries(test_xml_rep PRIVATE catch_main)
+add_unit_test(BASENAME deterministic-unit_test_xml_rep TEST_BINARY $<TARGET_FILE:test_xml_rep>)
+
 # Minimal test for qmc-check-affinity. Check for "OpenMP" in output, no errorcodes.
 if(HAVE_MPI)
   add_test(NAME check-affinity_runs COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1 ${MPIEXEC_PREFLAGS}

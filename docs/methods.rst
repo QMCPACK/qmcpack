@@ -872,6 +872,10 @@ Additional information and recommendations:
    sizes, but users can adjust them within the source code of the
    descent engine if they wish.
 
+-  The ``Random`` flavor scales each parameter's step size by a uniform
+   random number. The derivative determines the step direction unless it is
+   zero, in which case either direction is equally likely.
+
 -  The sampling effort for individual descent steps can be small
    compared that for linear method iterations as shown in the example
    input below. Something in the range of 10,000 to 30,000 seems

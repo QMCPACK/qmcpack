@@ -9,6 +9,7 @@
 // File created by: Jeongnim Kim, jeongnim.kim@gmail.com, University of Illinois at Urbana-Champaign
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
 #include "OhmmsData/Libxml2Doc.h"
@@ -64,6 +65,9 @@ TEST_CASE("XMLParsingString", "[xml]")
 
   const std::string attr_string(getXMLAttributeValue(root, "name"));
   REQUIRE(attr_string == "qmc");
+
+  const std::string_view attr_name = std::string_view("name_suffix").substr(0, 4);
+  CHECK(getXMLAttributeValue(root, attr_name) == "qmc");
 
   const std::string attr_string_missing(getXMLAttributeValue(root, "not_here"));
   REQUIRE(attr_string_missing.empty());
@@ -149,4 +153,45 @@ TEST_CASE("XPathObject", "[xml]")
   REQUIRE(xpath.empty() == false);
   REQUIRE(xpath.size() == 1);
   REQUIRE(xpath[0] != NULL);
+
+  const std::string expression = "//parameter[" + std::string(130, ' ') + "@name='p1']";
+  OhmmsXPathObject relative_xpath(expression.c_str(), doc.getRoot());
+  REQUIRE(relative_xpath.size() == 1);
+  CHECK(relative_xpath[0] == xpath[0]);
+  CHECK_THROWS_AS(OhmmsXPathObject("//parameter[", doc.getRoot()), std::runtime_error);
+
+  OhmmsXPathObject dotted_xpath(".//parameter", doc.getRoot());
+  REQUIRE(dotted_xpath.size() == 1);
+  CHECK(dotted_xpath[0] == xpath[0]);
+}
+
+TEST_CASE("XPathObject replaces results and preserves them on evaluation failure", "[xml]")
+{
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString("<simulation><parameter/><parameter/><other/></simulation>"));
+  auto* context = doc.getXPathContext();
+  OhmmsXPathObject xpath("//parameter", context);
+  REQUIRE(xpath.size() == 2);
+  auto* first  = xpath[0];
+  auto* second = xpath[1];
+
+  CHECK_THROWS_WITH(xpath.put("//parameter[", context), "Could not evaluate XPath expression: //parameter[");
+  REQUIRE(xpath.size() == 2);
+  CHECK_FALSE(xpath.empty());
+  CHECK(xpath[0] == first);
+  CHECK(xpath[1] == second);
+
+  xpath.put("//other", context);
+  REQUIRE(xpath.size() == 1);
+  CHECK(xpath[0] == xmlNextElementSibling(second));
+
+  xpath.put("//missing", context);
+  CHECK(xpath.empty());
+  CHECK(xpath.size() == 0);
+  CHECK(xpath[0] == nullptr);
+
+  xpath.put("//parameter", context);
+  REQUIRE(xpath.size() == 2);
+  CHECK(xpath[0] == first);
+  CHECK(xpath[1] == second);
 }
