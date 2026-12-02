@@ -50,7 +50,11 @@ struct CoulombPBCAA::CoulombPBCAAMultiWalkerResource : public Resource
   Vector<RealType> pp_consts;
 };
 
-CoulombPBCAA::CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bool use_offload)
+CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
+                           bool active,
+                           bool computeForces,
+                           bool use_offload,
+                           size_t offload_dist_rows)
     : ForceBase(ref, ref),
       is_active(active),
       FirstTime(true),
@@ -59,11 +63,13 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bo
       quasi2d(LRCoulombSingleton::this_lr_type == LRCoulombSingleton::QUASI2D),
       Ps(ref),
       use_offload_(active && !computeForces && use_offload),
+      offload_dist_rows_(offload_dist_rows),
       d_aa_ID(ref.addTable(ref, DTModes::ALL_OFF)),
       evalLR_timer_(createGlobalTimer("CoulombPBCAA::LongRange", timer_level_fine)),
       evalSR_timer_(createGlobalTimer("CoulombPBCAA::ShortRange", timer_level_fine)),
       offload_timer_(createGlobalTimer("CoulombPBCAA::offload", timer_level_fine))
 {
+  assert(offload_dist_rows_ > 0 && "CoulombPBCAA offload_dist_rows must be positive.");
   if (use_offload_)
     assert(ref.getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
@@ -694,7 +700,7 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
 
   auto& dtaa_leader = dynamic_cast<DistanceTableAA&>(p_leader.getDistTable(caa_leader.d_aa_ID));
 
-  constexpr size_t chunk_size = 64;
+  const size_t chunk_size = caa_leader.offload_dist_rows_;
 
   auto& mw_res                = caa_leader.mw_res_handle_.getResource();
   auto& values_offload        = mw_res.values_offload;
