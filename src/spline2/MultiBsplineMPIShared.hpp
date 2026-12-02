@@ -79,7 +79,7 @@ public:
    * @param distributed_ranks Number of blocks across which the spline coefficients are distributed.
    * @param contiguous_shared If true, ranks sharing each block are contiguous (allocating rank for block i is
    *                          i * shared_ranks). If false, ranks allocating distributed blocks are contiguous
-   *                          (allocating rank for block i is i). Default is false.
+   *                          (allocating rank for block i is i). Default is true.
    */
   template<typename BCT>
   MultiBsplineMPIShared(const Ugrid grid[3],
@@ -87,7 +87,7 @@ public:
                         size_t num_splines,
                         std::unique_ptr<Communicate> comm_distributed_and_shared,
                         unsigned distributed_ranks,
-                        bool contiguous_shared = false)
+                        bool contiguous_shared = true)
       : Base(FairDivideAligned<std::vector<size_t>>(num_splines, getAlignment<T>(), distributed_ranks)),
         comm_(std::move(comm_distributed_and_shared)),
         distributed_ranks_(distributed_ranks),

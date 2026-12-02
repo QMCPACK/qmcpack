@@ -108,8 +108,7 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
 #if defined(HAVE_MPI)
   if (distributed_ranks * host_shared_ranks > 1)
     multi_splines_ptr = std::make_unique<MultiBsplineMPIShared<ST>>(xyz_grid, xyz_bc, num_splines,
-                                                                    std::move(host_dist_comm_ptr), distributed_ranks,
-                                                                    true);
+                                                                    std::move(host_dist_comm_ptr), distributed_ranks);
   else
 #endif
     multi_splines_ptr = std::make_unique<MultiBspline<ST>>(xyz_grid, xyz_bc, num_splines);
@@ -123,8 +122,8 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   {
     auto device_dist_comm_ptr =
         std::make_unique<Communicate>(myComm.split(myComm.size() / (distributed_ranks * device_shared_ranks)));
-    offload_mapper = std::make_unique<MultiBsplineOffloadMapperCCLShared<ST>>(
-        *multi_splines_ptr, std::move(device_dist_comm_ptr), true);
+    offload_mapper =
+        std::make_unique<MultiBsplineOffloadMapperCCLShared<ST>>(*multi_splines_ptr, std::move(device_dist_comm_ptr));
   }
 #endif
   if (use_offload && !offload_mapper)
