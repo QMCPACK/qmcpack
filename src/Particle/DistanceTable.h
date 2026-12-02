@@ -158,14 +158,16 @@ public:
   }
 
   /** update the distance table by the pair relations from the temporal position.
-   *  Used when a move is accepted in regular mode
-   * @param iat the particle with an accepted move
+   *  Used when a move is accepted in regular mode.
+   *  No-op for DistanceTableAA (which computes rows on the fly).
+   * @param jat the particle with an accepted move
    */
   virtual void update(IndexType jat) = 0;
 
   /** fill partially the distance table by the pair relations from the temporary or old particle position.
-   *  Used in forward mode when a move is reject
-   * @param iat the particle with an accepted move
+   *  Used in forward mode when a move is accepted or rejected.
+   *  No-op for DistanceTableAA.
+   * @param jat the particle with an accepted or rejected move
    * @param from_temp if true, copy from temp. if false, copy from old
    */
   virtual void updatePartial(IndexType jat, bool from_temp)
@@ -176,6 +178,7 @@ public:
 
   /** walker batched version of updatePartial.
    * If not DTModes::NEED_TEMP_DATA_ON_HOST, host data is not up-to-date and host distance table will not be updated.
+   * No-op for DistanceTableAA.
    */
   virtual void mw_updatePartial(const RefVectorWithLeader<DistanceTable>& dt_list,
                                 IndexType jat,
@@ -192,8 +195,8 @@ public:
   virtual void finalizePbyP(const ParticleSet& P) {}
 
   /** walker batched version of finalizePbyP
-   * If not DTModes::NEED_TEMP_DATA_ON_HOST, host distance table data is not updated at all during p-by-p
-   * Thus, a recompute is necessary to update the whole host distance table for consumers like the Coulomb potential.
+   * If not DTModes::NEED_TEMP_DATA_ON_HOST, host distance table data is not updated during p-by-p.
+   * No-op for DistanceTableAA (which computes rows on the fly).
    */
   virtual void mw_finalizePbyP(const RefVectorWithLeader<DistanceTable>& dt_list,
                                const RefVectorWithLeader<ParticleSet>& p_list) const
@@ -207,7 +210,7 @@ public:
    * @param r distance
    * @param dr displacement
    * @param newpos if true, use the data in temp_r_ and temp_dr_ for the proposed move.
-   *        if false, use the data in distance_[iat] and displacements_[iat]
+   *        if false, use the current particle positions (stored table for AB, evaluated on the fly for AA)
    * @return the id of the nearest particle, -1 not found
    */
   virtual int get_first_neighbor(IndexType iat, RealType& r, PosType& dr, bool newpos) const = 0;
@@ -278,12 +281,9 @@ public:
    * @param mw_new_old_dist_displ caller-owned offload output buffer, resized to 2 * nw * (DIM + 1) * num_padded
    *        with layout [2 (new, old)][nw][DIM + 1][num_padded]
    */
-  [[noreturn]] virtual void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                                               IndexType iat,
-                                               OffloadVector& mw_new_old_dist_displ) const
-  {
-    throw std::runtime_error(name_ + " mw_evalNewOldDists not supported");
-  }
+  virtual void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                                  IndexType iat,
+                                  OffloadVector& mw_new_old_dist_displ) const = 0;
 
   /** compute multi-walker distances for target particles in [range_begin, range_end) into caller-provided buffer
    * @param dt_list distance tables across walkers
@@ -292,14 +292,11 @@ public:
    * @param range_end end of target particle range (exclusive)
    * @param mw_dist caller-owned offload output buffer, resized to nw * (range_end - range_begin) * num_padded
    */
-  [[noreturn]] virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
-                                                const RefVectorWithLeader<ParticleSet>& p_list,
-                                                size_t range_begin,
-                                                size_t range_end,
-                                                OffloadVector& mw_dist) const
-  {
-    throw std::runtime_error(name_ + " mw_evalDistsInRange not supported");
-  }
+  virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                                   const RefVectorWithLeader<ParticleSet>& p_list,
+                                   size_t range_begin,
+                                   size_t range_end,
+                                   OffloadVector& mw_dist) const = 0;
 
   /** compute a row of distances and displacements for particle iat against [first, last)
    * @param coords particle coordinates

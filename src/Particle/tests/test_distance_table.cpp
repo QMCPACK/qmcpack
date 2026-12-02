@@ -546,7 +546,8 @@ TEST_CASE("distance_pbc_z", "[distance_table][xml]")
   electrons.makeMove(0, -disp);
   electrons.acceptMove(0);
 
-  // test forward mode
+  // test forward mode: since DistanceTableAA computes rows on the fly from coordinates,
+  // evalRow immediately reflects the accepted move of particle 0 (no forward-mode staleness)
   electrons.makeMove(0, disp);
   electrons.accept_rejectMove(0, true, true);
 

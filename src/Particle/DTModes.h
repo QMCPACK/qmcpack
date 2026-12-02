@@ -20,7 +20,7 @@ namespace qmcplusplus
 enum class DTModes : uint_fast8_t
 {
   ALL_OFF = 0x0,
-  /** whether full table needs to be ready at anytime or not during PbyP
+  /** whether full table needs to be ready at anytime or not during PbyP (DistanceTableAB only)
    * Optimization can be implemented during forward PbyP move when the full table is not needed all the time.
    * DT consumers should know if full table is needed or not and request via addTable.
    */
@@ -34,7 +34,7 @@ enum class DTModes : uint_fast8_t
    * This flag affects mw_move in DistanceTableAA.
    */
   NEED_TEMP_DATA_ON_HOST = 0x4,
-  /** skip data transfer back to host after mw_evalaute full distance table.
+  /** skip data transfer back to host after mw_evaluate full distance table (DistanceTableAB only).
    * this optimization can be used for distance table consumed directly on the device without copying back to the host.
    */
   MW_EVALUATE_RESULT_NO_TRANSFER_TO_HOST = 0x8,
