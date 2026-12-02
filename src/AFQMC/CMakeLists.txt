@@ -106,6 +106,14 @@ elseif(BUILD_AFQMC_HIP)
   set_source_files_properties(${AFQMC_HIP_SRCS} PROPERTIES LANGUAGE HIP)
   add_library(afqmc_hip_lib ${AFQMC_HIP_SRCS})
   target_link_libraries(afqmc_hip_lib PUBLIC HIP::HIP ROCM::libraries Boost::boost)
+  # Kernels/*.cu and the strided_range headers include <thrust/...>, and rocThrust
+  # headers need libhipcxx, which ROCm installs under a separate include root. Take
+  # the include directories from roc::rocthrust rather than linking the target:
+  # linking also pulls in hip::device, whose --offload-arch compile and link options
+  # break OpenMP offload builds. PUBLIC because strided_range.hpp and
+  # strided_2Drange.hpp are used by afqmc.
+  target_include_directories(afqmc_hip_lib SYSTEM PUBLIC
+                             $<TARGET_PROPERTY:roc::rocthrust,INTERFACE_INCLUDE_DIRECTORIES>)
   add_library(afqmc ${AFQMC_SRCS})
   target_link_libraries(afqmc PUBLIC afqmc_hip_lib)
 else(ENABLE_CUDA)
