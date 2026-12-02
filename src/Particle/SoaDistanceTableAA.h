@@ -32,8 +32,8 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
         DistanceTableAA(target, DTModes::ALL_OFF),
         use_offload_(target.getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD),
         num_targets_padded_(getAlignedSize<T>(num_sources_)),
-        offload_timer_(createGlobalTimer("DTAA::offload_" + name_, timer_level_fine)),
-        evaluate_timer_(createGlobalTimer("DTAA::evaluate_" + name_, timer_level_fine)),
+        mw_evalDistsInRange_timer_(createGlobalTimer("DTAA::mw_evalDistsInRange_" + name_, timer_level_fine)),
+        mw_evalNewOldDists_timer_(createGlobalTimer("DTAA::mw_evalNewOldDists_" + name_, timer_level_fine)),
         move_timer_(createGlobalTimer("DTAA::move_" + name_, timer_level_fine))
   {
     if (use_offload_)
@@ -88,7 +88,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     auto& dt_leader          = dt_list.getCastedLeader<SoaDistanceTableAA>();
     const size_t subset_size = range_end - range_begin;
 
-    ScopedTimer local_timer(dt_leader.evaluate_timer_);
+    ScopedTimer local_timer(dt_leader.mw_evalDistsInRange_timer_);
 
     auto& pset_leader = p_list.getLeader();
 
@@ -104,45 +104,42 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     auto& coordinates_leader = static_cast<const RealSpacePositionsOMPTarget&>(pset_leader.getCoordinates());
 
     auto* rsoa_dev_list_ptr = coordinates_leader.getMultiWalkerRSoADevicePtrs().data();
-    {
-      ScopedTimer offload(dt_leader.offload_timer_);
-      PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(nw * num_teams)")
-      for (int iw = 0; iw < nw; ++iw)
-        for (int team_id = 0; team_id < num_teams; team_id++)
+    PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(nw * num_teams)")
+    for (int iw = 0; iw < nw; ++iw)
+      for (int team_id = 0; team_id < num_teams; team_id++)
+      {
+        auto* source_pos_ptr = rsoa_dev_list_ptr[iw];
+        const size_t first   = ChunkSizePerTeam * team_id;
+        const size_t last    = omptarget::min(first + ChunkSizePerTeam, num_sources_local);
+
+        PRAGMA_OFFLOAD("omp parallel for")
+        for (int iel = first; iel < last; iel++)
         {
-          auto* source_pos_ptr = rsoa_dev_list_ptr[iw];
-          const size_t first   = ChunkSizePerTeam * team_id;
-          const size_t last    = omptarget::min(first + ChunkSizePerTeam, num_sources_local);
-
-          PRAGMA_OFFLOAD("omp parallel for")
-          for (int iel = first; iel < last; iel++)
+          for (int irow = 0; irow < subset_size; irow++)
           {
-            for (int irow = 0; irow < subset_size; irow++)
+            T* dist          = dist_ranged + (irow + subset_size * iw) * num_padded;
+            size_t id_target = irow + range_begin;
+
+            T dx, dy, dz;
+            if (id_target < iel)
             {
-              T* dist          = dist_ranged + (irow + subset_size * iw) * num_padded;
-              size_t id_target = irow + range_begin;
-
-              T dx, dy, dz;
-              if (id_target < iel)
-              {
-                dx = source_pos_ptr[id_target] - source_pos_ptr[iel];
-                dy = source_pos_ptr[id_target + num_padded] - source_pos_ptr[iel + num_padded];
-                dz = source_pos_ptr[id_target + num_padded * 2] - source_pos_ptr[iel + num_padded * 2];
-              }
-              else
-              {
-                const size_t id_target_reverse = num_sources_local - 1 - id_target;
-                const size_t iel_reverse       = num_sources_local - 1 - iel;
-                dx                             = source_pos_ptr[id_target_reverse] - source_pos_ptr[iel_reverse];
-                dy = source_pos_ptr[id_target_reverse + num_padded] - source_pos_ptr[iel_reverse + num_padded];
-                dz = source_pos_ptr[id_target_reverse + num_padded * 2] - source_pos_ptr[iel_reverse + num_padded * 2];
-              }
-
-              dist[iel] = DTD_BConds<T, D, SC>::computeDist(dx, dy, dz);
+              dx = source_pos_ptr[id_target] - source_pos_ptr[iel];
+              dy = source_pos_ptr[id_target + num_padded] - source_pos_ptr[iel + num_padded];
+              dz = source_pos_ptr[id_target + num_padded * 2] - source_pos_ptr[iel + num_padded * 2];
             }
+            else
+            {
+              const size_t id_target_reverse = num_sources_local - 1 - id_target;
+              const size_t iel_reverse       = num_sources_local - 1 - iel;
+              dx                             = source_pos_ptr[id_target_reverse] - source_pos_ptr[iel_reverse];
+              dy = source_pos_ptr[id_target_reverse + num_padded] - source_pos_ptr[iel_reverse + num_padded];
+              dz = source_pos_ptr[id_target_reverse + num_padded * 2] - source_pos_ptr[iel_reverse + num_padded * 2];
+            }
+
+            dist[iel] = DTD_BConds<T, D, SC>::computeDist(dx, dy, dz);
           }
         }
-    }
+      }
   }
 
   /// evaluate multi-walker new and old distances and displacements on device into caller-provided buffer [2][nw][D+1][num_padded]
@@ -151,7 +148,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
                           OffloadVector& mw_new_old_dist_displ) const override
   {
     assert(use_offload_);
-    ScopedTimer local_timer(move_timer_);
+    ScopedTimer local_timer(mw_evalNewOldDists_timer_);
 
     auto& pset_leader            = p_list.getLeader();
     const size_t nw              = p_list.size();
@@ -169,41 +166,38 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     auto* new_pos_ptr           = coordinates_leader.getFusedNewPosBuffer().data();
     const size_t new_pos_stride = coordinates_leader.getFusedNewPosBuffer().capacity();
 
-    {
-      ScopedTimer offload(offload_timer_);
-      PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(nw * num_teams)")
-      for (int iw = 0; iw < nw; ++iw)
-        for (int team_id = 0; team_id < num_teams; team_id++)
+    PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(nw * num_teams)")
+    for (int iw = 0; iw < nw; ++iw)
+      for (int team_id = 0; team_id < num_teams; team_id++)
+      {
+        auto* source_pos_ptr = rsoa_dev_list_ptr[iw];
+        const size_t first   = ChunkSizePerTeam * team_id;
+        const size_t last    = omptarget::min(first + ChunkSizePerTeam, num_sources_loc);
+
+        auto* new_r_iw_ptr  = r_dr_ptr + iw * stride_size;
+        auto* new_dr_iw_ptr = new_r_iw_ptr + num_padded;
+        auto* old_r_iw_ptr  = r_dr_ptr + (iw + nw) * stride_size;
+        auto* old_dr_iw_ptr = old_r_iw_ptr + num_padded;
+
+        T new_pos[D];
+        T old_pos[D];
+        for (int idim = 0; idim < D; idim++)
         {
-          auto* source_pos_ptr = rsoa_dev_list_ptr[iw];
-          const size_t first   = ChunkSizePerTeam * team_id;
-          const size_t last    = omptarget::min(first + ChunkSizePerTeam, num_sources_loc);
-
-          auto* new_r_iw_ptr  = r_dr_ptr + iw * stride_size;
-          auto* new_dr_iw_ptr = new_r_iw_ptr + num_padded;
-          auto* old_r_iw_ptr  = r_dr_ptr + (iw + nw) * stride_size;
-          auto* old_dr_iw_ptr = old_r_iw_ptr + num_padded;
-
-          T new_pos[D];
-          T old_pos[D];
-          for (int idim = 0; idim < D; idim++)
-          {
-            new_pos[idim] = new_pos_ptr[idim * new_pos_stride + iw];
-            old_pos[idim] = source_pos_ptr[idim * num_padded + iat];
-          }
-
-          PRAGMA_OFFLOAD("omp parallel for")
-          for (int iel = first; iel < last; iel++)
-          {
-            DTD_BConds<T, D, SC>::computeDistancesOffload(new_pos, source_pos_ptr, num_padded, new_r_iw_ptr,
-                                                          new_dr_iw_ptr, num_padded, iel, iat);
-            DTD_BConds<T, D, SC>::computeDistancesOffload(old_pos, source_pos_ptr, num_padded, old_r_iw_ptr,
-                                                          old_dr_iw_ptr, num_padded, iel, iat);
-          }
-          if (iat >= first && iat < last)
-            old_r_iw_ptr[iat] = std::numeric_limits<T>::max(); //assign a big number
+          new_pos[idim] = new_pos_ptr[idim * new_pos_stride + iw];
+          old_pos[idim] = source_pos_ptr[idim * num_padded + iat];
         }
-    }
+
+        PRAGMA_OFFLOAD("omp parallel for")
+        for (int iel = first; iel < last; iel++)
+        {
+          DTD_BConds<T, D, SC>::computeDistancesOffload(new_pos, source_pos_ptr, num_padded, new_r_iw_ptr,
+                                                        new_dr_iw_ptr, num_padded, iel, iat);
+          DTD_BConds<T, D, SC>::computeDistancesOffload(old_pos, source_pos_ptr, num_padded, old_r_iw_ptr,
+                                                        old_dr_iw_ptr, num_padded, iel, iat);
+        }
+        if (iat >= first && iat < last)
+          old_r_iw_ptr[iat] = std::numeric_limits<T>::max(); //assign a big number
+      }
   }
 
   ///evaluate the temporary pair relations on host
@@ -267,10 +261,10 @@ private:
   const bool use_offload_;
   /// number of targets with padding
   const size_t num_targets_padded_;
-  /// timer for offload portion
-  NewTimer& offload_timer_;
-  /// timer for evaluate()
-  NewTimer& evaluate_timer_;
+  /// timer for mw_evalDistsInRange()
+  NewTimer& mw_evalDistsInRange_timer_;
+  /// timer for mw_evalNewOldDists()
+  NewTimer& mw_evalNewOldDists_timer_;
   /// timer for move()
   NewTimer& move_timer_;
 };
