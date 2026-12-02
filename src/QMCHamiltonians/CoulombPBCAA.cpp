@@ -703,7 +703,9 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
   const size_t total_num_half = (total_num + 1) / 2;
   const size_t num_padded     = getAlignedSize<RealType>(total_num);
   const size_t num_chunks     = (total_num_half + chunk_size - 1) / chunk_size;
-  mw_distances_subset.resize(nw * std::min(chunk_size, total_num_half) * num_padded);
+  const size_t required_size  = nw * std::min(chunk_size, total_num_half) * num_padded;
+  if (mw_distances_subset.size() < required_size)
+    mw_distances_subset.resize(required_size);
 
   const auto m_Y         = caa_leader.rVs_offload->get_m_Y().data();
   const auto m_Y2        = caa_leader.rVs_offload->get_m_Y2().data();

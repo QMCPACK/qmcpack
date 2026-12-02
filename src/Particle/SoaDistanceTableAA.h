@@ -95,7 +95,9 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     const size_t nw              = dt_list.size();
     const auto num_sources_local = pset_leader.getTotalNum();
     const auto num_padded        = dt_leader.num_targets_padded_;
-    mw_dist.resize(nw * subset_size * num_padded);
+    const size_t required_size   = nw * subset_size * num_padded;
+    if (mw_dist.size() < required_size)
+      mw_dist.resize(required_size);
     auto* dist_ranged = mw_dist.data();
 
     const int ChunkSizePerTeam = 512;
@@ -155,7 +157,9 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     const size_t num_sources_loc = pset_leader.getTotalNum();
     const size_t num_padded      = num_targets_padded_;
     const size_t stride_size     = num_padded * (D + 1);
-    mw_new_old_dist_displ.resize(2 * nw * stride_size);
+    const size_t required_size   = 2 * nw * stride_size;
+    if (mw_new_old_dist_displ.size() < required_size)
+      mw_new_old_dist_displ.resize(required_size);
     auto* r_dr_ptr = mw_new_old_dist_displ.data();
 
     const int ChunkSizePerTeam = 512;

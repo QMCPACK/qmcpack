@@ -84,8 +84,11 @@ void TwoBodyJastrow<FT>::acquireResource(ResourceCollection& collection,
     wfc.d2Uat.free();
     wfc.d2Uat.attachReference(mw_allUat.data() + nw * N_padded * (DIM + 1) + iw * N_padded, N);
   }
-  wfc_leader.mw_mem_handle_.getResource().mw_cur_allu.resize(N_padded * 3 * nw);
-  wfc_leader.mw_mem_handle_.getResource().mw_new_old_dist_displ.resize(2 * nw * N_padded * (DIM + 1));
+  auto& mw_res = wfc_leader.mw_mem_handle_.getResource();
+  mw_res.mw_cur_allu.resize(N_padded * 3 * nw);
+  const size_t required_dist_size = 2 * nw * N_padded * (DIM + 1);
+  if (mw_res.mw_new_old_dist_displ.size() < required_dist_size)
+    mw_res.mw_new_old_dist_displ.resize(required_dist_size);
 }
 
 template<typename FT>

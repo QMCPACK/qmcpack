@@ -278,7 +278,7 @@ public:
   /** compute multi-walker new and old distances & displacements for moving particle iat into caller-provided buffer
    * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
    * @param iat moving particle index
-   * @param mw_new_old_dist_displ caller-owned offload output buffer, resized to 2 * nw * (DIM + 1) * num_padded
+   * @param mw_new_old_dist_displ caller-owned offload output buffer, resized to at least 2 * nw * (DIM + 1) * num_padded
    *        with layout [2 (new, old)][nw][DIM + 1][num_padded]
    */
   virtual void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
@@ -290,7 +290,7 @@ public:
    * @param p_list particle sets across walkers
    * @param range_begin start of target particle range (inclusive)
    * @param range_end end of target particle range (exclusive)
-   * @param mw_dist caller-owned offload output buffer, resized to nw * (range_end - range_begin) * num_padded
+   * @param mw_dist caller-owned offload output buffer, resized to at least nw * (range_end - range_begin) * num_padded
    */
   virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
                                    const RefVectorWithLeader<ParticleSet>& p_list,
