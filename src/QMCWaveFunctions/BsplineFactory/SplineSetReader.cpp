@@ -61,13 +61,11 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   if (use_offload)
   {
     if (distributed_ranks > 1)
-      app_warning() << "Offload implementation doesn't support distributing the memory of spline "
-                       "coefficients. Overriding distributed_ranks to 1."
-                    << std::endl;
-    distributed_ranks = 1;
+      app_warning() << "CCL is not enabled; GPU memory will replicate all " << distributed_ranks
+                    << " host-distributed spline blocks on each rank." << std::endl;
     if (device_shared_ranks > 1)
-      app_warning() << "Offload implementation doesn't support sharing device memory of spline "
-                       "coefficients across ranks. Overriding device_shared_ranks to 1."
+      app_warning() << "CCL is not enabled; sharing device memory of spline coefficients across ranks "
+                       "is not supported. Overriding device_shared_ranks to 1."
                     << std::endl;
     device_shared_ranks = 1;
   }
