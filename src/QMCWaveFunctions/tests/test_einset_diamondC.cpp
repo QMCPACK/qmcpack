@@ -77,7 +77,7 @@ void test_einset_diamond_1x1x1(bool use_offload,
   std::string spo_xml = R"XML(
 <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget">
     <sposet name="updet" size="8">
-        <coefs_mem distributed_ranks="DISTRIBUTED_RANKS" shared_ranks="SHARED_RANKS" device_shared_ranks="DEVICE_SHARED_RANKS"/>
+        <coefs_mem distributed_ranks="DISTRIBUTED_RANKS" shared_ranks="HOST_SHARED_RANKS" device_shared_ranks="DEVICE_SHARED_RANKS"/>
     </sposet>
 </sposet_collection>)XML";
 
@@ -85,7 +85,7 @@ void test_einset_diamond_1x1x1(bool use_offload,
     spo_xml = std::regex_replace(spo_xml, std::regex("omptarget"), "no");
 
   spo_xml = std::regex_replace(spo_xml, std::regex("DISTRIBUTED_RANKS"), std::to_string(distributed_ranks));
-  spo_xml = std::regex_replace(spo_xml, std::regex("SHARED_RANKS"), std::to_string(shared_ranks));
+  spo_xml = std::regex_replace(spo_xml, std::regex("HOST_SHARED_RANKS"), std::to_string(shared_ranks));
   spo_xml = std::regex_replace(spo_xml, std::regex("DEVICE_SHARED_RANKS"), std::to_string(device_shared_ranks));
 
   Libxml2Document doc;

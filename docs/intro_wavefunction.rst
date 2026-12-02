@@ -355,7 +355,7 @@ Within each host sharing/distribution domain of size ``distributed_ranks * share
 When GPU offload is enabled and QMCPACK is built with CCL support (NCCL/RCCL/oneCCL), the same ``distributed_ranks`` blocks are also distributed across GPU memory in independent device domains of size ``distributed_ranks * device_shared_ranks`` using peer-accessible CCL memory windows. Without CCL support, ``distributed_ranks`` and ``shared_ranks`` still distribute and share the spline coefficients on the host while ``device_shared_ranks`` is overridden to ``1``: on discrete-memory GPUs each rank maps every host block into its own GPU memory, whereas when built with OpenMP Unified Shared Memory (``QMC_OFFLOAD_USM=ON``, e.g., on MI300A APUs) GPU offload accesses the host-distributed/shared spline memory directly without replication.
 
 Example: Aurora node (dual-socket CPU, 6 Intel GPUs / 12 GPU stacks)
-''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
+....................................................................
 
 On an Aurora compute node with 2 CPU sockets and 6 Intel GPUs (2 stacks per GPU, 12 MPI ranks per node with 1 MPI rank per GPU stack), ranks ``0..5`` reside on socket 0 (GPUs 0–2) and ranks ``6..11`` reside on socket 1 (GPUs 3–5), with each consecutive pair ``{0, 1}``, ``{2, 3}``, ..., ``{10, 11}`` mapped to the two stacks of a single GPU. To keep one copy of the spline table per node on the host (split evenly across the two CPU sockets) and one copy per GPU on the device (split across the two stacks of each GPU), use:
 
