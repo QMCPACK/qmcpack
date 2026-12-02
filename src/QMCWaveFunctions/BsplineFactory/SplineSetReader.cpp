@@ -94,7 +94,8 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
   if (distributed_ranks * shared_ranks > 1)
   {
     auto mpi_shared_splines = std::make_unique<MultiBsplineMPIShared<ST>>(xyz_grid, xyz_bc, num_splines,
-                                                                          std::move(dist_comm_ptr), distributed_ranks);
+                                                                          std::move(dist_comm_ptr), distributed_ranks,
+                                                                          true);
 #if defined(QMC_CCL)
     if (use_offload && distributed_ranks > 1)
     {
@@ -155,13 +156,13 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
                 << now.elapsed() << " sec." << std::endl;
   }
 
-  /* create a sub communicator. spline table is shared across MPI ranks with identical subcomm rank id.
+  /* create a sub communicator. spline table is shared across contiguous MPI ranks (identical subcomm rank id).
    *  myComm.size() == 12 ; shared_ranks = 2; distributed_ranks = 3;
    *          | group 0 | group 1 |
-   *          |  0 1 2  |  3 4 5  |
-   *          |  6 7 8  | 9 10 11 |
+   *          |  0 2 4  |  1 3 5  |
+   *          |  6 8 10 |  7 9 11 |
    */
-  Communicate shared_comm(myComm.splitByStride(shared_ranks, distributed_ranks));
+  Communicate shared_comm(myComm.splitByStride(shared_ranks, 1));
   Communicate dist_comm(shared_comm.split(shared_comm.size() / distributed_ranks));
 
   if (!foundspline)
