@@ -17,9 +17,10 @@
 
 #include "Libxml2Doc.h"
 #include "Utilities/Timer.h"
-#include <array>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <stdexcept>
 
 OhmmsXPathObject::OhmmsXPathObject() : NumObjects(0), result(NULL), m_context(NULL) {}
 
@@ -30,20 +31,20 @@ OhmmsXPathObject::OhmmsXPathObject(const char* expression, xmlXPathContextPtr co
 OhmmsXPathObject::OhmmsXPathObject(const char* expression, xmlNodePtr cur)
     : NumObjects(0), result(NULL), m_context(NULL)
 {
-  m_context       = xmlXPathNewContext(cur->doc);
-  m_context->node = cur;
+  std::unique_ptr<xmlXPathContext, decltype(&xmlXPathFreeContext)> context(xmlXPathNewContext(cur->doc),
+                                                                           xmlXPathFreeContext);
+  if (!context)
+    throw std::runtime_error("Could not create XPath context");
+  context->node = cur;
 
   if (expression[0] == '.')
-  {
-    put(expression, m_context);
-  }
+    put(expression, context.get());
   else
   {
-    std::array<char, 128> local;
-    if (std::snprintf(local.data(), local.size(), ".%s", expression) < 0)
-      throw std::runtime_error("Error generating expression");
-    put(local.data(), m_context);
+    const std::string local = std::string(".") + expression;
+    put(local.c_str(), context.get());
   }
+  m_context = context.release();
 }
 
 OhmmsXPathObject::~OhmmsXPathObject()
@@ -61,10 +62,12 @@ OhmmsXPathObject::~OhmmsXPathObject()
 
 void OhmmsXPathObject::put(const char* expression, xmlXPathContextPtr context)
 {
-  //free the object if it has been used before
+  auto* evaluated = xmlXPathEvalExpression((const xmlChar*)expression, context);
+  if (!evaluated)
+    throw std::runtime_error(std::string("Could not evaluate XPath expression: ") + expression);
   if (result != NULL)
     xmlXPathFreeObject(result);
-  result = xmlXPathEvalExpression((const xmlChar*)expression, context);
+  result = evaluated;
   if (xmlXPathNodeSetIsEmpty(result->nodesetval))
   {
     NumObjects = 0;

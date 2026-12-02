@@ -143,13 +143,7 @@ struct astring
   std::string s;
 };
 
-inline std::istream& operator>>(std::istream& is, astring& rhs)
-{
-  char buf[256];
-  is.getline(buf, 256);
-  rhs.s.assign(buf);
-  return is;
-}
+inline std::istream& operator>>(std::istream& is, astring& rhs) { return std::getline(is, rhs.s); }
 
 inline std::ostream& operator<<(std::ostream& os, const astring& rhs)
 {
