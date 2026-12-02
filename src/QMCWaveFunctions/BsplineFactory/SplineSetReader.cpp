@@ -60,6 +60,15 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
 #if !defined(QMC_CCL)
   if (use_offload)
   {
+#if defined(QMC_OFFLOAD_USM)
+    if (distributed_ranks > 1 || host_shared_ranks > 1)
+      app_log() << "  OpenMP USM is enabled; GPU offload directly accesses host spline memory without replication."
+                << std::endl;
+    if (device_shared_ranks > 1)
+      app_warning() << "OpenMP USM is enabled; GPU offload directly uses the host sharing layout. "
+                       "Overriding device_shared_ranks to 1."
+                    << std::endl;
+#else
     if (distributed_ranks > 1)
       app_warning() << "CCL is not enabled; GPU memory will replicate all " << distributed_ranks
                     << " host-distributed spline blocks on each rank." << std::endl;
@@ -67,6 +76,7 @@ std::unique_ptr<SPOSet> SplineSetReader<ST>::create_spline_set(const std::string
       app_warning() << "CCL is not enabled; sharing device memory of spline coefficients across ranks "
                        "is not supported. Overriding device_shared_ranks to 1."
                     << std::endl;
+#endif
     device_shared_ranks = 1;
   }
 #endif
