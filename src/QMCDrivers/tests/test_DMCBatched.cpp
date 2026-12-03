@@ -8,6 +8,7 @@
 //
 // File created by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
+#include <deque>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -70,6 +71,7 @@ public:
     double energy, variance;
     population.measureGlobalEnergyVariance(driver.myComm, energy, variance, fixed);
     driver.branch_engine_->initParam(population, energy, variance, fixed, false);
+    driver.walker_controller_->setTrialEnergy(driver.branch_engine_->getEtrial());
     DMCBatched::StateForThread state(driver.qmcdriver_input_, *driver.drift_modifier_, *driver.branch_engine_,
                                      population, 2, driver.serializing_crowd_walkers_);
     state.recalculate_properties_period = 1;
@@ -132,6 +134,7 @@ public:
         }
         driver.branch_engine_->updateParamAfterPopControl(driver.walker_controller_->get_ensemble_property(),
                                                           population.get_golden_electrons().getTotalNum());
+        driver.walker_controller_->setTrialEnergy(driver.branch_engine_->getEtrial());
         population.redistributeWalkers(driver.crowds_);
       }
       driver.endBlock();
@@ -189,7 +192,6 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
   const auto reconfiguration = GENERATE("yes", "runwhileincorrect");
   CAPTURE(reconfiguration);
   Communicate& comm(*OHMMS::Controller);
-  ProjectData project;
   SetupPools pools;
   RandomNumberGeneratorPool rngs(2);
   WalkerConfigurations configs;
@@ -202,7 +204,7 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
     configs[iw]->Weight = 0.5 * (iw + 1);
   }
   Libxml2Document doc;
-  REQUIRE(doc.parseFromString(std::string(R"(<qmc method="dmc" move="pbyp">
+  REQUIRE(doc.parseFromString(std::string(R"(<qmc method="dmc" move="pbyp" checkpoint="-1">
     <parameter name="reconfiguration">)") +
                               reconfiguration + R"(</parameter>
     <parameter name="walkers_per_rank">4</parameter>
@@ -214,8 +216,10 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
     <parameter name="target_walkers">24</parameter>
     <parameter name="estimator_period">2</parameter>
   </qmc>)"));
-  // Construct a new DMC section from either in-memory or restored configurations.
-  auto makeDriver = [&](WalkerConfigurations& input, const std::string& root) {
+  std::deque<ProjectData> projects;
+  // Construct a new DMC section with its own ProjectData root from either in-memory or restored configurations.
+  auto makeDriver = [&](WalkerConfigurations& input, const std::string& title) {
+    auto& project = projects.emplace_back(title);
     QMCDriverInput qmc_input;
     qmc_input.readXML(doc.getRoot());
     DMCDriverInput dmc_input;
@@ -225,12 +229,12 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
                                                             pools.wavefunction_pool->getWaveFunction().value(),
                                                             pools.hamiltonian_pool->getHamiltonian().value()),
                                                rngs.getRngRefs(), comm);
-    driver->setStatus(root, "", false);
+    driver->setStatus(project.currentMainRoot(), "", false);
     driver->process(doc.getRoot());
     return driver;
   };
-  auto driver                       = makeDriver(configs, "fixed_dmc_cpp_original");
   const std::string checkpoint_root = "fixed_dmc_cpp_restart";
+  auto driver                       = makeDriver(configs, "fixed_dmc_cpp_original");
   DMCBatchedTest::checkpoint(*driver, checkpoint_root, 1);
   comm.barrier();
   WalkerConfigurations restored;
@@ -255,8 +259,29 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
     CHECK(restored[iw]->Weight == Approx(configs[iw]->Weight));
     CHECK(restored[iw]->R[0][0] == configs[iw]->R[0][0]);
   }
-  auto next_section = makeDriver(configs, "fixed_dmc_cpp_next_section");
-  DMCBatchedTest::checkWeightLifecycle(*next_section);
+  // Exercise DMCBatched::run() directly on carried-over weights and compare against checkWeightLifecycle.
+  auto next_section_run     = makeDriver(configs, "fixed_dmc_cpp_next_run");
+  auto next_section_checked = makeDriver(restored, "fixed_dmc_cpp_next_checked");
+  Random.save(master_state);
+  next_section_run->run();
+  Random.load(master_state);
+  DMCBatchedTest::checkWeightLifecycle(*next_section_checked);
+  CHECK(next_section_run->get_num_living_walkers() == configs.getActiveWalkers());
+  for (int iw = 0; iw < restored.getActiveWalkers(); ++iw)
+  {
+    CHECK(configs[iw]->Weight == Approx(restored[iw]->Weight));
+    CHECK(configs[iw]->R[0][0] == restored[iw]->R[0][0]);
+  }
+  // Verify DMCBatched::run() validates restored fixed-population weights.
+  WalkerConfigurations invalid_configs;
+  invalid_configs.createWalkers(4, electrons.getTotalNum());
+  for (int iw = 0; iw < 4; ++iw)
+  {
+    invalid_configs[iw]->R      = electrons.R;
+    invalid_configs[iw]->Weight = (iw == 0) ? -1.0 : 1.0;
+  }
+  auto invalid_driver = makeDriver(invalid_configs, "fixed_dmc_cpp_invalid");
+  CHECK_THROWS_AS(invalid_driver->run(), UniformCommunicateError);
 }
 
 TEST_CASE("QMCDriverFactory rejects invalid L2 diffusion configurations for DMCBatched", "[drivers]")
@@ -304,7 +329,7 @@ TEST_CASE("DMCDriver+QMCDriverNew integration", "[drivers]")
   using namespace testing;
   Concurrency::OverrideMaxCapacity<> override(8);
   RandomNumberGeneratorPool rng_pool(8);
-  ProjectData test_project;
+  ProjectData test_project("Test");
   Communicate& comm(*OHMMS::Controller);
   outputManager.pause();
 
