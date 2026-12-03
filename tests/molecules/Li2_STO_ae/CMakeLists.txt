@@ -99,7 +99,7 @@ if(NOT QMC_COMPLEX)
   foreach(PROCS 1 4)
     math(EXPR THREADS "16 / ${PROCS}")
     qmc_run_and_check(
-      short-li2_sto-sj_dmcbatch_reconfig
+      short-Li2_STO_ae-sd_lcao_jas-dmcbatch_reconf
       "${CMAKE_CURRENT_SOURCE_DIR}"
       Li2.STO.short-batch-reconfig.in.xml
       ${PROCS}
@@ -107,12 +107,12 @@ if(NOT QMC_COMPLEX)
       TRUE
       0 LI2STOSJS_VMC_SCALARS
       2 LI2STOSJS_DMC_SCALARS)
-    add_test_check_fixed_population(short-li2_sto-sj_dmcbatch_reconfig-r${PROCS}-t${THREADS}
+    add_test_check_fixed_population(short-Li2_STO_ae-sd_lcao_jas-dmcbatch_reconf-r${PROCS}-t${THREADS}
                                    Li2.STO.short.reconfig.s002.dmc.dat 1600)
   endforeach()
 
   qmc_run_and_check(
-    long-li2_sto-sj_dmcbatch_reconfig
+    long-Li2_STO_ae-sd_lcao_jas-dmcbatch_reconf
     "${CMAKE_CURRENT_SOURCE_DIR}"
     Li2.STO.long-batch-reconfig.in.xml
     1
@@ -120,7 +120,7 @@ if(NOT QMC_COMPLEX)
     TRUE
     0 LI2STOSJL_VMC_SCALARS
     2 LI2STOSJL_DMC_SCALARS)
-  add_test_check_fixed_population(long-li2_sto-sj_dmcbatch_reconfig-r1-t16 Li2.STO.long.reconfig.s002.dmc.dat 1600)
+  add_test_check_fixed_population(long-Li2_STO_ae-sd_lcao_jas-dmcbatch_reconf-r1-t16 Li2.STO.long.reconfig.s002.dmc.dat 1600)
 
 else()
   message(VERBOSE "Skipping Li2_STO_ae tests because the basis sets are not supported by complex build (QMC_COMPLEX=1)")

@@ -114,7 +114,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  short-diamondC_2x1x1_pp-dmcbatch_sdj
+  short-diamondC_2x1x1_pp-sd_jas-dmcbatch
   "${CMAKE_CURRENT_SOURCE_DIR}"
   qmc_short_vmc_dmc_batched.in.xml
   1
@@ -122,7 +122,7 @@ qmc_run_and_check(
   TRUE
   1
   DIAMOND2_DMC_SCALARS)
-add_test_check_variable_population(short-diamondC_2x1x1_pp-dmcbatch_sdj-r1-t16 qmc_short_vmc_dmc_batched.s001.dmc.dat)
+add_test_check_variable_population(short-diamondC_2x1x1_pp-sd_jas-dmcbatch-r1-t16 qmc_short_vmc_dmc_batched.s001.dmc.dat)
 
 # 1 rank 4 threads 16 walkers (4 crowds of 4 walkers)
 list(APPEND DIAMOND2_DMC_SCALARS "totenergy" "-21.844975 0.02")
@@ -186,7 +186,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  short-diamondC_2x1x1_pp-dmcbatch-reconf_sdj
+  short-diamondC_2x1x1_pp-sd_jas-dmcbatch_reconf
   "${CMAKE_CURRENT_SOURCE_DIR}"
   qmc_short_vmc_dmc_reconf_batched.in.xml
   1
@@ -194,7 +194,7 @@ qmc_run_and_check(
   TRUE
   1
   DIAMOND2_DMC_SCALARS)
-add_test_check_fixed_population(short-diamondC_2x1x1_pp-dmcbatch-reconf_sdj-r1-t16
+add_test_check_fixed_population(short-diamondC_2x1x1_pp-sd_jas-dmcbatch_reconf-r1-t16
                                qmc_short_vmc_dmc_reconf_batched.s001.dmc.dat 256)
 
 # Reference DMC run as qmc-ref -21.858821 +/- 0.001207 with 2500 blocks
@@ -300,7 +300,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  long-diamondC_2x1x1_pp-dmcbatch-reconf_sdj
+  long-diamondC_2x1x1_pp-sd_jas-dmcbatch_reconf
   "${CMAKE_CURRENT_SOURCE_DIR}"
   qmc_long_vmc_dmc_reconf_batched.in.xml
   1
@@ -308,7 +308,7 @@ qmc_run_and_check(
   TRUE
   1
   LONG_DIAMOND2_DMC_SCALARS)
-add_test_check_fixed_population(long-diamondC_2x1x1_pp-dmcbatch-reconf_sdj-r1-t16
+add_test_check_fixed_population(long-diamondC_2x1x1_pp-sd_jas-dmcbatch_reconf-r1-t16
                                qmc_long_vmc_dmc_reconf_batched.s001.dmc.dat 256)
 
 # Reference DMC run as qmc-ref -21.858821 +/- 0.001207 with 2500 blocks

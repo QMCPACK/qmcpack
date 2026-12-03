@@ -195,14 +195,14 @@ if(NOT QMC_COMPLEX)
         set(SCALARS LONG_${SCALARS})
       endif()
       qmc_run_and_check(
-        ${LENGTH}-H2O_dimer_sep_pp-j3_dmcbatch_${MOVE_SUFFIX}_reconfig
+        ${LENGTH}-H2O_dimer_sep_pp-sd_lcao_j3-dmcbatch_${MOVE_SUFFIX}_reconf
         "${CMAKE_CURRENT_SOURCE_DIR}"
         ${LENGTH}-H2O-${MOVE}-batch-reconfig.xml
         1
         16
         TRUE
         2 ${SCALARS})
-      add_test_check_fixed_population(${LENGTH}-H2O_dimer_sep_pp-j3_dmcbatch_${MOVE_SUFFIX}_reconfig-r1-t16
+      add_test_check_fixed_population(${LENGTH}-H2O_dimer_sep_pp-sd_lcao_j3-dmcbatch_${MOVE_SUFFIX}_reconf-r1-t16
                                      H2O.reconfig.s002.dmc.dat 512)
     endforeach()
   endforeach()
