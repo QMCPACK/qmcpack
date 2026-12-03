@@ -63,7 +63,7 @@ scf = generate_pwscf(
 p2q = generate_pw2qmcpack(
     # nexus inputs
     identifier   = 'p2q',
-    path         = 'c20/nscf',
+    path         = 'c20/scf',
     job          = job(cores=1),
     # pw2qmcpack input parameters
     write_psir   = False,
