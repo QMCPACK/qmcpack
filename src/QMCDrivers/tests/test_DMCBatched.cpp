@@ -78,6 +78,9 @@ public:
     driver.estimator_manager_->startDriverRun(driver.get_root_name());
     for (int block = 0; block < 2; ++block)
     {
+      state.is_recomputing_block = driver.qmcdriver_input_.get_blocks_between_recompute()
+          ? (1 + block) % driver.qmcdriver_input_.get_blocks_between_recompute() == 0
+          : false;
       std::vector<double> measured_moments(3, 0);
       expected_weights.clear();
       for (const auto& walker : population.get_walkers())
