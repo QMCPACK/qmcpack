@@ -22,7 +22,7 @@ void DMCDriverInput::readXML(xmlNodePtr node)
   std::string refE_update_scheme_str;
   std::string nonlocalmove_str;
   std::string l2_diffusion_str;
-  parameter_set_.add(reconfig_str, "reconfiguration", {"no", "yes", "runwhileincorrect"});
+  parameter_set_.add(reconfig_str, "reconfiguration", {"no", "yes"});
   parameter_set_.add(feedback_, "feedback");
   parameter_set_.add(refE_update_scheme_str, "refenergy_update_scheme", {"unlimited_history", "limited_history"});
 
@@ -38,9 +38,7 @@ void DMCDriverInput::readXML(xmlNodePtr node)
 
   l2_diffusion_ = l2_diffusion_str == "yes";
 
-  // Grandfather in the runwhileincorrect option for compatibility.
-  // Selects stochastic comb (same as yes).
-  reconfiguration_ = (reconfig_str == "yes" || reconfig_str == "runwhileincorrect");
+  reconfiguration_ = (reconfig_str == "yes");
 
   if (nonlocalmove_str == "yes" || nonlocalmove_str == "v0")
   {

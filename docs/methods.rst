@@ -1204,7 +1204,7 @@ Parameters:
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``sigmaBound``                 | 10           | :math:`\geq 0`          | 10                | Parameter to cutoff large weights               |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
-  | ``reconfiguration``            | string       | yes/no/runwhileincorrect| no                | Fixed population stochastic comb                |
+  | ``reconfiguration``            | string       | yes/no                  | no                | Fixed population stochastic comb                |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``use_nonblocking``            | string       | yes/no                  | yes               | Using nonblocking send/recv                     |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
@@ -1290,8 +1290,7 @@ where :math:`E_\text{ref}` is the :math:`E_\text{pop\_avg}` average over all the
 
 - ``reconfiguration``: Set to ``yes`` to use stochastic-comb resampling with a
   fixed total number of walkers. ``no`` (default) runs
-  variable-population DMC. ``runwhileincorrect`` is accepted as an alias for
-  ``yes`` and runs the now fully implemented stochastic-comb algorithm.
+  variable-population DMC.
   
   Walker weights evolve multiplicatively using the usual DMC branching factor.
   At each population-control step, a single uniformly offset comb with

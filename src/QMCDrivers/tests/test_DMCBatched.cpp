@@ -12,8 +12,8 @@
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
 #include "Message/Communicate.h"
@@ -173,10 +173,10 @@ TEST_CASE("DMCDriverInput L2 diffusion", "[drivers]")
   CHECK(dmcdriver_input.get_l2_diffusion());
 }
 
-TEST_CASE("DMCDriverInput stochastic comb opt-in and compatibility", "[drivers][stochastic_comb]")
+TEST_CASE("DMCDriverInput stochastic comb opt-in and validation", "[drivers][stochastic_comb]")
 {
   CHECK_FALSE(DMCDriverInput{}.get_reconfiguration());
-  for (const std::string option : {"", "no", "yes", "runwhileincorrect"})
+  for (const std::string option : {"", "no", "yes"})
   {
     CAPTURE(option);
     DMCDriverInput input;
@@ -185,15 +185,22 @@ TEST_CASE("DMCDriverInput stochastic comb opt-in and compatibility", "[drivers][
         option.empty() ? "<qmc/>" : "<qmc><parameter name=\"reconfiguration\">" + option + "</parameter></qmc>";
     REQUIRE(doc.parseFromString(xml));
     input.readXML(doc.getRoot());
-    CHECK(input.get_reconfiguration() == (option == "yes" || option == "runwhileincorrect"));
+    CHECK(input.get_reconfiguration() == (option == "yes"));
+  }
+
+  {
+    DMCDriverInput input;
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(R"(<qmc><parameter name="reconfiguration">runwhileincorrect</parameter></qmc>)"));
+    CHECK_THROWS_MATCHES(input.readXML(doc.getRoot()), std::runtime_error,
+                         Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("\"no\"") &&
+                                                         Catch::Matchers::ContainsSubstring("\"yes\"")));
   }
 }
 
 TEST_CASE("DMCBatched fixed weight initialization restart and real propagation", "[drivers][stochastic_comb]")
 {
   using namespace testing;
-  const auto reconfiguration = GENERATE("yes", "runwhileincorrect");
-  CAPTURE(reconfiguration);
   Communicate& comm(*OHMMS::Controller);
   SetupPools pools;
   RandomNumberGeneratorPool rngs(2);
@@ -207,9 +214,8 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
     configs[iw]->Weight = 0.5 * (iw + 1);
   }
   Libxml2Document doc;
-  REQUIRE(doc.parseFromString(std::string(R"(<qmc method="dmc" move="pbyp" checkpoint="-1">
-    <parameter name="reconfiguration">)") +
-                              reconfiguration + R"(</parameter>
+  REQUIRE(doc.parseFromString(R"(<qmc method="dmc" move="pbyp" checkpoint="-1">
+    <parameter name="reconfiguration">yes</parameter>
     <parameter name="walkers_per_rank">4</parameter>
     <parameter name="crowds">2</parameter>
     <parameter name="warmupsteps">1</parameter>
