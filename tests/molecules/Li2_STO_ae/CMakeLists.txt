@@ -35,7 +35,7 @@ if(NOT QMC_COMPLEX)
     2
     LI2STOSJS_DMC_SCALARS # DMC
   )
-  add_test_check_variable_population(short-li2_sto-sj_dmcbatch-r1-t16 Li2.STO.short.s002.dmc.dat)
+  add_test_check_variable_population(short-Li2_STO_ae-sd_lcao_jas-dmcbatch-r1-t16 Li2.STO.short.s002.dmc.dat)
 
   qmc_run_and_check(
     short-Li2_STO_ae-sd_lcao_jas-dmc
@@ -62,7 +62,7 @@ if(NOT QMC_COMPLEX)
     2
     LI2STOSJS_DMC_SCALARS # DMC
   )
-  add_test_check_variable_population(short-li2_sto-sj_dmcbatch-r4-t4 Li2.STO.short.s002.dmc.dat)
+  add_test_check_variable_population(short-Li2_STO_ae-sd_lcao_jas-dmcbatch-r4-t4 Li2.STO.short.s002.dmc.dat)
 
   # Long tests
   list(APPEND LI2STOSJL_VMC_SCALARS "totenergy" "-14.947214  0.000166") # total energy
