@@ -13,6 +13,7 @@
 #include "MultiBsplineOffloadMapperCCLShared.hpp"
 #include "OMPTarget/OMPrequires.hpp"
 #include "OMPTarget/OMPTargetUsage.hpp"
+#include <cassert>
 #include <omp.h>
 #include <string>
 #include <stdexcept>
@@ -23,8 +24,12 @@ extern MemoryUsageAccount omptarget_mem_usage;
 
 template<typename T>
 MultiBsplineOffloadMapperCCLShared<T>::MultiBsplineOffloadMapperCCLShared(
-    const MultiBsplineMPIShared<T>& host_bsplines)
-    : MultiBsplineOffloadMapperBase<T>(host_bsplines), host_bsplines_shared_(host_bsplines)
+    const MultiBsplineBase<T>& host_bsplines,
+    std::unique_ptr<Communicate> comm_distributed_and_shared,
+    bool contiguous_shared)
+    : MultiBsplineOffloadMapperBase<T>(host_bsplines),
+      comm_(std::move(comm_distributed_and_shared)),
+      contiguous_shared_(contiguous_shared)
 {
   mapToDevice();
 }
@@ -34,7 +39,7 @@ void MultiBsplineOffloadMapperCCLShared<T>::checkAndCoordinateError(bool local_f
                                                                     const std::string& local_err_msg)
 {
   int any_failed = local_failed ? 1 : 0;
-  MPI_Allreduce(MPI_IN_PLACE, &any_failed, 1, MPI_INT, MPI_LOR, host_bsplines_shared_.getComm().getMPI());
+  MPI_Allreduce(MPI_IN_PLACE, &any_failed, 1, MPI_INT, MPI_LOR, comm_->getMPI());
   if (any_failed)
   {
     cleanup();
@@ -46,19 +51,21 @@ void MultiBsplineOffloadMapperCCLShared<T>::checkAndCoordinateError(bool local_f
 template<typename T>
 void MultiBsplineOffloadMapperCCLShared<T>::mapToDevice()
 {
-  const auto& comm                 = host_bsplines_shared_.getComm();
+  assert(comm_ && "MultiBsplineOffloadMapperCCLShared::mapToDevice comm_ must not be null!");
+  const auto& comm                 = *comm_;
   const int comm_rank              = comm.rank();
   const int comm_size              = comm.size();
-  const unsigned distributed_ranks = host_bsplines_shared_.getDistributedRanks();
-  const bool contiguous_shared     = host_bsplines_shared_.getContiguousShared();
-  const unsigned shared_ranks      = comm_size / distributed_ranks;
+  const unsigned distributed_ranks = host_bsplines_.getNumBlocks();
+  assert(distributed_ranks > 0 && comm_size % distributed_ranks == 0 &&
+         "MultiBsplineOffloadMapperCCLShared::mapToDevice comm.size() must be divisible by distributed_ranks!");
+  const unsigned shared_ranks = comm_size / distributed_ranks;
 
   std::string err_msg;
   cclResult_t res = cclSetDevice(omp_get_default_device());
   if (res != cclSuccess)
     err_msg = std::string("cclSetDevice failed: ") + cclGetErrorString(res);
 
-  // 1. Create CCL communicator using the MPI communicator stored in MultiBsplineMPIShared
+  // 1. Create CCL communicator using the MPI communicator
   cclUniqueId id{};
   if (err_msg.empty() && comm_rank == 0)
   {
@@ -78,7 +85,7 @@ void MultiBsplineOffloadMapperCCLShared<T>::mapToDevice()
   checkAndCoordinateError(!err_msg.empty(), err_msg);
 
   // 2. Identify the allocating ranks and their corresponding blocks
-  if (contiguous_shared)
+  if (contiguous_shared_)
   {
     is_allocating_rank_ = (comm_rank % shared_ranks == 0) && (comm_rank / shared_ranks < distributed_ranks);
     allocated_block_    = comm_rank / shared_ranks;
@@ -90,7 +97,7 @@ void MultiBsplineOffloadMapperCCLShared<T>::mapToDevice()
   }
 
   // 3. Allocate device memory using cclMemAlloc (with 1-element padding if coefs_size is 0)
-  const size_t coefs_size  = is_allocating_rank_ ? host_bsplines_shared_.getBlock(allocated_block_).coefs_size : 0;
+  const size_t coefs_size  = is_allocating_rank_ ? host_bsplines_.getBlock(allocated_block_).coefs_size : 0;
   const size_t alloc_bytes = (coefs_size > 0 ? coefs_size : 1) * sizeof(T);
   res                      = cclMemAlloc(&local_dev_ptr_, alloc_bytes);
   if (res != cclSuccess)
@@ -115,7 +122,7 @@ void MultiBsplineOffloadMapperCCLShared<T>::mapToDevice()
   block_coefs_dev_.resize(distributed_ranks, nullptr);
   for (int i = 0; i < distributed_ranks; i++)
   {
-    const int target_rank = contiguous_shared ? i * shared_ranks : i;
+    const int target_rank = contiguous_shared_ ? i * shared_ranks : i;
     void* peer_ptr        = nullptr;
     res                   = cclGetPeerDevicePointer(win_, 0, target_rank, &peer_ptr);
     if (res != cclSuccess)
@@ -135,9 +142,9 @@ void MultiBsplineOffloadMapperCCLShared<T>::mapToDevice()
   checkAndCoordinateError(!err_msg.empty(), err_msg);
 
   // 6. Map spline metadata to device
-  for (int ib = 0; ib < host_bsplines_shared_.getNumBlocks(); ib++)
+  for (int ib = 0; ib < host_bsplines_.getNumBlocks(); ib++)
   {
-    auto* spline_m = &host_bsplines_shared_.getBlock(ib);
+    auto* spline_m = &host_bsplines_.getBlock(ib);
     if (spline_m->coefs_size > 0)
     {
       PRAGMA_OFFLOAD("omp target enter data map(to: spline_m[:1])")
@@ -151,12 +158,12 @@ void MultiBsplineOffloadMapperCCLShared<T>::mapToDevice()
 template<typename T>
 void MultiBsplineOffloadMapperCCLShared<T>::updateToDevice()
 {
-  const auto& comm = host_bsplines_shared_.getComm();
+  const auto& comm = *comm_;
   comm.barrier();
   int status = 0;
   if (is_allocating_rank_)
   {
-    const auto& spline_m = host_bsplines_shared_.getBlock(allocated_block_);
+    const auto& spline_m = host_bsplines_.getBlock(allocated_block_);
     if (spline_m.coefs_size > 0)
       status = omp_target_memcpy(local_dev_ptr_, spline_m.coefs, spline_m.coefs_size * sizeof(T), 0, 0,
                                  omp_get_default_device(), omp_get_initial_device());
@@ -171,9 +178,9 @@ void MultiBsplineOffloadMapperCCLShared<T>::cleanup() noexcept
 {
   if (metadata_mapped_)
   {
-    for (int ib = 0; ib < host_bsplines_shared_.getNumBlocks(); ib++)
+    for (int ib = 0; ib < host_bsplines_.getNumBlocks(); ib++)
     {
-      auto* spline_m = &host_bsplines_shared_.getBlock(ib);
+      auto* spline_m = &host_bsplines_.getBlock(ib);
       if (spline_m->coefs_size > 0)
       {
         PRAGMA_OFFLOAD("omp target exit data map(delete: spline_m[:1])")
@@ -195,7 +202,7 @@ void MultiBsplineOffloadMapperCCLShared<T>::cleanup() noexcept
     local_dev_ptr_ = nullptr;
     if (is_allocating_rank_)
     {
-      const size_t coefs_size  = host_bsplines_shared_.getBlock(allocated_block_).coefs_size;
+      const size_t coefs_size  = host_bsplines_.getBlock(allocated_block_).coefs_size;
       const size_t alloc_bytes = (coefs_size > 0 ? coefs_size : 1) * sizeof(T);
       omptarget_mem_usage.debitUsage(alloc_bytes);
     }

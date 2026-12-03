@@ -42,7 +42,7 @@ class SplineSetReader : public BsplineReader
 {
   std::unique_ptr<SPOSet> create_spline_set(const std::string& my_name,
                                             int spin,
-                                            const std::pair<int, int>& distributed_and_shared_ranks,
+                                            const SplineMemDistribution& mem_dist,
                                             const BandInfoGroup& bandgroup) override;
 
 public:
