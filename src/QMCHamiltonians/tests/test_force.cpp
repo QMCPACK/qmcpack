@@ -19,6 +19,7 @@
 #include "QMCHamiltonians/ForceChiesaPBCAA.h"
 #include "QMCHamiltonians/ForceCeperley.h"
 #include "QMCHamiltonians/CoulombPotential.h"
+#include "Utilities/ResourceCollection.h"
 #include "QMCHamiltonians/CoulombPBCAA.h"
 #include "QMCHamiltonians/CoulombPBCAB.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
@@ -367,6 +368,77 @@ TEST_CASE("Ion-ion Force", "[hamiltonian]")
     CHECK(elecForce.getForces()[0][i] == Approx(0.0));
     CHECK(elecForce.getForces()[1][i] == Approx(0.0));
     CHECK(elecForce.getForces()[2][i] == Approx(0.0));
+  }
+}
+
+TEST_CASE("Open Coulomb reports particle energies", "[hamiltonian]")
+{
+  using Real = QMCTraits::RealType;
+  const SimulationCell cell;
+  ParticleSet ions(cell);
+  ParticleSet electrons(cell);
+  auto initialize = [](ParticleSet& particles, const char* name, int count, Real charge) {
+    particles.setName(name);
+    particles.create({count});
+    auto& species = particles.getSpeciesSet();
+    const int group = species.addSpecies(name);
+    species(species.addAttribute("charge"), group) = charge;
+    particles.resetGroups();
+  };
+  initialize(ions, "ions", 3, 1);
+  initialize(electrons, "e", 2, -1);
+  ions.R[0] = {2, 0, 0};
+  ions.R[1] = {4, 0, 0};
+  ions.R[2] = {6, 0, 0};
+  ions.update();
+  electrons.R[0] = {0, 0, 0};
+  electrons.R[1] = {1, 0, 0};
+
+  auto check_reports = [&](CoulombPotential& op, int n_electrons, int n_ions, double expected_energy) {
+    electrons.update();
+    int electron_reports = 0;
+    int ion_reports = 0;
+    Real sum = 0;
+    std::vector<ListenerVector<Real>> electron_listeners{
+        {"electrons", [&](int, const std::string&, const Vector<Real>& values) {
+           ++electron_reports;
+           CHECK(values.size() == n_electrons);
+           for (Real value : values)
+             sum += value;
+         }}};
+    std::vector<ListenerVector<Real>> ion_listeners{
+        {"ions", [&](int, const std::string&, const Vector<Real>& values) {
+           ++ion_reports;
+           CHECK(values.size() == n_ions);
+           for (Real value : values)
+             sum += value;
+         }}};
+    RefVectorWithLeader<OperatorBase> ops(op, {op});
+    RefVectorWithLeader<ParticleSet> psets(electrons, {electrons});
+    ResourceCollection resources("open Coulomb");
+    op.createResource(resources);
+    ResourceCollectionTeamLock<OperatorBase> lock(resources, ops);
+    op.mw_evaluatePerParticle(ops, psets, electron_listeners, ion_listeners);
+    CHECK(electron_reports == (n_electrons != 0));
+    CHECK(ion_reports == (n_ions != 0));
+    CHECK(op.getValue() == Approx(expected_energy));
+    CHECK(sum == Approx(expected_energy));
+  };
+
+  SECTION("electron-electron")
+  {
+    CoulombPotential op(electrons, true, false);
+    check_reports(op, 2, 0, 1.0);
+  }
+  SECTION("ion-ion")
+  {
+    CoulombPotential op(ions, false, false);
+    check_reports(op, 0, 3, 1.25);
+  }
+  SECTION("electron-ion")
+  {
+    CoulombPotential op(ions, electrons, true);
+    check_reports(op, 2, 3, -(0.5 + 0.25 + 1.0 / 6 + 1.0 + 1.0 / 3 + 0.2));
   }
 }
 
