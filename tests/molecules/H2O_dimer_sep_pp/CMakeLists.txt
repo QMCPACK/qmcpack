@@ -187,6 +187,26 @@ if(NOT QMC_COMPLEX)
     2
     LONG_H2OS2_DMCTM3_SCALARS)
 
+  foreach(LENGTH short long)
+    foreach(MOVE LA TM1)
+      string(TOLOWER "${MOVE}" MOVE_SUFFIX)
+      set(SCALARS H2OS2_DMC${MOVE}_SCALARS)
+      if(LENGTH STREQUAL "long")
+        set(SCALARS LONG_${SCALARS})
+      endif()
+      qmc_run_and_check(
+        ${LENGTH}-H2O_dimer_sep_pp-sd_lcao_j3-dmcbatch_${MOVE_SUFFIX}_reconf
+        "${CMAKE_CURRENT_SOURCE_DIR}"
+        ${LENGTH}-H2O-${MOVE}-batch-reconfig.xml
+        1
+        16
+        TRUE
+        2 ${SCALARS})
+      add_test_check_fixed_population(${LENGTH}-H2O_dimer_sep_pp-sd_lcao_j3-dmcbatch_${MOVE_SUFFIX}_reconf-r1-t16
+                                     H2O.reconfig.s002.dmc.dat 512)
+    endforeach()
+  endforeach()
+
 else()
   message(
     VERBOSE
