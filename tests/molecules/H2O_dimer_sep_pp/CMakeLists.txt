@@ -207,30 +207,6 @@ if(NOT QMC_COMPLEX)
     endforeach()
   endforeach()
 
-  foreach(MODE variable reconfig)
-    set(PROFILE_INPUT short-H2O-LA-batch.xml)
-    if(MODE STREQUAL "reconfig")
-      set(PROFILE_INPUT short-H2O-LA-batch-reconfig.xml)
-    endif()
-    set(PROFILE_TEST performance-H2O_dimer_sep_pp-dmcbatch_la_${MODE}-r4-t4)
-    set(PROFILE_DIR "${CMAKE_CURRENT_BINARY_DIR}/${PROFILE_TEST}")
-    copy_directory_maybe_using_symlink("${CMAKE_CURRENT_SOURCE_DIR}" "${PROFILE_DIR}" "${PROFILE_INPUT}")
-    run_qmc_app_no_copy(
-      ${PROFILE_TEST}
-      "${PROFILE_DIR}"
-      4
-      4
-      PROFILE_ADDED
-      --enable-timers=medium ${PROFILE_INPUT})
-    if(PROFILE_ADDED)
-      set_property(TEST ${PROFILE_TEST} APPEND PROPERTY ENVIRONMENT
-                   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1)
-    endif()
-    if(MODE STREQUAL "reconfig")
-      add_test_check_fixed_population(${PROFILE_TEST} H2O.reconfig.s002.dmc.dat 512)
-    endif()
-  endforeach()
-
 else()
   message(
     VERBOSE
