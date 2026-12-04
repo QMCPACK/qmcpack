@@ -27,16 +27,29 @@
 
 namespace qmcplusplus
 {
-void kSpaceJastrow::structureFactor(PosType vec_G, std::vector<ComplexType>& rho_G) const
+kSpaceJastrow::FullPrecPos kSpaceJastrow::computeGvecFullPrec(const GIndex& idx) const
+{
+  const auto& Gv = ions_.getLattice().Gv;
+  FullPrecPos vec_G(0.0);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    for (int idim = 0; idim < OHMMS_DIM; ++idim)
+      vec_G[idim] += static_cast<FullPrecRealType>(idx[d]) * static_cast<FullPrecRealType>(Gv[d][idim]);
+  vec_G *= static_cast<FullPrecRealType>(2.0 * M_PI);
+  return vec_G;
+}
+
+void kSpaceJastrow::structureFactor(const FullPrecPos& vec_G, std::vector<FullPrecComplex>& rho_G) const
 {
   for (int i = 0; i < num_ion_species_; i++)
-    rho_G[i] = ComplexType();
+    rho_G[i] = FullPrecComplex();
   for (int iat = 0; iat < ions_.getTotalNum(); iat++)
   {
-    const PosType r(ions_.R[iat]);
-    const RealType phase = dot(r, vec_G);
-    const int id         = ions_.GroupID[iat];
-    rho_G[id] += ComplexType(std::cos(phase), std::sin(phase));
+    FullPrecPos r;
+    for (int idim = 0; idim < OHMMS_DIM; ++idim)
+      r[idim] = static_cast<FullPrecRealType>(ions_.R[iat][idim]);
+    const FullPrecRealType phase = dot(r, vec_G);
+    const int id                 = ions_.GroupID[iat];
+    rho_G[id] += FullPrecComplex(std::cos(phase), std::sin(phase));
   }
 }
 
@@ -67,11 +80,6 @@ inline bool includeHalfSpace(int i, int j)
   }
   return false;
 }
-
-struct MagLess
-{
-  inline bool operator()(kSpaceJastrow::PosType a, kSpaceJastrow::PosType b) const { return dot(a, a) < dot(b, b); }
-};
 } // namespace
 
 void kSpaceJastrow::setupGvecs(RealType kc,
@@ -83,12 +91,17 @@ void kSpaceJastrow::setupGvecs(RealType kc,
   Gvecs.clear();
   Gvec_indices.clear();
   max_idx = GIndex(0);
+  const FullPrecRealType kc_dp  = static_cast<FullPrecRealType>(kc);
+  const FullPrecRealType kc2_dp = kc_dp * kc_dp;
   int max_index[OHMMS_DIM];
   for (int i = 0; i < OHMMS_DIM; i++)
-    max_index[i] =
-        2 + static_cast<int>(std::floor(std::sqrt(dot(ions_.getLattice().a(i), ions_.getLattice().a(i))) * kc /
-                                        (2.0 * M_PI)));
-  std::vector<ComplexType> rho_G(num_ion_species_);
+  {
+    FullPrecPos a_dp;
+    for (int idim = 0; idim < OHMMS_DIM; ++idim)
+      a_dp[idim] = static_cast<FullPrecRealType>(ions_.getLattice().a(i)[idim]);
+    max_index[i] = 2 + static_cast<int>(std::floor(std::sqrt(dot(a_dp, a_dp)) * kc_dp / (2.0 * M_PI)));
+  }
+  std::vector<FullPrecComplex> rho_G(num_ion_species_);
 #if OHMMS_DIM == 3
   for (int i = 0; i <= max_index[0]; i++)
     for (int j = -max_index[1]; j <= max_index[1]; j++)
@@ -97,23 +110,21 @@ void kSpaceJastrow::setupGvecs(RealType kc,
         // Omit half the G-vectors because of time-reversal symmetry
         if (includeHalfSpace(i, j, k))
         {
-          PosType vec_G = 2.0 * M_PI *
-              (static_cast<RealType>(i) * ions_.getLattice().Gv[0] +
-               static_cast<RealType>(j) * ions_.getLattice().Gv[1] +
-               static_cast<RealType>(k) * ions_.getLattice().Gv[2]);
-          if (dot(vec_G, vec_G) <= (kc * kc))
+          const GIndex idx(i, j, k);
+          const FullPrecPos vec_G_dp = computeGvecFullPrec(idx);
+          if (dot(vec_G_dp, vec_G_dp) <= kc2_dp)
           {
             bool include_Gvec = !use_struct_fact;
             if (use_struct_fact)
             {
-              structureFactor(vec_G, rho_G);
+              structureFactor(vec_G_dp, rho_G);
               for (int sp = 0; sp < num_ion_species_; sp++)
-                include_Gvec = include_Gvec || (norm(rho_G[sp]) > 1.0e-12);
+                include_Gvec = include_Gvec || (std::norm(rho_G[sp]) > 1.0e-12);
             }
             if (include_Gvec)
             {
-              Gvecs.push_back(vec_G);
-              Gvec_indices.push_back(GIndex(i, j, k));
+              Gvecs.push_back(PosType(vec_G_dp));
+              Gvec_indices.push_back(idx);
               max_idx[0] = std::max(max_idx[0], std::abs(i));
               max_idx[1] = std::max(max_idx[1], std::abs(j));
               max_idx[2] = std::max(max_idx[2], std::abs(k));
@@ -128,22 +139,21 @@ void kSpaceJastrow::setupGvecs(RealType kc,
       // Omit half the G-vectors because of time-reversal symmetry
       if (includeHalfSpace(i, j))
       {
-        PosType vec_G = 2.0 * M_PI *
-            (static_cast<RealType>(i) * ions_.getLattice().Gv[0] +
-             static_cast<RealType>(j) * ions_.getLattice().Gv[1]);
-        if (dot(vec_G, vec_G) <= (kc * kc))
+        const GIndex idx(i, j);
+        const FullPrecPos vec_G_dp = computeGvecFullPrec(idx);
+        if (dot(vec_G_dp, vec_G_dp) <= kc2_dp)
         {
           bool include_Gvec = !use_struct_fact;
           if (use_struct_fact)
           {
-            structureFactor(vec_G, rho_G);
+            structureFactor(vec_G_dp, rho_G);
             for (int sp = 0; sp < num_ion_species_; sp++)
-              include_Gvec = include_Gvec || (norm(rho_G[sp]) > 1.0e-12);
+              include_Gvec = include_Gvec || (std::norm(rho_G[sp]) > 1.0e-12);
           }
           if (include_Gvec)
           {
-            Gvecs.push_back(vec_G);
-            Gvec_indices.push_back(GIndex(i, j));
+            Gvecs.push_back(PosType(vec_G_dp));
+            Gvec_indices.push_back(idx);
             max_idx[0] = std::max(max_idx[0], std::abs(i));
             max_idx[1] = std::max(max_idx[1], std::abs(j));
           }
@@ -218,32 +228,33 @@ void kSpaceJastrow::sortGvecs(std::vector<PosType>& Gvecs,
     return;
   if (symm == CRYSTAL)
   {
-    // Precompute |G|^2 and ionic structure-factor signatures once in O(N_G * N_I)
+    // Precompute |G|^2 and ionic structure-factor signatures in double precision once in O(N_G * N_I)
     // instead of recomputing structureFactor inside std::sort.
     struct GEntry
     {
       PosType vec_G;
       GIndex idx;
-      RealType G2;
-      std::vector<RealType> SG;
+      FullPrecRealType G2;
+      std::vector<FullPrecRealType> SG;
     };
     const size_t n_G = Gvecs.size();
     const size_t num_pairs =
         (num_ion_species_ > 1) ? static_cast<size_t>(num_ion_species_ * (num_ion_species_ - 1) / 2) : 0;
     std::vector<GEntry> entries(n_G);
-    std::vector<ComplexType> rho_G(num_ion_species_);
+    std::vector<FullPrecComplex> rho_G(num_ion_species_);
     for (size_t m = 0; m < n_G; ++m)
     {
-      entries[m].vec_G = Gvecs[m];
-      entries[m].idx   = Gvec_indices[m];
-      entries[m].G2    = dot(Gvecs[m], Gvecs[m]);
+      const FullPrecPos vec_G_dp = computeGvecFullPrec(Gvec_indices[m]);
+      entries[m].vec_G           = Gvecs[m];
+      entries[m].idx             = Gvec_indices[m];
+      entries[m].G2              = dot(vec_G_dp, vec_G_dp);
       if (num_pairs > 0)
       {
         entries[m].SG.reserve(num_pairs);
-        structureFactor(Gvecs[m], rho_G);
+        structureFactor(vec_G_dp, rho_G);
         for (int i = 0; i < num_ion_species_; ++i)
           for (int j = i + 1; j < num_ion_species_; ++j)
-            entries[m].SG.push_back(std::real(rho_G[i] * qmcplusplus::conj(rho_G[j])));
+            entries[m].SG.push_back(std::real(rho_G[i] * std::conj(rho_G[j])));
       }
     }
     const auto entryLess = [](const GEntry& a, const GEntry& b) {
@@ -260,7 +271,7 @@ void kSpaceJastrow::sortGvecs(std::vector<PosType>& Gvecs,
       Gvecs[m]        = entries[m].vec_G;
       Gvec_indices[m] = entries[m].idx;
     }
-    // Group adjacent equivalent G-vectors using the precomputed signatures
+    // Group adjacent equivalent G-vectors using the precomputed double-precision signatures
     kSpaceCoef<T> coef;
     coef.c_G         = T();
     coef.first_index = coef.last_index = 0;
@@ -276,24 +287,32 @@ void kSpaceJastrow::sortGvecs(std::vector<PosType>& Gvecs,
   }
   else if (symm == ISOTROPIC)
   {
-    std::vector<std::pair<PosType, GIndex>> paired(Gvecs.size());
-    for (size_t i = 0; i < Gvecs.size(); ++i)
-      paired[i] = {Gvecs[i], Gvec_indices[i]};
-    MagLess comparator;
-    std::sort(paired.begin(), paired.end(),
-              [&comparator](const auto& a, const auto& b) { return comparator(a.first, b.first); });
-    for (size_t i = 0; i < Gvecs.size(); ++i)
+    struct GEntry
     {
-      Gvecs[i]        = paired[i].first;
-      Gvec_indices[i] = paired[i].second;
+      PosType vec_G;
+      GIndex idx;
+      FullPrecRealType G2;
+    };
+    const size_t n_G = Gvecs.size();
+    std::vector<GEntry> entries(n_G);
+    for (size_t m = 0; m < n_G; ++m)
+    {
+      const FullPrecPos vec_G_dp = computeGvecFullPrec(Gvec_indices[m]);
+      entries[m]                 = {Gvecs[m], Gvec_indices[m], dot(vec_G_dp, vec_G_dp)};
     }
-    RealType cur_mag2 = dot(Gvecs[0], Gvecs[0]);
+    std::sort(entries.begin(), entries.end(), [](const GEntry& a, const GEntry& b) { return a.G2 < b.G2; });
+    for (size_t m = 0; m < n_G; ++m)
+    {
+      Gvecs[m]        = entries[m].vec_G;
+      Gvec_indices[m] = entries[m].idx;
+    }
+    FullPrecRealType cur_mag2 = entries[0].G2;
     kSpaceCoef<T> coef;
     coef.c_G         = T();
     coef.first_index = coef.last_index = 0;
-    for (size_t i = 1; i < Gvecs.size(); i++)
+    for (size_t i = 1; i < n_G; i++)
     {
-      const RealType mag2 = dot(Gvecs[i], Gvecs[i]);
+      const FullPrecRealType mag2 = entries[i].G2;
       if (std::abs(mag2 - cur_mag2) < 1.0e-10)
         coef.last_index = static_cast<int>(i);
       else

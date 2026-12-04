@@ -88,8 +88,10 @@ public:
   };
 
 private:
-  using ComplexType = std::complex<RealType>;
-  using GIndex      = TinyVector<int, OHMMS_DIM>;
+  using ComplexType     = std::complex<RealType>;
+  using FullPrecPos     = TinyVector<FullPrecRealType, OHMMS_DIM>;
+  using FullPrecComplex = std::complex<FullPrecRealType>;
+  using GIndex          = TinyVector<int, OHMMS_DIM>;
 
   /// Number of target electrons
   int num_elecs_ = 0;
@@ -167,8 +169,11 @@ private:
                  std::vector<kSpaceCoef<T>>& coefs,
                  SymmetryType symm);
 
-  /// Compute the per-species ionic structure factor at wavevector @p vec_G
-  void structureFactor(PosType vec_G, std::vector<ComplexType>& rho_G) const;
+  /// Compute the Cartesian G-vector in full (double) precision from integer Miller indices
+  FullPrecPos computeGvecFullPrec(const GIndex& idx) const;
+
+  /// Compute the per-species ionic structure factor at wavevector @p vec_G in full (double) precision
+  void structureFactor(const FullPrecPos& vec_G, std::vector<FullPrecComplex>& rho_G) const;
 
   /// Copy all internal configuration and state from @p old (used by makeClone)
   void copyFrom(const kSpaceJastrow& old);
