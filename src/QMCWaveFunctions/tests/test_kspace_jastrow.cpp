@@ -673,12 +673,20 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   const double tol = 1e-10;
 #endif
 
-  // Full WFBuffer lifecycle: registerData -> allocate -> copyFromBuffer -> PbyP -> updateBuffer.
+  // Full WFBuffer lifecycle matching QMCUpdateBase:
+  // registerData -> allocate -> copyFromBuffer -> evaluateLog -> updateBuffer -> copyFromBuffer -> PbyP -> updateBuffer.
   WaveFunctionComponent::WFBufferType buf;
   elec.G = 0;
   elec.L = 0;
   jas->registerData(elec, buf);
   buf.allocate();
+  buf.rewind();
+  jas->copyFromBuffer(elec, buf);
+  jas->evaluateLog(elec, elec.G, elec.L);
+  buf.rewind();
+  elec.G = 0;
+  elec.L = 0;
+  jas->updateBuffer(elec, buf, false);
   buf.rewind();
   jas->copyFromBuffer(elec, buf);
 

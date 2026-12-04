@@ -188,6 +188,11 @@ public:
                        ParticleSet::ParticleGradient& G,
                        ParticleSet::ParticleLaplacian& L) override;
 
+  LogValue evaluateGL(const ParticleSet& P,
+                      ParticleSet::ParticleGradient& G,
+                      ParticleSet::ParticleLaplacian& L,
+                      bool fromscratch = false) override;
+
   PsiValue ratio(ParticleSet& P, int iat) override;
 
   GradType evalGrad(ParticleSet& P, int iat) override;
