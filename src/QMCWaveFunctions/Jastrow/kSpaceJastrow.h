@@ -24,6 +24,7 @@
 #ifndef QMCPLUSPLUS_LR_KSPACEJASTROW_H
 #define QMCPLUSPLUS_LR_KSPACEJASTROW_H
 
+#include <array>
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "OhmmsData/libxmldefs.h"
 #include "OhmmsPETE/OhmmsVector.h"
@@ -77,6 +78,7 @@ public:
 
 private:
   using ComplexType = std::complex<RealType>;
+  using GIndexType  = TinyVector<int, OHMMS_DIM>;
   ////////////////
   // Basic data //
   ////////////////
@@ -89,6 +91,10 @@ private:
   // one-body and two-body Jastrows, respectively
   std::vector<PosType> OneBodyGvecs;
   std::vector<PosType> TwoBodyGvecs;
+  std::vector<GIndexType> OneBodyGvecIndices;
+  std::vector<GIndexType> TwoBodyGvecIndices;
+  GIndexType one_body_max_idx_;
+  GIndexType two_body_max_idx_;
 
   // Vectors of unique coefficients, one for each group of
   // symmetry-equivalent G-vectors
@@ -103,15 +109,12 @@ private:
   // Stores how we choose to group the G-vectors by symmetry
   SymmetryType OneBodySymmType, TwoBodySymmType;
 
-  // Rho_k data
-  // For the ions
-  std::vector<ComplexType> Ion_rhoG;
-  // For the electrons
-  std::vector<ComplexType> OneBody_rhoG, TwoBody_rhoG;
-  // Holds the phase for the electrons with size commensurate with
-  // OneBodyGvecs, and TwoBodyGvecs, respectively
-  std::vector<RealType> OneBodyPhase, TwoBodyPhase;
-  //
+  // Electronic two-body structure factor rho_G = sum_j exp(i G . r_j)
+  std::vector<ComplexType> TwoBody_rhoG;
+  // 1D separable phase scratch tables for O(N_G^(1/3)) sincos evaluation
+  std::array<std::vector<RealType>, OHMMS_DIM> phase_1d_;
+  std::array<std::vector<ComplexType>, OHMMS_DIM> e2iphi_1d_;
+  // Scratch phase vectors for one-body and two-body G-vectors
   std::vector<ComplexType> OneBody_e2iGr, TwoBody_e2iGr_new, TwoBody_e2iGr_old;
   // Proposed log-amplitude change cached by ratio/ratioGrad; applied by acceptMove and discarded by restore.
   RealType pending_log_ratio_ = 0;
@@ -124,12 +127,24 @@ private:
   //////////////////////
 
   // Enumerate G-vectors with nonzero structure factors
-  void setupGvecs(RealType kcut, std::vector<PosType>& gvecs, bool useStructFact);
+  void setupGvecs(RealType kcut,
+                  std::vector<PosType>& gvecs,
+                  std::vector<GIndexType>& gvec_indices,
+                  GIndexType& max_idx,
+                  bool useStructFact);
   void setupCoefs();
+  void resizePhaseTables();
+  void evalPhases(const PosType& r,
+                  const std::vector<GIndexType>& gvec_indices,
+                  const GIndexType& max_idx,
+                  std::vector<ComplexType>& e2iGr);
 
-  // Sort the G-vectors into appropriate symmtry groups
+  // Sort the G-vectors into appropriate symmetry groups
   template<typename T>
-  void sortGvecs(std::vector<PosType>& gvecs, std::vector<kSpaceCoef<T>>& coefs, SymmetryType symm);
+  void sortGvecs(std::vector<PosType>& gvecs,
+                 std::vector<GIndexType>& gvec_indices,
+                 std::vector<kSpaceCoef<T>>& coefs,
+                 SymmetryType symm);
 
   // Returns true if G1 and G2 are equivalent by crystal symmetry
   bool Equivalent(PosType G1, PosType G2);
