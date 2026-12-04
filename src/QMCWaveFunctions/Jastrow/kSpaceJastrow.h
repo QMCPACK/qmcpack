@@ -52,8 +52,10 @@ namespace qmcplusplus
  * - Maintains \f$O(N_e + N_{G2})\f$ persistent state (@c one_body_uat_ and @c two_body_rhoG_),
  *   serialized in @c WFBufferType for \f$O(N_e + N_{G2})\f$ buffer restoration and single-pass
  *   @c evaluateGL / @c updateBuffer.
+ * - Exposes one-body and two-body parameter sets as independent @c OptimizableObject instances
+ *   so they can be optimized separately (e.g. via @c variational_subset).
  */
-class kSpaceJastrow : public WaveFunctionComponent, public OptimizableObject
+class kSpaceJastrow : public WaveFunctionComponent
 {
 public:
   /// Symmetry grouping mode for reciprocal lattice vectors
@@ -83,6 +85,35 @@ private:
     std::vector<std::pair<int, int>> symm_groups;
   };
 
+  /// Independent optimizable coefficient set for either one-body (ComplexType) or two-body (RealType) terms
+  template<typename T>
+  class OptCoefs : public OptimizableObject
+  {
+  public:
+    OptCoefs(const std::string& id, const GVecSet& G_set);
+    OptCoefs(const OptCoefs& old, const GVecSet& G_set);
+
+    void checkInVariablesExclusive(OptVariables& active) final
+    {
+      myVars.setIndexDefault();
+      active.insertFrom(myVars);
+    }
+    void checkOutVariables(const OptVariables& active) { myVars.getIndex(active); }
+    void resetParametersExclusive(const OptVariables& active) final;
+
+    void setCoefficients(const std::vector<RealType>& coefs, const char* label);
+    bool hasActiveVars() const;
+    int varIndex(int local_idx) const { return myVars.where(local_idx); }
+    const std::vector<T>& coefs() const { return unpacked_coefs_; }
+
+  private:
+    void unpack();
+
+    const std::vector<std::pair<int, int>>& symm_groups_;
+    std::vector<T> symm_coefs_;
+    std::vector<T> unpacked_coefs_;
+  };
+
   /// Reference to the source ion ParticleSet (provides reciprocal lattice vectors Gv)
   const ParticleSet& ions_;
   /// Volume normalization prefactor \f$1/\Omega\f$
@@ -90,17 +121,13 @@ private:
   /// Immutable one-body and two-body G-vector sets
   const GVecSet one_body_G_;
   const GVecSet two_body_G_;
-  /// Maps each G-vector index to its local optimizable variable index in @c myVars
+  /// Maps each G-vector index to its local optimizable variable index in @c one_body_opt_ / @c two_body_opt_
   const std::vector<int> one_body_var_map_;
   const std::vector<int> two_body_var_map_;
 
-  /// Symmetry-grouped optimizable coefficients
-  std::vector<ComplexType> one_body_symm_coefs_;
-  std::vector<RealType> two_body_symm_coefs_;
-
-  /// Unpacked per-G-vector coefficients corresponding to @c one_body_G_.Gvecs / @c two_body_G_.Gvecs
-  std::vector<ComplexType> one_body_coefs_;
-  std::vector<RealType> two_body_coefs_;
+  /// Independent optimizable coefficient objects for one-body and two-body terms
+  OptCoefs<ComplexType> one_body_opt_;
+  OptCoefs<RealType> two_body_opt_;
 
   /// Electronic two-body structure factor \f$\rho_{\mathbf{G}} = \sum_j e^{i\mathbf{G}\cdot\mathbf{r}_j}\f$
   std::vector<ComplexType> two_body_rhoG_;
@@ -124,7 +151,7 @@ private:
   static GVecSet buildGvecSet(const ParticleSet& ions, RealType kcut, SymmetryType symm, bool use_struct_fact);
 
   /// Build the G-vector-to-variable index map from symmetry groups
-  static std::vector<int> buildVarMap(const GVecSet& G_set, int offset, int stride);
+  static std::vector<int> buildVarMap(const GVecSet& G_set, int stride);
 
   /// Compute the Cartesian G-vector in full (double) precision from integer Miller indices
   static FullPrecPos computeGvecFullPrec(const ParticleSet& ions, const GIndex& idx);
@@ -162,9 +189,7 @@ public:
   std::string getClassName() const override { return "kSpaceJastrow"; }
   bool isOptimizable() const override { return true; }
   void checkOutVariables(const OptVariables& active) override;
-  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override { opt_obj_refs.push_back(*this); }
-  void checkInVariablesExclusive(OptVariables& active) final;
-  void resetParametersExclusive(const OptVariables& active) final;
+  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
 
   LogValue evaluateLog(const ParticleSet& P,
                        ParticleSet::ParticleGradient& G,

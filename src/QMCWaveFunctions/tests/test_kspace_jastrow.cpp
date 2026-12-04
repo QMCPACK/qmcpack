@@ -279,10 +279,14 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
   CHECK(std::real(elec_.L[1]) == Approx(2.37396869));
 
   OptVariables opt_vars;
-  jas->checkInVariablesExclusive(opt_vars);
+  UniqueOptObjRefs opt_objs;
+  jas->extractOptimizableObjectRefs(opt_objs);
+  REQUIRE(opt_objs.size() == 1);
+  CHECK(opt_objs[0].getName() == "cG1");
+  opt_objs[0].checkInVariablesExclusive(opt_vars);
   opt_vars.resetIndex();
   jas->checkOutVariables(opt_vars);
-  jas->resetParametersExclusive(opt_vars);
+  opt_objs[0].resetParametersExclusive(opt_vars);
 
   const int nopt = opt_vars.size();
   Vector<ParticleSet::ValueType> dlogpsi(nopt);
@@ -344,10 +348,14 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
   CHECK(std::real(elec_.L[1]) == Approx(-1.13586493));
 
   OptVariables opt_vars2;
-  j2->checkInVariablesExclusive(opt_vars2);
+  UniqueOptObjRefs opt_objs2;
+  j2->extractOptimizableObjectRefs(opt_objs2);
+  REQUIRE(opt_objs2.size() == 1);
+  CHECK(opt_objs2[0].getName() == "cG2");
+  opt_objs2[0].checkInVariablesExclusive(opt_vars2);
   opt_vars2.resetIndex();
   j2->checkOutVariables(opt_vars2);
-  j2->resetParametersExclusive(opt_vars2);
+  opt_objs2[0].resetParametersExclusive(opt_vars2);
 
   const int nopt2 = opt_vars2.size();
   Vector<ParticleSet::ValueType> dlogpsi2(nopt2);
@@ -417,7 +425,10 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
     auto j = std::make_unique<kSpaceJastrow>(ions, target, kSpaceJastrow::CRYSTAL, 3.5, "cG1", false,
                                              kSpaceJastrow::CRYSTAL, 3.5, "cG2", false);
     OptVariables vars;
-    j->checkInVariablesExclusive(vars);
+    UniqueOptObjRefs opt_objs;
+    j->extractOptimizableObjectRefs(opt_objs);
+    for (OptimizableObject& obj : opt_objs)
+      obj.checkInVariablesExclusive(vars);
     vars.resetIndex();
     j->checkOutVariables(vars);
 
@@ -425,7 +436,8 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
     OptVariables init_vars(vars);
     for (int i = 0; i < init_vars.size(); ++i)
       init_vars[i] = 0.25 * std::sin(0.7 * (i + 1)) + 0.1 * std::cos(0.3 * (i + 1));
-    j->resetParametersExclusive(init_vars);
+    for (OptimizableObject& obj : opt_objs)
+      obj.resetParametersExclusive(init_vars);
     return j;
   };
 
@@ -567,13 +579,19 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   }
 
   // Verify combined One-Body + Two-Body evaluateDerivativesWF and evaluateDerivatives
-  // against central finite differences.
+  // against central finite differences, as well as independent One-Body-only and Two-Body-only optimization.
   elec.G = 0;
   elec.L = 0;
   jas->evaluateLog(elec, elec.G, elec.L);
 
   OptVariables opt_vars;
-  jas->checkInVariablesExclusive(opt_vars);
+  UniqueOptObjRefs opt_objs;
+  jas->extractOptimizableObjectRefs(opt_objs);
+  REQUIRE(opt_objs.size() == 2);
+  CHECK(opt_objs[0].getName() == "cG1");
+  CHECK(opt_objs[1].getName() == "cG2");
+  for (OptimizableObject& obj : opt_objs)
+    obj.checkInVariablesExclusive(opt_vars);
   opt_vars.resetIndex();
   jas->checkOutVariables(opt_vars);
   const int nopt = opt_vars.size();
@@ -589,10 +607,54 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   for (int p = 0; p < nopt; ++p)
     CHECK(std::real(dlogpsi_wf[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
 
+  // Independent one-body-only optimization (only cG1 checked in).
+  OptVariables opt_vars_j1;
+  opt_objs[0].checkInVariablesExclusive(opt_vars_j1);
+  opt_vars_j1.resetIndex();
+  const int nopt_j1 = opt_vars_j1.size();
+  REQUIRE(nopt_j1 > 0);
+  REQUIRE(nopt_j1 < nopt);
+  jas->checkOutVariables(opt_vars_j1);
+  Vector<ParticleSet::ValueType> dlogpsi_j1_wf(nopt_j1), dlogpsi_j1(nopt_j1), dhpsioverpsi_j1(nopt_j1);
+  dlogpsi_j1_wf   = 0;
+  dlogpsi_j1      = 0;
+  dhpsioverpsi_j1 = 0;
+  jas->evaluateDerivativesWF(elec, opt_vars_j1, dlogpsi_j1_wf);
+  jas->evaluateDerivatives(elec, opt_vars_j1, dlogpsi_j1, dhpsioverpsi_j1);
+  for (int p = 0; p < nopt_j1; ++p)
+  {
+    CHECK(std::real(dlogpsi_j1_wf[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
+    CHECK(std::real(dlogpsi_j1[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
+    CHECK(std::real(dhpsioverpsi_j1[p]) == Approx(std::real(dhpsioverpsi[p])).margin(tol));
+  }
+
+  // Independent two-body-only optimization (only cG2 checked in).
+  OptVariables opt_vars_j2;
+  opt_objs[1].checkInVariablesExclusive(opt_vars_j2);
+  opt_vars_j2.resetIndex();
+  const int nopt_j2 = opt_vars_j2.size();
+  REQUIRE(nopt_j2 == nopt - nopt_j1);
+  jas->checkOutVariables(opt_vars_j2);
+  Vector<ParticleSet::ValueType> dlogpsi_j2_wf(nopt_j2), dlogpsi_j2(nopt_j2), dhpsioverpsi_j2(nopt_j2);
+  dlogpsi_j2_wf   = 0;
+  dlogpsi_j2      = 0;
+  dhpsioverpsi_j2 = 0;
+  jas->evaluateDerivativesWF(elec, opt_vars_j2, dlogpsi_j2_wf);
+  jas->evaluateDerivatives(elec, opt_vars_j2, dlogpsi_j2, dhpsioverpsi_j2);
+  for (int p = 0; p < nopt_j2; ++p)
+  {
+    CHECK(std::real(dlogpsi_j2_wf[p]) == Approx(std::real(dlogpsi[nopt_j1 + p])).margin(tol));
+    CHECK(std::real(dlogpsi_j2[p]) == Approx(std::real(dlogpsi[nopt_j1 + p])).margin(tol));
+    CHECK(std::real(dhpsioverpsi_j2[p]) == Approx(std::real(dhpsioverpsi[nopt_j1 + p])).margin(tol));
+  }
+
 #if !defined(MIXED_PRECISION)
+  UniqueOptObjRefs ref_opt_objs;
+  ref_jas->extractOptimizableObjectRefs(ref_opt_objs);
   const double dh = 1e-6;
   const auto eval_log_and_ke = [&](const OptVariables& v, double& ke_out) {
-    ref_jas->resetParametersExclusive(v);
+    for (OptimizableObject& obj : ref_opt_objs)
+      obj.resetParametersExclusive(v);
     ref_elec.R = elec.R;
     ref_elec.update();
     ref_elec.G       = 0;
@@ -660,12 +722,16 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   auto jas = std::make_unique<kSpaceJastrow>(ions, elec, kSpaceJastrow::ISOTROPIC, 2.5, "cG1", false,
                                              kSpaceJastrow::ISOTROPIC, 2.5, "cG2", false);
   OptVariables vars;
-  jas->checkInVariablesExclusive(vars);
+  UniqueOptObjRefs opt_objs;
+  jas->extractOptimizableObjectRefs(opt_objs);
+  for (OptimizableObject& obj : opt_objs)
+    obj.checkInVariablesExclusive(vars);
   vars.resetIndex();
   jas->checkOutVariables(vars);
   for (int i = 0; i < vars.size(); ++i)
     vars[i] = 0.2 * (i + 1) * ((i % 2 == 0) ? 1.0 : -0.5);
-  jas->resetParametersExclusive(vars);
+  for (OptimizableObject& obj : opt_objs)
+    obj.resetParametersExclusive(vars);
 
 #if defined(MIXED_PRECISION)
   const double tol = 1e-4;
@@ -825,7 +891,10 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
   const auto count_vars = [&](kSpaceJastrow::SymmetryType symm) {
     kSpaceJastrow j(ions, elec, symm, 2.5, "cG1", false, symm, 2.5, "cG2", false);
     OptVariables v;
-    j.checkInVariablesExclusive(v);
+    UniqueOptObjRefs opt_objs;
+    j.extractOptimizableObjectRefs(opt_objs);
+    for (OptimizableObject& obj : opt_objs)
+      obj.checkInVariablesExclusive(v);
     return v.size();
   };
 
@@ -840,12 +909,16 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
   kSpaceJastrow j_nosymm(ions, elec, kSpaceJastrow::NOSYMM, 2.5, "cG1", false, kSpaceJastrow::NOSYMM, 2.5, "cG2",
                          false);
   OptVariables vars;
-  j_nosymm.checkInVariablesExclusive(vars);
+  UniqueOptObjRefs opt_objs;
+  j_nosymm.extractOptimizableObjectRefs(opt_objs);
+  for (OptimizableObject& obj : opt_objs)
+    obj.checkInVariablesExclusive(vars);
   vars.resetIndex();
   j_nosymm.checkOutVariables(vars);
   for (int i = 0; i < vars.size(); ++i)
     vars[i] = 0.15 * std::cos(0.4 * (i + 1));
-  j_nosymm.resetParametersExclusive(vars);
+  for (OptimizableObject& obj : opt_objs)
+    obj.resetParametersExclusive(vars);
 
   elec.G              = 0;
   elec.L              = 0;

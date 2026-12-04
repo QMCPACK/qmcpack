@@ -20,6 +20,7 @@
 #include <cmath>
 #include <iomanip>
 #include <sstream>
+#include <type_traits>
 #include "CPU/e2iphi.h"
 #include "CPU/math.hpp"
 #include "Particle/VirtualParticleSet.h"
@@ -54,17 +55,135 @@ inline bool includeHalfSpace(int i, int j)
   }
   return false;
 }
+} // namespace
 
 template<typename T>
-void unpackSymmCoefs(const std::vector<std::pair<int, int>>& symm_groups,
-                     const std::vector<T>& symm_coefs,
-                     std::vector<T>& unpacked_coefs)
+kSpaceJastrow::OptCoefs<T>::OptCoefs(const std::string& id, const GVecSet& G_set)
+    : OptimizableObject(id),
+      symm_groups_(G_set.symm_groups),
+      symm_coefs_(G_set.symm_groups.size()),
+      unpacked_coefs_(G_set.Gvecs.size())
 {
-  for (size_t g = 0; g < symm_groups.size(); ++g)
-    for (int i = symm_groups[g].first; i <= symm_groups[g].second; ++i)
-      unpacked_coefs[i] = symm_coefs[g];
+  for (size_t i = 0; i < symm_coefs_.size(); ++i)
+  {
+    if constexpr (std::is_same_v<T, ComplexType>)
+    {
+      std::stringstream name_real, name_imag;
+      name_real << id << "_" << 2 * i;
+      name_imag << id << "_" << 2 * i + 1;
+      myVars.insert(name_real.str(), symm_coefs_[i].real(), true, optimize::LOGLINEAR_P);
+      myVars.insert(name_imag.str(), symm_coefs_[i].imag(), true, optimize::LOGLINEAR_P);
+    }
+    else
+    {
+      std::stringstream name;
+      name << id << "_" << i;
+      myVars.insert(name.str(), symm_coefs_[i], true, optimize::LOGLINEAR_P);
+    }
+  }
 }
-} // namespace
+
+template<typename T>
+kSpaceJastrow::OptCoefs<T>::OptCoefs(const OptCoefs& old, const GVecSet& G_set)
+    : OptimizableObject(old.getName()),
+      symm_groups_(G_set.symm_groups),
+      symm_coefs_(old.symm_coefs_),
+      unpacked_coefs_(old.unpacked_coefs_)
+{
+  myVars = old.myVars;
+}
+
+template<typename T>
+void kSpaceJastrow::OptCoefs<T>::unpack()
+{
+  for (size_t g = 0; g < symm_groups_.size(); ++g)
+    for (int i = symm_groups_[g].first; i <= symm_groups_[g].second; ++i)
+      unpacked_coefs_[i] = symm_coefs_[g];
+}
+
+template<typename T>
+void kSpaceJastrow::OptCoefs<T>::setCoefficients(const std::vector<RealType>& coefs, const char* label)
+{
+  constexpr size_t stride = std::is_same_v<T, ComplexType> ? 2 : 1;
+  const size_t expected   = stride * symm_coefs_.size();
+  int kk                  = 0;
+  if (coefs.size() != expected)
+  {
+    app_warning() << "Warning!  Wrong number of coefficients specified in "
+                  << "kSpaceJastrow's " << label << " coefficients.\n"
+                  << coefs.size() << " were specified.  Should have been " << expected << std::endl;
+    for (size_t i = 0; i < symm_coefs_.size(); ++i)
+    {
+      symm_coefs_[i] = T();
+      for (size_t s = 0; s < stride; ++s)
+        myVars[kk++] = 0.0;
+    }
+  }
+  else
+  {
+    for (size_t i = 0; i < symm_coefs_.size(); ++i)
+    {
+      if constexpr (std::is_same_v<T, ComplexType>)
+      {
+        symm_coefs_[i] = ComplexType(coefs[2 * i + 0], coefs[2 * i + 1]);
+        myVars[kk++]   = coefs[2 * i + 0];
+        myVars[kk++]   = coefs[2 * i + 1];
+      }
+      else
+      {
+        symm_coefs_[i] = coefs[i];
+        myVars[kk++]   = coefs[i];
+      }
+    }
+  }
+  unpack();
+}
+
+template<typename T>
+void kSpaceJastrow::OptCoefs<T>::resetParametersExclusive(const OptVariables& active)
+{
+  int ii = 0;
+  for (size_t i = 0; i < symm_coefs_.size(); ++i)
+  {
+    if constexpr (std::is_same_v<T, ComplexType>)
+    {
+      const int loc_r = myVars.where(ii);
+      if (loc_r >= 0)
+      {
+        myVars[ii]     = active[loc_r];
+        symm_coefs_[i] = ComplexType(std::real(myVars[ii]), symm_coefs_[i].imag());
+        ii++;
+      }
+      const int loc_i = myVars.where(ii);
+      if (loc_i >= 0)
+      {
+        myVars[ii]     = active[loc_i];
+        symm_coefs_[i] = ComplexType(symm_coefs_[i].real(), std::real(myVars[ii]));
+        ii++;
+      }
+    }
+    else
+    {
+      const int loc = myVars.where(ii);
+      if (loc >= 0)
+      {
+        myVars[ii]     = active[loc];
+        symm_coefs_[i] = std::real(myVars[ii]);
+      }
+      ii++;
+    }
+  }
+  unpack();
+}
+
+template<typename T>
+bool kSpaceJastrow::OptCoefs<T>::hasActiveVars() const
+{
+  for (int k = 0; k < myVars.size(); ++k)
+    if (myVars.where(k) >= 0)
+      return true;
+  return false;
+}
 
 kSpaceJastrow::FullPrecPos kSpaceJastrow::computeGvecFullPrec(const ParticleSet& ions, const GIndex& idx)
 {
@@ -292,10 +411,10 @@ kSpaceJastrow::GVecSet kSpaceJastrow::buildGvecSet(const ParticleSet& ions,
   return result;
 }
 
-std::vector<int> kSpaceJastrow::buildVarMap(const GVecSet& G_set, int offset, int stride)
+std::vector<int> kSpaceJastrow::buildVarMap(const GVecSet& G_set, int stride)
 {
   std::vector<int> var_map(G_set.Gvecs.size());
-  int var_idx = offset;
+  int var_idx = 0;
   for (const auto& [first_idx, last_idx] : G_set.symm_groups)
   {
     for (int i = first_idx; i <= last_idx; ++i)
@@ -368,37 +487,20 @@ kSpaceJastrow::kSpaceJastrow(const ParticleSet& ions,
                              std::string two_body_id,
                              bool two_body_spin)
     : WaveFunctionComponent(elecs.getName()),
-      OptimizableObject("kspace_" + elecs.getName()),
       ions_(ions),
       prefactor_(static_cast<RealType>(1.0 / elecs.getLattice().Volume)),
       one_body_G_(buildGvecSet(ions, one_body_cutoff, one_body_symm, true)),
       two_body_G_(buildGvecSet(ions, two_body_cutoff, two_body_symm, false)),
-      one_body_var_map_(buildVarMap(one_body_G_, 0, 2)),
-      two_body_var_map_(buildVarMap(two_body_G_, static_cast<int>(2 * one_body_G_.symm_groups.size()), 1)),
-      one_body_symm_coefs_(one_body_G_.symm_groups.size()),
-      two_body_symm_coefs_(two_body_G_.symm_groups.size()),
-      one_body_coefs_(one_body_G_.Gvecs.size()),
-      two_body_coefs_(two_body_G_.Gvecs.size()),
+      one_body_var_map_(buildVarMap(one_body_G_, 2)),
+      two_body_var_map_(buildVarMap(two_body_G_, 1)),
+      one_body_opt_(one_body_id.empty() ? "cG1" : one_body_id, one_body_G_),
+      two_body_opt_(two_body_id.empty() ? "cG2" : two_body_id, two_body_G_),
       two_body_rhoG_(two_body_G_.Gvecs.size()),
       one_body_uat_(elecs.getTotalNum(), RealType(0)),
       one_body_e2iGr_(one_body_G_.Gvecs.size()),
       two_body_e2iGr_new_(two_body_G_.Gvecs.size()),
       two_body_e2iGr_old_(two_body_G_.Gvecs.size())
 {
-  for (size_t i = 0; i < one_body_symm_coefs_.size(); i++)
-  {
-    std::stringstream name_real, name_imag;
-    name_real << one_body_id << "_" << 2 * i;
-    name_imag << one_body_id << "_" << 2 * i + 1;
-    myVars.insert(name_real.str(), one_body_symm_coefs_[i].real(), true, optimize::LOGLINEAR_P);
-    myVars.insert(name_imag.str(), one_body_symm_coefs_[i].imag(), true, optimize::LOGLINEAR_P);
-  }
-  for (size_t i = 0; i < two_body_symm_coefs_.size(); i++)
-  {
-    std::stringstream name;
-    name << two_body_id << "_" << i;
-    myVars.insert(name.str(), two_body_symm_coefs_[i], true, optimize::LOGLINEAR_P);
-  }
   if (one_body_spin)
     app_log() << "One-body k-space Jastrow is spin-dependent.\n";
   if (two_body_spin)
@@ -409,75 +511,41 @@ kSpaceJastrow::kSpaceJastrow(const ParticleSet& ions,
 
 kSpaceJastrow::kSpaceJastrow(const kSpaceJastrow& old)
     : WaveFunctionComponent(old.my_name_),
-      OptimizableObject(old.OptimizableObject::getName()),
       ions_(old.ions_),
       prefactor_(old.prefactor_),
       one_body_G_(old.one_body_G_),
       two_body_G_(old.two_body_G_),
       one_body_var_map_(old.one_body_var_map_),
       two_body_var_map_(old.two_body_var_map_),
-      one_body_symm_coefs_(old.one_body_symm_coefs_),
-      two_body_symm_coefs_(old.two_body_symm_coefs_),
-      one_body_coefs_(old.one_body_coefs_),
-      two_body_coefs_(old.two_body_coefs_),
+      one_body_opt_(old.one_body_opt_, one_body_G_),
+      two_body_opt_(old.two_body_opt_, two_body_G_),
       two_body_rhoG_(old.two_body_rhoG_),
       one_body_uat_(old.one_body_uat_),
       one_body_e2iGr_(old.one_body_e2iGr_.size()),
       two_body_e2iGr_new_(old.two_body_e2iGr_new_.size()),
       two_body_e2iGr_old_(old.two_body_e2iGr_old_.size())
 {
-  myVars = old.myVars;
   resizePhaseTables();
 }
 
 void kSpaceJastrow::setCoefficients(std::vector<RealType>& one_body_coefs, std::vector<RealType>& two_body_coefs)
 {
-  int kk(0);
-  if (one_body_coefs.size() != 2 * one_body_symm_coefs_.size())
-  {
-    app_warning() << "Warning!  Wrong number of coefficients specified in "
-                  << "kSpaceJastrow's one-body coefficients.\n"
-                  << one_body_coefs.size() << " were specified.  Should have been " << 2 * one_body_symm_coefs_.size()
-                  << std::endl;
-    for (size_t i = 0; i < one_body_symm_coefs_.size(); i++)
-    {
-      one_body_symm_coefs_[i] = ComplexType();
-      myVars[kk++]            = 0.0;
-      myVars[kk++]            = 0.0;
-    }
-  }
-  else
-  {
-    for (size_t i = 0; i < one_body_symm_coefs_.size(); i++)
-    {
-      one_body_symm_coefs_[i] = ComplexType(one_body_coefs[2 * i + 0], one_body_coefs[2 * i + 1]);
-      myVars[kk++]            = one_body_coefs[2 * i + 0];
-      myVars[kk++]            = one_body_coefs[2 * i + 1];
-    }
-  }
-  unpackSymmCoefs(one_body_G_.symm_groups, one_body_symm_coefs_, one_body_coefs_);
+  one_body_opt_.setCoefficients(one_body_coefs, "one-body");
+  two_body_opt_.setCoefficients(two_body_coefs, "two-body");
+}
 
-  if (two_body_coefs.size() != two_body_symm_coefs_.size())
-  {
-    app_warning() << "Warning!  Wrong number of coefficients specified in "
-                  << "kSpaceJastrow's two-body coefficients.\n"
-                  << two_body_coefs.size() << " were specified.  Should have been " << two_body_symm_coefs_.size()
-                  << std::endl;
-    for (size_t i = 0; i < two_body_symm_coefs_.size(); i++)
-    {
-      two_body_symm_coefs_[i] = 0.0;
-      myVars[kk++]            = 0.0;
-    }
-  }
-  else
-  {
-    for (size_t i = 0; i < two_body_symm_coefs_.size(); i++)
-    {
-      two_body_symm_coefs_[i] = two_body_coefs[i];
-      myVars[kk++]            = two_body_coefs[i];
-    }
-  }
-  unpackSymmCoefs(two_body_G_.symm_groups, two_body_symm_coefs_, two_body_coefs_);
+void kSpaceJastrow::extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs)
+{
+  if (!one_body_G_.Gvecs.empty())
+    opt_obj_refs.push_back(one_body_opt_);
+  if (!two_body_G_.Gvecs.empty())
+    opt_obj_refs.push_back(two_body_opt_);
+}
+
+void kSpaceJastrow::checkOutVariables(const OptVariables& active)
+{
+  one_body_opt_.checkOutVariables(active);
+  two_body_opt_.checkOutVariables(active);
 }
 
 ///////////////////////////////////////////////////////////////
@@ -510,13 +578,15 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P,
     return evaluateLog(P, G, L);
 
   RealType j1(0), j2(0);
-  const int n_elec   = P.getTotalNum();
-  const size_t n_one = one_body_G_.Gvecs.size();
-  const size_t n_two = two_body_G_.Gvecs.size();
+  const int n_elec           = P.getTotalNum();
+  const size_t n_one         = one_body_G_.Gvecs.size();
+  const size_t n_two         = two_body_G_.Gvecs.size();
+  const auto& one_body_coefs = one_body_opt_.coefs();
+  const auto& two_body_coefs = two_body_opt_.coefs();
   const ComplexType eye(0, 1);
 
   for (size_t i = 0; i < n_two; i++)
-    j2 += two_body_coefs_[i] * norm(two_body_rhoG_[i]);
+    j2 += two_body_coefs[i] * norm(two_body_rhoG_[i]);
   j2 *= prefactor_;
 
   for (int iat = 0; iat < n_elec; iat++)
@@ -527,7 +597,7 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P,
     evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
     for (size_t i = 0; i < n_one; i++)
     {
-      const ComplexType z = one_body_coefs_[i] * qmcplusplus::conj(one_body_e2iGr_[i]);
+      const ComplexType z = one_body_coefs[i] * qmcplusplus::conj(one_body_e2iGr_[i]);
       j1_iat += real(z);
       g_iat += -real(z * eye) * one_body_G_.Gvecs[i];
       l_iat += -dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(z);
@@ -541,7 +611,7 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P,
     {
       const PosType& vec_G = two_body_G_.Gvecs[i];
       const ComplexType z  = two_body_e2iGr_new_[i];
-      const RealType c2    = RealType(2) * two_body_coefs_[i];
+      const RealType c2    = RealType(2) * two_body_coefs[i];
       g_iat += -c2 * vec_G * imag(qmcplusplus::conj(two_body_rhoG_[i]) * z);
       l_iat += c2 * dot(vec_G, vec_G) * (-real(z * qmcplusplus::conj(two_body_rhoG_[i])) + RealType(1));
     }
@@ -558,21 +628,23 @@ kSpaceJastrow::GradType kSpaceJastrow::evalGrad(ParticleSet& P, int iat)
   kSpaceJastrow::GradType grad(0);
   const ComplexType eye(0, 1);
   const PosType& r(P.R[iat]);
-  const size_t n_one = one_body_G_.Gvecs.size();
+  const size_t n_one         = one_body_G_.Gvecs.size();
+  const auto& one_body_coefs = one_body_opt_.coefs();
   evalPhases(r, one_body_G_, one_body_e2iGr_);
   for (size_t i = 0; i < n_one; i++)
   {
-    const ComplexType z = one_body_coefs_[i] * qmcplusplus::conj(one_body_e2iGr_[i]);
+    const ComplexType z = one_body_coefs[i] * qmcplusplus::conj(one_body_e2iGr_[i]);
     grad += -real(z * eye) * one_body_G_.Gvecs[i];
   }
   // Do two-body part using the maintained two_body_rhoG_
-  const size_t n_two = two_body_G_.Gvecs.size();
+  const size_t n_two         = two_body_G_.Gvecs.size();
+  const auto& two_body_coefs = two_body_opt_.coefs();
   evalPhases(r, two_body_G_, two_body_e2iGr_new_);
   for (size_t i = 0; i < n_two; i++)
   {
     const PosType& vec_G = two_body_G_.Gvecs[i];
     const ComplexType z  = two_body_e2iGr_new_[i];
-    grad += -RealType(2) * vec_G * two_body_coefs_[i] * imag(qmcplusplus::conj(two_body_rhoG_[i]) * z);
+    grad += -RealType(2) * vec_G * two_body_coefs[i] * imag(qmcplusplus::conj(two_body_rhoG_[i]) * z);
   }
   return prefactor_ * grad;
 }
@@ -585,16 +657,18 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
   const RealType j1_old = one_body_uat_[iat];
   const PosType &r_new(P.getActivePos()), &r_old(P.R[iat]);
   // Compute one-body contribution
-  const size_t n_one = one_body_G_.Gvecs.size();
+  const size_t n_one         = one_body_G_.Gvecs.size();
+  const auto& one_body_coefs = one_body_opt_.coefs();
   evalPhases(r_new, one_body_G_, one_body_e2iGr_);
   for (size_t i = 0; i < n_one; i++)
   {
-    const ComplexType z = one_body_coefs_[i] * qmcplusplus::conj(one_body_e2iGr_[i]);
+    const ComplexType z = one_body_coefs[i] * qmcplusplus::conj(one_body_e2iGr_[i]);
     j1_new += real(z);
     grad += -real(z * eye) * one_body_G_.Gvecs[i];
   }
   // Do two-body part in a single fused pass using delta |rho_G|^2 = |de|^2 + 2 Re(conj(rho_G) * de)
-  const size_t n_two = two_body_G_.Gvecs.size();
+  const size_t n_two         = two_body_G_.Gvecs.size();
+  const auto& two_body_coefs = two_body_opt_.coefs();
   evalPhases(r_old, two_body_G_, two_body_e2iGr_old_);
   evalPhases(r_new, two_body_G_, two_body_e2iGr_new_);
   for (size_t i = 0; i < n_two; i++)
@@ -602,7 +676,7 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
     const ComplexType rho_old = two_body_rhoG_[i];
     const ComplexType de      = two_body_e2iGr_new_[i] - two_body_e2iGr_old_[i];
     const ComplexType rho_new = rho_old + de;
-    const RealType c          = two_body_coefs_[i];
+    const RealType c          = two_body_coefs[i];
     dj2 += c * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(rho_old) * de));
     grad += -RealType(2) * c * two_body_G_.Gvecs[i] * imag(qmcplusplus::conj(rho_new) * two_body_e2iGr_new_[i]);
   }
@@ -620,18 +694,20 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratio(ParticleSet& P, int iat)
   const RealType j1_old = one_body_uat_[iat];
   const PosType &r_new(P.getActivePos()), &r_old(P.R[iat]);
   // Compute one-body contribution
-  const size_t n_one = one_body_G_.Gvecs.size();
+  const size_t n_one         = one_body_G_.Gvecs.size();
+  const auto& one_body_coefs = one_body_opt_.coefs();
   evalPhases(r_new, one_body_G_, one_body_e2iGr_);
   for (size_t i = 0; i < n_one; i++)
-    j1_new += real(one_body_coefs_[i] * qmcplusplus::conj(one_body_e2iGr_[i]));
+    j1_new += real(one_body_coefs[i] * qmcplusplus::conj(one_body_e2iGr_[i]));
   // Do two-body part using delta |rho_G|^2 = |de|^2 + 2 Re(conj(rho_G) * de)
-  const size_t n_two = two_body_G_.Gvecs.size();
+  const size_t n_two         = two_body_G_.Gvecs.size();
+  const auto& two_body_coefs = two_body_opt_.coefs();
   evalPhases(r_old, two_body_G_, two_body_e2iGr_old_);
   evalPhases(r_new, two_body_G_, two_body_e2iGr_new_);
   for (size_t i = 0; i < n_two; i++)
   {
     const ComplexType de = two_body_e2iGr_new_[i] - two_body_e2iGr_old_[i];
-    dj2 += two_body_coefs_[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
+    dj2 += two_body_coefs[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
   }
   j1_new *= prefactor_;
   dj2 *= prefactor_;
@@ -642,10 +718,12 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratio(ParticleSet& P, int iat)
 
 void kSpaceJastrow::evaluateRatios(const VirtualParticleSet& VP, std::vector<kSpaceJastrow::ValueType>& ratios)
 {
-  const int ref_ptcl    = VP.refPtcl;
-  const RealType j1_old = one_body_uat_[ref_ptcl];
-  const size_t n_one    = one_body_G_.Gvecs.size();
-  const size_t n_two    = two_body_G_.Gvecs.size();
+  const int ref_ptcl         = VP.refPtcl;
+  const RealType j1_old      = one_body_uat_[ref_ptcl];
+  const size_t n_one         = one_body_G_.Gvecs.size();
+  const size_t n_two         = two_body_G_.Gvecs.size();
+  const auto& one_body_coefs = one_body_opt_.coefs();
+  const auto& two_body_coefs = two_body_opt_.coefs();
 
   // Compute old two-body phases once for the reference electron
   evalPhases(VP.getRefPS().R[ref_ptcl], two_body_G_, two_body_e2iGr_old_);
@@ -656,14 +734,14 @@ void kSpaceJastrow::evaluateRatios(const VirtualParticleSet& VP, std::vector<kSp
     RealType j1_new(0);
     evalPhases(r_new, one_body_G_, one_body_e2iGr_);
     for (size_t i = 0; i < n_one; ++i)
-      j1_new += real(one_body_coefs_[i] * qmcplusplus::conj(one_body_e2iGr_[i]));
+      j1_new += real(one_body_coefs[i] * qmcplusplus::conj(one_body_e2iGr_[i]));
 
     RealType dj2(0);
     evalPhases(r_new, two_body_G_, two_body_e2iGr_new_);
     for (size_t i = 0; i < n_two; ++i)
     {
       const ComplexType de = two_body_e2iGr_new_[i] - two_body_e2iGr_old_[i];
-      dj2 += two_body_coefs_[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
+      dj2 += two_body_coefs[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
     }
     ratios[k] = std::exp((prefactor_ * (j1_new + dj2)) - j1_old);
   }
@@ -674,13 +752,15 @@ void kSpaceJastrow::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<kSpaceJas
   RealType j1_new(0);
   const PosType& r_new(P.getActivePos());
   // Compute one-body contribution
-  const size_t n_one = one_body_G_.Gvecs.size();
+  const size_t n_one         = one_body_G_.Gvecs.size();
+  const auto& one_body_coefs = one_body_opt_.coefs();
   evalPhases(r_new, one_body_G_, one_body_e2iGr_);
   for (size_t i = 0; i < n_one; i++)
-    j1_new += real(one_body_coefs_[i] * qmcplusplus::conj(one_body_e2iGr_[i]));
+    j1_new += real(one_body_coefs[i] * qmcplusplus::conj(one_body_e2iGr_[i]));
   j1_new *= prefactor_;
   // Do two-body part
-  const size_t n_two = two_body_G_.Gvecs.size();
+  const size_t n_two         = two_body_G_.Gvecs.size();
+  const auto& two_body_coefs = two_body_opt_.coefs();
   evalPhases(r_new, two_body_G_, two_body_e2iGr_new_);
   const int n_elec = P.getTotalNum();
   for (int n = 0; n < n_elec; n++)
@@ -692,7 +772,7 @@ void kSpaceJastrow::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<kSpaceJas
     for (size_t i = 0; i < n_two; i++)
     {
       const ComplexType de = two_body_e2iGr_new_[i] - two_body_e2iGr_old_[i];
-      dj2 += two_body_coefs_[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
+      dj2 += two_body_coefs[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
     }
     ratios[n] = std::exp((j1_new - j1_old) + prefactor_ * dj2);
   }
@@ -742,49 +822,6 @@ void kSpaceJastrow::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
   buf.get(one_body_uat_.data(), one_body_uat_.data() + one_body_uat_.size());
 }
 
-void kSpaceJastrow::checkInVariablesExclusive(OptVariables& active) { active.insertFrom(myVars); }
-
-void kSpaceJastrow::checkOutVariables(const OptVariables& active) { myVars.getIndex(active); }
-
-void kSpaceJastrow::resetParametersExclusive(const OptVariables& active)
-{
-  int ii = 0;
-
-  // Update the one-body coefficients
-  for (size_t i = 0; i < one_body_symm_coefs_.size(); i++)
-  {
-    const int loc_r = myVars.where(ii);
-    if (loc_r >= 0)
-    {
-      myVars[ii]              = active[loc_r];
-      one_body_symm_coefs_[i] = ComplexType(std::real(myVars[ii]), one_body_symm_coefs_[i].imag());
-      ii++;
-    }
-    const int loc_i = myVars.where(ii);
-    if (loc_i >= 0)
-    {
-      myVars[ii]              = active[loc_i];
-      one_body_symm_coefs_[i] = ComplexType(one_body_symm_coefs_[i].real(), std::real(myVars[ii]));
-      ii++;
-    }
-  }
-
-  // Update the two-body coefficients
-  for (size_t i = 0; i < two_body_symm_coefs_.size(); i++)
-  {
-    const int loc = myVars.where(ii);
-    if (loc >= 0)
-    {
-      myVars[ii]              = active[loc];
-      two_body_symm_coefs_[i] = std::real(myVars[ii]);
-    }
-    ii++;
-  }
-
-  unpackSymmCoefs(one_body_G_.symm_groups, one_body_symm_coefs_, one_body_coefs_);
-  unpackSymmCoefs(two_body_G_.symm_groups, two_body_symm_coefs_, two_body_coefs_);
-}
-
 bool kSpaceJastrow::put(xmlNodePtr cur) { return true; }
 
 std::unique_ptr<WaveFunctionComponent> kSpaceJastrow::makeClone(ParticleSet& tqp) const
@@ -794,37 +831,30 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrow::makeClone(ParticleSet& tqp
 
 void kSpaceJastrow::evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi)
 {
-  bool recalculate(false);
-  for (int k = 0; k < myVars.size(); ++k)
+  const int n_elec = P.getTotalNum();
+
+  if (one_body_opt_.hasActiveVars())
   {
-    const int kk = myVars.where(k);
-    if (kk < 0)
-      continue;
-    recalculate = true;
-  }
-  if (recalculate)
-  {
-    const int n_elec = P.getTotalNum();
     const ComplexType eye(0, 1);
     const size_t n_one = one_body_G_.Gvecs.size();
-    if (n_one)
+    for (int iat = 0; iat < n_elec; iat++)
     {
-      for (int iat = 0; iat < n_elec; iat++)
+      evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
+      for (size_t i = 0; i < n_one; i++)
       {
-        evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
-        for (size_t i = 0; i < n_one; i++)
+        const int kk = one_body_opt_.varIndex(one_body_var_map_[i]);
+        if (kk >= 0)
         {
           const ComplexType z = qmcplusplus::conj(one_body_e2iGr_[i]);
-          const int kk        = myVars.where(one_body_var_map_[i]);
-          if (kk >= 0)
-          {
-            dlogpsi[kk] += ValueType(prefactor_ * real(z));
-            dlogpsi[kk + 1] += ValueType(prefactor_ * real(eye * z));
-          }
+          dlogpsi[kk] += ValueType(prefactor_ * real(z));
+          dlogpsi[kk + 1] += ValueType(prefactor_ * real(eye * z));
         }
       }
     }
-    // Do two-body part
+  }
+
+  if (two_body_opt_.hasActiveVars())
+  {
     const size_t n_two = two_body_G_.Gvecs.size();
     for (size_t i = 0; i < n_two; i++)
       two_body_rhoG_[i] = ComplexType();
@@ -836,7 +866,7 @@ void kSpaceJastrow::evaluateDerivativesWF(ParticleSet& P, const OptVariables& ac
     }
     for (size_t i = 0; i < n_two; i++)
     {
-      const int kk = myVars.where(two_body_var_map_[i]);
+      const int kk = two_body_opt_.varIndex(two_body_var_map_[i]);
       if (kk >= 0)
         dlogpsi[kk] += ValueType(prefactor_ * norm(two_body_rhoG_[i]));
     }
@@ -848,47 +878,40 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
                                         Vector<ValueType>& dlogpsi,
                                         Vector<ValueType>& dhpsioverpsi)
 {
-  bool recalculate(false);
-  for (int k = 0; k < myVars.size(); ++k)
+  const int n_elec = P.getTotalNum();
+  RealType tmp_dot;
+
+  if (one_body_opt_.hasActiveVars())
   {
-    const int kk = myVars.where(k);
-    if (kk < 0)
-      continue;
-    recalculate = true;
-  }
-  if (recalculate)
-  {
-    const int n_elec = P.getTotalNum();
     const ComplexType eye(0, 1);
-    RealType tmp_dot;
     const size_t n_one = one_body_G_.Gvecs.size();
-    if (n_one)
+    for (int iat = 0; iat < n_elec; iat++)
     {
-      for (int iat = 0; iat < n_elec; iat++)
+      evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
+      for (size_t i = 0; i < n_one; i++)
       {
-        evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
-        for (size_t i = 0; i < n_one; i++)
+        const int kk = one_body_opt_.varIndex(one_body_var_map_[i]);
+        if (kk >= 0)
         {
           const ComplexType z = qmcplusplus::conj(one_body_e2iGr_[i]);
-          const int kk        = myVars.where(one_body_var_map_[i]);
-          if (kk >= 0)
-          {
-            // Real part of coeff
-            dlogpsi[kk] += ValueType(prefactor_ * real(z));
-            convertToReal(dot(P.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
-            dhpsioverpsi[kk] +=
-                ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(z) +
-                          prefactor_ * real(z * eye) * tmp_dot);
-            // Imaginary part of coeff
-            dlogpsi[kk + 1] += ValueType(prefactor_ * real(eye * z));
-            dhpsioverpsi[kk + 1] +=
-                ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(eye * z) -
-                          prefactor_ * real(z) * tmp_dot);
-          }
+          // Real part of coeff
+          dlogpsi[kk] += ValueType(prefactor_ * real(z));
+          convertToReal(dot(P.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
+          dhpsioverpsi[kk] +=
+              ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(z) +
+                        prefactor_ * real(z * eye) * tmp_dot);
+          // Imaginary part of coeff
+          dlogpsi[kk + 1] += ValueType(prefactor_ * real(eye * z));
+          dhpsioverpsi[kk + 1] +=
+              ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(eye * z) -
+                        prefactor_ * real(z) * tmp_dot);
         }
       }
     }
-    // Do two-body part
+  }
+
+  if (two_body_opt_.hasActiveVars())
+  {
     const size_t n_two = two_body_G_.Gvecs.size();
     for (size_t i = 0; i < n_two; i++)
       two_body_rhoG_[i] = ComplexType();
@@ -900,7 +923,7 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
     }
     for (size_t i = 0; i < n_two; i++)
     {
-      const int kk = myVars.where(two_body_var_map_[i]);
+      const int kk = two_body_opt_.varIndex(two_body_var_map_[i]);
       if (kk >= 0)
       {
         const RealType rho_norm = norm(two_body_rhoG_[i]);
@@ -915,7 +938,7 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
       evalPhases(P.R[iat], two_body_G_, two_body_e2iGr_new_);
       for (size_t i = 0; i < n_two; i++)
       {
-        const int kk = myVars.where(two_body_var_map_[i]);
+        const int kk = two_body_opt_.varIndex(two_body_var_map_[i]);
         if (kk >= 0)
         {
           convertToReal(dot(P.G[iat], two_body_G_.Gvecs[i]), tmp_dot);
@@ -929,10 +952,11 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
 
 void kSpaceJastrow::printOneBody(std::ostream& os)
 {
-  for (size_t i = 0; i < one_body_coefs_.size(); i++)
+  const auto& coefs = one_body_opt_.coefs();
+  for (size_t i = 0; i < coefs.size(); i++)
   {
     const PosType Gvec      = one_body_G_.Gvecs[i];
-    const ComplexType coeff = one_body_coefs_[i];
+    const ComplexType coeff = coefs[i];
     os << std::fixed << std::setprecision(6) << std::setw(12) << Gvec[0] << std::setw(12) << Gvec[1] << std::setw(12)
        << Gvec[2] << std::setw(24) << coeff.real() << std::setw(24) << coeff.imag() << std::endl;
   }
@@ -940,10 +964,11 @@ void kSpaceJastrow::printOneBody(std::ostream& os)
 
 void kSpaceJastrow::printTwoBody(std::ostream& os)
 {
-  for (size_t i = 0; i < two_body_coefs_.size(); i++)
+  const auto& coefs = two_body_opt_.coefs();
+  for (size_t i = 0; i < coefs.size(); i++)
   {
     const PosType Gvec      = two_body_G_.Gvecs[i];
-    const ComplexType coeff = two_body_coefs_[i];
+    const ComplexType coeff = coefs[i];
     os << std::fixed << std::setprecision(6) << std::setw(12) << Gvec[0] << std::setw(12) << Gvec[1] << std::setw(12)
        << Gvec[2] << std::setw(24) << coeff.real() << std::setw(24) << coeff.imag() << std::endl;
   }
