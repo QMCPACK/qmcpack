@@ -632,22 +632,24 @@ Cross compiling is often difficult but is required on supercomputers
 with distinct host and compute processor generations or architectures.
 QMCPACK tried to do its best with CMake to facilitate cross compiling.
 
-- On a machine using a Cray programming environment, we rely on
-  compiler wrappers provided by Cray to correctly set architecture-specific
-  flags.
+- On a Cray machine, avoid using the Cray compiler wrapper (``CC``), as it
+  can cause issues with include and library paths. Instead, unload the
+  ``craype`` module (``module unload craype``) to completely hide Cray
+  compiler wrappers and avoid unintended side effects (for example, in HDF5
+  library detection), specify the underlying C++ compiler directly as
+  ``CMAKE_CXX_COMPILER``, and pass the target architecture flags explicitly in
+  ``CMAKE_CXX_FLAGS``.
 
-- If not on a Cray machine, by default we assume building for
-  the host architecture (e.g., -xHost is added for the Intel compiler
-  and -march=native is added for GNU/Clang compilers).
+- By default, QMCPACK assumes building for the host architecture (e.g.,
+  ``-xHost`` is added for the Intel compiler and ``-march=native`` is added
+  for GNU/Clang compilers).
 
-- If -x/-ax or -march is specified by the user in CMAKE\_C\_FLAGS and CMAKE\_CXX\_FLAGS,
-  we respect the user's intention and do not add any architecture-specific flags.
+- If ``-x``/``-ax`` or ``-march`` is specified by the user in ``CMAKE_CXX_FLAGS``,
+  QMCPACK respects the user's intention and does not add architecture-specific flags.
 
 The general strategy for cross compiling should therefore be to
-manually set CMAKE\_C\_FLAGS and CMAKE\_CXX\_FLAGS for the target
-architecture. Using ``make VERBOSE=1`` is a useful way to check the
-final compilation options.  If on a Cray machine, selection of the
-appropriate programming environment should be sufficient.
+manually set ``CMAKE_CXX_FLAGS`` for the target architecture. Using
+``make VERBOSE=1`` is a useful way to check the final compilation options.
 
 .. _installexamples:
 

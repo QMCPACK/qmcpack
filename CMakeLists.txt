@@ -243,10 +243,20 @@ else(CMAKE_TOOLCHAIN_FILE)
   # On Cray's machine
   #------------------------
   get_filename_component(BASE_CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME)
-  if($ENV{CRAYPE_VERSION} MATCHES "." AND NOT BASE_CXX_COMPILER_NAME STREQUAL "CC")
-    message(WARNING "Cray Programming Environment has been detected but C++ compiler wrapper CC is not used! "
-                    "Please use cc/CC as the C/C++ compiler to ensure correct cross-compiling for the compute nodes "
-                    "unless you understand cross-compiling and intend not to use Cray compiler wrappers.")
+  if(NOT "$ENV{CRAYPE_VERSION}" STREQUAL "")
+    if(BASE_CXX_COMPILER_NAME STREQUAL "CC")
+      message(WARNING
+        "Cray compiler wrapper CC is used (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Cray compiler wrappers can cause issues with include and library paths. "
+        "Please avoid using CC: unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection), "
+        "and specify the underlying C++ compiler directly as CMAKE_CXX_COMPILER.")
+    else()
+      message(WARNING
+        "Cray Programming Environment (craype) is loaded (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Please unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection).")
+    endif()
   endif()
 
   include(inspectCompiler)
