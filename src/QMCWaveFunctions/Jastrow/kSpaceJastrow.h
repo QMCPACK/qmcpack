@@ -111,13 +111,16 @@ private:
 
   // Electronic two-body structure factor rho_G = sum_j exp(i G . r_j)
   std::vector<ComplexType> TwoBody_rhoG;
+  // Per-electron cached one-body value U_i^(1) = Prefactor * sum_G Re(c_G * exp(-i G . r_i))
+  std::vector<RealType> OneBody_Uat;
   // 1D separable phase scratch tables for O(N_G^(1/3)) sincos evaluation
   std::array<std::vector<RealType>, OHMMS_DIM> phase_1d_;
   std::array<std::vector<ComplexType>, OHMMS_DIM> e2iphi_1d_;
   // Scratch phase vectors for one-body and two-body G-vectors
   std::vector<ComplexType> OneBody_e2iGr, TwoBody_e2iGr_new, TwoBody_e2iGr_old;
-  // Proposed log-amplitude change cached by ratio/ratioGrad; applied by acceptMove and discarded by restore.
+  // Proposed changes cached by ratio/ratioGrad; applied by acceptMove and discarded by restore.
   RealType pending_log_ratio_ = 0;
+  RealType pending_J1_new_    = 0;
 
   // Map of the optimizable variables:
   //std::map<std::string,RealType*> VarMap;

@@ -378,6 +378,7 @@ kSpaceJastrow::kSpaceJastrow(const ParticleSet& ions,
   int nOne = OneBodyGvecs.size();
   OneBodyCoefs.resize(nOne);
   OneBody_e2iGr.resize(nOne);
+  OneBody_Uat.resize(num_elecs, RealType(0));
   int nTwo = TwoBodyGvecs.size();
   TwoBodyCoefs.resize(nTwo);
   TwoBody_rhoG.resize(nTwo);
@@ -453,14 +454,17 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P,
   int nOne = OneBodyGvecs.size();
   for (int iat = 0; iat < N; iat++)
   {
+    RealType J1_iat(0.0);
     evalPhases(P.R[iat], OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
     for (int i = 0; i < nOne; i++)
     {
       ComplexType z = OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]);
-      J1 += Prefactor * real(z);
+      J1_iat += Prefactor * real(z);
       G[iat] += -Prefactor * real(z * eye) * OneBodyGvecs[i];
       L[iat] += -Prefactor * dot(OneBodyGvecs[i], OneBodyGvecs[i]) * real(z);
     }
+    OneBody_Uat[iat] = J1_iat;
+    J1 += J1_iat;
   }
   // Do two-body part
   int nTwo = TwoBodyGvecs.size();
@@ -494,26 +498,17 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P,
 kSpaceJastrow::GradType kSpaceJastrow::evalGrad(ParticleSet& P, int iat)
 {
   kSpaceJastrow::GradType G;
-  int N = P.getTotalNum();
   ComplexType eye(0.0, 1.0);
+  const PosType& r(P.R[iat]);
   int nOne = OneBodyGvecs.size();
-  PosType r(P.R[iat]);
   evalPhases(r, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
   for (int i = 0; i < nOne; i++)
   {
     ComplexType z = OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]);
     G += -Prefactor * real(z * eye) * OneBodyGvecs[i];
   }
-  // Do two-body part
+  // Do two-body part using the maintained TwoBody_rhoG
   int nTwo = TwoBodyGvecs.size();
-  for (int i = 0; i < nTwo; i++)
-    TwoBody_rhoG[i] = ComplexType();
-  for (int iat2 = 0; iat2 < N; iat2++)
-  {
-    evalPhases(P.R[iat2], TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_new);
-    for (int iG = 0; iG < nTwo; iG++)
-      TwoBody_rhoG[iG] += TwoBody_e2iGr_new[iG];
-  }
   evalPhases(r, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_new);
   for (int i = 0; i < nTwo; i++)
   {
@@ -527,7 +522,8 @@ kSpaceJastrow::GradType kSpaceJastrow::evalGrad(ParticleSet& P, int iat)
 kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
 {
   ComplexType eye(0.0, 1.0);
-  RealType J1new(0.0), J1old(0.0), J2new(0.0), J2old(0.0);
+  RealType J1new(0.0), J2new(0.0), J2old(0.0);
+  const RealType J1old = OneBody_Uat[iat];
   const PosType &rnew(P.getActivePos()), &rold(P.R[iat]);
   // Compute one-body contribution
   int nOne = OneBodyGvecs.size();
@@ -538,9 +534,6 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
     J1new += Prefactor * real(z);
     grad_iat += -Prefactor * real(z * eye) * OneBodyGvecs[i];
   }
-  evalPhases(rold, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
-  for (int i = 0; i < nOne; i++)
-    J1old += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
   // Now, do two-body part
   int nTwo = TwoBodyGvecs.size();
   evalPhases(rold, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
@@ -560,6 +553,7 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
     grad_iat += -Prefactor * 2.0 * TwoBodyGvecs[i] * TwoBodyCoefs[i] *
         imag(qmcplusplus::conj(TwoBody_rhoG[i] + TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i]) * TwoBody_e2iGr_new[i]);
   }
+  pending_J1_new_    = J1new;
   pending_log_ratio_ = J1new + J2new - (J1old + J2old);
   return std::exp(static_cast<PsiValue>(pending_log_ratio_));
 }
@@ -569,16 +563,14 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
  */
 kSpaceJastrow::PsiValue kSpaceJastrow::ratio(ParticleSet& P, int iat)
 {
-  RealType J1new(0.0), J1old(0.0), J2new(0.0), J2old(0.0);
+  RealType J1new(0.0), J2new(0.0), J2old(0.0);
+  const RealType J1old = OneBody_Uat[iat];
   const PosType &rnew(P.getActivePos()), &rold(P.R[iat]);
   // Compute one-body contribution
   int nOne = OneBodyGvecs.size();
   evalPhases(rnew, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
   for (int i = 0; i < nOne; i++)
     J1new += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
-  evalPhases(rold, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
-  for (int i = 0; i < nOne; i++)
-    J1old += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
   // Now, do two-body part
   int nTwo = TwoBodyGvecs.size();
   evalPhases(rold, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
@@ -593,6 +585,7 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratio(ParticleSet& P, int iat)
     ComplexType rho_G = TwoBody_rhoG[i] + TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
     J2new += Prefactor * TwoBodyCoefs[i] * std::norm(rho_G);
   }
+  pending_J1_new_    = J1new;
   pending_log_ratio_ = J1new + J2new - (J1old + J2old);
   return std::exp(static_cast<PsiValue>(pending_log_ratio_));
 }
@@ -614,11 +607,9 @@ void kSpaceJastrow::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<kSpaceJas
   int N = P.getTotalNum();
   for (int n = 0; n < N; n++)
   {
-    RealType J1old(0.0), J2Rat(0.0);
+    RealType J2Rat(0.0);
+    const RealType J1old = OneBody_Uat[n];
     const PosType& rold(P.R[n]);
-    evalPhases(rold, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
-    for (int i = 0; i < nOne; i++)
-      J1old += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
     evalPhases(rold, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
     for (int i = 0; i < nTwo; i++)
     {
@@ -634,19 +625,15 @@ void kSpaceJastrow::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<kSpaceJas
 void kSpaceJastrow::restore(int iat)
 {
   pending_log_ratio_ = 0;
-  //substract the addition in logRatio
-  //if(NeedToRestore) Rhok -= delta_eikr;
+  pending_J1_new_    = 0;
 }
 
 void kSpaceJastrow::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
 {
   for (int i = 0; i < TwoBody_e2iGr_new.size(); i++)
     TwoBody_rhoG[i] += TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
+  OneBody_Uat[iat] = pending_J1_new_;
   log_value_ += pending_log_ratio_;
-  // copy(eikr_new.data(),eikr_new.data()+MaxK,eikr[iat]);
-  // U += offU;
-  // dU += offdU;
-  // d2U += offd2U;
 }
 
 void kSpaceJastrow::registerData(ParticleSet& P, WFBufferType& buf)
@@ -679,6 +666,15 @@ kSpaceJastrow::LogValue kSpaceJastrow::updateBuffer(ParticleSet& P, WFBufferType
 
 void kSpaceJastrow::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
 {
+  int nOne = OneBodyGvecs.size();
+  for (int iat = 0; iat < num_elecs; iat++)
+  {
+    RealType J1_iat(0.0);
+    evalPhases(P.R[iat], OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
+    for (int i = 0; i < nOne; i++)
+      J1_iat += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
+    OneBody_Uat[iat] = J1_iat;
+  }
   for (int i = 0; i < TwoBodyCoefs.size(); i++)
     TwoBody_rhoG[i] = ComplexType();
   for (int iat = 0; iat < num_elecs; iat++)
@@ -818,6 +814,7 @@ void kSpaceJastrow::copyFrom(const kSpaceJastrow& old)
   OneBodySymmType    = old.OneBodySymmType;
   TwoBodySymmType    = old.TwoBodySymmType;
   TwoBody_rhoG       = old.TwoBody_rhoG;
+  OneBody_Uat        = old.OneBody_Uat;
   OneBody_e2iGr      = old.OneBody_e2iGr;
   TwoBody_e2iGr_new  = old.TwoBody_e2iGr_new;
   TwoBody_e2iGr_old  = old.TwoBody_e2iGr_old;
