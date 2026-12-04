@@ -24,36 +24,13 @@
 #include <iosfwd>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 #include "OhmmsData/libxmldefs.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 
 namespace qmcplusplus
 {
-/** @brief Symmetry-grouped reciprocal-space Jastrow coefficient.
- *
- * Maps a single optimizable coefficient @c c_G to a contiguous range
- * [@c first_index, @c last_index] of symmetry-equivalent G-vectors.
- */
-template<typename T>
-class kSpaceCoef
-{
-public:
-  /// Coefficient value shared by all G-vectors in this symmetry group
-  T c_G;
-  /// First G-vector index belonging to this symmetry group (inclusive)
-  int first_index;
-  /// Last G-vector index belonging to this symmetry group (inclusive)
-  int last_index;
-
-  /// Broadcast @c c_G into the unpacked per-G-vector coefficient array
-  inline void set(std::vector<T>& unpacked_coefs) const
-  {
-    for (int i = first_index; i <= last_index; i++)
-      unpacked_coefs[i] = c_G;
-  }
-};
-
 /** @ingroup WaveFunctionComponent
  * @brief Reciprocal-space (k-space) one-body and two-body Jastrow factor.
  *
@@ -93,26 +70,35 @@ private:
   using FullPrecComplex = std::complex<FullPrecRealType>;
   using GIndex          = TinyVector<int, OHMMS_DIM>;
 
-  /// Number of target electrons
-  int num_elecs_ = 0;
-  /// Number of source ion species
-  int num_ion_species_ = 0;
+  /// Immutable reciprocal-space G-vector set and symmetry group ranges built at construction
+  struct GVecSet
+  {
+    /// Cartesian G-vectors
+    std::vector<PosType> Gvecs;
+    /// Integer Miller indices matching @c Gvecs
+    std::vector<GIndex> Gvec_indices;
+    /// Maximum |Miller index| per axis
+    GIndex max_idx{0};
+    /// Contiguous inclusive [first_index, last_index] ranges for each symmetry group
+    std::vector<std::pair<int, int>> symm_groups;
+  };
 
-  /// Cartesian G-vectors for the one-body and two-body sums
-  std::vector<PosType> one_body_Gvecs_;
-  std::vector<PosType> two_body_Gvecs_;
-  /// Integer Miller indices matching @c one_body_Gvecs_ and @c two_body_Gvecs_
-  std::vector<GIndex> one_body_Gvec_indices_;
-  std::vector<GIndex> two_body_Gvec_indices_;
-  /// Maximum |Miller index| per axis for one-body and two-body G-vectors
-  GIndex one_body_max_idx_;
-  GIndex two_body_max_idx_;
+  /// Reference to the source ion ParticleSet (provides reciprocal lattice vectors Gv)
+  const ParticleSet& ions_;
+  /// Volume normalization prefactor \f$1/\Omega\f$
+  const RealType prefactor_;
+  /// Immutable one-body and two-body G-vector sets
+  const GVecSet one_body_G_;
+  const GVecSet two_body_G_;
+  /// Maps each G-vector index to its local optimizable variable index in @c myVars
+  const std::vector<int> one_body_var_map_;
+  const std::vector<int> two_body_var_map_;
 
   /// Symmetry-grouped optimizable coefficients
-  std::vector<kSpaceCoef<ComplexType>> one_body_symm_coefs_;
-  std::vector<kSpaceCoef<RealType>> two_body_symm_coefs_;
+  std::vector<ComplexType> one_body_symm_coefs_;
+  std::vector<RealType> two_body_symm_coefs_;
 
-  /// Unpacked per-G-vector coefficients corresponding to @c one_body_Gvecs_ / @c two_body_Gvecs_
+  /// Unpacked per-G-vector coefficients corresponding to @c one_body_G_.Gvecs / @c two_body_G_.Gvecs
   std::vector<ComplexType> one_body_coefs_;
   std::vector<RealType> two_body_coefs_;
 
@@ -134,49 +120,29 @@ private:
   /// Proposed one-body value for the active electron cached by ratio/ratioGrad
   RealType pending_j1_new_ = 0;
 
-  /// Reference to the source ion ParticleSet
-  const ParticleSet& ions_;
-  /// XML coefficient prefix IDs for one-body and two-body parameters
-  std::string one_body_id_;
-  std::string two_body_id_;
-  /// Volume normalization prefactor \f$1/\Omega\f$
-  RealType prefactor_ = 0;
+  /// Build and symmetry-sort a half-space G-vector set in double precision
+  static GVecSet buildGvecSet(const ParticleSet& ions, RealType kcut, SymmetryType symm, bool use_struct_fact);
 
-  /// Maps each G-vector index to its local optimizable variable index in @c myVars
-  std::vector<int> two_body_var_map_;
-  std::vector<int> one_body_var_map_;
+  /// Build the G-vector-to-variable index map from symmetry groups
+  static std::vector<int> buildVarMap(const GVecSet& G_set, int offset, int stride);
 
-  /// Enumerate half-space G-vectors within @p kcut (optionally filtered by nonzero ionic structure factor)
-  void setupGvecs(RealType kcut,
-                  std::vector<PosType>& Gvecs,
-                  std::vector<GIndex>& Gvec_indices,
-                  GIndex& max_idx,
-                  bool use_struct_fact);
+  /// Compute the Cartesian G-vector in full (double) precision from integer Miller indices
+  static FullPrecPos computeGvecFullPrec(const ParticleSet& ions, const GIndex& idx);
+
+  /// Compute the per-species ionic structure factor at wavevector @p vec_G in full (double) precision
+  static void structureFactor(const ParticleSet& ions,
+                              int num_ion_species,
+                              const FullPrecPos& vec_G,
+                              std::vector<FullPrecComplex>& rho_G);
 
   /// Resize the 1D separable phase scratch tables to cover both one-body and two-body index bounds
   void resizePhaseTables();
 
   /// Compute \f$e^{i\mathbf{G}_m \cdot \mathbf{r}}\f$ for all G-vectors using 1D separable phase tables
-  void evalPhases(const PosType& r,
-                  const std::vector<GIndex>& Gvec_indices,
-                  const GIndex& max_idx,
-                  std::vector<ComplexType>& e2iGr);
+  void evalPhases(const PosType& r, const GVecSet& G_set, std::vector<ComplexType>& e2iGr);
 
-  /// Sort G-vectors and Miller indices in lockstep into symmetry groups
-  template<typename T>
-  void sortGvecs(std::vector<PosType>& Gvecs,
-                 std::vector<GIndex>& Gvec_indices,
-                 std::vector<kSpaceCoef<T>>& coefs,
-                 SymmetryType symm);
-
-  /// Compute the Cartesian G-vector in full (double) precision from integer Miller indices
-  FullPrecPos computeGvecFullPrec(const GIndex& idx) const;
-
-  /// Compute the per-species ionic structure factor at wavevector @p vec_G in full (double) precision
-  void structureFactor(const FullPrecPos& vec_G, std::vector<FullPrecComplex>& rho_G) const;
-
-  /// Copy all internal configuration and state from @p old (used by makeClone)
-  void copyFrom(const kSpaceJastrow& old);
+  /// Private copy constructor used by makeClone
+  kSpaceJastrow(const kSpaceJastrow& old);
 
 public:
   kSpaceJastrow(const ParticleSet& ions,
@@ -189,8 +155,6 @@ public:
                 RealType two_body_cutoff,
                 std::string two_body_id,
                 bool two_body_spin);
-
-  explicit kSpaceJastrow(const ParticleSet& ions);
 
   /// Set symmetry-grouped one-body (real/imag pairs) and two-body (real) coefficients
   void setCoefficients(std::vector<RealType>& one_body_coefs, std::vector<RealType>& two_body_coefs);
