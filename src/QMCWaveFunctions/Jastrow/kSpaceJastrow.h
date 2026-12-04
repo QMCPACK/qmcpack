@@ -140,7 +140,7 @@ private:
   std::string one_body_id_;
   std::string two_body_id_;
   /// Volume normalization prefactor \f$1/\Omega\f$
-  double prefactor_ = 0.0;
+  RealType prefactor_ = 0;
 
   /// Maps each G-vector index to its local optimizable variable index in @c myVars
   std::vector<int> two_body_var_map_;
