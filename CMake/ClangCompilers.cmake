@@ -81,7 +81,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wvla")
 
 # set compiler warnings
 string(APPEND CMAKE_CXX_FLAGS
-       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef")
+       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef -Wno-unused-template")
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 11.0)
   string(APPEND CMAKE_CXX_FLAGS " -Wsuggest-override")
