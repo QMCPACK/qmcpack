@@ -92,11 +92,14 @@ void kSpaceJastrow::setupGvecs(RealType kc,
                (RealType)k * Ions.getLattice().Gv[2]);
           if (dot(G, G) <= (kc * kc))
           {
-            bool notZero(false);
-            StructureFactor(G, rho_G);
-            for (int sp = 0; sp < NumIonSpecies; sp++)
-              notZero = notZero || (norm(rho_G[sp]) > 1.0e-12);
-            if (notZero || !useStructFact)
+            bool include_gvec = !useStructFact;
+            if (useStructFact)
+            {
+              StructureFactor(G, rho_G);
+              for (int sp = 0; sp < NumIonSpecies; sp++)
+                include_gvec = include_gvec || (norm(rho_G[sp]) > 1.0e-12);
+            }
+            if (include_gvec)
             {
               gvecs.push_back(G);
               gvec_indices.push_back(GIndexType(i, j, k));
@@ -117,11 +120,14 @@ void kSpaceJastrow::setupGvecs(RealType kc,
         PosType G = 2.0 * M_PI * ((RealType)i * Ions.getLattice().Gv[0] + (RealType)j * Ions.getLattice().Gv[1]);
         if (dot(G, G) <= (kc * kc))
         {
-          bool notZero(false);
-          StructureFactor(G, rho_G);
-          for (int sp = 0; sp < NumIonSpecies; sp++)
-            notZero = notZero || (norm(rho_G[sp]) > 1.0e-12);
-          if (notZero || !useStructFact)
+          bool include_gvec = !useStructFact;
+          if (useStructFact)
+          {
+            StructureFactor(G, rho_G);
+            for (int sp = 0; sp < NumIonSpecies; sp++)
+              include_gvec = include_gvec || (norm(rho_G[sp]) > 1.0e-12);
+          }
+          if (include_gvec)
           {
             gvecs.push_back(G);
             gvec_indices.push_back(GIndexType(i, j));
@@ -246,23 +252,53 @@ void kSpaceJastrow::sortGvecs(std::vector<PosType>& gvecs,
     return;
   if (symm == CRYSTAL)
   {
-    // First pass: sort all the G-vectors and their Miller indices into equivalent groups
-    std::vector<std::pair<PosType, GIndexType>> paired(gvecs.size());
-    for (size_t i = 0; i < gvecs.size(); ++i)
-      paired[i] = {gvecs[i], gvec_indices[i]};
-    std::sort(paired.begin(), paired.end(),
-              [this](const auto& a, const auto& b) { return (*this)(a.first, b.first); });
-    for (size_t i = 0; i < gvecs.size(); ++i)
+    // Precompute |G|^2 and ionic structure-factor signatures once in O(N_G * N_I)
+    // instead of recomputing StructureFactor inside std::sort.
+    struct GEntry
     {
-      gvecs[i]        = paired[i].first;
-      gvec_indices[i] = paired[i].second;
+      PosType G;
+      GIndexType idx;
+      RealType G2;
+      std::vector<RealType> SG;
+    };
+    const size_t nG        = gvecs.size();
+    const size_t num_pairs = (NumIonSpecies > 1) ? static_cast<size_t>(NumIonSpecies * (NumIonSpecies - 1) / 2) : 0;
+    std::vector<GEntry> entries(nG);
+    std::vector<ComplexType> rho_G(NumIonSpecies);
+    for (size_t m = 0; m < nG; ++m)
+    {
+      entries[m].G   = gvecs[m];
+      entries[m].idx = gvec_indices[m];
+      entries[m].G2  = dot(gvecs[m], gvecs[m]);
+      if (num_pairs > 0)
+      {
+        entries[m].SG.reserve(num_pairs);
+        StructureFactor(gvecs[m], rho_G);
+        for (int i = 0; i < NumIonSpecies; ++i)
+          for (int j = i + 1; j < NumIonSpecies; ++j)
+            entries[m].SG.push_back(std::real(rho_G[i] * qmcplusplus::conj(rho_G[j])));
+      }
     }
-    // Now, look through the sorted G-vectors and group them
+    const auto entry_less = [](const GEntry& a, const GEntry& b) {
+      if (std::abs(a.G2 - b.G2) > 1.0e-8)
+        return a.G2 < b.G2;
+      for (size_t p = 0; p < a.SG.size(); ++p)
+        if (std::abs(a.SG[p] - b.SG[p]) > 1.0e-8)
+          return a.SG[p] < b.SG[p];
+      return false;
+    };
+    std::sort(entries.begin(), entries.end(), entry_less);
+    for (size_t m = 0; m < nG; ++m)
+    {
+      gvecs[m]        = entries[m].G;
+      gvec_indices[m] = entries[m].idx;
+    }
+    // Group adjacent equivalent G-vectors using the precomputed signatures
     kSpaceCoef<T> coef;
     coef.cG         = T();
     coef.firstIndex = coef.lastIndex = 0;
-    for (int i = 1; i < gvecs.size(); i++)
-      if (Equivalent(gvecs[i], gvecs[i - 1]))
+    for (int i = 1; i < static_cast<int>(nG); i++)
+      if (!entry_less(entries[i], entries[i - 1]) && !entry_less(entries[i - 1], entries[i]))
         coef.lastIndex = i;
       else
       {
@@ -964,7 +1000,10 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
       int kk = myVars.where(TwoBodyVarMap[i]);
       if (kk >= 0)
       {
-        dlogpsi[kk] += ValueType(Prefactor * norm(TwoBody_rhoG[i]));
+        const RealType rho_norm = norm(TwoBody_rhoG[i]);
+        dlogpsi[kk] += ValueType(Prefactor * rho_norm);
+        // Hoist the two-body Laplacian sum: sum_i (-Re(e^{i G.r_i} conj(rho_G)) + 1) = N - |rho_G|^2
+        dhpsioverpsi[kk] -= ValueType(Prefactor * dot(TwoBodyGvecs[i], TwoBodyGvecs[i]) * (RealType(N) - rho_norm));
       }
     }
     for (int iat = 0; iat < N; iat++)
@@ -972,16 +1011,12 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
       evalPhases(P.R[iat], TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_new);
       for (int i = 0; i < nTwo; i++)
       {
-        PosType Gvec(TwoBodyGvecs[i]);
-        ComplexType z = TwoBody_e2iGr_new[i];
-        int kk        = myVars.where(TwoBodyVarMap[i]);
+        int kk = myVars.where(TwoBodyVarMap[i]);
         if (kk >= 0)
         {
-          convertToReal(dot(P.G[iat], Gvec), tmp_dot);
-          //dhpsioverpsi[kk] -= Prefactor*dot(Gvec,Gvec)*(-real(z*qmcplusplus::conj(TwoBody_rhoG[i])) + 1.0) - Prefactor*2.0*real(dot(P.G[iat],Gvec))*imag(qmcplusplus::conj(TwoBody_rhoG[i])*z);
-          dhpsioverpsi[kk] -=
-              ValueType(Prefactor * dot(Gvec, Gvec) * (-real(z * qmcplusplus::conj(TwoBody_rhoG[i])) + 1.0) -
-                        Prefactor * 2.0 * tmp_dot * imag(qmcplusplus::conj(TwoBody_rhoG[i]) * z));
+          convertToReal(dot(P.G[iat], TwoBodyGvecs[i]), tmp_dot);
+          dhpsioverpsi[kk] +=
+              ValueType(Prefactor * 2.0 * tmp_dot * imag(qmcplusplus::conj(TwoBody_rhoG[i]) * TwoBody_e2iGr_new[i]));
         }
       }
     }
