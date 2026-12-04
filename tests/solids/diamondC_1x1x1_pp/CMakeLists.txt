@@ -77,7 +77,7 @@ list(APPEND DIAMOND_KSPACE_LEGACY_R1_SCALARS "totenergy" "-10.499826273 0.001810
 list(APPEND DIAMOND_KSPACE_LEGACY_R1_SCALARS "variance" "0.312264 0.028662")
 list(APPEND DIAMOND_KSPACE_LEGACY_R1_SCALARS "samples" "128000 0.0")
 qmc_run_and_check(
-  short-diamondC_1x1x1_pp-sd_jas-vmc_kspace
+  short-diamondC_1x1x1_pp-sd_jas_kspace-vmc
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   qmc_short_kspace.in.xml
   1
@@ -88,7 +88,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  short-diamondC_1x1x1_pp-sd_jas-vmc_kspace
+  short-diamondC_1x1x1_pp-sd_jas_kspace-vmc
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   qmc_short_kspace_4_4.in.xml
   4
@@ -99,7 +99,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  short-diamondC_1x1x1_pp-sd_jas-vmcbatch_kspace
+  short-diamondC_1x1x1_pp-sd_jas_kspace-vmcbatch
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   qmc_short_vmcbatch_kspace.in.xml
   1
@@ -110,7 +110,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  short-diamondC_1x1x1_pp-sd_jas-vmcbatch_kspace
+  short-diamondC_1x1x1_pp-sd_jas_kspace-vmcbatch
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   qmc_short_vmcbatch_kspace.in.xml
   4
@@ -309,7 +309,7 @@ qmc_run_and_check(
 list(APPEND LONG_DIAMOND_KSPACE_SCALARS "totenergy" "-10.500719 0.001769")
 list(APPEND LONG_DIAMOND_KSPACE_SCALARS "variance" "0.312264 0.028662")
 qmc_run_and_check(
-  long-diamondC_1x1x1_pp-sd_jas-vmc_kspace
+  long-diamondC_1x1x1_pp-sd_jas_kspace-vmc
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   qmc_long_kspace.in.xml
   1
@@ -984,7 +984,7 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_1x1x1_pp-sd_jas-vmc_kspace
+  deterministic-diamondC_1x1x1_pp-sd_jas_kspace-vmc
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   det_qmc_kspace.in.xml
   1
@@ -1756,7 +1756,7 @@ qmc_run_and_check(
   DET_DIAMOND_MESHF_BATCHED_SCALARS)
 
 qmc_run_and_check(
-  deterministic-diamondC_1x1x1_pp-sd_jas-vmcbatch_kspace
+  deterministic-diamondC_1x1x1_pp-sd_jas_kspace-vmcbatch
   "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   det_qmc_kspace_batched.in.xml
   1
