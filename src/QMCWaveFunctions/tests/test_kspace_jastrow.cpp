@@ -18,6 +18,7 @@
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Particle/ParticleSet.h"
 #include "Particle/ParticleSetPool.h"
+#include "Particle/VirtualParticleSet.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "QMCWaveFunctions/Jastrow/kSpaceJastrow.h"
 #include "QMCWaveFunctions/Jastrow/kSpaceJastrowBuilder.h"
@@ -547,6 +548,22 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
     ref_elec.L           = 0;
     const double v_log   = std::real(ref_jas->evaluateLog(ref_elec, ref_elec.G, ref_elec.L));
     CHECK(std::real(all_ratios[iat]) == Approx(std::exp(v_log - post_pbyp_log)).epsilon(tol));
+  }
+
+  // Verify evaluateRatios(VirtualParticleSet, ratios) against single-particle ratio().
+  VirtualParticleSet VP(elec);
+  const std::vector<ParticleSet::PosType> vp_disps = {
+      {0.21, -0.14, 0.33}, {-0.18, 0.27, -0.09}, {0.05, 0.12, -0.25}};
+  std::vector<WaveFunctionComponent::ValueType> vp_ratios(vp_disps.size());
+  VP.makeMoves(elec, 1, vp_disps);
+  jas->evaluateRatios(VP, vp_ratios);
+  for (size_t k = 0; k < vp_disps.size(); ++k)
+  {
+    elec.makeMove(1, vp_disps[k]);
+    const double r_single = std::real(jas->ratio(elec, 1));
+    jas->restore(1);
+    elec.rejectMove(1);
+    CHECK(std::real(vp_ratios[k]) == Approx(r_single).epsilon(tol));
   }
 
   // Verify combined One-Body + Two-Body evaluateDerivativesWF and evaluateDerivatives

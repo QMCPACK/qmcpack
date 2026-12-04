@@ -225,6 +225,7 @@ public:
 
   /** evaluate the ratio
   */
+  void evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios) override;
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override;
 
 private:

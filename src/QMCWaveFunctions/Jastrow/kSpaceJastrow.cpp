@@ -18,6 +18,7 @@
 #include "kSpaceJastrow.h"
 #include <sstream>
 #include <algorithm>
+#include "Particle/VirtualParticleSet.h"
 #include "LongRange/StructFact.h"
 #include "CPU/math.hpp"
 #include "CPU/e2iphi.h"
@@ -522,7 +523,7 @@ kSpaceJastrow::GradType kSpaceJastrow::evalGrad(ParticleSet& P, int iat)
 kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
 {
   ComplexType eye(0.0, 1.0);
-  RealType J1new(0.0), J2new(0.0), J2old(0.0);
+  RealType J1new(0.0), dJ2(0.0);
   const RealType J1old = OneBody_Uat[iat];
   const PosType &rnew(P.getActivePos()), &rold(P.R[iat]);
   // Compute one-body contribution
@@ -534,27 +535,21 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
     J1new += Prefactor * real(z);
     grad_iat += -Prefactor * real(z * eye) * OneBodyGvecs[i];
   }
-  // Now, do two-body part
+  // Now, do two-body part in a single fused pass using delta |rho_G|^2 = |de|^2 + 2 Re(conj(rho_G) * de)
   int nTwo = TwoBodyGvecs.size();
   evalPhases(rold, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
   evalPhases(rnew, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_new);
   for (int i = 0; i < nTwo; i++)
   {
-    ComplexType rho_G = TwoBody_rhoG[i];
-    J2old += Prefactor * TwoBodyCoefs[i] * std::norm(rho_G);
-  }
-  for (int i = 0; i < nTwo; i++)
-  {
-    ComplexType rho_G = TwoBody_rhoG[i] + TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
-    J2new += Prefactor * TwoBodyCoefs[i] * std::norm(rho_G);
-  }
-  for (int i = 0; i < nTwo; i++)
-  {
-    grad_iat += -Prefactor * 2.0 * TwoBodyGvecs[i] * TwoBodyCoefs[i] *
-        imag(qmcplusplus::conj(TwoBody_rhoG[i] + TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i]) * TwoBody_e2iGr_new[i]);
+    const ComplexType rho_old = TwoBody_rhoG[i];
+    const ComplexType de      = TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
+    const ComplexType rho_new = rho_old + de;
+    const RealType pc         = Prefactor * TwoBodyCoefs[i];
+    dJ2 += pc * (std::norm(de) + RealType(2.0) * std::real(qmcplusplus::conj(rho_old) * de));
+    grad_iat += -RealType(2.0) * pc * TwoBodyGvecs[i] * imag(qmcplusplus::conj(rho_new) * TwoBody_e2iGr_new[i]);
   }
   pending_J1_new_    = J1new;
-  pending_log_ratio_ = J1new + J2new - (J1old + J2old);
+  pending_log_ratio_ = (J1new - J1old) + dJ2;
   return std::exp(static_cast<PsiValue>(pending_log_ratio_));
 }
 
@@ -563,7 +558,7 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratioGrad(ParticleSet& P, int iat, GradTy
  */
 kSpaceJastrow::PsiValue kSpaceJastrow::ratio(ParticleSet& P, int iat)
 {
-  RealType J1new(0.0), J2new(0.0), J2old(0.0);
+  RealType J1new(0.0), dJ2(0.0);
   const RealType J1old = OneBody_Uat[iat];
   const PosType &rnew(P.getActivePos()), &rold(P.R[iat]);
   // Compute one-body contribution
@@ -571,23 +566,49 @@ kSpaceJastrow::PsiValue kSpaceJastrow::ratio(ParticleSet& P, int iat)
   evalPhases(rnew, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
   for (int i = 0; i < nOne; i++)
     J1new += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
-  // Now, do two-body part
+  // Now, do two-body part using delta |rho_G|^2 = |de|^2 + 2 Re(conj(rho_G) * de)
   int nTwo = TwoBodyGvecs.size();
   evalPhases(rold, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
   evalPhases(rnew, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_new);
   for (int i = 0; i < nTwo; i++)
   {
-    ComplexType rho_G = TwoBody_rhoG[i];
-    J2old += Prefactor * TwoBodyCoefs[i] * std::norm(rho_G);
-  }
-  for (int i = 0; i < nTwo; i++)
-  {
-    ComplexType rho_G = TwoBody_rhoG[i] + TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
-    J2new += Prefactor * TwoBodyCoefs[i] * std::norm(rho_G);
+    const ComplexType de = TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
+    dJ2 += Prefactor * TwoBodyCoefs[i] *
+        (std::norm(de) + RealType(2.0) * std::real(qmcplusplus::conj(TwoBody_rhoG[i]) * de));
   }
   pending_J1_new_    = J1new;
-  pending_log_ratio_ = J1new + J2new - (J1old + J2old);
+  pending_log_ratio_ = (J1new - J1old) + dJ2;
   return std::exp(static_cast<PsiValue>(pending_log_ratio_));
+}
+
+void kSpaceJastrow::evaluateRatios(const VirtualParticleSet& VP, std::vector<kSpaceJastrow::ValueType>& ratios)
+{
+  const int ref_ptcl   = VP.refPtcl;
+  const RealType J1old = OneBody_Uat[ref_ptcl];
+  const int nOne       = OneBodyGvecs.size();
+  const int nTwo       = TwoBodyGvecs.size();
+
+  // Compute old two-body phases once for the reference electron
+  evalPhases(VP.getRefPS().R[ref_ptcl], TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
+
+  for (size_t k = 0; k < ratios.size(); ++k)
+  {
+    const PosType& rnew = VP.R[k];
+    RealType J1new(0.0);
+    evalPhases(rnew, OneBodyGvecIndices, one_body_max_idx_, OneBody_e2iGr);
+    for (int i = 0; i < nOne; ++i)
+      J1new += Prefactor * real(OneBodyCoefs[i] * qmcplusplus::conj(OneBody_e2iGr[i]));
+
+    RealType dJ2(0.0);
+    evalPhases(rnew, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_new);
+    for (int i = 0; i < nTwo; ++i)
+    {
+      const ComplexType de = TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
+      dJ2 += Prefactor * TwoBodyCoefs[i] *
+          (std::norm(de) + RealType(2.0) * std::real(qmcplusplus::conj(TwoBody_rhoG[i]) * de));
+    }
+    ratios[k] = std::exp((J1new - J1old) + dJ2);
+  }
 }
 
 /** evaluate the ratio
@@ -607,17 +628,17 @@ void kSpaceJastrow::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<kSpaceJas
   int N = P.getTotalNum();
   for (int n = 0; n < N; n++)
   {
-    RealType J2Rat(0.0);
+    RealType dJ2(0.0);
     const RealType J1old = OneBody_Uat[n];
     const PosType& rold(P.R[n]);
     evalPhases(rold, TwoBodyGvecIndices, two_body_max_idx_, TwoBody_e2iGr_old);
     for (int i = 0; i < nTwo; i++)
     {
-      ComplexType rho_G_new = TwoBody_rhoG[i] + TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
-      ComplexType rho_G_old = TwoBody_rhoG[i];
-      J2Rat += Prefactor * TwoBodyCoefs[i] * (std::norm(rho_G_new) - std::norm(rho_G_old));
+      const ComplexType de = TwoBody_e2iGr_new[i] - TwoBody_e2iGr_old[i];
+      dJ2 += Prefactor * TwoBodyCoefs[i] *
+          (std::norm(de) + RealType(2.0) * std::real(qmcplusplus::conj(TwoBody_rhoG[i]) * de));
     }
-    ratios[n] = std::exp(J1new - J1old + J2Rat);
+    ratios[n] = std::exp((J1new - J1old) + dJ2);
   }
 }
 
