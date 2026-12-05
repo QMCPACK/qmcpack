@@ -334,23 +334,41 @@ over multiple ranks.
 
 attribute:
 
-+-----------------------+------------+---------------+---------+----------------------------------------------------------+
-| Name                  | Datatype   | Values        | Default | Description                                              |
-+=======================+============+===============+=========+==========================================================+
-| ``shared_ranks``      | Integer    | :math:`\gt 0` | 1       | The number of MPI ranks sharing the same allocation      |
-+-----------------------+------------+---------------+---------+----------------------------------------------------------+
-| ``distributed_ranks`` | Integer    | :math:`\gt 0` | 1       | The number of MPI ranks that allocations are distributed |
-+-----------------------+------------+---------------+---------+----------------------------------------------------------+
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
+| Name                    | Datatype   | Values        | Default | Description                                                     |
++=========================+============+===============+=========+=================================================================+
+| ``distributed_ranks``   | Integer    | :math:`\gt 0` | 1       | The number of blocks across which allocations are distributed   |
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
+| ``shared_ranks``        | Integer    | :math:`\gt 0` | 1       | The number of contiguous MPI ranks sharing each host allocation |
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
+| ``device_shared_ranks`` | Integer    | :math:`\gt 0` | 1       | The number of contiguous MPI ranks sharing each GPU allocation  |
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
 
-The product of ``shared_ranks`` and ``distributed_ranks`` may not exceed the total number of MPI ranks within a compute node.
+Both ``distributed_ranks * shared_ranks`` and ``distributed_ranks * device_shared_ranks`` must divide the virtual node rank count (by default, the number of MPI ranks within a compute node).
 
 .. note::
 
-  In an ensemble run, multiple calculations may share a compute node or ranks may be partitioned across nodes. The number of MPI ranks assigned to each individual calculation on a compute node must be divisible by the product of ``shared_ranks`` and ``distributed_ranks``. To ensure this requirement is satisfied across all ensemble calculations, use the ``--vnode-ranks`` command-line option (e.g., set to the product of ``shared_ranks`` and ``distributed_ranks`` or a multiple thereof, such as the number of MPI ranks per node).
+  In an ensemble run, multiple calculations may share a compute node or ranks may be partitioned across nodes. The number of MPI ranks assigned to each individual calculation on a compute node must be divisible by both ``distributed_ranks * shared_ranks`` and ``distributed_ranks * device_shared_ranks``. To ensure this requirement is satisfied across all ensemble calculations, use the ``--vnode-ranks`` command-line option (e.g., set to a common multiple of both products, such as the number of MPI ranks per node).
 
-Sharing and/or distributing memory only affect the memory allocation on the host. Distributing memory cannot be enabled when
-using GPUs. Sharing memory can be used with GPUs enabled to reduce host memory footprint within the compute node. When evaluations
-of B-spline orbitals happen on the host, sharing and/or distributing memory across NUMA domains may cause performance penalty.
+Within each host sharing/distribution domain of size ``distributed_ranks * shared_ranks``, the spline table is partitioned into ``distributed_ranks`` blocks, and contiguous groups of ``shared_ranks`` MPI ranks share each block via MPI-3 shared memory (ranks ``0, shared_ranks, 2 * shared_ranks, ...`` allocate blocks ``0, 1, 2, ...``). All ranks in the domain have direct read access to every block. When evaluations of B-spline orbitals happen on the host, sharing and/or distributing memory across NUMA domains may cause a performance penalty.
+
+When GPU offload is enabled and QMCPACK is built with CCL support (NCCL/RCCL/oneCCL), the same ``distributed_ranks`` blocks are also distributed across GPU memory in independent device domains of size ``distributed_ranks * device_shared_ranks`` using peer-accessible CCL memory windows. Without CCL support, ``distributed_ranks`` and ``shared_ranks`` still distribute and share the spline coefficients on the host while ``device_shared_ranks`` is overridden to ``1``: on discrete-memory GPUs each rank maps every host block into its own GPU memory, whereas when built with OpenMP Unified Shared Memory (``QMC_OFFLOAD_USM=ON``, e.g., on MI300A APUs) GPU offload accesses the host-distributed/shared spline memory directly without replication.
+
+Example: Aurora node (dual-socket CPU, 6 Intel GPUs / 12 GPU stacks)
+....................................................................
+
+On an Aurora compute node with 2 CPU sockets and 6 Intel GPUs (2 stacks per GPU, 12 MPI ranks per node with 1 MPI rank per GPU stack), ranks ``0..5`` reside on socket 0 (GPUs 0–2) and ranks ``6..11`` reside on socket 1 (GPUs 3–5), with each consecutive pair ``{0, 1}``, ``{2, 3}``, ..., ``{10, 11}`` mapped to the two stacks of a single GPU. To keep one copy of the spline table per node on the host (split evenly across the two CPU sockets) and one copy per GPU on the device (split across the two stacks of each GPU), use:
+
+.. code-block:: xml
+
+  <sposet name="spo_ud" size="128">
+    <coefs_mem distributed_ranks="2" shared_ranks="6" device_shared_ranks="1"/>
+  </sposet>
+
+Here ``device_shared_ranks="1"`` is the default and may be omitted:
+
+* **Host**: One 12-rank shared-memory domain (``2 * 6 = 12``). Rank ``0`` on socket 0 allocates the first half of the table (block 0) and rank ``6`` on socket 1 allocates the second half (block 1); all 12 ranks share direct read access to both halves.
+* **GPU**: Six independent 2-rank CCL domains (``2 * 1 = 2``), one per GPU (``{0, 1}``, ``{2, 3}``, ..., ``{10, 11}``). On each GPU, stack 0 copies block 0 and stack 1 copies block 1 directly from host shared memory, so evaluation uses only intra-GPU peer memory access between the two stacks of each GPU.
 
 .. _spo-lcao:
 

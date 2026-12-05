@@ -63,7 +63,7 @@ public:
 
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override
   {
-    opt_obj_refs.push_back(*LongRangeRPA);
+    LongRangeRPA->extractOptimizableObjectRefs(opt_obj_refs);
     ShortRangeRPA->extractOptimizableObjectRefs(opt_obj_refs);
   }
 

@@ -2,7 +2,7 @@
 // This file is distributed under the University of Illinois/NCSA Open Source License.
 // See LICENSE file in top directory for details.
 //
-// Copyright (c) 2016 Jeongnim Kim and QMCPACK developers.
+// Copyright (c) 2026 QMCPACK developers.
 //
 // File developed by: Jeongnim Kim, jeongnim.kim@gmail.com, University of Illinois at Urbana-Champaign
 //                    Ken Esler, kpesler@gmail.com, University of Illinois at Urbana-Champaign
@@ -13,189 +13,214 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-/** @file kSpaceJastrow.h
- * @brief Declaration of Long-range TwoBody Jastrow
- *
- * The initial coefficients are evaluated according to RPA.
- * A set of k-dependent coefficients are generated.
- * Optimization should use rpa_k0, ...rpa_kn as the names of the
- * optimizable parameters.
+/** @file
+ * @brief Declaration of reciprocal-space one-body and two-body Jastrow factor (kSpaceJastrow).
  */
 #ifndef QMCPLUSPLUS_LR_KSPACEJASTROW_H
 #define QMCPLUSPLUS_LR_KSPACEJASTROW_H
 
-#include "QMCWaveFunctions/WaveFunctionComponent.h"
+#include <array>
+#include <complex>
+#include <iosfwd>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 #include "OhmmsData/libxmldefs.h"
-#include "OhmmsPETE/OhmmsVector.h"
-#include "OhmmsPETE/OhmmsMatrix.h"
-#include "LongRange/LRHandlerBase.h"
+#include "QMCWaveFunctions/WaveFunctionComponent.h"
 
 namespace qmcplusplus
 {
-/** Functor which return \f$frac{Rs}{k^2 (k^2+(1/Rs)^2)}\f$
+/** @ingroup WaveFunctionComponent
+ * @brief Reciprocal-space (k-space) one-body and two-body Jastrow factor.
+ *
+ * Evaluates a long-range Jastrow factor in reciprocal space:
+ * \f[
+ *   \ln \Psi_k =
+ *     \frac{1}{\Omega} \sum_{\mathbf{G} \in \mathcal{G}_1} \operatorname{Re}\!\left(c_{\mathbf{G}}^{(1)} \rho_{\mathbf{G}}^*\right)
+ *   + \frac{1}{\Omega} \sum_{\mathbf{G} \in \mathcal{G}_2} c_{\mathbf{G}}^{(2)} |\rho_{\mathbf{G}}|^2,
+ *   \qquad
+ *   \rho_{\mathbf{G}} = \sum_{j=1}^{N_e} e^{i \mathbf{G} \cdot \mathbf{r}_j},
+ * \f]
+ * where \f$\mathcal{G}_1\f$ and \f$\mathcal{G}_2\f$ are time-reversal half-spaces of reciprocal
+ * lattice vectors within the one-body and two-body cutoffs, respectively.
+ *
+ * Design notes:
+ * - Self-contained: does not use electron-ion/electron-electron distance tables or ParticleSet::StructFact.
+ * - Uses 1D separable phase factorization via stored integer Miller indices, requiring
+ *   \f$O(N_G^{1/3})\f$ @c sincos evaluations and 2 complex multiplies per G-vector.
+ * - Maintains \f$O(N_e + N_{G2})\f$ persistent state (@c one_body_uat_ and @c two_body_rhoG_),
+ *   serialized in @c WFBufferType for \f$O(N_e + N_{G2})\f$ buffer restoration and single-pass
+ *   @c evaluateGL / @c updateBuffer.
+ * - Exposes one-body and two-body parameter sets as independent @c OptimizableObject instances
+ *   so they can be optimized separately (e.g. via @c variational_subset).
  */
-template<typename T>
-struct RPA0
-{
-  T Rs;
-  T OneOverRsSq;
-  RPA0(T rs = 1) : Rs(rs) { OneOverRsSq = 1.0 / (Rs * Rs); }
-  inline T operator()(T kk)
-  {
-    T k2 = std::sqrt(kk);
-    return Rs / (k2 * (k2 + OneOverRsSq));
-    //return (-0.5+0.5*std::pow(1.0+12.0*OneOverRs3/kk/kk,0.5));
-  }
-};
-
-
-template<typename T>
-class kSpaceCoef
+class kSpaceJastrow : public WaveFunctionComponent
 {
 public:
-  // The coefficient
-  T cG;
-  // The first and last indices of the G-vectors to which this
-  // coefficient belongs
-  int firstIndex, lastIndex;
-  inline void set(std::vector<T>& unpackedCoefs)
+  /// Symmetry grouping mode for reciprocal lattice vectors
+  enum SymmetryType
   {
-    for (int i = firstIndex; i <= lastIndex; i++)
-      unpackedCoefs[i] = cG;
-  }
-};
-
-class kSpaceJastrow : public WaveFunctionComponent, public OptimizableObject
-{
-public:
-  typedef enum
-  {
-    CRYSTAL,
-    ISOTROPIC,
-    NOSYMM
-  } SymmetryType;
+    CRYSTAL,   ///< Group G-vectors equivalent by crystal ionic structure factor
+    ISOTROPIC, ///< Group G-vectors with equal |G|^2
+    NOSYMM     ///< Independent coefficient per G-vector
+  };
 
 private:
-  using ComplexType = std::complex<RealType>;
-  ////////////////
-  // Basic data //
-  ////////////////
-  RealType CellVolume, NormConstant;
-  int num_elecs;
-  int NumSpins;
-  int NumIons, NumIonSpecies;
+  using ComplexType     = std::complex<RealType>;
+  using FullPrecPos     = TinyVector<FullPrecRealType, OHMMS_DIM>;
+  using FullPrecComplex = std::complex<FullPrecRealType>;
+  using GIndex          = TinyVector<int, OHMMS_DIM>;
 
-  // Gvectors included in the summation for the
-  // one-body and two-body Jastrows, respectively
-  std::vector<PosType> OneBodyGvecs;
-  std::vector<PosType> TwoBodyGvecs;
+  /// Immutable reciprocal-space G-vector set and symmetry group ranges built at construction
+  struct GVecSet
+  {
+    /// Cartesian G-vectors
+    std::vector<PosType> Gvecs;
+    /// Integer Miller indices matching @c Gvecs
+    std::vector<GIndex> Gvec_indices;
+    /// Maximum |Miller index| per axis
+    GIndex max_idx{0};
+    /// Contiguous inclusive [first_index, last_index] ranges for each symmetry group
+    std::vector<std::pair<int, int>> symm_groups;
+  };
 
-  // Vectors of unique coefficients, one for each group of
-  // symmetry-equivalent G-vectors
-  std::vector<kSpaceCoef<ComplexType>> OneBodySymmCoefs;
-  std::vector<kSpaceCoef<RealType>> TwoBodySymmCoefs;
-
-  // Vector of coefficients, one for each included G-vector
-  // in OneBodyGvecs/TwoBodyGvecs
-  std::vector<ComplexType> OneBodyCoefs;
-  std::vector<RealType> TwoBodyCoefs;
-
-  // Stores how we choose to group the G-vectors by symmetry
-  SymmetryType OneBodySymmType, TwoBodySymmType;
-
-  // Rho_k data
-  // For the ions
-  std::vector<ComplexType> Ion_rhoG;
-  // For the electrons
-  std::vector<ComplexType> OneBody_rhoG, TwoBody_rhoG;
-  // Holds the phase for the electrons with size commensurate with
-  // OneBodyGvecs, and TwoBodyGvecs, respectively
-  std::vector<RealType> OneBodyPhase, TwoBodyPhase;
-  //
-  std::vector<ComplexType> OneBody_e2iGr, TwoBody_e2iGr_new, TwoBody_e2iGr_old;
-  // Proposed log-amplitude change cached by ratio/ratioGrad; applied by acceptMove and discarded by restore.
-  RealType pending_log_ratio_ = 0;
-
-  // Map of the optimizable variables:
-  //std::map<std::string,RealType*> VarMap;
-
-  //////////////////////
-  // Member functions //
-  //////////////////////
-
-  // Enumerate G-vectors with nonzero structure factors
-  void setupGvecs(RealType kcut, std::vector<PosType>& gvecs, bool useStructFact);
-  void setupCoefs();
-
-  // Sort the G-vectors into appropriate symmtry groups
+  /// Independent optimizable coefficient set for either one-body (ComplexType) or two-body (RealType) terms
   template<typename T>
-  void sortGvecs(std::vector<PosType>& gvecs, std::vector<kSpaceCoef<T>>& coefs, SymmetryType symm);
+  class OptCoefs : public OptimizableObject
+  {
+  public:
+    OptCoefs(const std::string& id, const GVecSet& G_set);
+    OptCoefs(const OptCoefs& old, const GVecSet& G_set);
 
-  // Returns true if G1 and G2 are equivalent by crystal symmetry
-  bool Equivalent(PosType G1, PosType G2);
-  void StructureFactor(PosType G, std::vector<ComplexType>& rho_G);
+    void checkInVariablesExclusive(OptVariables& active) final
+    {
+      myVars.setIndexDefault();
+      active.insertFrom(myVars);
+    }
+    void checkOutVariables(const OptVariables& active) { myVars.getIndex(active); }
+    void resetParametersExclusive(const OptVariables& active) final;
 
-  const ParticleSet& Ions;
-  std::string OneBodyID;
-  std::string TwoBodyID;
-  double Prefactor;
+    void setCoefficients(const std::vector<RealType>& coefs, const char* label);
+    bool hasActiveVars() const;
+    int varIndex(int local_idx) const { return myVars.where(local_idx); }
+    const std::vector<T>& coefs() const { return unpacked_coefs_; }
+
+  private:
+    void unpack();
+
+    const std::vector<std::pair<int, int>>& symm_groups_;
+    std::vector<T> symm_coefs_;
+    std::vector<T> unpacked_coefs_;
+  };
+
+  /// Reference to the source ion ParticleSet (provides reciprocal lattice vectors Gv)
+  const ParticleSet& ions_;
+  /// Volume normalization prefactor \f$1/\Omega\f$
+  const RealType prefactor_;
+  /// Immutable one-body and two-body G-vector sets
+  const GVecSet one_body_G_;
+  const GVecSet two_body_G_;
+  /// Maps each G-vector index to its local optimizable variable index in @c one_body_opt_ / @c two_body_opt_
+  const std::vector<int> one_body_var_map_;
+  const std::vector<int> two_body_var_map_;
+
+  /// Independent optimizable coefficient objects for one-body and two-body terms
+  OptCoefs<ComplexType> one_body_opt_;
+  OptCoefs<RealType> two_body_opt_;
+
+  /// Electronic two-body structure factor \f$\rho_{\mathbf{G}} = \sum_j e^{i\mathbf{G}\cdot\mathbf{r}_j}\f$
+  std::vector<ComplexType> two_body_rhoG_;
+  /// Per-electron cached one-body contribution \f$U_i^{(1)}\f$
+  std::vector<RealType> one_body_uat_;
+
+  /// 1D separable phase scratch tables for \f$O(N_G^{1/3})\f$ @c sincos evaluation
+  std::array<std::vector<RealType>, OHMMS_DIM> phase_1d_;
+  std::array<std::vector<ComplexType>, OHMMS_DIM> e2iphi_1d_;
+  /// Scratch phase vectors for single-electron evaluations
+  std::vector<ComplexType> one_body_e2iGr_;
+  std::vector<ComplexType> two_body_e2iGr_new_;
+  std::vector<ComplexType> two_body_e2iGr_old_;
+
+  /// Proposed log-amplitude change cached by ratio/ratioGrad; applied by acceptMove, discarded by restore
+  RealType pending_log_ratio_ = 0;
+  /// Proposed one-body value for the active electron cached by ratio/ratioGrad
+  RealType pending_j1_new_ = 0;
+
+  /// Build and symmetry-sort a half-space G-vector set in double precision
+  static GVecSet buildGvecSet(const ParticleSet& ions, RealType kcut, SymmetryType symm, bool use_struct_fact);
+
+  /// Build the G-vector-to-variable index map from symmetry groups
+  static std::vector<int> buildVarMap(const GVecSet& G_set, int stride);
+
+  /// Compute the Cartesian G-vector in full (double) precision from integer Miller indices
+  static FullPrecPos computeGvecFullPrec(const ParticleSet& ions, const GIndex& idx);
+
+  /// Compute the per-species ionic structure factor at wavevector @p vec_G in full (double) precision
+  static void structureFactor(const ParticleSet& ions,
+                              int num_ion_species,
+                              const FullPrecPos& vec_G,
+                              std::vector<FullPrecComplex>& rho_G);
+
+  /// Resize the 1D separable phase scratch tables to cover both one-body and two-body index bounds
+  void resizePhaseTables();
+
+  /// Compute \f$e^{i\mathbf{G}_m \cdot \mathbf{r}}\f$ for all G-vectors using 1D separable phase tables
+  void evalPhases(const PosType& r, const GVecSet& G_set, std::vector<ComplexType>& e2iGr);
+
+  /// Private copy constructor used by makeClone
+  kSpaceJastrow(const kSpaceJastrow& old);
 
 public:
   kSpaceJastrow(const ParticleSet& ions,
                 ParticleSet& elecs,
-                SymmetryType oneBodySymm,
-                RealType oneBodyCutoff,
-                std::string onebodyid,
-                bool oneBodySpin,
-                SymmetryType twoBodySymm,
-                RealType twoBodyCutoff,
-                std::string twobodyid,
-                bool twoBodySpin);
+                SymmetryType one_body_symm,
+                RealType one_body_cutoff,
+                std::string one_body_id,
+                bool one_body_spin,
+                SymmetryType two_body_symm,
+                RealType two_body_cutoff,
+                std::string two_body_id,
+                bool two_body_spin);
 
-  kSpaceJastrow(const ParticleSet& ions);
-
-  void setCoefficients(std::vector<RealType>& oneBodyCoefs, std::vector<RealType>& twoBodyCoefs);
+  /// Set symmetry-grouped one-body (real/imag pairs) and two-body (real) coefficients
+  void setCoefficients(std::vector<RealType>& one_body_coefs, std::vector<RealType>& two_body_coefs);
 
   std::string getClassName() const override { return "kSpaceJastrow"; }
-  //implement virtual functions for optimizations
   bool isOptimizable() const override { return true; }
   void checkOutVariables(const OptVariables& active) override;
-
-  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override { opt_obj_refs.push_back(*this); }
-
-  void checkInVariablesExclusive(OptVariables& active) final;
-  void resetParametersExclusive(const OptVariables& active) final;
+  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
 
   LogValue evaluateLog(const ParticleSet& P,
                        ParticleSet::ParticleGradient& G,
                        ParticleSet::ParticleLaplacian& L) override;
 
-  PsiValue ratio(ParticleSet& P, int iat) override;
+  LogValue evaluateGL(const ParticleSet& P,
+                      ParticleSet::ParticleGradient& G,
+                      ParticleSet::ParticleLaplacian& L,
+                      bool fromscratch = false) override;
 
+  PsiValue ratio(ParticleSet& P, int iat) override;
   GradType evalGrad(ParticleSet& P, int iat) override;
   PsiValue ratioGrad(ParticleSet& P, int iat, GradType& grad_iat) override;
 
   void restore(int iat) override;
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override;
 
-  // Allocate per-walker data in the PooledData buffer
+  /// Register persistent state (@c two_body_rhoG_ and @c one_body_uat_) in the walker buffer
   void registerData(ParticleSet& P, WFBufferType& buf) override;
-  // Walker move has been accepted -- update the buffer
+  /// Evaluate G/L and write persistent state to the walker buffer
   LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;
-  // Pull data from the walker buffer at the beginning of a block of
-  // single-particle moves
+  /// Restore persistent state from the walker buffer in \f$O(N_e + N_{G2})\f$
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
 
-  ///process input file
+  /// Process XML input (no-op; configured via kSpaceJastrowBuilder)
   bool put(xmlNodePtr cur);
-  ///output jastrow coefficients
+  /// Print unpacked one-body G-vectors and coefficients
   void printOneBody(std::ostream& os);
+  /// Print unpacked two-body G-vectors and coefficients
   void printTwoBody(std::ostream& os);
 
-  // Implements strict weak ordering with respect to the
-  // structure factors.  Used to sort the G-vectors according to
-  // crystal symmetry
-  bool operator()(PosType G1, PosType G2);
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override;
 
   void evaluateDerivatives(ParticleSet& P,
@@ -205,14 +230,8 @@ public:
 
   void evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi) override;
 
-  /** evaluate the ratio
-  */
+  void evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios) override;
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override;
-
-private:
-  void copyFrom(const kSpaceJastrow& old);
-  std::vector<int> TwoBodyVarMap;
-  std::vector<int> OneBodyVarMap;
 };
 } // namespace qmcplusplus
 #endif
