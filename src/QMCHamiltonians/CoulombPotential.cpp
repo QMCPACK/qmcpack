@@ -18,6 +18,7 @@
 #include "CoulombPotential.h"
 #include <numeric>
 #include <Resource.h>
+#include <ResourceCollection.h>
 
 namespace qmcplusplus
 {
@@ -33,7 +34,6 @@ struct CoulombPotential::CoulombPotentialMultiWalkerResource : public Resource
     return std::make_unique<CoulombPotentialMultiWalkerResource>(*this);
   }
 
-  /// a crowds worth of per particle local ecp potential values
   Vector<RealType> va_samples;
   Vector<RealType> vb_samples;
 };
@@ -191,8 +191,7 @@ Return_t CoulombPotential::evaluateAB(const DistanceTableAB& d,
 
 Return_t CoulombPotential::evaluate_spAA(const DistanceTableAA& d,
                                          const ParticleScalar* restrict Z,
-                                         Vector<RealType>& va_sample,
-                                         const std::vector<ListenerVector<RealType>>& listeners)
+                                         Vector<RealType>& va_sample)
 {
   Return_t res = 0.0;
   Return_t pairpot;
@@ -219,9 +218,7 @@ Return_t CoulombPotential::evaluate_spAB(const DistanceTableAB& d,
                                          const ParticleScalar* restrict Za,
                                          const ParticleScalar* restrict Zb,
                                          Vector<RealType>& va_sample,
-                                         Vector<RealType>& vb_sample,
-                                         const std::vector<ListenerVector<RealType>>& listeners,
-                                         const std::vector<ListenerVector<RealType>>& ion_listeners)
+                                         Vector<RealType>& vb_sample)
 {
   Return_t res = 0.0;
   Return_t pairpot;
@@ -377,60 +374,57 @@ void CoulombPotential::mw_evaluatePerParticle(const RefVectorWithLeader<Operator
                                               const std::vector<ListenerVector<RealType>>& listeners,
                                               const std::vector<ListenerVector<RealType>>& ion_listeners) const
 {
-  auto& o_leader = o_list.getCastedLeader<CoulombPotential>();
-  auto& p_leader = p_list.getLeader();
   assert(this == &o_list.getLeader());
+  auto& o_leader              = o_list.getCastedLeader<CoulombPotential>();
   auto& mw_res                = o_leader.mw_res_handle_.getResource();
   Vector<RealType>& va_sample = mw_res.va_samples;
   Vector<RealType>& vb_sample = mw_res.vb_samples;
-  auto is_AA                  = o_leader.is_AA;
-  auto is_active              = o_leader.is_active;
-  auto myTableIndex           = o_leader.myTableIndex;
-  auto nCenters               = o_leader.nCenters;
-
-  auto evaluate_walker = [&va_sample, &vb_sample, myTableIndex, is_AA,
-                          is_active](int walker_index, const ParticleSet& pset, const ParticleSet& pset_ions,
-                                     const std::vector<ListenerVector<RealType>>& listeners,
-                                     const std::vector<ListenerVector<RealType>>& ion_listeners) -> Return_t {
-    Return_t value = 0;
-    if (is_AA)
-      if (is_active)
-        value = evaluate_spAA(pset.getDistTableAA(myTableIndex), pset.Z.first_address(), va_sample, listeners);
-      else
-        value = evaluate_spAA(pset.getDistTableAA(myTableIndex), pset.Z.first_address(), va_sample, ion_listeners);
-    else
-      value = evaluate_spAB(pset.getDistTableAB(myTableIndex), pset_ions.Z.first_address(), pset.Z.first_address(),
-                            va_sample, vb_sample, listeners, ion_listeners);
-    return value;
-  };
-
-  auto name = o_leader.name_;
+  const Return_t static_energy =
+      is_AA && !is_active ? evaluate_spAA(Pa.getDistTableAA(myTableIndex), Pa.Z.first_address(), va_sample) : 0;
   for (int iw = 0; iw < o_list.size(); ++iw)
   {
     auto& coulomb_pot = o_list.getCastedElement<CoulombPotential>(iw);
-    if (coulomb_pot.is_active)
+    const ParticleSet& pset = p_list[iw];
+    if (is_AA)
     {
-      if (is_AA)
-        evaluate_walker(iw, p_list[iw], coulomb_pot.Pa, listeners, ion_listeners);
-      else
-        evaluate_walker(iw, p_list[iw], coulomb_pot.Pa, listeners, ion_listeners);
+      coulomb_pot.value_ = is_active
+          ? evaluate_spAA(pset.getDistTableAA(myTableIndex), pset.Z.first_address(), va_sample)
+          : static_energy;
+      for (const auto& listener : is_active ? listeners : ion_listeners)
+        listener.report(iw, name_, va_sample);
     }
-    if (coulomb_pot.is_active)
+    else
     {
-      if (is_AA)
-        for (const ListenerVector<RealType>& listener : listeners)
-          listener.report(iw, name, va_sample);
-      else
-        for (const ListenerVector<RealType>& listener : listeners)
-          listener.report(iw, name, vb_sample);
-      if (!is_AA)
-        for (const ListenerVector<RealType>& ion_listener : ion_listeners)
-          ion_listener.report(iw, name, va_sample);
+      coulomb_pot.value_ = evaluate_spAB(pset.getDistTableAB(myTableIndex), coulomb_pot.Pa.Z.first_address(),
+                                         pset.Z.first_address(), va_sample, vb_sample);
+      for (const auto& listener : listeners)
+        listener.report(iw, name_, vb_sample);
+      for (const auto& listener : ion_listeners)
+        listener.report(iw, name_, va_sample);
     }
-    else // its my belief that the only case here is ion AA.
-      for (const ListenerVector<RealType>& ion_listener : ion_listeners)
-        ion_listener.report(iw, name, va_sample);
   }
+}
+
+void CoulombPotential::createResource(ResourceCollection& collection) const
+{
+  auto resource = std::make_unique<CoulombPotentialMultiWalkerResource>();
+  resource->va_samples.resize(nCenters);
+  if (!is_AA)
+    resource->vb_samples.resize(Pb.getTotalNum());
+  collection.addResource(std::move(resource));
+}
+
+void CoulombPotential::acquireResource(ResourceCollection& collection,
+                                       const RefVectorWithLeader<OperatorBase>& o_list) const
+{
+  o_list.getCastedLeader<CoulombPotential>().mw_res_handle_ =
+      collection.lendResource<CoulombPotentialMultiWalkerResource>();
+}
+
+void CoulombPotential::releaseResource(ResourceCollection& collection,
+                                       const RefVectorWithLeader<OperatorBase>& o_list) const
+{
+  collection.takebackResource(o_list.getCastedLeader<CoulombPotential>().mw_res_handle_);
 }
 
 void CoulombPotential::evaluateIonDerivs(ParticleSet& P,
