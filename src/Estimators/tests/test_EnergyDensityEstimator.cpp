@@ -170,6 +170,77 @@ TEST_CASE("NEEnergyDensityEstimator::AccumulateIntegration", "[estimators]")
   app_log() << "wrote success\n";
 }
 
+TEST_CASE("NEEnergyDensityEstimator writes ion points separately from the grid", "[estimators]")
+{
+  Communicate& comm(*OHMMS::Controller);
+  auto make_gold = [](Communicate& comm, RuntimeOptions options) {
+    return testing::MockGoldWalkerElements(comm, options, MinimalWaveFunctionPool::make_diamondC_1x1x1,
+                                          MinimalHamiltonianPool::makeHamWithEEEIII);
+  };
+  testing::EnergyDensityTest run(comm, 2, make_gold, false);
+  const auto& gold = run.getGoldElements();
+
+  using Input = testing::EnergyDensityInputs;
+  std::string xml(Input::getXml(Input::valid::CELL));
+  xml.insert(xml.find(" static="), " ion_points=\"yes\"");
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(xml));
+  const EnergyDensityInput input(doc.getRoot());
+  NEEnergyDensityEstimator estimator(input, gold.particle_pool.getPool());
+  auto crowd = estimator.spawnCrowdClone();
+
+  auto hams = run.getHamList();
+  auto psets = run.getPSetList();
+  auto wfns = run.getTwfList();
+  auto walkers = run.getWalkerList();
+  const ResourceCollectionTeamLock ham_lock(run.getHamRes(), hams);
+  const ResourceCollectionTeamLock pset_lock(run.getPSetRes(), psets);
+  const ResourceCollectionTeamLock wfn_lock(run.getTwfRes(), wfns);
+  crowd->registerListeners(hams.getLeader());
+  PerParticleHamiltonianLogger logger({}, 0);
+  logger.registerListeners(hams.getLeader());
+  ParticleSet::mw_update(psets);
+  TrialWaveFunction::mw_evaluateLog(wfns, psets);
+  const auto energies = QMCHamiltonian::mw_evaluate(hams, wfns, psets);
+  walkers[0].Weight = walkers[1].Weight = 1;
+  FakeRandom<QMCTraits::FullPrecRealType> rng;
+  crowd->accumulate(walkers, psets, wfns, hams, rng);
+  estimator.collect({*crowd});
+  estimator.normalize(0.5);
+
+  const std::string filename = "ede_ion_points.h5";
+  hdf_archive output;
+  REQUIRE(output.create(filename));
+  estimator.registerOperatorEstimator(output);
+  estimator.write(output);
+  output.close();
+
+  hdf_archive saved;
+  REQUIRE(saved.open(filename));
+  int nions = 0;
+  saved.read(nions, "EDcell/variables/nions");
+  REQUIRE(nions == gold.pset_ions.getTotalNum());
+  std::vector<double> ion_values;
+  saved.readSlabReshaped(ion_values, std::array<size_t, 3>{1, static_cast<size_t>(nions), 3}, "EDcell/ions/value");
+  REQUIRE(ion_values.size() == 3 * nions);
+  double ion_energy = 0;
+  for (int i = 0; i < nions; ++i)
+  {
+    CHECK(ion_values[3 * i] == Approx(1));
+    CHECK(ion_values[3 * i + 1] == 0);
+    ion_energy += ion_values[3 * i + 2];
+  }
+  const double expected_ion_energy = 0.5 * logger.sumOverSome({"ion_potential"});
+  REQUIRE(std::abs(expected_ion_energy) > 0.01);
+  CHECK(ion_energy == Approx(expected_ion_energy));
+
+  const auto& grid = estimator.getSpaceGrids().front().get().getDataVector();
+  double grid_energy = 0;
+  for (int i = 0; i < grid.size(); i += 3)
+    grid_energy += grid[i + 1] + grid[i + 2];
+  CHECK(grid_energy + ion_energy == Approx(0.5 * (energies[0] + energies[1])).epsilon(1e-5));
+}
+
 TEST_CASE("NEEnergyDensityEstimator::Collect", "[estimators]")
 {
   Communicate& comm(*OHMMS::Controller);
