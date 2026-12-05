@@ -40,7 +40,7 @@ OneBodyDensityMatricesInput::OneBodyDensityMatricesInput(xmlNodePtr cur)
   setIfInInput(timestep_, "timestep");
   setIfInInput(points_, "points");
   setIfInInput(samples_, "samples");
-  setIfInInput(warmup_samples_, "warmup_samples");
+  setIfInInput(warmup_samples_, "warmup");
   setIfInInput(basis_sets_, "basis");
 }
 
@@ -49,6 +49,8 @@ void OneBodyDensityMatricesInput::OneBodyDensityMatricesInputSection::checkParti
   using namespace estimatorinput;
   const std::string error_tag{"OneBodyDensityMatrices input: "};
   checkCenterCorner(*this, error_tag);
+  if (has("warmup") && get<int>("warmup") <= 0)
+    throw UniformCommunicateError(error_tag + "warmup must be greater than zero");
   if (has("scale"))
   {
     Real scale = get<Real>("scale");

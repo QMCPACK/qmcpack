@@ -73,4 +73,20 @@ TEST_CASE("OneBodyDensityMatricesInput::volume_normed", "[estimators]")
   CHECK_FALSE(obdmi.get_volume_normalized());
 }
 
+TEST_CASE("OneBodyDensityMatricesInput::warmup", "[estimators]")
+{
+  auto make_xml = [](int warmup) {
+    return "<estimator type=\"OneBodyDensityMatrices\" name=\"obdm\"><parameter name=\"basis\">spo_ud</parameter>"
+           "<parameter name=\"integrator\">density</parameter><parameter name=\"warmup\">" +
+        std::to_string(warmup) + "</parameter></estimator>";
+  };
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(make_xml(7)));
+  CHECK(OneBodyDensityMatricesInput(doc.getRoot()).get_warmup_samples() == 7);
+
+  Libxml2Document invalid_doc;
+  REQUIRE(invalid_doc.parseFromString(make_xml(0)));
+  CHECK_THROWS_AS(OneBodyDensityMatricesInput(invalid_doc.getRoot()), UniformCommunicateError);
+}
+
 } // namespace qmcplusplus
