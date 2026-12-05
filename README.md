@@ -141,8 +141,6 @@ before doing significant production. i.e. Check the details below.
                         Release (create a release/optimized build)
                         RelWithDebInfo (create a release/optimized build with debug info)
                         MinSizeRel (create an executable optimized for size)
-    CMAKE_SYSTEM_NAME   Set value to CrayLinuxEnvironment when cross-compiling
-                        in Cray Programming Environment.
     CMAKE_CXX_FLAGS     Set the C++ flags.  Note: to prevent default debug/release flags
                         from being used, set the CMAKE_BUILD_TYPE=None
                         Also supported: CMAKE_CXX_FLAGS_DEBUG, CMAKE_CXX_FLAGS_RELEASE,

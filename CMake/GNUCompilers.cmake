@@ -92,11 +92,9 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffast-math")
 #     x86_64: -march
 #     powerpc: -mpcu
 #     arm: -mpcu
-#     default or cray: none
+#     default: none
 #--------------------------------------
-if(CMAKE_SYSTEM_NAME STREQUAL "CrayLinuxEnvironment")
-  # It's a cray machine. Don't do anything
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
   # the case for x86_64
   # check if the user has already specified -march=XXXX option for cross-compiling.
   if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")
