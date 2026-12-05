@@ -21,6 +21,7 @@
 #include "QMCTools/LCAOHDFParser.h"
 #include "QMCTools/DiracParser.h"
 #include "QMCTools/RMGParser.h"
+#include "QMCTools/ConverterArguments.h"
 #include "Message/Communicate.h"
 #include "OhmmsData/FileUtility.h"
 #include "Utilities/RandomGenerator.h"
@@ -65,7 +66,7 @@ int main(int argc, char** argv)
       std::cout.precision(12);
       QMCGaussianParserBase::init();
       std::unique_ptr<QMCGaussianParserBase> parser;
-      int iargc = 0;
+      int iargc = 1;
       std::string in_file(argv[1]);
 
 
@@ -91,33 +92,34 @@ int main(int argc, char** argv)
       while (iargc < argc)
       {
         std::string a(argv[iargc]);
+        const auto nextArgument = [&] { return qmcplusplus::converter::takeArgument(argc, argv, iargc, a); };
         if (a == "-gaussian")
         {
+          in_file = nextArgument();
           parser  = std::make_unique<GaussianFCHKParser>(argc, argv);
-          in_file = argv[++iargc];
         }
         else if (a == "-gamess")
         {
+          in_file = nextArgument();
           parser  = std::make_unique<GamesAsciiParser>(argc, argv);
-          in_file = argv[++iargc];
         }
         else if (a == "-dirac")
         {
+          in_file = nextArgument();
           parser  = std::make_unique<DiracParser>(argc, argv);
-          in_file = argv[++iargc];
           usehdf5 = true;
         }
         else if (a == "-orbitals")
         {
+          in_file = nextArgument();
           parser  = std::make_unique<LCAOHDFParser>(argc, argv);
           h5      = true;
-          in_file = argv[++iargc];
         }
         else if (a == "-rmg")
         {
+          in_file = nextArgument();
           parser  = std::make_unique<RMGParser>(argc, argv);
           h5      = true;
-          in_file = argv[++iargc];
         }
         else if (a == "-hdf5")
         {
@@ -125,7 +127,7 @@ int main(int argc, char** argv)
         }
         else if (a == "-psi_tag")
         {
-          psi_tag = argv[++iargc];
+          psi_tag = nextArgument();
         }
         else if (a == "-production")
         {
@@ -133,35 +135,32 @@ int main(int argc, char** argv)
         }
         else if (a == "-ion_tag")
         {
-          ion_tag = argv[++iargc];
+          ion_tag = nextArgument();
         }
         else if (a == "-prefix")
         {
-          prefix    = argv[++iargc];
+          prefix    = nextArgument();
           useprefix = true;
         }
         else if (a == "-ci")
         {
           ci         = true;
-          punch_file = argv[++iargc];
+          punch_file = nextArgument();
         }
         else if (a == "-multidet")
         {
           multidet   = true;
-          punch_file = argv[++iargc];
+          punch_file = nextArgument();
         }
         else if (a == "-NbImages")
         {
-          int temp;
-          temp = atoi(argv[++iargc]);
-          temp += 1 - temp % 2;
-          Image.push_back(temp);
-          temp = atoi(argv[++iargc]);
-          temp += 1 - temp % 2;
-          Image.push_back(temp);
-          temp = atoi(argv[++iargc]);
-          temp += 1 - temp % 2;
-          Image.push_back(temp);
+          for (int dim = 0; dim < 3; ++dim)
+          {
+            const int images = qmcplusplus::converter::parseInteger(nextArgument(), a);
+            if (images < 0)
+              throw std::invalid_argument("Image counts for " + a + " must be nonnegative");
+            Image.push_back(images % 2 == 0 ? images + 1 : images);
+          }
         }
         else if (a == "-addCusp")
         {
@@ -169,7 +168,7 @@ int main(int argc, char** argv)
         }
         else if (a == "-threshold")
         {
-          thres = atof(argv[++iargc]);
+          thres = qmcplusplus::converter::parseReal(nextArgument(), a);
         }
         else if (a == "-optDetCoeffs")
         {
@@ -177,15 +176,19 @@ int main(int argc, char** argv)
         }
         else if (a == "-TargetState")
         {
-          TargetState = atoi(argv[++iargc]);
+          TargetState = qmcplusplus::converter::parseInteger(nextArgument(), a);
         }
         else if (a == "-NaturalOrbitals")
         {
-          readNO = atoi(argv[++iargc]);
+          readNO = qmcplusplus::converter::parseInteger(nextArgument(), a);
         }
         else if (a == "-readInitialGuess")
         {
-          readGuess = atoi(argv[++iargc]);
+          readGuess = qmcplusplus::converter::parseInteger(nextArgument(), a);
+        }
+        else if (a == "-gridtype" || a == "-frst" || a == "-first" || a == "-last" || a == "-size" || a == "-numMO")
+        {
+          nextArgument();
         }
         else if (a == "-zeroCI")
         {

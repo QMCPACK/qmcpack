@@ -16,6 +16,7 @@
 
 
 #include "QMCGaussianParserBase.h"
+#include "ConverterArguments.h"
 #include <iterator>
 #include <algorithm>
 #include <array>
@@ -1676,29 +1677,33 @@ void QMCGaussianParserBase::createGridNode(int argc, char** argv)
   std::string gridFirst("1.e-6");
   std::string gridLast("1.e2");
   std::string gridSize("1001");
-  int iargc = 0;
+  int iargc = 1;
   while (iargc < argc)
   {
     std::string a(argv[iargc]);
+    const auto nextArgument = [&] { return qmcplusplus::converter::takeArgument(argc, argv, iargc, a); };
     if (a == "-gridtype")
     {
-      gridType = argv[++iargc];
+      gridType = nextArgument();
     }
-    else if (a == "-frst")
+    else if (a == "-frst" || a == "-first")
     {
-      gridFirst = argv[++iargc];
+      gridFirst = nextArgument();
+      qmcplusplus::converter::parseReal(gridFirst.c_str(), a);
     }
     else if (a == "-last")
     {
-      gridLast = argv[++iargc];
+      gridLast = nextArgument();
+      qmcplusplus::converter::parseReal(gridLast.c_str(), a);
     }
     else if (a == "-size")
     {
-      gridSize = argv[++iargc];
+      gridSize = nextArgument();
+      qmcplusplus::converter::parseInteger(gridSize.c_str(), a);
     }
     else if (a == "-numMO")
     {
-      numMO2print = atoi(argv[++iargc]);
+      numMO2print = qmcplusplus::converter::parseInteger(nextArgument(), a);
     }
     ++iargc;
   }
