@@ -71,20 +71,20 @@ sphinx from the sources in docs/. A PDF version is still available at https://qm
 
 On a standard UNIX-like system such as a Linux workstation:
 
-* Safest quick build option is to specify the C and C++ compilers
-  through their MPI wrappers. Here we use Intel MPI and Intel
-  compilers. Move to the build directory, run CMake and make
+* Specify the C++ compiler directly (e.g., `g++`, `clang++`, `icpx`) and let
+  CMake's `FindMPI` locate MPI. Avoid using MPI compiler wrappers (`mpicxx`,
+  `mpiicpx`, Cray `CC`) as `CMAKE_CXX_COMPILER`. Move to the build directory,
+  run CMake and make:
 ```
 cd build
-cmake -DCMAKE_CXX_COMPILER=mpiicpc ..
+cmake -DCMAKE_CXX_COMPILER=g++ ..
 make -j 8
 ```
 
-* Substitute mpicxx or other wrapped compiler names to suit
-  your system. e.g. With OpenMPI use
+* With Intel oneAPI compilers:
 ```
 cd build
-cmake -DCMAKE_CXX_COMPILER=mpicxx ..
+cmake -DCMAKE_CXX_COMPILER=icpx ..
 make -j 8
 ```
 
@@ -217,12 +217,12 @@ before doing significant production. i.e. Check the details below.
 In the build directory, run cmake with appropriate options, then
 make.
 
-* Using Intel compilers and their MPI wrappers. Assumes HDF5 and
+* Using Intel oneAPI compilers. Assumes MPI, HDF5, and
 libxml2 will be automatically detected.
 
 ```
 cd build
-cmake -DCMAKE_CXX_COMPILER=mpiicpc ..
+cmake -DCMAKE_CXX_COMPILER=icpx ..
 make -j 8
 ```
 
@@ -237,7 +237,7 @@ existing CMake configure files to ensure a fresh configure each time
 that the script is called.  An example helper script is given
 below:
 ```
-export CXX=mpic++
+export CXX=g++
 export HDF5_ROOT=/opt/hdf5
 export BOOST_ROOT=/opt/boost
 
@@ -259,7 +259,7 @@ Set compile flags manually:
 ```
    cmake                                                \
       -D CMAKE_BUILD_TYPE=None                          \
-      -D CMAKE_CXX_COMPILER=mpic++                      \
+      -D CMAKE_CXX_COMPILER=g++                         \
       -D CMAKE_CXX_FLAGS="-O3 -fopenmp -malign-double -fomit-frame-pointer -finline-limit=1000 -fstrict-aliasing -funroll-all-loops -Wno-deprecated -march=native -mtune=native" \
       ..
 ```
@@ -268,7 +268,7 @@ Add extra include directories:
 ```
    cmake                                                \
       -D CMAKE_BUILD_TYPE=Release                       \
-      -D CMAKE_CXX_COMPILER=mpic++                      \
+      -D CMAKE_CXX_COMPILER=g++                         \
       -D QMC_INCLUDE="~/path1;~/path2"                  \
       ..
 ```

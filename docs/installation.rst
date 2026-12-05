@@ -241,24 +241,24 @@ Quick build instructions (try first)
 If you are feeling lucky and are on a standard UNIX-like system such as
 a Linux workstation, the following might quickly give a working QMCPACK:
 
-The safest quick build option is to specify the C and C++ compilers
-through their MPI wrappers. Here we use Intel MPI and Intel compilers.
-Move to the build directory, run CMake, and make
+Specify the C++ compiler directly (e.g., ``g++``, ``clang++``, ``icpx``) and
+let CMake's ``FindMPI`` locate MPI (avoiding MPI compiler wrappers such as
+``mpicxx``, ``mpiicpx``, or Cray ``CC`` as ``CMAKE_CXX_COMPILER``). Move to the
+build directory, run CMake, and make:
 
 ::
 
   cd build
-  cmake -DCMAKE_CXX_COMPILER=mpiicpc ..
+  cmake -DCMAKE_CXX_COMPILER=g++ ..
   make -j 8
 
 You can increase the "8" to the number of cores on your system for
-faster builds. Substitute mpicxx or other wrapped compiler names to suit
-your system. For example, with OpenMPI use
+faster builds. For example, with Intel oneAPI compilers use:
 
 ::
 
   cd build
-  cmake -DCMAKE_CXX_COMPILER=mpicxx ..
+  cmake -DCMAKE_CXX_COMPILER=icpx ..
   make -j 8
 
 If you are feeling particularly lucky, you can skip the compiler specification:
@@ -566,7 +566,7 @@ than usually needed for comprehensiveness:
 
 ::
 
-  export CXX=mpic++
+  export CXX=g++
   export HDF5_ROOT=/opt/hdf5
   export BOOST_ROOT=/opt/boost
 
@@ -596,12 +596,12 @@ additional hints, as described in the following:
 Using Intel MKL with non-Intel compilers
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To use Intel MKL with, e.g. an MPICH wrapped gcc:
+To use Intel MKL with, e.g., GNU ``g++``:
 
 ::
 
   cmake \
-    -DCMAKE_CXX_COMPILER=mpicxx \
+    -DCMAKE_CXX_COMPILER=g++ \
     -DVendorPerfLibs_ROOT=YOUR_INTEL_MKL_ROOT_DIRECTORY \
     ..
 
@@ -1842,7 +1842,7 @@ Some tips to help troubleshoot installations of QMCPACK:
 
   ::
 
-      cmake -DCMAKE_CXX_COMPILER=/full/path/to/mpicxx ..
+      cmake -DCMAKE_CXX_COMPILER=/full/path/to/g++ ..
 
 - To monitor the compiler and linker settings, use a verbose build, ``make
   VERBOSE=1``. If an individual source file fails to compile you
