@@ -21,6 +21,8 @@
 #include "Estimators/ScalarEstimatorBase.h"
 #include "Estimators/tests/EstimatorManagerNewTest.h"
 #include "Estimators/EstimatorInputDelegates.h"
+#include "Estimators/PairCorrelationEstimator.h"
+#include "Utilities/FakeRandom.h"
 #include "EstimatorManagerInputTest.h"
 #include <MinimalParticlePool.h>
 #include <MinimalHamiltonianPool.h>
@@ -123,6 +125,49 @@ TEST_CASE("EstimatorManagerNew_estimator_naming", "[estimators]")
     CHECK(opest.getMyName() == *it_names);
     ++it_names;
   }
+}
+
+TEST_CASE("PairCorrelation selects only the requested source", "[estimators]")
+{
+  const SimulationCell cell;
+  ParticleSet electrons(cell);
+  electrons.setName("e");
+  electrons.getSpeciesSet().addSpecies("u");
+  electrons.create({2});
+  electrons.R[0] = {0, 0, 0};
+  electrons.R[1] = {1.25, 0, 0};
+
+  ParticleSet unrequested(cell);
+  unrequested.setName("other");
+  unrequested.create({1});
+  unrequested.R[0] = {4, 0, 0};
+  unrequested.update();
+  electrons.addTable(unrequested);
+
+  PairCorrelationEstimator::PSPool pool;
+  auto selected = std::make_unique<ParticleSet>(cell);
+  selected->setName("selected");
+  selected->getSpeciesSet().addSpecies("H");
+  selected->create({1});
+  selected->R[0] = {0.5, 0, 0};
+  selected->update();
+  pool.emplace("selected", std::move(selected));
+
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(R"(<estimator type="PairCorrelation" sources="selected" num_bin="2" rmax="2"/>)"));
+  PairCorrelationInput input(doc.getRoot());
+  PairCorrelationEstimator estimator(input, pool, electrons);
+  electrons.update();
+
+  OperatorEstBase::MCPWalker walker(2);
+  walker.Weight = 1;
+  FakeRandom<QMCTraits::FullPrecRealType> rng;
+  estimator.accumulate({walker}, {electrons}, {}, {}, rng);
+
+  const auto& bins = estimator.get_data();
+  REQUIRE(bins.size() == 4);
+  CHECK(bins[2] == Approx(2 / (4.0 * M_PI / 3)));
+  CHECK(bins[3] == 0);
 }
 
 TEST_CASE("EstimatorManagerNew::collectMainEstimators", "[estimators]")

@@ -1117,7 +1117,7 @@ attributes:
   +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
   | ``debug``:math:`^o`           | boolean      | yes/no               | no                     | *No current function*              |
   +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``sources``:math:`^o`         | text array   | ``particleset.name`` |   ``"e"``              | Classical particles                |
+  | ``sources``:math:`^o`         | text array   | ``particleset.name`` | None                   | Classical particles                |
   +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
 
 Additional information:
@@ -1134,7 +1134,7 @@ Additional information:
    is 1.0 Bohr\ :math:`^3`.
 
 -  ``sources:`` If unspecified, only pair correlations between
-   each species of quantum particle will be measured. For each classical
+   each species of quantum particle will be measured, i.e. usually the electron-electron pair correlations. For each classical
    particleset specified by ``sources``, additional pair
    correlations between each quantum and classical species will be
    measured. Typically there is only one classical particleset (e.g.,
