@@ -412,7 +412,8 @@ if(QMC_MPI)
   if(NOT MPI_FOUND)
     message(
       FATAL_ERROR
-        "MPI support not found! Provide MPI compiler wrappers or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
+        "MPI support not found! Provide MPI via MPI_HOME, CMAKE_PREFIX_PATH, or MPI_CXX_COMPILER, "
+        "or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
     )
   endif(NOT MPI_FOUND)
 
@@ -452,13 +453,13 @@ if(QMC_MPI)
     endif(NOT MPIEXEC_PREFLAGS)
   endif()
 
-  if(NOT ${CMAKE_CXX_COMPILER} STREQUAL ${MPI_CXX_COMPILER})
-    set(MPI_WARNING_LIST
-        "Building MPI version without using MPI compiler wrappers.\n"
-        "This may not build qmcpack correctly. To ensure the correct version, specify the compiler wrappers to cmake.\n"
-        "For example: cmake -DCMAKE_CXX_COMPILER=mpic++\n"
-        "To build without MPI, pass '-DQMC_MPI=OFF' to cmake")
-    message(WARNING ${MPI_WARNING_LIST})
+  if("${CMAKE_CXX_COMPILER}" STREQUAL "${MPI_CXX_COMPILER}")
+    message(
+      WARNING
+        "Using an MPI compiler wrapper (${CMAKE_CXX_COMPILER}) as CMAKE_CXX_COMPILER is discouraged.\n"
+        "Please specify the underlying C++ compiler directly via -DCMAKE_CXX_COMPILER=<compiler> "
+        "(e.g., g++, clang++, icpx) and let CMake's FindMPI locate MPI "
+        "(optionally passing -DMPI_CXX_COMPILER=<wrapper> or setting MPI_HOME / CMAKE_PREFIX_PATH).")
   endif()
 
   message(STATUS "MPI runner MPIEXEC_EXECUTABLE : ${MPIEXEC_EXECUTABLE}")
