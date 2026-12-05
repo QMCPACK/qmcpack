@@ -1002,6 +1002,12 @@ def test_job_run_command():
         ('andes'          , 'n2_t2'         ) : 'srun -N 2 -c 2 --cpu-bind=cores -n 32 test.x',
         ('andes'          , 'n2_t2_e'       ) : 'srun -N 2 -c 2 --cpu-bind=cores -n 32 test.x',
         ('andes'          , 'n2_t2_p2'      ) : 'srun -N 2 -c 2 --cpu-bind=cores -n 4 test.x',
+        ('riker'          , 'n1'            ) : 'srun -N 1 -n 128 -c 1 --cpu-bind=cores test.x',
+        ('riker'          , 'n1_p1'         ) : 'srun -N 1 -n 1 -c 1 --cpu-bind=cores test.x',
+        ('riker'          , 'n2'            ) : 'srun -N 2 -n 256 -c 1 --cpu-bind=cores test.x',
+        ('riker'          , 'n2_t2'         ) : 'srun -N 2 -n 128 -c 2 --cpu-bind=cores test.x',
+        ('riker'          , 'n2_t2_e'       ) : 'srun -N 2 -n 128 -c 2 --cpu-bind=cores test.x',
+        ('riker'          , 'n2_t2_p2'      ) : 'srun -N 2 -n 4 -c 2 --cpu-bind=cores test.x',
         ('archer2'        , 'n1'            ) : 'srun --distribution=block:block --hint=nomultithread -N 1 -n 128 test.x',
         ('archer2'        , 'n1_p1'         ) : 'srun --distribution=block:block --hint=nomultithread -N 1 -n 1 test.x',
         ('archer2'        , 'n2'            ) : 'srun --distribution=block:block --hint=nomultithread -N 2 -n 256 test.x',
@@ -1463,6 +1469,23 @@ echo List of nodes assigned to the job: $SLURM_NODELIST
 export ENV_VAR=1
 export OMP_NUM_THREADS=1
 srun -N 2 -n 64 test.x''',  # noqa: W291
+        riker = '''#!/bin/bash
+#SBATCH --job-name jobname
+#SBATCH --account=ABC123
+#SBATCH --partition=batch
+#SBATCH -N 2
+#SBATCH --ntasks=256
+#SBATCH --ntasks-per-node=128
+#SBATCH --cpus-per-task=1
+#SBATCH -t 06:30:00
+#SBATCH -o test.out
+#SBATCH -e test.err
+
+cd $SLURM_SUBMIT_DIR
+
+export ENV_VAR=1
+export OMP_NUM_THREADS=1
+srun -N 2 -n 256 -c 1 --cpu-bind=cores test.x''',
         archer2 = '''#!/bin/bash
 #SBATCH --job-name jobname
 #SBATCH --account=ABC123
