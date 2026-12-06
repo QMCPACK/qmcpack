@@ -52,6 +52,7 @@ function(ADD_AFQMC_PYSCF_WORKFLOW_TEST test_name input_dir TEST_SCALARS TEST_OBS
     BASE_NAME ${TESTNAME}
     BASE_DIR ${input_dir}
     INPUT_FILE afqmc.xml
+    PREFIX qmc
     PROCS 16
     SERIES 0
     SCALAR_VALUES TEST_SCALARS)

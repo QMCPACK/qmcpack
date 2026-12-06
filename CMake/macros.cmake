@@ -290,6 +290,7 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
   #             will be appended to get the full test name)
   # BASE_DIR - source location of test input files
   # INPUT_FILE - XML input file to QMCPACK
+  # PREFIX - optional output prefix for scalar files (default: extracted from INPUT_FILE)
   # PROCS - number of MPI processes (default: 1)
   # THREADS - number of OpenMP threads (default: 1)
   # SHOULD_SUCCEED - whether the test is expected to pass or fail (default: TRUE). Expected failing tests
@@ -307,6 +308,7 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
         BASE_NAME
         BASE_DIR
         INPUT_FILE
+        PREFIX
         PROCS
         THREADS
         SHOULD_SUCCEED)
@@ -440,7 +442,11 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
     endif()
 
     if(TEST_ADDED AND SHOULD_SUCCEED AND SERIES_LEN GREATER 0)
-      get_qmc_project_id("${BASE_DIR}/${INPUT_FILE}" PREFIX)
+      if(QRC_PREFIX)
+        set(PREFIX ${QRC_PREFIX})
+      else()
+        get_qmc_project_id("${BASE_DIR}/${INPUT_FILE}" PREFIX)
+      endif()
       math(EXPR LAST_SERIES_IDX "${SERIES_LEN} - 1")
       foreach(PAIR_IDX RANGE 0 ${LAST_SERIES_IDX})
         list(GET QRC_SERIES ${PAIR_IDX} SERIES)
