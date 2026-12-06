@@ -150,6 +150,10 @@ before doing significant production. i.e. Check the details below.
  * Key QMCPACK build options
 
 ```
+    QMC_MPI               ON(default)/OFF. Enable/disable MPI parallelization.
+                          If MPI is not found or the wrong MPI is picked up, specify MPI via
+                          MPI_HOME, CMAKE_PREFIX_PATH, or -DMPI_CXX_COMPILER=<wrapper>.
+    QMC_OMP               ON(default)/OFF. Enable/disable OpenMP threading.
     QMC_COMPLEX           ON/OFF(default). Build the complex (general twist/k-point) version.
     QMC_MIXED_PRECISION   ON/OFF(default). Build the mixed precision (mixing double/float) version
                           Mixed precision calculations can be signifiantly faster but should be
