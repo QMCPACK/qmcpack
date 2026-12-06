@@ -124,7 +124,7 @@ def simstats(x, exclude=None):
 # end def simstats
 
 
-def extract_project_id(input_xml):
+def extract_prefix_from_xml(input_xml):
     if not os.path.exists(input_xml):
         exit_fail("QMCPACK input XML file not found: " + input_xml)
     try:
@@ -138,6 +138,9 @@ def extract_project_id(input_xml):
     project_id = project.get("id")
     if not project_id:
         exit_fail("No project id attribute found in QMCPACK input XML: " + input_xml)
+    for param in root.findall(".//parameter[@name='output_param_file']"):
+        if param.text and param.text.strip().lower() == "yes":
+            return project_id + ".param"
     return project_id
 
 
@@ -282,7 +285,7 @@ def read_command_line():
         if options.prefix is None and options.input_xml is None:
             exit_fail("Must specify either --prefix or --input-xml")
         if options.input_xml is not None:
-            options.prefix = extract_project_id(options.input_xml)
+            options.prefix = extract_prefix_from_xml(options.input_xml)
 
         options.series = [int(a) for a in options.series.split()]
         options.equilibration = [int(a) for a in options.equilibration.split()]

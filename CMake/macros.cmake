@@ -256,41 +256,12 @@ if(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
   endfunction()
 else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
 
-  # Extract the output prefix from a QMCPACK XML input.  Keeping this value
-  # coupled to the input prevents scalar checks from reading another run's
-  # output when an input is renamed or copied.
-  function(GET_QMC_PROJECT_ID INPUT_FILE PROJECT_ID)
-    if(NOT EXISTS "${INPUT_FILE}")
-      message(FATAL_ERROR "QMCPACK input file not found: ${INPUT_FILE}")
-    endif()
-
-    file(READ "${INPUT_FILE}" INPUT_XML)
-    string(REGEX MATCH "<project[ \t\r\n]+[^>]*>" PROJECT_TAG "${INPUT_XML}")
-    if(NOT PROJECT_TAG)
-      message(FATAL_ERROR "No project element found in QMCPACK input: ${INPUT_FILE}")
-    endif()
-
-    string(REGEX MATCH "(^|[ \t\r\n])id[ \t\r\n]*=[ \t\r\n]*\"[^\"]+\"" PROJECT_ID_ATTRIBUTE "${PROJECT_TAG}")
-    if(NOT PROJECT_ID_ATTRIBUTE)
-      string(REGEX MATCH "(^|[ \t\r\n])id[ \t\r\n]*=[ \t\r\n]*'[^']+'" PROJECT_ID_ATTRIBUTE "${PROJECT_TAG}")
-    endif()
-    if(NOT PROJECT_ID_ATTRIBUTE)
-      message(FATAL_ERROR "No project id found in QMCPACK input: ${INPUT_FILE}")
-    endif()
-
-    string(REGEX REPLACE "^[^=]*=[ \t\r\n]*['\"]([^'\"]+)['\"]$" "\\1" PROJECT_ID_VALUE "${PROJECT_ID_ATTRIBUTE}")
-    set(${PROJECT_ID}
-        "${PROJECT_ID_VALUE}"
-        PARENT_SCOPE)
-  endfunction()
-
   # Add a test run and associated scalar checks
   # Arguments
   # BASE_NAME - name of test (number of MPI processes, number of threads, and value to check (if applicable)
   #             will be appended to get the full test name)
   # BASE_DIR - source location of test input files
   # INPUT_FILE - XML input file to QMCPACK
-  # PREFIX - optional output prefix for scalar files (default: extracted from INPUT_FILE)
   # PROCS - number of MPI processes (default: 1)
   # THREADS - number of OpenMP threads (default: 1)
   # SHOULD_SUCCEED - whether the test is expected to pass or fail (default: TRUE). Expected failing tests
@@ -308,7 +279,6 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
         BASE_NAME
         BASE_DIR
         INPUT_FILE
-        PREFIX
         PROCS
         THREADS
         SHOULD_SUCCEED)
@@ -442,11 +412,6 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
     endif()
 
     if(TEST_ADDED AND SHOULD_SUCCEED AND SERIES_LEN GREATER 0)
-      if(QRC_PREFIX)
-        set(PREFIX ${QRC_PREFIX})
-      else()
-        get_qmc_project_id("${BASE_DIR}/${INPUT_FILE}" PREFIX)
-      endif()
       math(EXPR LAST_SERIES_IDX "${SERIES_LEN} - 1")
       foreach(PAIR_IDX RANGE 0 ${LAST_SERIES_IDX})
         list(GET QRC_SERIES ${PAIR_IDX} SERIES)
@@ -477,8 +442,8 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
                 3
                 --series
                 ${SERIES}
-                -p
-                ${PREFIX}
+                --input-xml
+                ${INPUT_FILE}
                 -e
                 2
                 ${FLAG}
@@ -567,15 +532,6 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
     endif()
 
     if(TEST_ADDED AND NOT SHOULD_FAIL)
-      get_qmc_project_id("${BASE_DIR}/${INPUT_FILE}" PREFIX)
-      file(READ "${BASE_DIR}/${INPUT_FILE}" INPUT_XML)
-      string(REGEX MATCH
-                   "<parameter[ \t\r\n]+[^>]*name[ \t\r\n]*=[ \t\r\n]*['\"]output_param_file['\"][^>]*>[ \t\r\n]*yes[ \t\r\n]*</parameter>"
-                   WRITES_PARAMETER_OUTPUT
-                   "${INPUT_XML}")
-      if(WRITES_PARAMETER_OUTPUT)
-        set(PREFIX "${PREFIX}.param")
-      endif()
       # Derefence the list of scalar values by variable name
       set(SCALAR_VALUES "${${QRC_SCALAR_VALUES}}")
 
@@ -603,8 +559,8 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
             3
             --series
             ${SERIES}
-            -p
-            ${PREFIX}
+            --input-xml
+            ${INPUT_FILE}
             -e
             ${EQUIL}
             --name
