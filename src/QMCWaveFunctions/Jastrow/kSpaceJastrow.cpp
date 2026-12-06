@@ -30,6 +30,7 @@ namespace qmcplusplus
 {
 namespace
 {
+#if OHMMS_DIM == 3
 inline bool includeHalfSpace(int i, int j, int k)
 {
   if (i > 0)
@@ -43,7 +44,7 @@ inline bool includeHalfSpace(int i, int j, int k)
   }
   return false;
 }
-
+#elif OHMMS_DIM == 2
 inline bool includeHalfSpace(int i, int j)
 {
   if (i > 0)
@@ -55,6 +56,7 @@ inline bool includeHalfSpace(int i, int j)
   }
   return false;
 }
+#endif
 } // namespace
 
 template<typename T>

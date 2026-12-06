@@ -88,32 +88,28 @@ else()
   endif(INTEL_FTZ)
 endif()
 
-#------------------------
-# Not on Cray's machine
-#------------------------
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "CrayLinuxEnvironment")
-
-  # use -x for classic compiler only. this option is not robust with oneAPI compiler as 2021.3 release
-  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "IntelLLVM")
-    set(X_OPTION "^-x| -x")
-    set(AX_OPTION "^-ax| -ax")
-    #check if the user has already specified -x option for cross-compiling.
-    if(NOT (CMAKE_CXX_FLAGS MATCHES ${X_OPTION} OR CMAKE_CXX_FLAGS MATCHES ${AX_OPTION}))
-      #check if -xHost is accepted
-      check_cxx_compiler_flag("-xHost" INTEL_CXX_FLAGS)
-      if(INTEL_CXX_FLAGS)
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -xHost")
-      endif(INTEL_CXX_FLAGS)
-    endif()
-  else()
-    # check if the user has already specified -march=XXXX option for cross-compiling.
-    if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")
-      # use -march=native
-      # skipped in OneAPI 2022.0 when using SYCL which caused linking failure.
-      if (NOT (CMAKE_CXX_COMPILER_VERSION VERSION_EQUAL 2022.0 AND ENABLE_SYCL))
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
-      endif()
+#--------------------------------------
+# Special architectural flags
+#--------------------------------------
+# use -x for classic compiler only. this option is not robust with oneAPI compiler as 2021.3 release
+if(NOT CMAKE_CXX_COMPILER_ID MATCHES "IntelLLVM")
+  set(X_OPTION "^-x| -x")
+  set(AX_OPTION "^-ax| -ax")
+  #check if the user has already specified -x option for cross-compiling.
+  if(NOT (CMAKE_CXX_FLAGS MATCHES ${X_OPTION} OR CMAKE_CXX_FLAGS MATCHES ${AX_OPTION}))
+    #check if -xHost is accepted
+    check_cxx_compiler_flag("-xHost" INTEL_CXX_FLAGS)
+    if(INTEL_CXX_FLAGS)
+      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -xHost")
+    endif(INTEL_CXX_FLAGS)
+  endif()
+else()
+  # check if the user has already specified -march=XXXX option for cross-compiling.
+  if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")
+    # use -march=native
+    # skipped in OneAPI 2022.0 when using SYCL which caused linking failure.
+    if (NOT (CMAKE_CXX_COMPILER_VERSION VERSION_EQUAL 2022.0 AND ENABLE_SYCL))
+      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
     endif()
   endif()
-
 endif()

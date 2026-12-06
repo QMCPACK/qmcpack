@@ -1,4 +1,4 @@
-project(Sandbox)
+project(Sandbox LANGUAGES CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${qmcpack_BINARY_DIR}/bin)
 # add apps XYZ.cpp, e.g., qmc_particles.cpp
