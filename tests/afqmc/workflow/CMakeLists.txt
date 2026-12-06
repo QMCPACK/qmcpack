@@ -49,14 +49,12 @@ function(ADD_AFQMC_PYSCF_WORKFLOW_TEST test_name input_dir TEST_SCALARS TEST_OBS
   # 5. Run AFQMC.
   set(TESTNAME "converter_test_qmcpack_${test_name}")
   qmc_run_and_check(
-    ${TESTNAME}
-    ${input_dir}
-    afqmc.xml
-    16
-    1
-    TRUE
-    0
-    TEST_SCALARS)
+    BASE_NAME ${TESTNAME}
+    BASE_DIR ${input_dir}
+    INPUT_FILE afqmc.xml
+    PROCS 16
+    SERIES 0
+    SCALAR_VALUES TEST_SCALARS)
   set_tests_properties(${TESTNAME}-r16-t1 PROPERTIES DEPENDS "converter_test_pyscf_to_afqmc_${test_name}")
   set_property(TEST ${TESTNAME}-r16-t1 APPEND PROPERTY LABELS "converter;afqmc")
   if(TEST_OBS)

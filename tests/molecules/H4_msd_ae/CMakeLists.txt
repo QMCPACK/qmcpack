@@ -7,24 +7,22 @@ if(NOT QMC_COMPLEX)
   list(APPEND H4_MSD_OPT_ORB_SCALARS "totenergy" "-2.160310 0.001") # total energy
 
   qmc_run_and_check(
-    short-H4-msd_lcao-opt_orb
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_msd_ae"
-    H4_msd_opt_orb.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    4
-    H4_MSD_OPT_ORB_SCALARS # OPT step 4
+    BASE_NAME short-H4-msd_lcao-opt_orb
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_msd_ae"
+    INPUT_FILE H4_msd_opt_orb.xml
+    PROCS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 4
+    SCALAR_VALUES H4_MSD_OPT_ORB_SCALARS # OPT step 4
   )
   qmc_run_and_check(
-    short-H4-msd_lcao-optbatch_orb
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_msd_ae"
-    H4_msd_optbatch_orb.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    4
-    H4_MSD_OPT_ORB_SCALARS # OPT step 4
+    BASE_NAME short-H4-msd_lcao-optbatch_orb
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_msd_ae"
+    INPUT_FILE H4_msd_optbatch_orb.xml
+    PROCS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 4
+    SCALAR_VALUES H4_MSD_OPT_ORB_SCALARS # OPT step 4
   )
 
 else()

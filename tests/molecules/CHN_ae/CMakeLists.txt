@@ -14,25 +14,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND CHN_SHORT "eeenergy" "55.2876 0.06") # e-e energy
   list(APPEND CHN_SHORT "samples" "160000 0.0") # samples
   qmc_run_and_check(
-    short-chn_ae-sd_lcao_cuspCorrection_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/CHN_ae"
-    vmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    CHN_SHORT # VMC
+    BASE_NAME short-chn_ae-sd_lcao_cuspCorrection_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/CHN_ae"
+    INPUT_FILE vmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES CHN_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-chn_ae-sd_lcao_cuspCorrection_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/CHN_ae"
-    vmcbatch_short.in.xml
-    1
-    16
-    TRUE
-    0
-    CHN_SHORT # VMC
+    BASE_NAME short-chn_ae-sd_lcao_cuspCorrection_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/CHN_ae"
+    INPUT_FILE vmcbatch_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES CHN_SHORT # VMC
   )
 
 else()

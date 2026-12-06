@@ -18,14 +18,12 @@ list(APPEND HEG14GSNI_SCALARS "totenergy" " 0.627711  0.000001") # total energy
 list(APPEND HEG14GSNI_SCALARS "variance" " 0.000000  0.000001") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_noj-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-NI.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GSNI_SCALARS)
+  BASE_NAME short-heg_14_gamma-sd_noj-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-NI.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSNI_SCALARS)
 
 #
 #  HEG14G - non-interacting Slater only DMC (exact)
@@ -34,14 +32,12 @@ list(APPEND HEG14GSNI_DMC_SCALARS "totenergy" " 0.627711  0.000001") # total ene
 list(APPEND HEG14GSNI_DMC_SCALARS "variance" " 0.000000  0.000001") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_noj-dmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-NI-dmc.xml
-  1
-  16
-  TRUE
-  1
-  HEG14GSNI_DMC_SCALARS # DMC
+  BASE_NAME short-heg_14_gamma-sd_noj-dmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-NI-dmc.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES HEG14GSNI_DMC_SCALARS # DMC
 )
 
 #
@@ -51,14 +47,12 @@ list(APPEND HEG14GSHF_SCALARS "totenergy" "-0.812484  0.000271") # total energy
 list(APPEND HEG14GSHF_SCALARS "variance" " 0.193169  0.018612") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_hf_noj-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-HF.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GSHF_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_hf_noj-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-HF.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSHF_SCALARS # VMC
 )
 
 #
@@ -68,14 +62,12 @@ list(APPEND HEG14GSSJ_SCALARS "totenergy" "-1.073323  0.000271") # total energy
 list(APPEND HEG14GSSJ_SCALARS "variance" " 0.024574  0.000181") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-SJ.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GSSJ_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJ.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJ_SCALARS # VMC
 )
 
 #
@@ -86,65 +78,57 @@ list(APPEND HEG14GSSJ_NEW_SCALARS "variance" " 0.024564  0.000342") # energy var
 
 # legacy driver
 qmc_run_and_check(
-  short-heg_14_gamma-sd_new_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-SJ-new.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GSSJ_NEW_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_new_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJ-new.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJ_NEW_SCALARS # VMC
 )
 
 # batch driver
 qmc_run_and_check(
-  short-heg_14_gamma-sd_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
-  short-heg-SJ-batch.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GSSJ_NEW_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
+  INPUT_FILE short-heg-SJ-batch.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJ_NEW_SCALARS # VMC
 )
 
 list(APPEND HEG14GSSJ_DMC_SCALARS "totenergy" "-1.110199  0.000322") # total energy
 list(APPEND HEG14GSSJ_DMC_SCALARS "variance" " 0.022894  0.000060") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_jas-dmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
-  short-heg-SJ-dmc-batch.xml
-  1
-  16
-  TRUE
-  1
-  HEG14GSSJ_DMC_SCALARS # DMC
+  BASE_NAME short-heg_14_gamma-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
+  INPUT_FILE short-heg-SJ-dmc-batch.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES HEG14GSSJ_DMC_SCALARS # DMC
 )
 
 
 # batch driver energy density
 qmc_run_and_check(
-  short-heg_14_gamma-sd_jas-vmcbatch_eden
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
-  short-heg-SJ-eden-batch.xml
-  4
-  4
-  TRUE
-  0
-  HEG14GSSJ_NEW_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_jas-vmcbatch_eden
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
+  INPUT_FILE short-heg-SJ-eden-batch.xml
+  PROCS 4
+  THREADS 4
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJ_NEW_SCALARS # VMC
 )
 
 # batch driver energy density
 qmc_run_and_check(
-  short-heg_14_gamma-sd_jas-dmcbatch_eden
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
-  short-heg-SJ-dmc-eden-batch.xml
-  4
-  4
-  TRUE
-  1
-  HEG14GSSJ_DMC_SCALARS # DMC
+  BASE_NAME short-heg_14_gamma-sd_jas-dmcbatch_eden
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
+  INPUT_FILE short-heg-SJ-dmc-eden-batch.xml
+  PROCS 4
+  THREADS 4
+  SERIES 1
+  SCALAR_VALUES HEG14GSSJ_DMC_SCALARS # DMC
 )
 
 function(add_heg_eden_stats_check test_name output_prefix series reference_filename)
@@ -197,14 +181,11 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-heg_14_gamma-sd_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
-  deter-heg-SJ-batch.xml
-  1
-  1
-  TRUE
-  0
-  DET_HEG14GSSJ_SCALARS # VMC
+  BASE_NAME deterministic-heg_14_gamma-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma/batch"
+  INPUT_FILE deter-heg-SJ-batch.xml
+  SERIES 0
+  SCALAR_VALUES DET_HEG14GSSJ_SCALARS # VMC
 )
 
 #
@@ -214,14 +195,12 @@ list(APPEND HEG14GSSJ_DMC_SCALARS "totenergy" "-1.110199  0.000322") # total ene
 list(APPEND HEG14GSSJ_DMC_SCALARS "variance" " 0.022894  0.000060") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_jas-dmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-SJ-dmc.xml
-  1
-  16
-  TRUE
-  2
-  HEG14GSSJ_DMC_SCALARS # DMC
+  BASE_NAME short-heg_14_gamma-sd_jas-dmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJ-dmc.xml
+  THREADS 16
+  SERIES 2
+  SCALAR_VALUES HEG14GSSJ_DMC_SCALARS # DMC
 )
 
 #
@@ -235,14 +214,12 @@ list(APPEND HEG14GLNI_SCALARS "totenergy" " 0.627711  0.000001") # total energy
 list(APPEND HEG14GLNI_SCALARS "variance" " 0.000000  0.000001") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_noj-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-NI.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GLNI_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_noj-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-NI.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLNI_SCALARS # VMC
 )
 
 #
@@ -252,14 +229,12 @@ list(APPEND HEG14GLNI_DMC_SCALARS "totenergy" " 0.627711  0.000001") # total ene
 list(APPEND HEG14GLNI_DMC_SCALARS "variance" " 0.000000  0.000001") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_noj-dmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-NI-dmc.xml
-  1
-  16
-  TRUE
-  1
-  HEG14GLNI_DMC_SCALARS # DMC
+  BASE_NAME long-heg_14_gamma-sd_noj-dmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-NI-dmc.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES HEG14GLNI_DMC_SCALARS # DMC
 )
 
 #
@@ -269,14 +244,12 @@ list(APPEND HEG14GLHF_SCALARS "totenergy" "-0.812484  0.000090") # total energy
 list(APPEND HEG14GLHF_SCALARS "variance" " 0.193169  0.006142") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_hf_noj-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-HF.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GLHF_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_hf_noj-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-HF.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLHF_SCALARS # VMC
 )
 
 #
@@ -286,14 +259,12 @@ list(APPEND HEG14GLSJ_SCALARS "totenergy" "-1.073323  0.000090") # total energy
 list(APPEND HEG14GLSJ_SCALARS "variance" " 0.024574  0.000060") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-SJ.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GLSJ_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJ.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJ_SCALARS # VMC
 )
 
 #
@@ -303,14 +274,12 @@ list(APPEND HEG14GLSJ_NEW_SCALARS "totenergy" "-1.073286  0.000090") # total ene
 list(APPEND HEG14GLSJ_NEW_SCALARS "variance" " 0.024564  0.000113") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_new_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-SJ-new.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GLSJ_NEW_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_new_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJ-new.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJ_NEW_SCALARS # VMC
 )
 
 #
@@ -320,14 +289,12 @@ list(APPEND HEG14GLSJ_DMC_SCALARS "totenergy" "-1.110199  0.000106") # total ene
 list(APPEND HEG14GLSJ_DMC_SCALARS "variance" " 0.022894  0.000020") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_jas-dmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-SJ-dmc.xml
-  1
-  16
-  TRUE
-  2
-  HEG14GLSJ_DMC_SCALARS # DMC
+  BASE_NAME long-heg_14_gamma-sd_jas-dmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJ-dmc.xml
+  THREADS 16
+  SERIES 2
+  SCALAR_VALUES HEG14GLSJ_DMC_SCALARS # DMC
 )
 
 #
@@ -338,36 +305,31 @@ list(APPEND HEG14GSSJB_SCALARS "totenergy" "-1.084963  0.0006") # total energy
 list(APPEND HEG14GSSJB_SCALARS "variance" " 0.022667  0.000764") # energy variance
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-SJB.xml
-  16
-  1
-  TRUE
-  0
-  HEG14GSSJB_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJB.xml
+  PROCS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJB_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-SJB.xml
-  4
-  4
-  TRUE
-  0
-  HEG14GSSJB_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJB.xml
+  PROCS 4
+  THREADS 4
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJB_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-short-SJB.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GSSJB_SCALARS # VMC
+  BASE_NAME short-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJB.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJB_SCALARS # VMC
 )
 #
 #  HEG14G - Slater-Jastrow-Backflow VMC
@@ -377,36 +339,31 @@ list(APPEND HEG14GLSJB_SCALARS "totenergy" "-1.084963  0.000083") # total energy
 list(APPEND HEG14GLSJB_SCALARS "variance" " 0.022667  0.000252") # energy variance
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-SJB.xml
-  16
-  1
-  TRUE
-  0
-  HEG14GLSJB_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJB.xml
+  PROCS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJB_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-SJB.xml
-  4
-  4
-  TRUE
-  0
-  HEG14GLSJB_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJB.xml
+  PROCS 4
+  THREADS 4
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJB_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  long-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  heg-long-SJB.xml
-  1
-  16
-  TRUE
-  0
-  HEG14GLSJB_SCALARS # VMC
+  BASE_NAME long-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJB.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJB_SCALARS # VMC
 )
 
 if(QMC_MIXED_PRECISION)
@@ -420,23 +377,17 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-heg_14_gamma-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  det_heg-SJB.xml
-  1
-  1
-  TRUE
-  0
-  DET_HEG14GSSJB_SCALARS # VMC
+  BASE_NAME deterministic-heg_14_gamma-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE det_heg-SJB.xml
+  SERIES 0
+  SCALAR_VALUES DET_HEG14GSSJB_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  deterministic-heg_14_gamma-sd_bf_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-  det_heg-SJB_batched.xml
-  1
-  1
-  TRUE)
+  BASE_NAME deterministic-heg_14_gamma-sd_bf_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE det_heg-SJB_batched.xml)
 
 if(NOT QMC_MIXED_PRECISION)
   simple_run_and_check(
@@ -449,23 +400,17 @@ if(NOT QMC_MIXED_PRECISION)
   list(APPEND DET_HEG14GSSJB_OPT_SCALARS "totenergy" "-0.93078813 0.000001")
 
   qmc_run_and_check(
-    deterministic-heg_14_gamma-sd_bf_jas-opt_vmc
-    "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-    det_heg-SJB_opt.xml
-    1
-    1
-    TRUE
-    2
-    DET_HEG14GSSJB_OPT_SCALARS # VMC
+    BASE_NAME deterministic-heg_14_gamma-sd_bf_jas-opt_vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+    INPUT_FILE det_heg-SJB_opt.xml
+    SERIES 2
+    SCALAR_VALUES DET_HEG14GSSJB_OPT_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    deterministic-heg_14_gamma-sd_bf_jas-optbatch
-    "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-    det_heg-SJB_optbatch.xml
-    1
-    1
-    TRUE)
+    BASE_NAME deterministic-heg_14_gamma-sd_bf_jas-optbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+    INPUT_FILE det_heg-SJB_optbatch.xml)
 
 endif()
 

@@ -25,14 +25,12 @@ list(APPEND DIAMOND_SCALARS "samples" "16000 0.0")
 
 set(THIS_TEST_NAME "${PYSCF_TEST_NAME}-diamondC_1x1x1_pp-sd_lcao_jas-vmc")
 qmc_run_and_check(
-  ${THIS_TEST_NAME}
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp"
-  qmc_short.in.xml
-  1
-  16
-  TRUE
-  0
-  DIAMOND_SCALARS # VMC
+  BASE_NAME ${THIS_TEST_NAME}
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp"
+  INPUT_FILE qmc_short.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
 )
 
 if(${THIS_TEST_NAME})
@@ -53,14 +51,12 @@ softlink_h5(${PYSCF_TEST_NAME} diamondC_1x1x1_pp-sd_bspline_jas-vmc-r1-t16 C_Dia
 
 set(THIS_TEST_NAME "${PYSCF_TEST_NAME}-diamondC_1x1x1_pp-sd_bspline_jas-vmc")
 qmc_run_and_check(
-  ${THIS_TEST_NAME}
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp"
-  qmc_short-bspline.in.xml
-  1
-  16
-  TRUE
-  0
-  DIAMOND_SCALARS # VMC
+  BASE_NAME ${THIS_TEST_NAME}
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp"
+  INPUT_FILE qmc_short-bspline.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
 )
 
 if(${THIS_TEST_NAME})

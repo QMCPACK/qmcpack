@@ -11,63 +11,50 @@ if(NOT QMC_COMPLEX)
   list(APPEND HE_SIMPLE_VMC_SCALARS "totenergy" "-2.83 .006") # total energy
 
   qmc_run_and_check(
-    example-He_ae-sd_lcao_jas-vmc
-    "${qmcpack_SOURCE_DIR}/examples/molecules/He"
-    he_simple.xml
-    1
-    1
-    TRUE
-    0
-    HE_SIMPLE_VMC_SCALARS)
+    BASE_NAME example-He_ae-sd_lcao_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
+    INPUT_FILE he_simple.xml
+    SERIES 0
+    SCALAR_VALUES HE_SIMPLE_VMC_SCALARS)
 
   list(APPEND HE_SIMPLE_DMC_SCALARS "totenergy" "-2.902 .002") # total energy
 
   qmc_run_and_check(
-    example-He_ae-sd_lcao_jas-vmc_dmc
-    "${qmcpack_SOURCE_DIR}/examples/molecules/He"
-    he_simple_dmc.xml
-    1
-    1
-    TRUE
-    1
-    HE_SIMPLE_DMC_SCALARS # series for DMC data
+    BASE_NAME example-He_ae-sd_lcao_jas-vmc_dmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
+    INPUT_FILE he_simple_dmc.xml
+    SERIES 1
+    SCALAR_VALUES HE_SIMPLE_DMC_SCALARS # series for DMC data
   )
 
   list(APPEND HE_SIMPLE_OPT_SCALARS "totenergy" "-2.88 .005") # total energy
 
   qmc_run_and_check(
-    example-He_ae-sd_lcao_jas-optbatch_vmc
-    "${qmcpack_SOURCE_DIR}/examples/molecules/He"
-    he_simple_optbatch.xml
-    1
-    1
-    ${MP_SUCCESS}
-    10
-    HE_SIMPLE_OPT_SCALARS # final optimized series
+    BASE_NAME example-He_ae-sd_lcao_jas-optbatch_vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
+    INPUT_FILE he_simple_optbatch.xml
+    SHOULD_SUCCEED ${MP_SUCCESS}
+    SERIES 10
+    SCALAR_VALUES HE_SIMPLE_OPT_SCALARS # final optimized series
   )
 
   qmc_run_and_check(
-    example-He_ae-example_he-opt_vmc
-    "${qmcpack_SOURCE_DIR}/examples/molecules/He"
-    he_example_wf.xml
-    1
-    1
-    ${MP_SUCCESS}
-    10
-    HE_SIMPLE_OPT_SCALARS # final optimized series
+    BASE_NAME example-He_ae-example_he-opt_vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
+    INPUT_FILE he_example_wf.xml
+    SHOULD_SUCCEED ${MP_SUCCESS}
+    SERIES 10
+    SCALAR_VALUES HE_SIMPLE_OPT_SCALARS # final optimized series
   )
 
   list(APPEND HE_FROM_GAMESS_SCALARS "totenergy" "-2.872 .009") # total energy
 
   qmc_run_and_check(
-    example-He_ae-sd_lcao_gms_jas-opt_vmc
-    "${qmcpack_SOURCE_DIR}/examples/molecules/He"
-    he_from_gamess.xml
-    1
-    1
-    TRUE
-    0
-    HE_FROM_GAMESS_SCALARS)
+    BASE_NAME example-He_ae-sd_lcao_gms_jas-opt_vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
+    INPUT_FILE he_from_gamess.xml
+    SERIES 0
+    SCALAR_VALUES HE_FROM_GAMESS_SCALARS)
 
   # Not included for now because it fails spectacularly a small percentage of
   # the time (2/100 runs).  Values at each optimization stage seem to be okay,

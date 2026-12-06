@@ -9,6 +9,7 @@
 import math
 import os
 import sys
+import xml.etree.ElementTree as ET
 from optparse import OptionParser
 
 
@@ -123,6 +124,26 @@ def simstats(x, exclude=None):
 # end def simstats
 
 
+def extract_prefix_from_xml(input_xml):
+    if not os.path.exists(input_xml):
+        exit_fail("QMCPACK input XML file not found: " + input_xml)
+    try:
+        tree = ET.parse(input_xml)
+    except ET.ParseError as e:
+        exit_fail(f"Failed to parse QMCPACK input XML file {input_xml}: {e}")
+    root = tree.getroot()
+    project = root if root.tag == "project" else root.find(".//project")
+    if project is None:
+        exit_fail("No <project> element found in QMCPACK input XML: " + input_xml)
+    project_id = project.get("id")
+    if not project_id:
+        exit_fail("No project id attribute found in QMCPACK input XML: " + input_xml)
+    for param in root.findall(".//parameter[@name='output_param_file']"):
+        if param.text and param.text.strip().lower() == "yes":
+            return project_id + ".param"
+    return project_id
+
+
 # Reads command line options.
 # For example:
 #   check_scalars.py  --ns 2  -p Li  -s '1 3' -e 10  --le '-7.478011 0.000035  -7.478059 0.000035'
@@ -155,8 +176,14 @@ def read_command_line():
             "-p",
             "--prefix",
             dest="prefix",
-            default="qmc",
-            help="Prefix for output files (default=%default).",
+            default=None,
+            help="Prefix for output files (mutually exclusive with --input-xml).",
+        )
+        parser.add_option(
+            "--input-xml",
+            dest="input_xml",
+            default=None,
+            help="QMCPACK XML input file from which to extract the project id prefix (mutually exclusive with --prefix).",
         )
         parser.add_option(
             "-s",
@@ -252,6 +279,13 @@ def read_command_line():
             print("\n" + parser.format_help().strip())
             exit()
         # end if
+
+        if options.prefix is not None and options.input_xml is not None:
+            exit_fail("Cannot specify both --prefix and --input-xml")
+        if options.prefix is None and options.input_xml is None:
+            exit_fail("Must specify either --prefix or --input-xml")
+        if options.input_xml is not None:
+            options.prefix = extract_prefix_from_xml(options.input_xml)
 
         options.series = [int(a) for a in options.series.split()]
         options.equilibration = [int(a) for a in options.equilibration.split()]
