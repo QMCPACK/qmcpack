@@ -34,36 +34,30 @@ else()
   list(APPEND He_VMC_MWALKERS_2-3_SCALAR "totenergy" "-2.81743526 0.000001")
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-opt_vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_opt.xml
-    1
-    1
-    TRUE
-    2
-    He_VMC_SCALARS # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-opt_vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_opt.xml
+    SERIES 2
+    SCALAR_VALUES He_VMC_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-opt_vmc_mwalkers
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_opt_mwalkers.xml
-    1
-    16
-    TRUE
-    2
-    He_VMC_MWALKERS_1-16_SCALAR # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-opt_vmc_mwalkers
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_opt_mwalkers.xml
+    THREADS 16
+    SERIES 2
+    SCALAR_VALUES He_VMC_MWALKERS_1-16_SCALAR # VMC
   )
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-opt_vmc_mwalkers
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_opt_mwalkers.xml
-    2
-    3
-    TRUE
-    2
-    He_VMC_MWALKERS_2-3_SCALAR # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-opt_vmc_mwalkers
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_opt_mwalkers.xml
+    PROCS 2
+    THREADS 3
+    SERIES 2
+    SCALAR_VALUES He_VMC_MWALKERS_2-3_SCALAR # VMC
   )
 
   # Test batched version of optimizer
@@ -107,47 +101,39 @@ else()
     CHECK_ARGS -s 1 -p det_He_optbatch_mwalkers -r reference.det_He_optbatch_mwalkers_2-3.s001.opt.xml)
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_optbatch.xml
-    1
-    1
-    TRUE
-    2
-    He_batch_VMC_SCALARS # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_optbatch.xml
+    SERIES 2
+    SCALAR_VALUES He_batch_VMC_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch_empty_crowds
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_optbatch_empty_crowds.xml
-    1
-    2
-    TRUE
-    2
-    He_batch_VMC_SCALARS # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch_empty_crowds
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_optbatch_empty_crowds.xml
+    THREADS 2
+    SERIES 2
+    SCALAR_VALUES He_batch_VMC_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch_mwalkers
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_optbatch_mwalkers.xml
-    1
-    16
-    TRUE
-    2
-    He_batch_VMC_MWALKERS_1-16_SCALARS # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch_mwalkers
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_optbatch_mwalkers.xml
+    THREADS 16
+    SERIES 2
+    SCALAR_VALUES He_batch_VMC_MWALKERS_1-16_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch_mwalkers
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
-    det_He_optbatch_mwalkers.xml
-    2
-    3
-    TRUE
-    2
-    He_batch_VMC_MWALKERS_2-3_SCALARS # VMC
+    BASE_NAME deterministic-He_ae-sd_lcao_jas-optbatch_vmcbatch_mwalkers
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/He_ae"
+    INPUT_FILE det_He_optbatch_mwalkers.xml
+    PROCS 2
+    THREADS 3
+    SERIES 2
+    SCALAR_VALUES He_batch_VMC_MWALKERS_2-3_SCALARS # VMC
   )
 
   set(HE_OPTBATCH_RUNTIME_TEST deterministic-He_ae-sd_lcao_jas-optbatch_cpu_limit)

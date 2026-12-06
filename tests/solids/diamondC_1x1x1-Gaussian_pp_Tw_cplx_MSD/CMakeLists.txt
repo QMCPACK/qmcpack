@@ -12,14 +12,12 @@ if(QMC_COMPLEX)
   list(APPEND diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_LONG_SCALARS "nonlocalecp" "1.458525910786 0.010167449064")
   list(APPEND diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_LONG_SCALARS "ionion" "-12.775667565000 0.100000000000")
   qmc_run_and_check(
-    long-diamondC_1x1x1_pp_twist-msd_lcao_jas_cplx-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD"
-    vmc_long.in.xml
-    1
-    16
-    TRUE
-    0
-    diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_LONG_SCALARS #VMC
+    BASE_NAME long-diamondC_1x1x1_pp_twist-msd_lcao_jas_cplx-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD"
+    INPUT_FILE vmc_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_LONG_SCALARS #VMC
   )
 
   # VMC short run with no Jastrows
@@ -34,14 +32,12 @@ if(QMC_COMPLEX)
   list(APPEND diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_SHORT_SCALARS "nonlocalecp" "1.458525910786 0.029846773207")
   list(APPEND diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_SHORT_SCALARS "ionion" "-12.775667565000 0.100000000000")
   qmc_run_and_check(
-    short-diamondC_1x1x1_pp_twist-msd_lcao_jas_cplx-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD"
-    vmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_SHORT_SCALARS #VMC
+    BASE_NAME short-diamondC_1x1x1_pp_twist-msd_lcao_jas_cplx-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD"
+    INPUT_FILE vmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_SHORT_SCALARS #VMC
   )
 
 else()

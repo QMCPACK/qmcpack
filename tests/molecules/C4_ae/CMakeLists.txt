@@ -10,48 +10,40 @@ if(NOT QMC_COMPLEX)
   list(APPEND C4_SD_AE_QP_SHORT "ionion" "56.960598986000 0.001000000000")
 
   qmc_run_and_check(
-    short-C4_ae-sd_lcao_qp_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-SD-C4_AE_Mol_QP.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_SD_AE_QP_SHORT # VMC
+    BASE_NAME short-C4_ae-sd_lcao_qp_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-SD-C4_AE_Mol_QP.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_SD_AE_QP_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-C4_ae-sd_lcao_qp_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-SD-C4_AE_Mol_QP-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_SD_AE_QP_SHORT # VMC
+    BASE_NAME short-C4_ae-sd_lcao_qp_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-SD-C4_AE_Mol_QP-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_SD_AE_QP_SHORT # VMC
   )
 
   # Test case where number of orbitals is greater than the number of electrons
   qmc_run_and_check(
-    short-C4_large_ae-sd_lcao_qp_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-SD-C4_AE_Mol_large_QP.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_SD_AE_QP_SHORT # VMC
+    BASE_NAME short-C4_large_ae-sd_lcao_qp_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-SD-C4_AE_Mol_large_QP.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_SD_AE_QP_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-C4_large_ae-sd_lcao_qp_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-SD-C4_AE_Mol_large_QP-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_SD_AE_QP_SHORT # VMC
+    BASE_NAME short-C4_large_ae-sd_lcao_qp_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-SD-C4_AE_Mol_large_QP-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_SD_AE_QP_SHORT # VMC
   )
 
   list(APPEND C4_SD_AE_QP_LONG "totenergy" "-150.95914112726956 0.007790118606")
@@ -62,25 +54,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND C4_SD_AE_QP_LONG "ionion" "56.960598986000 0.001000000000")
 
   qmc_run_and_check(
-    long-C4_ae-sd_lcao_qp_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_long-SD-C4_AE_Mol_QP.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_SD_AE_QP_LONG # VMC
+    BASE_NAME long-C4_ae-sd_lcao_qp_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_long-SD-C4_AE_Mol_QP.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_SD_AE_QP_LONG # VMC
   )
 
   qmc_run_and_check(
-    long-C4_ae-sd_lcao_qp_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_long-SD-C4_AE_Mol_QP-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_SD_AE_QP_LONG # VMC
+    BASE_NAME long-C4_ae-sd_lcao_qp_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_long-SD-C4_AE_Mol_QP-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_SD_AE_QP_LONG # VMC
   )
 
   #Nb_Det = 211
@@ -98,25 +86,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND C4_MD_AE_EXCITED_QP_SHORT "ionion" "56.960598986000 0.001000000000")
 
   qmc_run_and_check(
-    short-C4_excited_ae-msd_lcao_qp_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-MD-C4_AE_Mol_Excited_QP.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_MD_AE_EXCITED_QP_SHORT # VMC
+    BASE_NAME short-C4_excited_ae-msd_lcao_qp_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-MD-C4_AE_Mol_Excited_QP.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_MD_AE_EXCITED_QP_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-C4_excited_ae-msd_lcao_qp_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-MD-C4_AE_Mol_Excited_QP-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_MD_AE_EXCITED_QP_SHORT # VMC
+    BASE_NAME short-C4_excited_ae-msd_lcao_qp_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-MD-C4_AE_Mol_Excited_QP-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_MD_AE_EXCITED_QP_SHORT # VMC
   )
 
   list(APPEND C4_MD_AE_GROUND_QP_SHORT "totenergy" "-151.05936895837109 0.067531501861")
@@ -127,25 +111,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND C4_MD_AE_GROUND_QP_SHORT "ionion" "56.960598986000 0.001000000000")
 
   qmc_run_and_check(
-    short-C4_ground_ae-msd_lcao_qp_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-MD-C4_AE_Mol_Ground_QP.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_MD_AE_GROUND_QP_SHORT # VMC
+    BASE_NAME short-C4_ground_ae-msd_lcao_qp_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-MD-C4_AE_Mol_Ground_QP.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_MD_AE_GROUND_QP_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-C4_ground_ae-msd_lcao_qp_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
-    qmc_short-MD-C4_AE_Mol_Ground_QP-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    C4_MD_AE_GROUND_QP_SHORT # VMC
+    BASE_NAME short-C4_ground_ae-msd_lcao_qp_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C4_ae"
+    INPUT_FILE qmc_short-MD-C4_AE_Mol_Ground_QP-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES C4_MD_AE_GROUND_QP_SHORT # VMC
   )
 
   #--- Deterministic

@@ -10,25 +10,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LiH_ae_MSD_NOJ_SHORT_SCALARS "eeenergy" "3.379729221478 0.003550933783")
   list(APPEND LiH_ae_MSD_NOJ_SHORT_SCALARS "ionion" "0.995380119260 0.001000000000")
   qmc_run_and_check(
-    short-LiH_ae-msd_lcao_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmc_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_NOJ_SHORT_SCALARS #VMC
+    BASE_NAME short-LiH_ae-msd_lcao_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmc_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_NOJ_SHORT_SCALARS #VMC
   )
 
   qmc_run_and_check(
-    short-LiH_ae-msd_lcao_hf_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmcbatch_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_NOJ_SHORT_SCALARS #VMC
+    BASE_NAME short-LiH_ae-msd_lcao_hf_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmcbatch_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_NOJ_SHORT_SCALARS #VMC
   )
 
   #
@@ -43,25 +39,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LiH_ae_MSD_SHORT_SCALARS "eeenergy" "3.262235428602 0.002235254233")
   list(APPEND LiH_ae_MSD_SHORT_SCALARS "ionion" "0.995380119260 0.001000000000")
   qmc_run_and_check(
-    short-LiH_ae-msd_lcao_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_SHORT_SCALARS # VMC
+    BASE_NAME short-LiH_ae-msd_lcao_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_SHORT_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    short-LiH_ae-msd_lcao_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmcbatch_short.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_SHORT_SCALARS # VMC
+    BASE_NAME short-LiH_ae-msd_lcao_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmcbatch_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_SHORT_SCALARS # VMC
   )
 
   #
@@ -75,25 +67,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LiH_ae_MSD_OPT_CI_SHORT_SCALARS "eeenergy" "3.346222009202 0.002397327879")
   list(APPEND LiH_ae_MSD_OPT_CI_SHORT_SCALARS "ionion" "0.995380119260 0.001000000000")
   qmc_run_and_check(
-    short-LiH_ae-msd_lcao_optCI_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmc_short_opt_CI.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_OPT_CI_SHORT_SCALARS # VMC
+    BASE_NAME short-LiH_ae-msd_lcao_optCI_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmc_short_opt_CI.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_OPT_CI_SHORT_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    short-LiH_ae-msd_lcao_optCI_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmcbatch_short_opt_CI.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_OPT_CI_SHORT_SCALARS # VMC
+    BASE_NAME short-LiH_ae-msd_lcao_optCI_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmcbatch_short_opt_CI.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_OPT_CI_SHORT_SCALARS # VMC
   )
 
   #
@@ -108,25 +96,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LiH_ae_MSD_SCALARS "eeenergy" "3.262235428602 0.000802865851")
   list(APPEND LiH_ae_MSD_SCALARS "ionion" "0.995380119260 0.001000000000")
   qmc_run_and_check(
-    long-LiH_ae-msd_lcao_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmc_long.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_SCALARS # VMC
+    BASE_NAME long-LiH_ae-msd_lcao_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmc_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    long-LiH_ae-msd_lcao_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmcbatch_long.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_SCALARS # VMC
+    BASE_NAME long-LiH_ae-msd_lcao_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmcbatch_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_SCALARS # VMC
   )
 
   #
@@ -141,25 +125,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LiH_ae_MSD_NOJ_SCALARS "eeenergy" "3.379729221478 0.000841913994")
   list(APPEND LiH_ae_MSD_NOJ_SCALARS "ionion" "0.995380119260 0.001000000000")
   qmc_run_and_check(
-    long-LiH_ae-msd_lcao_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmc_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_NOJ_SCALARS # VMC
+    BASE_NAME long-LiH_ae-msd_lcao_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmc_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_NOJ_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    long-LiH_ae-msd_lcao_hf_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmcbatch_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_NOJ_SCALARS # VMC
+    BASE_NAME long-LiH_ae-msd_lcao_hf_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmcbatch_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_NOJ_SCALARS # VMC
   )
   #
   # VMC Long run with Jastrows and optimized 184 determinants read from previously saved coefficients
@@ -172,25 +152,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LiH_ae_MSD_OPT_CI_SCALARS "eeenergy" "3.346222009202 0.000692976585")
   list(APPEND LiH_ae_MSD_OPT_CI_SCALARS "ionion" "0.995380119260 0.001000000000")
   qmc_run_and_check(
-    long-LiH_ae-msd_lcao_optCI_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmc_long_opt_CI.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_OPT_CI_SCALARS # VMC
+    BASE_NAME long-LiH_ae-msd_lcao_optCI_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmc_long_opt_CI.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_OPT_CI_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    long-LiH_ae-msd_lcao_optCI_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    vmcbatch_long_opt_CI.in.xml
-    1
-    16
-    TRUE
-    0
-    LiH_ae_MSD_OPT_CI_SCALARS # VMC
+    BASE_NAME long-LiH_ae-msd_lcao_optCI_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE vmcbatch_long_opt_CI.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LiH_ae_MSD_OPT_CI_SCALARS # VMC
   )
 
   # Minimal test of ensemble run
@@ -216,12 +192,11 @@ if(NOT QMC_COMPLEX)
     CHECK_ARGS --ranks 4 --prefix det_ensemble_blocks_vmc_msdj --ionion 0.995380119260)
 
   qmc_run_and_check(
-    deterministic-LiH_ae-msd_lcao_jas-vmc_ensemble_blocks
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
-    det_ensemble_blocks_vmc_msdj.txt
-    3
-    1
-    FALSE)
+    BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_ensemble_blocks
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
+    INPUT_FILE det_ensemble_blocks_vmc_msdj.txt
+    PROCS 3
+    SHOULD_SUCCEED FALSE)
 
   simple_run_and_check(
     BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_ensemble_blocks
