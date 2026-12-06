@@ -62,21 +62,16 @@ case "$1" in
         echo "Set PATHs to CUDA"
         export PATH=/usr/local/cuda/bin:$PATH
 
-        export OMPI_CC=$LLVM_DIR/bin/clang
-        export OMPI_CXX=$LLVM_DIR/bin/clang++
-
         # Make current environment variables available to subsequent steps
         echo "PATH=$PATH" >> $GITHUB_ENV
         echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> $GITHUB_ENV
-        echo "OMPI_CC=$OMPI_CC" >> $GITHUB_ENV
-        echo "OMPI_CXX=$OMPI_CXX" >> $GITHUB_ENV
 
         # Confirm that CUDA and GCC toolchain get picked up by the compiler as expected
-        $OMPI_CXX -v
+        $LLVM_DIR/bin/clang++ -v
 
         cmake -GNinja \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
+              -DCMAKE_CXX_COMPILER=$LLVM_DIR/bin/clang++ \
+              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
               -DBOOST_ROOT=$BOOST_DIR \
@@ -102,8 +97,8 @@ case "$1" in
         echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> $GITHUB_ENV
 
         cmake -GNinja \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
+              -DCMAKE_CXX_COMPILER=g++ \
+              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
               -DBOOST_ROOT=$BOOST_DIR \
