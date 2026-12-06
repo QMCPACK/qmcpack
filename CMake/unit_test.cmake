@@ -70,8 +70,8 @@ function(ADD_UNIT_TEST)
   message(VERBOSE "Adding test ${TESTNAME}")
   math(EXPR TOT_PROCS "${ARG_PROCS} * ${ARG_THREADS}")
   if(HAVE_MPI)
-    add_test(NAME ${TESTNAME} COMMAND ${QMC_GPU_TEST_LAUNCHER} ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ARG_PROCS}
-                                      ${MPIEXEC_PREFLAGS} ${ARG_TEST_BINARY} ${ARG_ARGS})
+    add_test(NAME ${TESTNAME} COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ARG_PROCS} ${MPIEXEC_PREFLAGS}
+                                      ${QMC_GPU_TEST_LAUNCHER} ${ARG_TEST_BINARY} ${ARG_ARGS})
     set(TEST_ADDED TRUE)
   else()
     if((${ARG_PROCS} STREQUAL "1"))
