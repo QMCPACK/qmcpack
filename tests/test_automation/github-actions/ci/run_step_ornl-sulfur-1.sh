@@ -54,8 +54,8 @@ case "$1" in
         unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH
 
         cmake -GNinja \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
+              -DCMAKE_CXX_COMPILER=g++ \
+              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
               -DBUILD_AFQMC=ON \
