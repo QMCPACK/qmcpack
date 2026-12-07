@@ -175,8 +175,10 @@ private:
   void buildFullTableMatrix();
   void evaluateRatiosFromTable();
   void computeLinearFunctional(int e);
+  PsiValue computeRefDetRatio(int e) const;
 
-  static constexpr int ReferenceDeterminant = 0;
+  static constexpr int ReferenceDeterminant   = 0;
+  static constexpr QTFull::RealType node_tol_ = QTFull::RealType(1e-6);
 
   std::unique_ptr<SPOSet> Phi;
   const int NumOrbitals;
