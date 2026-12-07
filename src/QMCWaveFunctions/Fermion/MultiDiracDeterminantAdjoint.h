@@ -19,6 +19,7 @@
 #include "Configuration.h"
 #include "Particle/ParticleSet.h"
 #include "QMCWaveFunctions/SPOSet.h"
+#include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 #include "QMCWaveFunctions/Fermion/ci_configuration2.h"
 #include "QMCWaveFunctions/Fermion/DiracMatrix.h"
 #include "QMCWaveFunctions/Fermion/SmallMatrixDetCalculator.h"
@@ -148,6 +149,7 @@ public:
   // Accessors
   int getNumDets() const { return static_cast<int>(ciConfigList->size()); }
   int getNumPtcls() const { return NumPtcls; }
+  int getNumOrbitals() const { return NumOrbitals; }
   int getFirstIndex() const { return FirstIndex; }
   int getLastIndex() const { return LastIndex; }
   bool isSpinor() const { return is_spinor_; }
@@ -156,6 +158,10 @@ public:
   PsiValue getRAdjoint() const { return R_adjoint_; }
   const Vector<PsiValue>& getRatiosToRefDet() const { return ratios_to_ref_; }
   const SPOSet& getPhi() const { return *Phi; }
+  const std::vector<int>& getDetData() const { return *detData; }
+  int getMaxExcLevel() const { return max_exc_level_; }
+  int getNdetPerExcLevel(const size_t k) const { return (*ndets_per_excitation_level_)[k]; }
+  void registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const;
 
 private:
   void resize();
@@ -180,6 +186,7 @@ private:
   std::shared_ptr<std::vector<std::pair<int, int>>> uniquePairs;
   std::shared_ptr<std::vector<int>> unique_virt_cols_;
   std::shared_ptr<std::vector<RealType>> DetSigns;
+  std::shared_ptr<std::vector<int>> ndets_per_excitation_level_;
   int max_exc_level_ = 0;
   std::vector<std::vector<int>> lookup_tbl_;
 

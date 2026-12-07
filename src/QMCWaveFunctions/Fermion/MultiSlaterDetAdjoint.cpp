@@ -705,4 +705,11 @@ void MultiSlaterDetAdjoint::evaluateMultiDiracDeterminantDerivativesWF(ParticleS
   Dets[1]->evaluateDerivativesWF(P, optvars, dlogpsi, *Dets[0], psi_ratio_to_ref_det_, *C, (*C2node)[1], (*C2node)[0]);
 }
 
+void MultiSlaterDetAdjoint::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const
+{
+  for (size_t i = 0; i < Dets.size(); ++i)
+    Dets[i]->registerTWFFastDerivWrapper(P, twf);
+  twf.addMultiSlaterDet(P, this);
+}
+
 } // namespace qmcplusplus

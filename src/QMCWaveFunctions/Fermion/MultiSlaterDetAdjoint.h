@@ -65,6 +65,8 @@ public:
   const MultiDiracDeterminantAdjoint& getDet(int i) const { return *Dets[i]; }
   int getDetSize() const { return static_cast<int>(Dets.size()); }
   int getNumSlaterDets() const { return static_cast<int>(C->size()); }
+  const std::vector<ValueType>& get_C() const { return *C; }
+  const std::vector<std::vector<size_t>>& get_C2node() const { return *C2node; }
 
   LogValue evaluateLog(const ParticleSet& P,
                        ParticleSet::ParticleGradient& G,
@@ -123,6 +125,8 @@ public:
                            const OptVariables& optvars,
                            std::vector<ValueType>& ratios,
                            Matrix<ValueType>& dratios) override;
+
+  void registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const override;
 
 private:
   int getDetID(const int iat) const { return static_cast<int>(DetID[iat]); }

@@ -15,6 +15,7 @@
 
 #include <iostream>
 #include <numeric>
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetAdjoint.h"
 
 
 namespace qmcplusplus
@@ -25,19 +26,26 @@ SelfHealingOverlap::SelfHealingOverlap(SelfHealingOverlapInput&& inp_, const Tri
       wf_type(no_wf),
       use_param_deriv(input_.input_section_.get<bool>("param_deriv"))
 {
-  auto msd_refvec = wfn.findMSD();
-  auto sd_refvec  = wfn.findSD();
+  std::vector<const WaveFunctionComponent*> msd_wfc_list;
+  for (const auto& wc : wfn.getOrbitals())
+    if (wc->isMultiDet())
+      msd_wfc_list.push_back(wc.get());
+  auto sd_refvec = wfn.findSD();
 
   auto nsd  = sd_refvec.size();
-  auto nmsd = msd_refvec.size();
+  auto nmsd = msd_wfc_list.size();
 
   size_t nparams;
   if (nmsd == 1 && nsd == 0)
   { // multi-slater-det wavefunction
-    wf_type                              = msd_wf;
-    const MultiSlaterDetTableMethod& msd = msd_refvec[0];
+    wf_type = msd_wf;
     if (!use_param_deriv)
-      nparams = msd.getLinearExpansionCoefs().size();
+    {
+      if (const auto* msd_adj = dynamic_cast<const MultiSlaterDetAdjoint*>(msd_wfc_list[0]))
+        nparams = msd_adj->getLinearExpansionCoefs().size();
+      else
+        nparams = static_cast<const MultiSlaterDetTableMethod*>(msd_wfc_list[0])->getLinearExpansionCoefs().size();
+    }
     else
     {
       throw std::runtime_error("SelfHealingOverlap: use_param_deriv implementation incomplete, needs access to param "
@@ -115,11 +123,19 @@ void SelfHealingOverlap::accumulate(const RefVector<MCPWalker>& walkers,
 
     if (wf_type == msd_wf)
     {
-      auto msd_refvec                = psi.findMSD();
-      MultiSlaterDetTableMethod& msd = msd_refvec[0];
       // collect parameter derivatives: (dpsi/dc_i)/psi
       if (!use_param_deriv)
-        msd.calcIndividualDetRatios(det_ratios);
+      {
+        WaveFunctionComponent* msd_wfc = nullptr;
+        for (auto& wc : wcs)
+          if (wc->isMultiDet())
+            msd_wfc = wc.get();
+        assert(msd_wfc != nullptr);
+        if (auto* msd_adj = dynamic_cast<MultiSlaterDetAdjoint*>(msd_wfc))
+          msd_adj->calcIndividualDetRatios(det_ratios);
+        else
+          static_cast<MultiSlaterDetTableMethod*>(msd_wfc)->calcIndividualDetRatios(det_ratios);
+      }
       else
       {
         throw std::runtime_error("SelfHealingOverlap: use_param_deriv implementation incomplete, needs call to "

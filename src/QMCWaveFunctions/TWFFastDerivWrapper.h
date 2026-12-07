@@ -23,8 +23,6 @@
 
 namespace qmcplusplus
 {
-class MultiDiracDeterminant;
-
 /**
  *  TWFFastDerivWrapper is a wrapper class for TrialWavefunction that provides separate and low level access to the Jastrow and 
  *  SPOSet objects.  This is so that observables can be recast in matrix form and their derivatives taken efficiently. 
@@ -45,10 +43,6 @@ public:
   using GradType    = QMCTraits::GradType;
   using ValueVector = SPOSet::ValueVector;
   using GradVector  = SPOSet::GradVector;
-
-  // used when we get const reference to *MultiDiracDeterminants::detData
-  template<typename DT>
-  using OffloadVector = Vector<DT, OffloadPinnedAllocator<DT>>;
 
   TWFFastDerivWrapper() = default;
   /** @brief Add a particle group.
@@ -259,6 +253,46 @@ public:
                                 const std::vector<ValueMatrix>& dM,
                                 const std::vector<ValueMatrix>& dB) const;
 
+  /** Lightweight view over either MultiDiracDeterminant or MultiDiracDeterminantAdjoint
+   *  for fast ionic derivative evaluation.
+   */
+  struct MultiDiracDetView
+  {
+    int first_index         = 0;
+    int num_dets            = 0;
+    int num_ptcls           = 0;
+    int num_orbitals        = 0;
+    int max_exc_level       = 0;
+    const int* det_data     = nullptr;
+    std::vector<int> ndets_per_exc_level;
+    std::vector<ValueType> ratios_to_ref;
+
+    template<typename MDD>
+    static MultiDiracDetView from(const MDD& det)
+    {
+      MultiDiracDetView v;
+      v.first_index   = det.getFirstIndex();
+      v.num_dets      = det.getNumDets();
+      v.num_ptcls     = det.getNumPtcls();
+      v.num_orbitals  = det.getNumOrbitals();
+      v.max_exc_level = det.getMaxExcLevel();
+      v.det_data      = det.getDetData().data();
+      v.ndets_per_exc_level.resize(v.max_exc_level + 1);
+      for (int k = 0; k <= v.max_exc_level; ++k)
+        v.ndets_per_exc_level[k] = det.getNdetPerExcLevel(k);
+      const auto& ratios = det.getRatiosToRefDet();
+      v.ratios_to_ref.resize(ratios.size());
+      for (size_t i = 0; i < ratios.size(); ++i)
+        v.ratios_to_ref[i] = static_cast<ValueType>(ratios[i]);
+      return v;
+    }
+  };
+
+  /** Build MultiDiracDetView list and SPO group indices for the registered MultiSlaterDet
+   *  (supports both MultiSlaterDetTableMethod and MultiSlaterDetAdjoint).
+   */
+  std::vector<MultiDiracDetView> getMultiDiracDetViews(const ParticleSet& P, std::vector<IndexType>& mdd_spo_ids) const;
+
   /** @brief Calculates derivative of observable and wavefunction for several MultiDiracDeterminant objects
    *         calculated quantities are relative to refdet (first element is 0 in output arrays)
    *
@@ -267,7 +301,7 @@ public:
    *  @param[in] Minv_dM.  M^-1.dM
    *  @param[in] Minv_dB.  M^-1.dB
    *  @param[in] mdd_spo_ids. mapping from index in mdds into SPOSets (i.e. into first dim of vec of matrices Minv, X, dM, dB, etc.)
-   *  @param[in] mdds. vector of MultiDiracDeterminants; evaluate derivative of observable for all determinants
+   *  @param[in] mdds. vector of MultiDiracDetView; evaluate derivative of observable for all determinants
    *  @param[out] dvals_dmu_O. d/dmu(O D[i][j]/D[i][j]) for MultiDiracDet i, excited det j (also includes GS det at j==0)
    *  @param[out] dvals_dmu. d/dmu(log(D[i][j]) for MultiDiracDet i, excited det j (also includes GS det at j==0)
    *  @return 
@@ -277,7 +311,7 @@ public:
                                 const std::vector<ValueMatrix>& Minv_dM,
                                 const std::vector<ValueMatrix>& Minv_dB,
                                 const std::vector<IndexType>& mdd_spo_ids,
-                                const std::vector<const MultiDiracDeterminant*>& mdds,
+                                const std::vector<MultiDiracDetView>& mdds,
                                 std::vector<ValueVector>& dvals_dmu_O,
                                 std::vector<ValueVector>& dvals_dmu) const;
 
@@ -287,26 +321,26 @@ public:
    *  @param[in] Minv_Mv. M^-1.M(virt)
    *  @param[in] Minv_B.  M^-1.B
    *  @param[in] mdd_spo_ids. mapping from index in mdds into SPOSets (i.e. into first dim of vec of matrices Minv, X, dM, dB, etc.)
-   *  @param[in] mdds. vector of MultiDiracDeterminants; evaluate derivative of observable for all determinants
+   *  @param[in] mdds. vector of MultiDiracDetView; evaluate derivative of observable for all determinants
    *  @param[out] dvals_O. (O D[i][j]/D[i][j]) for MultiDiracDet i, excited det j (also includes GS det at j==0)
    *  @return 
    */
   void computeMDDerivatives_Obs(const std::vector<ValueMatrix>& Minv_Mv,
                                 const std::vector<ValueMatrix>& Minv_B,
                                 const std::vector<IndexType>& mdd_spo_ids,
-                                const std::vector<const MultiDiracDeterminant*>& mdds,
+                                const std::vector<MultiDiracDetView>& mdds,
                                 std::vector<ValueVector>& dvals_O) const;
 
   /** @brief Uses per-det lists of derivatives to calculate total excited det contributions
    *
-   *  @param[in] mdds. vector of MultiDiracDeterminants; evaluate derivative of observable for all determinants
+   *  @param[in] mdds. vector of MultiDiracDetView; evaluate derivative of observable for all determinants
    *  @param[in] dvals_dmu_O. d/dmu(O D[i][j]/D[i][j]) for MultiDiracDet i, excited det j (also includes GS det at j==0)
    *  @param[in] dvals_O. (O D[i][j]/D[i][j]) for MultiDiracDet i, excited det j (also includes GS det at j==0)
    *  @param[in] dvals_dmu. d/dmu(log(D[i][j]) for MultiDiracDet i, excited det j (also includes GS det at j==0)
    *  @return  {d_mu(OPsi/Psi), d_mu(log(Psi)), OPsi/Psi}
    */
   std::tuple<TWFFastDerivWrapper::ValueType, TWFFastDerivWrapper::ValueType, TWFFastDerivWrapper::ValueType>
-      computeMDDerivatives_total(const std::vector<const MultiDiracDeterminant*>& mdds,
+      computeMDDerivatives_total(const std::vector<MultiDiracDetView>& mdds,
                                  const std::vector<ValueVector>& dvals_dmu_O,
                                  const std::vector<ValueVector>& dvals_O,
                                  const std::vector<ValueVector>& dvals_dmu) const;

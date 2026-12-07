@@ -13,6 +13,7 @@
 #include "SelfHealingOverlapLegacy.h"
 #include "TrialWaveFunction.h"
 #include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetAdjoint.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Message/UniformCommunicateError.h"
 
@@ -21,13 +22,17 @@ namespace qmcplusplus
 
 static auto getMSDCoefsSize(const TrialWaveFunction& wfn)
 {
-  auto msd_refvec = wfn.findMSD();
-  if (msd_refvec.size() != 1)
+  std::vector<const WaveFunctionComponent*> msd_list;
+  for (const auto& wc : wfn.getOrbitals())
+    if (wc->isMultiDet())
+      msd_list.push_back(wc.get());
+  if (msd_list.size() != 1)
     throw UniformCommunicateError("SelfHealingOverlap requires one and only one multi slater determinant "
                                   "component in the trial wavefunction.");
 
-  const MultiSlaterDetTableMethod& msd = msd_refvec[0];
-  return msd.getLinearExpansionCoefs().size();
+  if (const auto* msd_adj = dynamic_cast<const MultiSlaterDetAdjoint*>(msd_list[0]))
+    return msd_adj->getLinearExpansionCoefs().size();
+  return static_cast<const MultiSlaterDetTableMethod*>(msd_list[0])->getLinearExpansionCoefs().size();
 }
 
 SelfHealingOverlapLegacy::SelfHealingOverlapLegacy(const TrialWaveFunction& wfn) : ncoefs_(getMSDCoefsSize(wfn))
@@ -83,9 +88,6 @@ SelfHealingOverlapLegacy::Return_t SelfHealingOverlapLegacy::evaluate(TrialWaveF
       wcs_fermi.push_back(wc.get());
     else
       wcs_jastrow.push_back(wc.get());
-  auto msd_refvec                = psi.findMSD();
-  MultiSlaterDetTableMethod& msd = msd_refvec[0];
-
   // fermionic must have only one component, and must be multideterminant
   assert(wcs_fermi.size() == 1);
   WaveFunctionComponent& wf = *wcs_fermi[0];
@@ -93,7 +95,10 @@ SelfHealingOverlapLegacy::Return_t SelfHealingOverlapLegacy::evaluate(TrialWaveF
     throw std::runtime_error("SelfHealingOverlap estimator requires use of multideterminant wavefunction");
 
   // collect parameter derivatives: (dpsi/dc_i)/psi
-  msd.calcIndividualDetRatios(det_ratios);
+  if (auto* msd_adj = dynamic_cast<MultiSlaterDetAdjoint*>(&wf))
+    msd_adj->calcIndividualDetRatios(det_ratios);
+  else
+    static_cast<MultiSlaterDetTableMethod&>(wf).calcIndividualDetRatios(det_ratios);
 
   // collect jastrow prefactor
   WaveFunctionComponent::LogValue Jval = 0.0;

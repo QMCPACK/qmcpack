@@ -1217,29 +1217,21 @@ void QMCHamiltonian::evaluateIonDerivsFast(ParticleSet& P,
 
   // same order as Dets in msd; index of associated SPOset in psi_wrapper_in.sposets_
   std::vector<int> mdd_spo_ids;
-  std::vector<const MultiDiracDeterminant*> mdd_list;
+  std::vector<TWFFastDerivWrapper::MultiDiracDetView> mdd_list;
 
   if (psi_wrapper_in.hasMultiSlaterDet())
   {
-    const auto& msd = static_cast<const MultiSlaterDetTableMethod&>(psi_wrapper_in.getMultiSlaterDet());
-
-    auto n_mdd = msd.getDetSize();
+    mdd_list   = psi_wrapper_in.getMultiDiracDetViews(P, mdd_spo_ids);
+    auto n_mdd = mdd_list.size();
     fvals_O.resize(n_mdd);
     fvals_dmu.resize(n_mdd);
     fvals_dmu_O.resize(n_mdd);
 
     for (size_t i_mdd = 0; i_mdd < n_mdd; i_mdd++)
     {
-      const MultiDiracDeterminant& multidiracdet_i = msd.getDet(i_mdd);
-      mdd_list.push_back(&multidiracdet_i);
-      // particle group id for this multidiracdet
-      const int gid = P.getGroupID(multidiracdet_i.getFirstIndex());
-      // SPOSet location in psi_wrapper_in.sposets_ for this particle group
-      const int sid = psi_wrapper_in.getTWFGroupIndex(gid);
-      mdd_spo_ids.push_back(sid);
-      fvals_O[i_mdd].resize(multidiracdet_i.getNumDets());
-      fvals_dmu[i_mdd].resize(multidiracdet_i.getNumDets());
-      fvals_dmu_O[i_mdd].resize(multidiracdet_i.getNumDets());
+      fvals_O[i_mdd].resize(mdd_list[i_mdd].num_dets);
+      fvals_dmu[i_mdd].resize(mdd_list[i_mdd].num_dets);
+      fvals_dmu_O[i_mdd].resize(mdd_list[i_mdd].num_dets);
     }
     psi_wrapper_in.wipeVectors(fvals_O);
 
@@ -1310,7 +1302,6 @@ void QMCHamiltonian::evaluateIonDerivsFast(ParticleSet& P,
 
       if (psi_wrapper_in.hasMultiSlaterDet())
       {
-        const auto& msd = static_cast<const MultiSlaterDetTableMethod&>(psi_wrapper_in.getMultiSlaterDet());
         // compute d_mu(OD/D) and d_mu(logD) for all excited DiracDets D
         psi_wrapper_in.computeMDDerivatives_dmu(Minv_Mv_, Minv_B_, Minv_dM_[idim], Minv_dB_[idim], mdd_spo_ids,
                                                 mdd_list, fvals_dmu_O, fvals_dmu);

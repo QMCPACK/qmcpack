@@ -535,7 +535,7 @@ public:
 
   std::unique_ptr<TrialWaveFunction> makeClone(ParticleSet& tqp) const;
 
-  std::vector<std::unique_ptr<WaveFunctionComponent>> const& getOrbitals() { return Z; }
+  std::vector<std::unique_ptr<WaveFunctionComponent>> const& getOrbitals() const { return Z; }
 
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios);
 

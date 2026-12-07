@@ -47,8 +47,9 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(std::unique_ptr<SPOSe
   refdet_occup      = std::make_shared<std::vector<size_t>>();
   detData           = std::make_shared<std::vector<int>>();
   uniquePairs       = std::make_shared<std::vector<std::pair<int, int>>>();
-  unique_virt_cols_ = std::make_shared<std::vector<int>>();
-  DetSigns          = std::make_shared<std::vector<RealType>>();
+  unique_virt_cols_           = std::make_shared<std::vector<int>>();
+  DetSigns                    = std::make_shared<std::vector<RealType>>();
+  ndets_per_excitation_level_ = std::make_shared<std::vector<int>>();
 }
 
 MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeterminantAdjoint& s)
@@ -64,6 +65,7 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeter
       uniquePairs(s.uniquePairs),
       unique_virt_cols_(s.unique_virt_cols_),
       DetSigns(s.DetSigns),
+      ndets_per_excitation_level_(s.ndets_per_excitation_level_),
       max_exc_level_(s.max_exc_level_),
       lookup_tbl_(s.lookup_tbl_),
       UpdateMode(s.UpdateMode),
@@ -124,6 +126,7 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   max_exc_level_ = static_cast<int>(nex_max);
   pairs.assign(pairs_set.begin(), pairs_set.end());
   virt_cols.assign(virt_set.begin(), virt_set.end());
+  ndets_per_excitation_level_->assign(nex_max + 1, 0);
 
   std::vector<size_t> det_idx_order;
   det_idx_order.reserve(nci);
@@ -132,6 +135,7 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   {
     data.insert(data.end(), dataMap[nex].begin(), dataMap[nex].end());
     det_idx_order.insert(det_idx_order.end(), det_idx_old.begin(), det_idx_old.end());
+    (*ndets_per_excitation_level_)[nex] = static_cast<int>(det_idx_old.size());
   }
   assert(det_idx_order.size() == nci);
 
@@ -987,6 +991,11 @@ void MultiDiracDeterminantAdjoint::evaluateDerivativesWF(ParticleSet& P,
 
   Phi->evaluateDerivativesWF(P, optvars, dlogpsi, psiCurrent, Coeff, C2node_up, C2node_dn, detValues_up, detValues_dn,
                              psiM, pseudo_dn.psiM, Minv_up, Minv_dn, *detData, lookup_tbl_);
+}
+
+void MultiDiracDeterminantAdjoint::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const
+{
+  twf.addGroup(P, P.getGroupID(FirstIndex), Phi.get());
 }
 
 } // namespace qmcplusplus
