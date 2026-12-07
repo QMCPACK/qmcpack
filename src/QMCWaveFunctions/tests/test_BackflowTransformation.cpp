@@ -55,7 +55,7 @@ struct BackflowBsplineFixture
     ions->setName("ion0");
     ions->create({2});
     ions->R[0] = {0.2, 0.3, 0.4};
-    ions->R[1] = {5.1, 4.9, 5.2};
+    ions->R[1] = {2.1, 2.8, 2.4};
     SpeciesSet& ispecies = ions->getSpeciesSet();
     ispecies.addSpecies("H");
     ions->update();
@@ -65,10 +65,11 @@ struct BackflowBsplineFixture
     elec           = elec_uptr.get();
     elec->setName("e");
     elec->create({2, 2});
-    // Electrons 0, 1 (up) and 2 (down) are clustered near origin; electron 3 (down) is far (> rcut = 2.5)
+    // Electrons 0, 1 (up) and 2 (down) are clustered near ions (within rcut = 2.5);
+    // electron 3 (down) is outside rcut = 2.5 of all ions and all other electrons.
     elec->R[0] = {0.6, 0.8, 1.0};
-    elec->R[1] = {1.5, 1.2, 0.7};
-    elec->R[2] = {1.1, 1.9, 1.4};
+    elec->R[1] = {1.3, 1.1, 0.7};
+    elec->R[2] = {1.1, 1.5, 1.3};
     elec->R[3] = {5.5, 5.4, 5.6};
     SpeciesSet& tspecies     = elec->getSpeciesSet();
     int upIdx                = tspecies.addSpecies("u");
@@ -233,6 +234,13 @@ TEST_CASE("BackflowTransformation cubic Bspline e-I", "[wavefunction]")
       BackflowBsplineFixture::checkPos(bf->Ymat(p, i), exp_Y[p]);
     }
   }
+  // Electron 3 is outside rcut of all ions, so its e-I parameter derivatives must be zero
+  for (size_t p = 0; p < coeffs.size(); ++p)
+  {
+    BackflowBsplineFixture::checkPos(bf->Cmat(p, 3), Pos(0.0));
+    BackflowBsplineFixture::checkHess(bf->Xmat(p, 3, 3), Hess(0.0));
+    BackflowBsplineFixture::checkPos(bf->Ymat(p, 3), Grad(0.0));
+  }
 
   // Moving electron 0 in e-I only changes quasiparticle 0
   const Pos disp(0.12, -0.08, 0.05);
@@ -336,6 +344,80 @@ TEST_CASE("BackflowTransformation cubic Bspline e-e", "[wavefunction]")
       id_H(d, d) = Real(1.0);
     BackflowBsplineFixture::checkHess(sum_A, id_H);
     BackflowBsplineFixture::checkPos(sum_B, Grad(0.0));
+  }
+
+  // Verify evaluateDerivatives (Cmat, Xmat, Ymat) against BsplineFunctor::evaluateDerivatives
+  OptVariables active;
+  bf->checkInVariables(active);
+  active.resetIndex();
+  bf->checkOutVariables(active);
+  const size_t n_uu = uu_coeffs.size();
+  const size_t n_ud = ud_coeffs.size();
+  const size_t npar = n_uu + n_ud;
+  REQUIRE(active.size() == npar);
+
+  bf->evaluateDerivatives(elec);
+
+  std::vector<std::vector<Pos>> exp_C(npar, std::vector<Pos>(nat, Pos(0.0)));
+  std::vector<Matrix<Hess>> exp_X(npar, Matrix<Hess>(nat, nat));
+  std::vector<std::vector<Grad>> exp_Y(npar, std::vector<Grad>(nat, Grad(0.0)));
+  for (size_t p = 0; p < npar; ++p)
+    exp_X[p] = Hess(0.0);
+
+  for (int i = 0; i < nat; ++i)
+  {
+    for (int j = 0; j < i; ++j)
+    {
+      const Pos dr     = BackflowBsplineFixture::minImage(elec.R[i] - elec.R[j]);
+      const Real r     = std::sqrt(dot(dr, dr));
+      const bool ss    = same_spin(i, j);
+      auto& fn         = ss ? fn_uu : fn_ud;
+      const size_t off = ss ? 0 : n_uu;
+      const size_t np  = ss ? n_uu : n_ud;
+
+      std::vector<TinyVector<Real, 3>> derivs(np, TinyVector<Real, 3>(0.0));
+      fn.evaluateDerivatives(r, derivs);
+      const Hess op = outerProduct(dr, dr);
+
+      for (size_t q = 0; q < np; ++q)
+      {
+        const size_t p  = off + q;
+        const Pos c_val = derivs[q][0] * dr;
+        exp_C[p][i] += c_val;
+        exp_C[p][j] -= c_val;
+
+        Hess x_val = (derivs[q][1] / r) * op;
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          x_val(d, d) += derivs[q][0];
+        exp_X[p](i, i) += x_val;
+        exp_X[p](j, j) += x_val;
+        exp_X[p](i, j) -= x_val;
+        exp_X[p](j, i) -= x_val;
+
+        const Grad y_val = Real(2.0) * (derivs[q][2] + Real(OHMMS_DIM + 1) * derivs[q][1] / r) * dr;
+        exp_Y[p][i] += y_val;
+        exp_Y[p][j] -= y_val;
+      }
+    }
+  }
+
+  for (size_t p = 0; p < npar; ++p)
+  {
+    for (int i = 0; i < nat; ++i)
+    {
+      BackflowBsplineFixture::checkPos(bf->Cmat(p, i), exp_C[p][i]);
+      BackflowBsplineFixture::checkPos(bf->Ymat(p, i), exp_Y[p][i]);
+      for (int j = 0; j < nat; ++j)
+        BackflowBsplineFixture::checkHess(bf->Xmat(p, i, j), exp_X[p](i, j));
+    }
+    // Electron 3 is outside rcut of all other electrons, so its e-e parameter derivatives must be zero
+    BackflowBsplineFixture::checkPos(bf->Cmat(p, 3), Pos(0.0));
+    BackflowBsplineFixture::checkPos(bf->Ymat(p, 3), Grad(0.0));
+    for (int j = 0; j < nat; ++j)
+    {
+      BackflowBsplineFixture::checkHess(bf->Xmat(p, 3, j), Hess(0.0));
+      BackflowBsplineFixture::checkHess(bf->Xmat(p, j, 3), Hess(0.0));
+    }
   }
 
   // Test pbyp move of electron 0: electrons 0, 1, 2 are within rcut, electron 3 is far (> rcut)

@@ -61,7 +61,7 @@ struct BackflowDetFixture
     ions->setName("ion0");
     ions->create({2});
     ions->R[0] = {0.2, 0.3, 0.4};
-    ions->R[1] = {3.1, 2.9, 3.2};
+    ions->R[1] = {1.6, 1.8, 1.5};
     SpeciesSet& ispecies = ions->getSpeciesSet();
     ispecies.addSpecies("H");
     ions->update();
@@ -71,12 +71,15 @@ struct BackflowDetFixture
     elec           = elec_uptr.get();
     elec->setName("e");
     elec->create({3, 3});
+    // Electrons 0, 1 (u) and 3, 4 (d) are within rcut = 2.5 of ions;
+    // electrons 2 (u) and 5 (d) are outside rcut = 2.5 of all ions.
+    // e-e pairs span both inside (touching all spline knots) and outside rcut = 2.5.
     elec->R[0] = {0.5, 0.8, 1.1};
-    elec->R[1] = {2.1, 1.4, 0.7};
-    elec->R[2] = {3.8, 4.2, 2.3};
-    elec->R[3] = {1.2, 2.6, 3.5};
+    elec->R[1] = {1.1, 1.2, 0.9};
+    elec->R[2] = {4.2, 4.6, 4.1};
+    elec->R[3] = {0.9, 1.4, 1.5};
     elec->R[4] = {4.5, 0.9, 1.9};
-    elec->R[5] = {2.9, 3.7, 4.8};
+    elec->R[5] = {2.9, 3.7, 4.9};
     SpeciesSet& tspecies = elec->getSpeciesSet();
     int upIdx            = tspecies.addSpecies("u");
     int dnIdx            = tspecies.addSpecies("d");
@@ -244,40 +247,44 @@ TEST_CASE("DiracDeterminantWithBackflow evaluateLog", "[wavefunction]")
 
   // Precomputed double-precision reference values (verified against central finite differences)
 #ifdef QMC_COMPLEX
-  const LogValue ref_log(0.954144301082886, -2.53889404485189);
+  const LogValue ref_log(-0.516289226062808, 1.14123201906461);
   const std::vector<std::array<FullPrecValue, OHMMS_DIM>> ref_G = {
-      {FullPrecValue(-0.276028774054304, 0.519598519293638), FullPrecValue(-0.0277057427085333, 1.03113983565413),
-       FullPrecValue(0.257050309827519, 0.537502549431287)},
-      {FullPrecValue(0.20032144632524, 0.490365752307803), FullPrecValue(0.499826832817122, 0.536244499801534),
-       FullPrecValue(0.296078091824321, 0.047733338125966)},
-      {FullPrecValue(0.0892817139175554, 0.04139430184235), FullPrecValue(-0.467456760888061, 0.530272810348645),
-       FullPrecValue(-0.556287230981726, 0.486032516549449)},
-      {FullPrecValue(0.0, 0.0), FullPrecValue(0.0, 0.0), FullPrecValue(0.0, 0.0)},
-      {FullPrecValue(-0.0033697380643682, 0.00204245407691179),
-       FullPrecValue(0.000194609742341168, -0.000672901240214942),
-       FullPrecValue(0.00126901197789422, -0.00120482628927523)},
-      {FullPrecValue(0.0, 0.0), FullPrecValue(0.0, 0.0), FullPrecValue(0.0, 0.0)},
+      {FullPrecValue(-1.01090900282252, 0.556266241873872), FullPrecValue(-0.104966028654989, 0.835500521501048),
+       FullPrecValue(0.915979211714002, 0.292670222975005)},
+      {FullPrecValue(1.27757477917211, 0.858060324948843), FullPrecValue(-1.37800774716948, 0.860322437515589),
+       FullPrecValue(-2.65394381716454, 0.0360395157530995)},
+      {FullPrecValue(-0.342613639309738, -0.28887893126413), FullPrecValue(1.44962101710219, 0.48143606287213),
+       FullPrecValue(1.78969028166837, 0.767841585752038)},
+      {FullPrecValue(0.0131328472323949, -0.0413634328729824), FullPrecValue(0.019717423863552, -0.0392169712285257),
+       FullPrecValue(-0.0481528456826408, 0.0167854874436179)},
+      {FullPrecValue(-0.0108967046279458, 0.00320274346232126),
+       FullPrecValue(0.000664701307811838, -0.000620823750500371),
+       FullPrecValue(0.00413138244537717, -0.00154829196192536)},
+      {FullPrecValue(-0.00652830528288489, -0.00656541482119634),
+       FullPrecValue(-0.0128887642342187, -0.00792621225636936),
+       FullPrecValue(-0.00381608420777793, 0.00111261094904892)},
   };
   const std::vector<FullPrecValue> ref_L = {
-      FullPrecValue(-0.652463254192576, 0.228867962782565),
-      FullPrecValue(-0.955135543542641, 0.272227865344761),
-      FullPrecValue(-1.12219076162996, 0.0568697641923934),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(-0.0151537490578045, 0.00993507781812836),
-      FullPrecValue(0.0, 0.0),
+      FullPrecValue(-2.94849109585313, 0.90561096062982),
+      FullPrecValue(-12.110927366855, -2.55926558277259),
+      FullPrecValue(-5.5484892212605, -1.26383329441429),
+      FullPrecValue(-0.969991679369588, 0.247332982029194),
+      FullPrecValue(-0.0490434010295093, 0.014989105388874),
+      FullPrecValue(0.0021061716407935, 0.00115239307672471),
   };
 #else
-  const LogValue ref_log(-2.08682434817055, 0.0);
+  const LogValue ref_log(0.310077287066612, 0.0);
   const std::vector<std::array<FullPrecValue, OHMMS_DIM>> ref_G = {
-      {-0.958906498189594, -1.65269733979504, -2.34797353309201},
-      {-10.0897903023252, -20.3254989006681, -30.561207499011},
-      {10.9521203317607, 21.899723736978, 32.7208531989808},
-      {0.0, 0.0, 0.0},
-      {0.00255867428782068, 0.0007673900504907, 0.000461457504675579},
-      {0.0, 0.0, 0.0},
+      {-1.12026324699434, -2.25197359657193, -3.49006455120267},
+      {0.561667395404296, 1.04543387387397, 1.53301542991524},
+      {0.626355765471285, 1.26079301005445, 1.90141020925259},
+      {-0.106593789940276, -0.0925056160799553, 0.0284285863420693},
+      {0.00342455377414502, 0.00102708207377485, 0.000617619072019631},
+      {0.0030416154123869, -0.00199824828710718, -0.0132180666015691},
   };
   const std::vector<FullPrecValue> ref_L = {
-      -13.3419287077018, -1582.95767348275, -1565.13446164102, 0.0, 0.00906266899237375, 0.0,
+      -25.3145347424114, -28.6674925668467, -11.4640427073798,
+      -0.527477783184682, 0.012126290967827, -0.0017770443459807,
   };
 #endif
 
@@ -525,43 +532,43 @@ TEST_CASE("DiracDeterminantWithBackflow evaluateDerivatives", "[wavefunction]")
   // Precomputed double-precision reference values (verified against central finite differences)
 #ifdef QMC_COMPLEX
   const std::vector<FullPrecValue> ref_dlogpsi = {
-      FullPrecValue(7.4547448600111e-05, 0.000963796412686329),
-      FullPrecValue(0.0213363476144446, 0.275849753100734),
-      FullPrecValue(0.0495002940200989, 0.662274583373457),
-      FullPrecValue(0.0169759484830976, 0.281200369744094),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0220037297494538, -0.0032498543140633),
-      FullPrecValue(0.530629995581057, -0.0783717215193159),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(-0.0436093010091373, 0.028698682881894),
+      FullPrecValue(0.000184314639213609, 0.000717571795814642),
+      FullPrecValue(0.347606548681845, 0.0511884950145104),
+      FullPrecValue(0.93910055016959, 0.171706513106133),
+      FullPrecValue(0.135810675759168, -0.211216040589669),
+      FullPrecValue(0.0348684257818935, 0.00399913288529266),
+      FullPrecValue(0.789545589479247, 0.090554639635147),
+      FullPrecValue(0.782702138672116, 0.0897697499087548),
+      FullPrecValue(0.0334997031048552, 0.00384215121073045),
+      FullPrecValue(0.107115927125771, -0.00610730876645739),
+      FullPrecValue(1.26722750022037, -0.316842852239294),
+      FullPrecValue(0.849422167738542, -0.476153463348763),
+      FullPrecValue(-0.387226441591983, -0.252967100073448),
   };
   const std::vector<FullPrecValue> ref_dhpsioverpsi = {
-      FullPrecValue(-0.0602481669427283, -0.292527541311577),
-      FullPrecValue(-0.855754706450357, 1.97946306277712),
-      FullPrecValue(2.27343637030698, 1.52550422359605),
-      FullPrecValue(-0.438566257111685, -3.90378786426808),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(-2.15200990808252, 0.159374958251224),
-      FullPrecValue(3.11977704712358, -1.34313094229557),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(0.0, 0.0),
-      FullPrecValue(1.13440943474499, -1.00606496907013),
+      FullPrecValue(-0.179450986110678, -0.167196830233498),
+      FullPrecValue(-0.798898321750085, -2.16635942458401),
+      FullPrecValue(1.54726623790402, -3.81179784048254),
+      FullPrecValue(1.13767180632696, 2.32690030429512),
+      FullPrecValue(-1.50522682397558, -0.130781764286312),
+      FullPrecValue(12.4635367657761, -0.635626794731457),
+      FullPrecValue(-5.26158668100893, -4.32087493051466),
+      FullPrecValue(-4.98042471058446, -0.859846600588845),
+      FullPrecValue(-0.218597658247122, -1.23993361522716),
+      FullPrecValue(21.1147733515945, -14.250083846838),
+      FullPrecValue(-13.6874559004736, 3.56867584076923),
+      FullPrecValue(-0.524807646320612, 11.8128592724546),
   };
 #else
   const std::vector<FullPrecValue> ref_dlogpsi = {
-      -0.00257648281277309, -0.737419374482614, -1.57678884997088, 1.51128302841915,
-      0.0,                  0.0,                -0.293024990665209, -7.06643152194135,
-      0.0,                  0.0,                0.0,               0.0262045979965385,
+      -0.00345565883044072, -1.26885597324722, -2.17380600934035,  3.63750730725137,
+      0.0260445033035409,   0.589740495946522, 0.584628872087481,  0.0250221542446319,
+      -0.0241549111937002,  0.634718943255702, 1.38690812556598,   0.366631588125818,
   };
   const std::vector<FullPrecValue> ref_dhpsioverpsi = {
-      0.697034073988605, -6.87850420003899, -5.14052952323198, -11.8681411327243,
-      0.0,               0.0,               19.5489084274363,  67.0377996347452,
-      0.0,               0.0,               0.0,               -0.82181306180799,
+      1.00545383725683,  -28.9166202876372, -8.97153772291341, 91.9263248893624,
+      -0.617033852073588, 29.0993852054139, 20.2913964997007,  -2.32641041015001,
+      -5.91949751841758, 11.2522983106042,  26.5537731185491,  -7.19476762958962,
   };
 #endif
 
