@@ -211,10 +211,8 @@ void MultiDiracDeterminantAdjoint::resize()
   workV1_.resize(nel);
   workV2_.resize(nel);
   c_e_buf_.resize(nel);
-  cof_work_.resize(static_cast<size_t>(max_exc_level_) * static_cast<size_t>(max_exc_level_));
   tree_val_.resize(excitation_tree_->getNumNodes());
   tree_adj_.resize(excitation_tree_->getNumNodes());
-  det_calculator_.resize(std::max(1, max_exc_level_));
   cached_u_electron_ = -1;
 }
 
@@ -685,7 +683,6 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
-  const auto& sign      = *DetSigns;
 
   grads_out.resize(ndets, NumPtcls);
   lapls_out.resize(ndets, NumPtcls);
@@ -739,54 +736,21 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
                NumPtcls, PsiValue(1), wl.data(), n_virt);
   }
 
-  std::vector<PsiValue> a_col(std::max(1, max_exc_level_));
-  const int* it = detData_packed_->data();
-  for (int k = 0; k < ndets; ++k)
+  Vector<PsiValue> col_buf(ndets);
+  for (int e = 0; e < NumPtcls; ++e)
   {
-    const int n = *it;
-    if (k == ReferenceDeterminant)
+    const PsiValue* inv_e = psiMinv[e];
+    for (int d = 0; d < DIM; ++d)
     {
-      for (int e = 0; e < NumPtcls; ++e)
-      {
-        for (int d = 0; d < DIM; ++d)
-          grads_out(0, e)[d] = static_cast<ValueType>(g0[e][d]);
-        lapls_out(0, e) = static_cast<ValueType>(l0[e]);
-      }
+      const PsiValue* wg_row = n_virt > 0 ? wg[e * DIM + d] : nullptr;
+      excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wg_row, g0[e][d], tree_val_, tree_adj_, col_buf);
+      for (int k = 0; k < ndets; ++k)
+        grads_out(k, e)[d] = static_cast<ValueType>(col_buf[k]);
     }
-    else
-    {
-      const PsiValue det_k = det_calculator_.evaluateWithCofactors(table_matrix_, it + 1, n, cof_work_.data());
-      const PsiValue s_k   = static_cast<PsiValue>(sign[k]);
-      const PsiValue r_k   = s_k * det_k;
-      const int* pos       = it + 1;
-      const int* uno       = it + 1 + n;
-
-      for (int e = 0; e < NumPtcls; ++e)
-      {
-        const PsiValue* inv_e = psiMinv[e];
-        for (int c = 0; c < n; ++c)
-        {
-          PsiValue sum(0);
-          for (int r = 0; r < n; ++r)
-            sum += inv_e[pos[r]] * cof_work_[r * n + c];
-          a_col[c] = sum;
-        }
-        TinyVector<PsiValue, DIM> g_acc = r_k * g0[e];
-        PsiValue l_acc                  = r_k * l0[e];
-        for (int c = 0; c < n; ++c)
-        {
-          const PsiValue sa = s_k * a_col[c];
-          const int v       = uno[c];
-          for (int d = 0; d < DIM; ++d)
-            g_acc[d] += sa * wg(e * DIM + d, v);
-          l_acc += sa * wl(e, v);
-        }
-        for (int d = 0; d < DIM; ++d)
-          grads_out(k, e)[d] = static_cast<ValueType>(g_acc[d]);
-        lapls_out(k, e) = static_cast<ValueType>(l_acc);
-      }
-    }
-    it += 3 * n + 1;
+    const PsiValue* wl_row = n_virt > 0 ? wl[e] : nullptr;
+    excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wl_row, l0[e], tree_val_, tree_adj_, col_buf);
+    for (int k = 0; k < ndets; ++k)
+      lapls_out(k, e) = static_cast<ValueType>(col_buf[k]);
   }
 }
 

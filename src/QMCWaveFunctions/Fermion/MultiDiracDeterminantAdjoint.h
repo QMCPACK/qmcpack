@@ -23,7 +23,6 @@
 #include "QMCWaveFunctions/Fermion/ci_configuration2.h"
 #include "QMCWaveFunctions/Fermion/DiracMatrix.h"
 #include "QMCWaveFunctions/Fermion/ExcitationTree.h"
-#include "QMCWaveFunctions/Fermion/SmallMatrixDetCalculator.h"
 #include "Utilities/TimerManager.h"
 
 namespace qmcplusplus
@@ -227,11 +226,9 @@ private:
   Vector<PsiValue> workV1_;
   Vector<PsiValue> workV2_;
   Vector<PsiValue> c_e_buf_;
-  std::vector<PsiValue> cof_work_;
   std::vector<PsiValue> tree_val_;
   std::vector<PsiValue> tree_adj_;
   DiracMatrix<PsiValue> det_inverter_;
-  SmallMatrixDetCalculator<PsiValue> det_calculator_;
 
   LogValue log_value_ref_det_{0, 0};
   PsiValue R_adjoint_{0};
