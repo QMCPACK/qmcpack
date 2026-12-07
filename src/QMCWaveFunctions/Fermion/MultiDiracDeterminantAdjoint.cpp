@@ -245,7 +245,10 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMove(const ParticleSet& P, b
 {
   ScopedTimer local_timer(evalWalker_timer_);
   if (fromScratch)
+  {
     Phi->evaluate_notranspose(P, FirstIndex, LastIndex, psiM, dpsiM, d2psiM);
+    derivs_dirty_ = false;
+  }
 
   invertRefDetFromPsiM();
   buildFullTableMatrix();
@@ -256,7 +259,10 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMoveWithSpin(const ParticleS
 {
   ScopedTimer local_timer(evalWalker_timer_);
   if (fromScratch)
+  {
     Phi->evaluate_notranspose_spin(P, FirstIndex, LastIndex, psiM, dpsiM, d2psiM, dspin_psiM);
+    derivs_dirty_ = false;
+  }
 
   invertRefDetFromPsiM();
   buildFullTableMatrix();
@@ -604,6 +610,10 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
       for (int J = 0; J < NumOrbitals; ++J)
         dspin_psiM(e, J) = dspin_psiV[J];
   }
+  else
+  {
+    derivs_dirty_ = true;
+  }
 
   constexpr QTFull::RealType node_tol = QTFull::RealType(1e-6);
   if (std::abs(r0) > node_tol)
@@ -650,10 +660,11 @@ void MultiDiracDeterminantAdjoint::registerData(ParticleSet& P, WFBufferType& bu
 void MultiDiracDeterminantAdjoint::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
 {
   assert(P.isSpinor() == is_spinor_);
+  const bool recompute_spos = fromscratch || UpdateMode == ORB_PBYP_RATIO || derivs_dirty_;
   if (is_spinor_)
-    evaluateForWalkerMoveWithSpin(P, fromscratch);
+    evaluateForWalkerMoveWithSpin(P, recompute_spos);
   else
-    evaluateForWalkerMove(P, fromscratch);
+    evaluateForWalkerMove(P, recompute_spos);
 
   ValueType* dpsiM_first = &(dpsiM(0, 0)[0]);
   ValueType* dpsiM_last  = dpsiM_first + NumPtcls * NumOrbitals * DIM;
@@ -683,6 +694,7 @@ void MultiDiracDeterminantAdjoint::copyFromBuffer(ParticleSet& P, WFBufferType& 
   if (is_spinor_)
     buf.get(dspin_psiM.first_address(), dspin_psiM.last_address());
 
+  derivs_dirty_ = false;
   buildFullTableMatrix();
 }
 

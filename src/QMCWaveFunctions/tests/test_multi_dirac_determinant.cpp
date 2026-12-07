@@ -313,6 +313,25 @@ TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
   const GradType g_buf = det_buf.evalGradFromAdjoint(1);
   for (int d = 0; d < OHMMS_DIM; ++d)
     CHECK(g_buf[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  // 6) Ratio-only move (usedrift=no) followed by updateBuffer(fromscratch=false) must refresh SPO derivatives
+  const PosType disp2(-0.06, 0.08, -0.05);
+  elec_ref.R[2] = elec.R[2] + disp2;
+  elec_ref.update();
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+  const GradType exp_grad2 = det_ref.evalGradFromAdjoint(2);
+
+  elec.makeMove(2, disp2);
+  det.evalRatioFromAdjoint(elec, 2);
+  det.acceptMove(elec, 2);
+  elec.acceptMove(2);
+  buf.rewind();
+  det.updateBuffer(elec, buf, false);
+  det.buildAdjoint(eff_C, false);
+  const GradType g_after_ratio_update = det.evalGradFromAdjoint(2);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after_ratio_update[d] == ValueApprox(exp_grad2[d]).epsilon(eps));
 }
 
 } // namespace qmcplusplus

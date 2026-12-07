@@ -214,8 +214,9 @@ private:
 
   LogValue log_value_ref_det_{0, 0};
   PsiValue R_adjoint_{0};
-  int UpdateMode   = ORB_WALKER;
-  int WorkingIndex = 0;
+  int UpdateMode    = ORB_WALKER;
+  int WorkingIndex  = 0;
+  bool derivs_dirty_ = false;
 
   // Timers
   NewTimer& inverse_timer_;
