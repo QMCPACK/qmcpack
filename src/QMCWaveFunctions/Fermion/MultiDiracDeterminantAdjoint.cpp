@@ -222,7 +222,7 @@ void MultiDiracDeterminantAdjoint::invertRefDetFromPsiM()
   const auto& occ = *refdet_occup;
   for (int e = 0; e < NumPtcls; ++e)
     for (int I = 0; I < NumPtcls; ++I)
-      ref_mat_(e, I) = static_cast<PsiValue>(psiM(e, occ[I]));
+      ref_mat_(e, I) = psiM(e, occ[I]);
   det_inverter_.invert_transpose(ref_mat_, psiMinv, log_value_ref_det_);
   cached_u_electron_ = -1;
 }
@@ -239,15 +239,15 @@ void MultiDiracDeterminantAdjoint::buildFullTableMatrix()
   for (int e = 0; e < NumPtcls; ++e)
   {
     const ValueType* psi_e = psiM[e];
-    PsiValue* dst          = psiM_virt_[e];
+    ValueType* dst         = psiM_virt_[e];
     for (int v = 0; v < n_virt; ++v)
-      dst[v] = static_cast<PsiValue>(psi_e[virt_cols[v]]);
+      dst[v] = psi_e[virt_cols[v]];
   }
 
   // Row-major: table_matrix_(I, v) = sum_e psiMinv(e, I) * psiM_virt_(e, v)
   // Col-major: table_matrix_^T(v, I) = psiM_virt_^T(v, e) * (psiMinv^T)^T(e, I)
-  BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, PsiValue(1), psiM_virt_.data(), n_virt, psiMinv.data(), NumPtcls,
-             PsiValue(0), table_matrix_.data(), n_virt);
+  BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, ValueType(1), psiM_virt_.data(), n_virt, psiMinv.data(), NumPtcls,
+             ValueType(0), table_matrix_.data(), n_virt);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateRatiosFromTable()
@@ -283,7 +283,7 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMoveWithSpin(const ParticleS
   evaluateRatiosFromTable();
 }
 
-void MultiDiracDeterminantAdjoint::buildAdjoint(const Vector<PsiValue>& eff_C, bool recompute_ratios)
+void MultiDiracDeterminantAdjoint::buildAdjoint(const ValueVector& eff_C, bool recompute_ratios)
 {
   ScopedTimer local_timer(buildAdjoint_timer_);
   R_adjoint_ = excitation_tree_->evaluateAdjoint(table_matrix_, eff_C, recompute_ratios, tree_val_, tree_adj_,
@@ -296,19 +296,20 @@ void MultiDiracDeterminantAdjoint::computeLinearFunctional(int e)
   if (cached_u_electron_ == e)
     return;
 
-  const auto& virt_cols = *unique_virt_cols_;
-  const int n_virt      = static_cast<int>(virt_cols.size());
-  const auto& occ       = *refdet_occup;
-  const PsiValue* inv_e = psiMinv[e];
+  const auto& virt_cols  = *unique_virt_cols_;
+  const int n_virt       = static_cast<int>(virt_cols.size());
+  const auto& occ        = *refdet_occup;
+  const ValueType* inv_e = psiMinv[e];
 
-  std::fill(u_vec_.begin(), u_vec_.end(), PsiValue(0));
+  std::fill(u_vec_.begin(), u_vec_.end(), ValueType(0));
 
   if (n_virt > 0)
   {
     // g_virt_[v] = sum_I G_adjoint_(I, v) * inv_e[I]
-    BLAS::gemv('N', n_virt, NumPtcls, PsiValue(1), G_adjoint_.data(), n_virt, inv_e, 1, PsiValue(0), g_virt_.data(), 1);
+    BLAS::gemv('N', n_virt, NumPtcls, ValueType(1), G_adjoint_.data(), n_virt, inv_e, 1, ValueType(0), g_virt_.data(),
+               1);
     // h_occ_[I] = sum_v table_matrix_(I, v) * g_virt_[v]
-    BLAS::gemv('T', n_virt, NumPtcls, PsiValue(1), table_matrix_.data(), n_virt, g_virt_.data(), 1, PsiValue(0),
+    BLAS::gemv('T', n_virt, NumPtcls, ValueType(1), table_matrix_.data(), n_virt, g_virt_.data(), 1, ValueType(0),
                h_occ_.data(), 1);
 
     for (int v = 0; v < n_virt; ++v)
@@ -331,17 +332,17 @@ MultiDiracDeterminantAdjoint::GradType MultiDiracDeterminantAdjoint::evalGradFro
   assert(e >= 0 && e < NumPtcls);
   computeLinearFunctional(e);
 
-  TinyVector<PsiValue, DIM> g_acc(PsiValue(0));
+  QTFull::GradType g_acc(0);
   const GradType* dpsi_row = dpsiM[e];
   for (int J = 0; J < NumOrbitals; ++J)
   {
-    const PsiValue uJ = u_vec_[J];
+    const PsiValue uJ = static_cast<PsiValue>(u_vec_[J]);
     if (uJ != PsiValue(0))
       for (int d = 0; d < DIM; ++d)
         g_acc[d] += uJ * static_cast<PsiValue>(dpsi_row[J][d]);
   }
 
-  const PsiValue inv_R = PsiValue(1) / R_adjoint_;
+  const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
   GradType grad;
   for (int d = 0; d < DIM; ++d)
     grad[d] = static_cast<ValueType>(g_acc[d] * inv_R);
@@ -355,13 +356,13 @@ MultiDiracDeterminantAdjoint::GradType MultiDiracDeterminantAdjoint::evalGradWit
   assert(e >= 0 && e < NumPtcls);
   computeLinearFunctional(e);
 
-  TinyVector<PsiValue, DIM> g_acc(PsiValue(0));
+  QTFull::GradType g_acc(0);
   PsiValue sg_acc(0);
-  const GradType* dpsi_row    = dpsiM[e];
-  const ValueType* dspin_row  = is_spinor_ ? dspin_psiM[e] : nullptr;
+  const GradType* dpsi_row   = dpsiM[e];
+  const ValueType* dspin_row = is_spinor_ ? dspin_psiM[e] : nullptr;
   for (int J = 0; J < NumOrbitals; ++J)
   {
-    const PsiValue uJ = u_vec_[J];
+    const PsiValue uJ = static_cast<PsiValue>(u_vec_[J]);
     if (uJ != PsiValue(0))
     {
       for (int d = 0; d < DIM; ++d)
@@ -371,11 +372,10 @@ MultiDiracDeterminantAdjoint::GradType MultiDiracDeterminantAdjoint::evalGradWit
     }
   }
 
-  const PsiValue inv_R = PsiValue(1) / R_adjoint_;
+  const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
   GradType grad;
   for (int d = 0; d < DIM; ++d)
     grad[d] = static_cast<ValueType>(g_acc[d] * inv_R);
-
   if (is_spinor_)
   {
     const PsiValue sg = sg_acc * inv_R;
@@ -390,17 +390,17 @@ MultiDiracDeterminantAdjoint::GradType MultiDiracDeterminantAdjoint::evalGradWit
 void MultiDiracDeterminantAdjoint::evalGradLaplAllFromAdjoint(ParticleSet::ParticleGradient& G,
                                                               ParticleSet::ParticleLaplacian& L)
 {
-  const PsiValue inv_R = PsiValue(1) / R_adjoint_;
+  const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
   for (int e = 0; e < NumPtcls; ++e)
   {
     computeLinearFunctional(e);
-    TinyVector<PsiValue, DIM> g_acc(PsiValue(0));
+    QTFull::GradType g_acc(0);
     PsiValue l_acc(0);
     const GradType* dpsi_row   = dpsiM[e];
     const ValueType* d2psi_row = d2psiM[e];
     for (int J = 0; J < NumOrbitals; ++J)
     {
-      const PsiValue uJ = u_vec_[J];
+      const PsiValue uJ = static_cast<PsiValue>(u_vec_[J]);
       if (uJ != PsiValue(0))
       {
         for (int d = 0; d < DIM; ++d)
@@ -415,13 +415,13 @@ void MultiDiracDeterminantAdjoint::evalGradLaplAllFromAdjoint(ParticleSet::Parti
   }
 }
 
-MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::computeRefDetRatio(int e) const
+MultiDiracDeterminantAdjoint::ValueType MultiDiracDeterminantAdjoint::computeRefDetRatio(int e) const
 {
-  const auto& occ       = *refdet_occup;
-  const PsiValue* inv_e = psiMinv[e];
-  PsiValue r0(0);
+  const auto& occ        = *refdet_occup;
+  const ValueType* inv_e = psiMinv[e];
+  ValueType r0(0);
   for (int I = 0; I < NumPtcls; ++I)
-    r0 += inv_e[I] * static_cast<PsiValue>(psiV[occ[I]]);
+    r0 += inv_e[I] * psiV[occ[I]];
   return r0;
 }
 
@@ -439,9 +439,9 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioFr
 
   PsiValue psi_new(0);
   for (int J = 0; J < NumOrbitals; ++J)
-    psi_new += u_vec_[J] * static_cast<PsiValue>(psiV[J]);
+    psi_new += static_cast<PsiValue>(u_vec_[J]) * static_cast<PsiValue>(psiV[J]);
 
-  return psi_new / R_adjoint_;
+  return psi_new / static_cast<PsiValue>(R_adjoint_);
 }
 
 MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGradFromAdjoint(const ParticleSet& P,
@@ -462,10 +462,10 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGr
   computeLinearFunctional(WorkingIndex);
 
   PsiValue psi_new(0);
-  TinyVector<PsiValue, DIM> g_acc(PsiValue(0));
+  QTFull::GradType g_acc(0);
   for (int J = 0; J < NumOrbitals; ++J)
   {
-    const PsiValue uJ = u_vec_[J];
+    const PsiValue uJ = static_cast<PsiValue>(u_vec_[J]);
     if (uJ != PsiValue(0))
     {
       psi_new += uJ * static_cast<PsiValue>(psiV[J]);
@@ -483,7 +483,7 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGr
   else
     grad_new = GradType(0);
 
-  return psi_new / R_adjoint_;
+  return psi_new / static_cast<PsiValue>(R_adjoint_);
 }
 
 MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGradWithSpinFromAdjoint(
@@ -511,11 +511,11 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGr
   computeLinearFunctional(WorkingIndex);
 
   PsiValue psi_new(0);
-  TinyVector<PsiValue, DIM> g_acc(PsiValue(0));
+  QTFull::GradType g_acc(0);
   PsiValue sg_acc(0);
   for (int J = 0; J < NumOrbitals; ++J)
   {
-    const PsiValue uJ = u_vec_[J];
+    const PsiValue uJ = static_cast<PsiValue>(u_vec_[J]);
     if (uJ != PsiValue(0))
     {
       psi_new += uJ * static_cast<PsiValue>(psiV[J]);
@@ -545,7 +545,7 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGr
     spingrad_new = ComplexType(0);
   }
 
-  return psi_new / R_adjoint_;
+  return psi_new / static_cast<PsiValue>(R_adjoint_);
 }
 
 void MultiDiracDeterminantAdjoint::evalRatiosVPFromAdjoint(const VirtualParticleSet& VP, std::vector<ValueType>& ratios)
@@ -554,14 +554,14 @@ void MultiDiracDeterminantAdjoint::evalRatiosVPFromAdjoint(const VirtualParticle
   assert(e >= 0 && e < NumPtcls);
   computeLinearFunctional(e);
 
-  const PsiValue inv_R = PsiValue(1) / R_adjoint_;
+  const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
   const int nq         = VP.getTotalNum();
   for (int q = 0; q < nq; ++q)
   {
     Phi->evaluateValue(VP, q, psiV);
     PsiValue psi_q(0);
     for (int J = 0; J < NumOrbitals; ++J)
-      psi_q += u_vec_[J] * static_cast<PsiValue>(psiV[J]);
+      psi_q += static_cast<PsiValue>(u_vec_[J]) * static_cast<PsiValue>(psiV[J]);
     ratios[q] = static_cast<ValueType>(psi_q * inv_R);
   }
 }
@@ -575,10 +575,10 @@ void MultiDiracDeterminantAdjoint::evalSpinorRatiosVPFromAdjoint(
   assert(e >= 0 && e < NumPtcls);
   computeLinearFunctional(e);
 
-  const PsiValue inv_R = PsiValue(1) / R_adjoint_;
+  const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
   ValueVector invRow(NumOrbitals);
   for (int J = 0; J < NumOrbitals; ++J)
-    invRow[J] = static_cast<ValueType>(u_vec_[J] * inv_R);
+    invRow[J] = static_cast<ValueType>(static_cast<PsiValue>(u_vec_[J]) * inv_R);
 
   Phi->evaluateDetSpinorRatios(VP, psiV, spinor_multiplier, invRow, ratios);
 }
@@ -589,12 +589,12 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
   assert(e >= 0 && e < NumPtcls);
   assert(P.isSpinor() == is_spinor_);
 
-  const auto& occ       = *refdet_occup;
-  const PsiValue* inv_e = psiMinv[e];
-  PsiValue r0(0);
+  const auto& occ        = *refdet_occup;
+  const ValueType* inv_e = psiMinv[e];
+  ValueType r0(0);
   for (int I = 0; I < NumPtcls; ++I)
   {
-    psiV_occ_[I] = static_cast<PsiValue>(psiV[occ[I]]);
+    psiV_occ_[I] = psiV[occ[I]];
     c_e_buf_[I]  = inv_e[I];
     r0 += inv_e[I] * psiV_occ_[I];
   }
@@ -623,7 +623,7 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
         "MultiDiracDeterminantAdjoint::acceptMove |r0| <= node_tol! Move near reference node should have been rejected.");
 
   InverseUpdateByRow(psiMinv, psiV_occ_, workV1_, workV2_, e, r0);
-  log_value_ref_det_ += convertValueToLog(r0);
+  log_value_ref_det_ += convertValueToLog(static_cast<PsiValue>(r0));
 
   // Rank-1 update of table_matrix_: T'(I, v) = T(I, v) + (c_e[I] / r0) * (v_v - sum_{I'} v_occ[I'] T(I', v))
   const auto& virt_cols = *unique_virt_cols_;
@@ -631,10 +631,10 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
   if (n_virt > 0)
   {
     for (int v = 0; v < n_virt; ++v)
-      w_virt_[v] = static_cast<PsiValue>(psiV[virt_cols[v]]);
-    BLAS::gemv('N', n_virt, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, PsiValue(1),
+      w_virt_[v] = psiV[virt_cols[v]];
+    BLAS::gemv('N', n_virt, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, ValueType(1),
                w_virt_.data(), 1);
-    BLAS::ger(n_virt, NumPtcls, PsiValue(1) / r0, w_virt_.data(), 1, c_e_buf_.data(), 1, table_matrix_.data(), n_virt);
+    BLAS::ger(n_virt, NumPtcls, ValueType(1) / r0, w_virt_.data(), 1, c_e_buf_.data(), 1, table_matrix_.data(), n_virt);
   }
   cached_u_electron_ = -1;
 }
@@ -709,30 +709,30 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
   // Precompute reference derivative ratios g0(e, d), l0(e) and orthogonalized virtual derivatives
   // wg(e * DIM + d, v) = dpsiM(e, virt_cols[v])[d] - sum_I dpsiM(e, occ[I])[d] * T(I, v)
   // wl(e, v)           = d2psiM(e, virt_cols[v])   - sum_I d2psiM(e, occ[I])   * T(I, v)
-  std::vector<TinyVector<PsiValue, DIM>> g0(NumPtcls);
-  std::vector<PsiValue> l0(NumPtcls);
-  Matrix<PsiValue> wg(NumPtcls * DIM, n_virt);
-  Matrix<PsiValue> wl(NumPtcls, n_virt);
-  Matrix<PsiValue> dpsi_occ(NumPtcls * DIM, NumPtcls);
-  Matrix<PsiValue> d2psi_occ(NumPtcls, NumPtcls);
+  std::vector<GradType> g0(NumPtcls);
+  std::vector<ValueType> l0(NumPtcls);
+  ValueMatrix wg(NumPtcls * DIM, n_virt);
+  ValueMatrix wl(NumPtcls, n_virt);
+  ValueMatrix dpsi_occ(NumPtcls * DIM, NumPtcls);
+  ValueMatrix d2psi_occ(NumPtcls, NumPtcls);
 
   for (int e = 0; e < NumPtcls; ++e)
   {
-    const PsiValue* inv_e = psiMinv[e];
-    TinyVector<PsiValue, DIM> g0_e(PsiValue(0));
-    PsiValue l0_e(0);
+    const ValueType* inv_e = psiMinv[e];
+    GradType g0_e(0);
+    ValueType l0_e(0);
     for (int I = 0; I < NumPtcls; ++I)
     {
-      const PsiValue inv_Ie = inv_e[I];
-      const size_t oI       = occ[I];
+      const ValueType inv_Ie = inv_e[I];
+      const size_t oI        = occ[I];
       for (int d = 0; d < DIM; ++d)
       {
-        const PsiValue dg       = static_cast<PsiValue>(dpsiM(e, oI)[d]);
+        const ValueType dg       = dpsiM(e, oI)[d];
         dpsi_occ(e * DIM + d, I) = dg;
         g0_e[d] += inv_Ie * dg;
       }
-      const PsiValue dl = static_cast<PsiValue>(d2psiM(e, oI));
-      d2psi_occ(e, I)   = dl;
+      const ValueType dl = d2psiM(e, oI);
+      d2psi_occ(e, I)    = dl;
       l0_e += inv_Ie * dl;
     }
     g0[e] = g0_e;
@@ -742,77 +742,72 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
     {
       const int J = virt_cols[v];
       for (int d = 0; d < DIM; ++d)
-        wg(e * DIM + d, v) = static_cast<PsiValue>(dpsiM(e, J)[d]);
-      wl(e, v) = static_cast<PsiValue>(d2psiM(e, J));
+        wg(e * DIM + d, v) = dpsiM(e, J)[d];
+      wl(e, v) = d2psiM(e, J);
     }
   }
 
   if (n_virt > 0)
   {
-    BLAS::gemm('N', 'N', n_virt, NumPtcls * DIM, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, dpsi_occ.data(),
-               NumPtcls, PsiValue(1), wg.data(), n_virt);
-    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, d2psi_occ.data(),
-               NumPtcls, PsiValue(1), wl.data(), n_virt);
+    BLAS::gemm('N', 'N', n_virt, NumPtcls * DIM, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, dpsi_occ.data(),
+               NumPtcls, ValueType(1), wg.data(), n_virt);
+    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, d2psi_occ.data(),
+               NumPtcls, ValueType(1), wl.data(), n_virt);
   }
 
-  Vector<PsiValue> col_buf(ndets);
+  ValueVector col_buf(ndets);
   for (int e = 0; e < NumPtcls; ++e)
   {
-    const PsiValue* inv_e = psiMinv[e];
+    const ValueType* inv_e = psiMinv[e];
     for (int d = 0; d < DIM; ++d)
     {
-      const PsiValue* wg_row = n_virt > 0 ? wg[e * DIM + d] : nullptr;
+      const ValueType* wg_row = n_virt > 0 ? wg[e * DIM + d] : nullptr;
       excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wg_row, g0[e][d], tree_val_, tree_adj_, col_buf);
       for (int k = 0; k < ndets; ++k)
-        grads_out(k, e)[d] = static_cast<ValueType>(col_buf[k]);
+        grads_out(k, e)[d] = col_buf[k];
     }
-    const PsiValue* wl_row = n_virt > 0 ? wl[e] : nullptr;
+    const ValueType* wl_row = n_virt > 0 ? wl[e] : nullptr;
     excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wl_row, l0[e], tree_val_, tree_adj_, col_buf);
     for (int k = 0; k < ndets; ++k)
-      lapls_out(k, e) = static_cast<ValueType>(col_buf[k]);
+      lapls_out(k, e) = col_buf[k];
   }
 }
 
 void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A,
-                                                               Vector<PsiValue>& k_dets)
+                                                               ValueVector& k_dets)
 {
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
 
-  Matrix<PsiValue> B_occ(NumPtcls, NumPtcls);
-  Matrix<PsiValue> B_virt(NumPtcls, n_virt);
-  Matrix<PsiValue> dT(NumPtcls, n_virt);
+  ValueMatrix B_occ(NumPtcls, NumPtcls);
+  ValueMatrix B_virt(NumPtcls, n_virt);
+  ValueMatrix dT(NumPtcls, n_virt);
 
-  PsiValue k0(0);
+  ValueType k0(0);
   for (int e = 0; e < NumPtcls; ++e)
   {
     const GradType& A_e      = A[FirstIndex + e];
     const GradType* dpsi_e   = dpsiM[e];
     const ValueType* d2psi_e = d2psiM[e];
-    const PsiValue* inv_e    = psiMinv[e];
-    PsiValue* B_occ_e        = B_occ[e];
+    const ValueType* inv_e   = psiMinv[e];
+    ValueType* B_occ_e       = B_occ[e];
 
     for (int I = 0; I < NumPtcls; ++I)
     {
       const size_t oI = occ[I];
-      PsiValue val    = PsiValue(-0.5) * static_cast<PsiValue>(d2psi_e[oI]);
-      for (int d = 0; d < DIM; ++d)
-        val -= static_cast<PsiValue>(A_e[d]) * static_cast<PsiValue>(dpsi_e[oI][d]);
-      B_occ_e[I] = val;
+      ValueType val   = ValueType(-0.5) * d2psi_e[oI] - dot(A_e, dpsi_e[oI]);
+      B_occ_e[I]      = val;
       k0 += inv_e[I] * val;
     }
 
     if (n_virt > 0)
     {
-      PsiValue* B_virt_e = B_virt[e];
+      ValueType* B_virt_e = B_virt[e];
       for (int v = 0; v < n_virt; ++v)
       {
-        const int J  = virt_cols[v];
-        PsiValue val = PsiValue(-0.5) * static_cast<PsiValue>(d2psi_e[J]);
-        for (int d = 0; d < DIM; ++d)
-          val -= static_cast<PsiValue>(A_e[d]) * static_cast<PsiValue>(dpsi_e[J][d]);
-        B_virt_e[v] = val;
+        const int J = virt_cols[v];
+        B_virt_e[v] = ValueType(-0.5) * d2psi_e[J] - dot(A_e, dpsi_e[J]);
       }
     }
   }
@@ -820,11 +815,11 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
   if (n_virt > 0)
   {
     // B_virt <- B_virt - B_occ * table_matrix_
-    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, B_occ.data(), NumPtcls,
-               PsiValue(1), B_virt.data(), n_virt);
+    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, B_occ.data(),
+               NumPtcls, ValueType(1), B_virt.data(), n_virt);
     // dT = M_0^{-1} * B_virt = psiMinv^T * B_virt
-    BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, PsiValue(1), B_virt.data(), n_virt, psiMinv.data(), NumPtcls,
-               PsiValue(0), dT.data(), n_virt);
+    BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, ValueType(1), B_virt.data(), n_virt, psiMinv.data(), NumPtcls,
+               ValueType(0), dT.data(), n_virt);
   }
 
   excitation_tree_->evaluateForwardTangent(table_matrix_, dT, k0, tree_val_, tree_adj_, k_dets);
@@ -832,7 +827,7 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
 
 void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualParticleSet& VP,
                                                              int q,
-                                                             Vector<PsiValue>& det_ratios_vp)
+                                                             ValueVector& det_ratios_vp)
 {
   const int e           = VP.refPtcl - FirstIndex;
   const auto& occ       = *refdet_occup;
@@ -842,19 +837,19 @@ void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualPartic
   assert(e >= 0 && e < NumPtcls);
   Phi->evaluateValue(VP, q, psiV);
 
-  const PsiValue* inv_e = psiMinv[e];
-  PsiValue r0(0);
+  const ValueType* inv_e = psiMinv[e];
+  ValueType r0(0);
   for (int I = 0; I < NumPtcls; ++I)
   {
-    psiV_occ_[I] = static_cast<PsiValue>(psiV[occ[I]]);
+    psiV_occ_[I] = psiV[occ[I]];
     r0 += inv_e[I] * psiV_occ_[I];
   }
 
   if (n_virt > 0)
   {
     for (int v = 0; v < n_virt; ++v)
-      w_virt_[v] = static_cast<PsiValue>(psiV[virt_cols[v]]);
-    BLAS::gemv('N', n_virt, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, PsiValue(1),
+      w_virt_[v] = psiV[virt_cols[v]];
+    BLAS::gemv('N', n_virt, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, ValueType(1),
                w_virt_.data(), 1);
   }
 
@@ -933,33 +928,26 @@ void MultiDiracDeterminantAdjoint::evaluateDerivatives(ParticleSet& P,
   if (!isOptimizable())
     return;
 
-  Vector<ValueType> detValues_up(ratios_to_ref_.size());
-  for (size_t i = 0; i < ratios_to_ref_.size(); ++i)
-    detValues_up[i] = static_cast<ValueType>(ratios_to_ref_[i]);
-  Vector<ValueType> detValues_dn(pseudo_dn.ratios_to_ref_.size());
-  for (size_t i = 0; i < pseudo_dn.ratios_to_ref_.size(); ++i)
-    detValues_dn[i] = static_cast<ValueType>(pseudo_dn.ratios_to_ref_[i]);
-
   Matrix<ValueType> Minv_up(psiMinv.cols(), psiMinv.rows());
   for (int I = 0; I < NumPtcls; ++I)
     for (int e = 0; e < NumPtcls; ++e)
-      Minv_up(I, e) = static_cast<ValueType>(psiMinv(e, I));
+      Minv_up(I, e) = psiMinv(e, I);
   Matrix<ValueType> Minv_dn(pseudo_dn.psiMinv.cols(), pseudo_dn.psiMinv.rows());
   for (int I = 0; I < pseudo_dn.NumPtcls; ++I)
     for (int e = 0; e < pseudo_dn.NumPtcls; ++e)
-      Minv_dn(I, e) = static_cast<ValueType>(pseudo_dn.psiMinv(e, I));
+      Minv_dn(I, e) = pseudo_dn.psiMinv(e, I);
 
-  Phi->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, psiCurrent, Coeff, C2node_up, C2node_dn, detValues_up,
-                           detValues_dn, grads_up, grads_dn, lapls_up, lapls_dn, psiM, pseudo_dn.psiM, Minv_up, Minv_dn,
-                           dpsiM, d2psiM, *detData, FirstIndex, pseudo_dn.FirstIndex, NumPtcls, pseudo_dn.NumPtcls,
-                           lookup_tbl_);
+  Phi->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, psiCurrent, Coeff, C2node_up, C2node_dn, ratios_to_ref_,
+                           pseudo_dn.ratios_to_ref_, grads_up, grads_dn, lapls_up, lapls_dn, psiM, pseudo_dn.psiM,
+                           Minv_up, Minv_dn, dpsiM, d2psiM, *detData, FirstIndex, pseudo_dn.FirstIndex, NumPtcls,
+                           pseudo_dn.NumPtcls, lookup_tbl_);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateDerivativesWF(ParticleSet& P,
                                                          const OptVariables& optvars,
                                                          Vector<ValueType>& dlogpsi,
                                                          const MultiDiracDeterminantAdjoint& pseudo_dn,
-                                                         const PsiValue& psiCurrent,
+                                                         const ValueType& psiCurrent,
                                                          const std::vector<ValueType>& Coeff,
                                                          const std::vector<size_t>& C2node_up,
                                                          const std::vector<size_t>& C2node_dn)
@@ -967,24 +955,17 @@ void MultiDiracDeterminantAdjoint::evaluateDerivativesWF(ParticleSet& P,
   if (!isOptimizable())
     return;
 
-  Vector<ValueType> detValues_up(ratios_to_ref_.size());
-  for (size_t i = 0; i < ratios_to_ref_.size(); ++i)
-    detValues_up[i] = static_cast<ValueType>(ratios_to_ref_[i]);
-  Vector<ValueType> detValues_dn(pseudo_dn.ratios_to_ref_.size());
-  for (size_t i = 0; i < pseudo_dn.ratios_to_ref_.size(); ++i)
-    detValues_dn[i] = static_cast<ValueType>(pseudo_dn.ratios_to_ref_[i]);
-
   Matrix<ValueType> Minv_up(psiMinv.cols(), psiMinv.rows());
   for (int I = 0; I < NumPtcls; ++I)
     for (int e = 0; e < NumPtcls; ++e)
-      Minv_up(I, e) = static_cast<ValueType>(psiMinv(e, I));
+      Minv_up(I, e) = psiMinv(e, I);
   Matrix<ValueType> Minv_dn(pseudo_dn.psiMinv.cols(), pseudo_dn.psiMinv.rows());
   for (int I = 0; I < pseudo_dn.NumPtcls; ++I)
     for (int e = 0; e < pseudo_dn.NumPtcls; ++e)
-      Minv_dn(I, e) = static_cast<ValueType>(pseudo_dn.psiMinv(e, I));
+      Minv_dn(I, e) = pseudo_dn.psiMinv(e, I);
 
-  Phi->evaluateDerivativesWF(P, optvars, dlogpsi, psiCurrent, Coeff, C2node_up, C2node_dn, detValues_up, detValues_dn,
-                             psiM, pseudo_dn.psiM, Minv_up, Minv_dn, *detData, lookup_tbl_);
+  Phi->evaluateDerivativesWF(P, optvars, dlogpsi, psiCurrent, Coeff, C2node_up, C2node_dn, ratios_to_ref_,
+                             pseudo_dn.ratios_to_ref_, psiM, pseudo_dn.psiM, Minv_up, Minv_dn, *detData, lookup_tbl_);
 }
 
 void MultiDiracDeterminantAdjoint::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const

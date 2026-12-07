@@ -127,9 +127,9 @@ private:
                                ParticleSet::ParticleGradient& g_tmp,
                                ParticleSet::ParticleLaplacian& l_tmp);
   void evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
-                              const Vector<PsiValue>* det_ratios_vp = nullptr,
-                              unsigned vp_det_id                    = 0,
-                              PsiValue vp_psi                       = PsiValue(0)) const;
+                              const ValueVector* det_ratios_vp = nullptr,
+                              unsigned vp_det_id               = 0,
+                              ValueType vp_psi                 = ValueType(0)) const;
   void evaluateMultiDiracDeterminantDerivatives(ParticleSet& P,
                                                 const OptVariables& optvars,
                                                 Vector<ValueType>& dlogpsi,
@@ -144,8 +144,8 @@ private:
   std::vector<size_t> DetID;
   bool Optimizable = false;
 
-  // Precomputed cross-spin coefficients per spin group, in full precision
-  std::vector<Vector<PsiValue>> C_otherDs;
+  // Precomputed cross-spin coefficients per spin group
+  std::vector<ValueVector> C_otherDs;
   std::vector<bool> adjoint_valid_;
 
   ParticleSet::ParticleGradient myG;

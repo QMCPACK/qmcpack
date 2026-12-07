@@ -139,12 +139,12 @@ TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
   MultiDiracDeterminantAdjoint det(std::move(spo), false, 0, 4);
   det.createDetData(0, configs, C2nodes_in, C2nodes_sorted);
 
-  Vector<PsiValue> eff_C(5);
-  eff_C[C2nodes_sorted[0]] = PsiValue(0.75);
-  eff_C[C2nodes_sorted[1]] = PsiValue(-0.22);
-  eff_C[C2nodes_sorted[2]] = PsiValue(0.18);
-  eff_C[C2nodes_sorted[3]] = PsiValue(-0.14);
-  eff_C[C2nodes_sorted[4]] = PsiValue(0.11);
+  Vector<ValueType> eff_C(5);
+  eff_C[C2nodes_sorted[0]] = ValueType(0.75);
+  eff_C[C2nodes_sorted[1]] = ValueType(-0.22);
+  eff_C[C2nodes_sorted[2]] = ValueType(0.18);
+  eff_C[C2nodes_sorted[3]] = ValueType(-0.14);
+  eff_C[C2nodes_sorted[4]] = ValueType(0.11);
 
   det.evaluateForWalkerMove(elec, true);
   det.buildAdjoint(eff_C, false);

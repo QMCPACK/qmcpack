@@ -74,7 +74,7 @@ public:
   /** Build the adjoint matrix G(I, J) and scalar R = sum_k eff_C[k] * ratios_to_ref_[k].
    *  When recompute_ratios is true, also updates ratios_to_ref_ in the same pass.
    */
-  void buildAdjoint(const Vector<PsiValue>& eff_C, bool recompute_ratios = false);
+  void buildAdjoint(const ValueVector& eff_C, bool recompute_ratios = false);
 
   /** Gradient (and optional spin gradient) at current position using the adjoint linear functional. */
   GradType evalGradFromAdjoint(int iat);
@@ -119,10 +119,10 @@ public:
    *  k_dets[k] = sum_e [ -0.5 * (lapl_e D_k / D_0) - A[FirstIndex+e] . (grad_e D_k / D_0) ]
    *  computed in O(N_e^2 * N_virt + sum_k n_k^3) without an O(N_e * N_det) loop.
    */
-  void evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A, Vector<PsiValue>& k_dets);
+  void evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A, ValueVector& k_dets);
 
   /** On-demand ratios D_k(r_e -> r_q) / D_0(r_e) for all unique determinants at virtual point q. */
-  void evaluateAllDetRatiosForVP(const VirtualParticleSet& VP, int q, Vector<PsiValue>& det_ratios_vp);
+  void evaluateAllDetRatiosForVP(const VirtualParticleSet& VP, int q, ValueVector& det_ratios_vp);
 
   /** Optimization / orbital rotation support. */
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) { Phi->extractOptimizableObjectRefs(opt_obj_refs); }
@@ -147,7 +147,7 @@ public:
                              const OptVariables& optvars,
                              Vector<ValueType>& dlogpsi,
                              const MultiDiracDeterminantAdjoint& pseudo_dn,
-                             const PsiValue& psiCurrent,
+                             const ValueType& psiCurrent,
                              const std::vector<ValueType>& Coeff,
                              const std::vector<size_t>& C2node_up,
                              const std::vector<size_t>& C2node_dn);
@@ -161,8 +161,8 @@ public:
   bool isSpinor() const { return is_spinor_; }
   bool isOptimizable() const { return Phi->isOptimizable(); }
   LogValue getLogValueRefDet() const { return log_value_ref_det_; }
-  PsiValue getRAdjoint() const { return R_adjoint_; }
-  const Vector<PsiValue>& getRatiosToRefDet() const { return ratios_to_ref_; }
+  PsiValue getRAdjoint() const { return static_cast<PsiValue>(R_adjoint_); }
+  const ValueVector& getRatiosToRefDet() const { return ratios_to_ref_; }
   const SPOSet& getPhi() const { return *Phi; }
   const std::vector<int>& getDetData() const { return *detData; }
   int getMaxExcLevel() const { return max_exc_level_; }
@@ -175,10 +175,10 @@ private:
   void buildFullTableMatrix();
   void evaluateRatiosFromTable();
   void computeLinearFunctional(int e);
-  PsiValue computeRefDetRatio(int e) const;
+  ValueType computeRefDetRatio(int e) const;
 
-  static constexpr int ReferenceDeterminant   = 0;
-  static constexpr QTFull::RealType node_tol_ = QTFull::RealType(1e-6);
+  static constexpr int ReferenceDeterminant = 0;
+  static constexpr RealType node_tol_       = RealType(1e-6);
 
   std::unique_ptr<SPOSet> Phi;
   const int NumOrbitals;
@@ -211,29 +211,29 @@ private:
   ValueVector d2psiV;
   ValueVector dspin_psiV;
 
-  // Full-precision transposed inverse (M_0^{-1})^T [row=electron, col=occ orbital],
+  // Transposed inverse (M_0^{-1})^T [row=electron, col=occ orbital],
   // packed virtual table/adjoint matrices [row=occ orbital, col=packed virt orbital],
-  // ratios, and adjoint linear-functional state
-  Matrix<PsiValue> psiMinv;
-  Matrix<PsiValue> ref_mat_;
-  Matrix<PsiValue> psiM_virt_;
-  Matrix<PsiValue> table_matrix_;
-  Matrix<PsiValue> G_adjoint_;
-  Vector<PsiValue> ratios_to_ref_;
-  Vector<PsiValue> g_virt_;
-  Vector<PsiValue> w_virt_;
-  Vector<PsiValue> h_occ_;
-  Vector<PsiValue> u_vec_;
-  Vector<PsiValue> psiV_occ_;
-  Vector<PsiValue> workV1_;
-  Vector<PsiValue> workV2_;
-  Vector<PsiValue> c_e_buf_;
-  std::vector<PsiValue> tree_val_;
-  std::vector<PsiValue> tree_adj_;
+  // ratios, and adjoint linear-functional state (in base precision ValueType)
+  ValueMatrix psiMinv;
+  ValueMatrix ref_mat_;
+  ValueMatrix psiM_virt_;
+  ValueMatrix table_matrix_;
+  ValueMatrix G_adjoint_;
+  ValueVector ratios_to_ref_;
+  ValueVector g_virt_;
+  ValueVector w_virt_;
+  ValueVector h_occ_;
+  ValueVector u_vec_;
+  ValueVector psiV_occ_;
+  ValueVector workV1_;
+  ValueVector workV2_;
+  ValueVector c_e_buf_;
+  std::vector<ValueType> tree_val_;
+  std::vector<ValueType> tree_adj_;
   DiracMatrix<PsiValue> det_inverter_;
 
   LogValue log_value_ref_det_{0, 0};
-  PsiValue R_adjoint_{0};
+  ValueType R_adjoint_{0};
   int UpdateMode         = ORB_WALKER;
   int WorkingIndex       = 0;
   bool derivs_dirty_     = false;

@@ -66,16 +66,16 @@ void MultiSlaterDetAdjoint::precomputeC_otherDs(int ig)
   ScopedTimer local_timer(PrepareGroupTimer_);
   auto& eff_C = C_otherDs[ig];
   eff_C.resize(Dets[ig]->getNumDets());
-  std::fill(eff_C.begin(), eff_C.end(), PsiValue(0));
+  std::fill(eff_C.begin(), eff_C.end(), ValueType(0));
 
-  const size_t nci    = C->size();
+  const size_t nci     = C->size();
   const size_t ngroups = Dets.size();
-  const auto& C_ref   = *C;
-  const auto& C2n     = *C2node;
+  const auto& C_ref    = *C;
+  const auto& C2n      = *C2node;
 
   for (size_t i = 0; i < nci; ++i)
   {
-    PsiValue product = static_cast<PsiValue>(C_ref[i]);
+    ValueType product = C_ref[i];
     for (size_t id = 0; id < ngroups; ++id)
       if (static_cast<int>(id) != ig)
         product *= Dets[id]->getRatiosToRefDet()[C2n[id][i]];
@@ -337,13 +337,14 @@ void MultiSlaterDetAdjoint::calcIndividualDetRatios(Vector<ValueType>& ratios)
 }
 
 void MultiSlaterDetAdjoint::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
-                                                   const Vector<PsiValue>* det_ratios_vp,
+                                                   const ValueVector* det_ratios_vp,
                                                    unsigned vp_det_id,
-                                                   PsiValue vp_psi) const
+                                                   ValueType vp_psi) const
 {
   const unsigned det_id  = det_ratios_vp ? vp_det_id : 0;
   const auto& detValues0 = det_ratios_vp ? *det_ratios_vp : Dets[det_id]->getRatiosToRefDet();
-  const PsiValue psiinv  = PsiValue(1.0) / (det_ratios_vp ? vp_psi : psi_ratio_to_ref_det_);
+  const ValueType psiinv =
+      static_cast<ValueType>(PsiValue(1.0) / (det_ratios_vp ? static_cast<PsiValue>(vp_psi) : psi_ratio_to_ref_det_));
 
   if (csf_data_)
   {
@@ -351,17 +352,17 @@ void MultiSlaterDetAdjoint::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
     size_t cnt = csf_data_->dets_per_csf[0];
     for (size_t i = 1; i < csf_data_->coeffs.size(); ++i)
     {
-      PsiValue cdet(0);
+      ValueType cdet(0);
       for (size_t k = 0; k < csf_data_->dets_per_csf[i]; ++k)
       {
-        PsiValue t = static_cast<PsiValue>(csf_data_->expansion[cnt]) * psiinv * detValues0[(*C2node)[det_id][cnt]];
+        ValueType t = csf_data_->expansion[cnt] * psiinv * detValues0[(*C2node)[det_id][cnt]];
         for (size_t id = 0; id < Dets.size(); ++id)
           if (id != det_id)
             t *= Dets[id]->getRatiosToRefDet()[(*C2node)[id][cnt]];
         cdet += t;
         ++cnt;
       }
-      dlogpsi[i - 1] = static_cast<ValueType>(cdet);
+      dlogpsi[i - 1] = cdet;
     }
   }
   else
@@ -369,11 +370,11 @@ void MultiSlaterDetAdjoint::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
     dlogpsi.resize(C->size() - 1);
     for (size_t i = 1; i < C->size(); ++i)
     {
-      PsiValue cdet = psiinv * detValues0[(*C2node)[det_id][i]];
+      ValueType cdet = psiinv * detValues0[(*C2node)[det_id][i]];
       for (size_t id = 0; id < Dets.size(); ++id)
         if (id != det_id)
           cdet *= Dets[id]->getRatiosToRefDet()[(*C2node)[id][i]];
-      dlogpsi[i - 1] = static_cast<ValueType>(cdet);
+      dlogpsi[i - 1] = cdet;
     }
   }
 }
@@ -440,12 +441,12 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
       drift_diff[i] = P.G[i] - myG_temp[i];
     }
 
-    std::vector<Vector<PsiValue>> k_dets(Dets.size());
+    std::vector<ValueVector> k_dets(Dets.size());
     for (size_t id = 0; id < Dets.size(); ++id)
       Dets[id]->evaluateKineticDriftAllDets(drift_diff, k_dets[id]);
 
-    const PsiValue psiinv = PsiValue(1.0) / psi_ratio_to_ref_det_;
-    const PsiValue c_dlog = PsiValue(0.5) * lapl_sum - gg;
+    const ValueType psiinv = static_cast<ValueType>(PsiValue(1.0) / psi_ratio_to_ref_det_);
+    const ValueType c_dlog = static_cast<ValueType>(PsiValue(0.5) * lapl_sum - gg);
 
     if (csf_data_)
     {
@@ -460,13 +461,13 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
           cnt += csf_data_->dets_per_csf[ip];
           continue;
         }
-        PsiValue k_acc(0);
+        ValueType k_acc(0);
         for (size_t k = 0; k < csf_data_->dets_per_csf[ip]; ++k)
         {
           for (size_t id = 0; id < Dets.size(); ++id)
           {
             const size_t spinC = (*C2node)[id][cnt];
-            PsiValue tmp       = static_cast<PsiValue>(CSFexpansion_p[cnt]) * psiinv;
+            ValueType tmp      = CSFexpansion_p[cnt] * psiinv;
             for (size_t other_id = 0; other_id < Dets.size(); ++other_id)
               if (id != other_id)
                 tmp *= Dets[other_id]->getRatiosToRefDet()[(*C2node)[other_id][cnt]];
@@ -474,7 +475,7 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
           }
           ++cnt;
         }
-        dhpsioverpsi[kk] = static_cast<ValueType>(k_acc + static_cast<PsiValue>(dlogpsi[kk]) * c_dlog);
+        dhpsioverpsi[kk] = k_acc + dlogpsi[kk] * c_dlog;
       }
     }
     else
@@ -485,17 +486,17 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
         if (kk < 0)
           continue;
 
-        PsiValue k_acc(0);
+        ValueType k_acc(0);
         for (size_t id = 0; id < Dets.size(); ++id)
         {
           const size_t spinC = (*C2node)[id][i];
-          PsiValue tmp       = psiinv;
+          ValueType tmp      = psiinv;
           for (size_t other_id = 0; other_id < Dets.size(); ++other_id)
             if (id != other_id)
               tmp *= Dets[other_id]->getRatiosToRefDet()[(*C2node)[other_id][i]];
           k_acc += tmp * k_dets[id][spinC];
         }
-        dhpsioverpsi[kk] = static_cast<ValueType>(k_acc + static_cast<PsiValue>(dlogpsi[kk]) * c_dlog);
+        dhpsioverpsi[kk] = k_acc + dlogpsi[kk] * c_dlog;
       }
     }
   }
@@ -527,20 +528,20 @@ void MultiSlaterDetAdjoint::evaluateDerivRatios(const VirtualParticleSet& VP,
   Vector<ValueType> dlogpsi_ref, dlogpsi_vp;
   evaluateDerivativesMSD(dlogpsi_ref);
 
-  Vector<PsiValue> det_ratios_vp;
-  const int nq        = VP.getTotalNum();
-  const int ndets     = Dets[det_id]->getNumDets();
-  const auto& eff_C   = C_otherDs[det_id];
+  ValueVector det_ratios_vp;
+  const int nq         = VP.getTotalNum();
+  const int ndets      = Dets[det_id]->getNumDets();
+  const auto& eff_C    = C_otherDs[det_id];
   const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
 
   for (int q = 0; q < nq; ++q)
   {
     Dets[det_id]->evaluateAllDetRatiosForVP(VP, q, det_ratios_vp);
-    PsiValue psi_vp(0);
+    ValueType psi_vp(0);
     for (int k = 0; k < ndets; ++k)
       psi_vp += eff_C[k] * det_ratios_vp[k];
 
-    ratios[q] = static_cast<ValueType>(psi_vp / psi_ratio_to_ref_det_);
+    ratios[q] = static_cast<ValueType>(static_cast<PsiValue>(psi_vp) / psi_ratio_to_ref_det_);
 
     evaluateDerivativesMSD(dlogpsi_vp, &det_ratios_vp, det_id, psi_vp);
     assert(dlogpsi_vp.size() == nparams);
@@ -588,8 +589,10 @@ void MultiSlaterDetAdjoint::evaluateMultiDiracDeterminantDerivativesWF(ParticleS
     throw std::runtime_error(
         "MultiSlaterDetAdjoint::evaluateDerivativesWF only compatible with two quantum particle types.");
 
-  Dets[0]->evaluateDerivativesWF(P, optvars, dlogpsi, *Dets[1], psi_ratio_to_ref_det_, *C, (*C2node)[0], (*C2node)[1]);
-  Dets[1]->evaluateDerivativesWF(P, optvars, dlogpsi, *Dets[0], psi_ratio_to_ref_det_, *C, (*C2node)[1], (*C2node)[0]);
+  Dets[0]->evaluateDerivativesWF(P, optvars, dlogpsi, *Dets[1], static_cast<ValueType>(psi_ratio_to_ref_det_), *C,
+                                 (*C2node)[0], (*C2node)[1]);
+  Dets[1]->evaluateDerivativesWF(P, optvars, dlogpsi, *Dets[0], static_cast<ValueType>(psi_ratio_to_ref_det_), *C,
+                                 (*C2node)[1], (*C2node)[0]);
 }
 
 void MultiSlaterDetAdjoint::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const
