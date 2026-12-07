@@ -183,7 +183,7 @@ private:
   std::shared_ptr<std::vector<ci_configuration2>> ciConfigList;
   std::shared_ptr<std::vector<size_t>> refdet_occup;
   std::shared_ptr<std::vector<int>> detData;
-  std::shared_ptr<std::vector<std::pair<int, int>>> uniquePairs;
+  std::shared_ptr<std::vector<int>> detData_packed_;
   std::shared_ptr<std::vector<int>> unique_virt_cols_;
   std::shared_ptr<std::vector<RealType>> DetSigns;
   std::shared_ptr<std::vector<int>> ndets_per_excitation_level_;
@@ -203,13 +203,17 @@ private:
   ValueVector dspin_psiV;
 
   // Full-precision transposed inverse (M_0^{-1})^T [row=electron, col=occ orbital],
-  // table matrix, ratios, and adjoint linear-functional state
+  // packed virtual table/adjoint matrices [row=occ orbital, col=packed virt orbital],
+  // ratios, and adjoint linear-functional state
   Matrix<PsiValue> psiMinv;
   Matrix<PsiValue> ref_mat_;
+  Matrix<PsiValue> psiM_virt_;
   Matrix<PsiValue> table_matrix_;
   Matrix<PsiValue> G_adjoint_;
   Vector<PsiValue> ratios_to_ref_;
-  Vector<PsiValue> g_e_vec_;
+  Vector<PsiValue> g_virt_;
+  Vector<PsiValue> w_virt_;
+  Vector<PsiValue> h_occ_;
   Vector<PsiValue> u_vec_;
   Vector<PsiValue> psiV_occ_;
   Vector<PsiValue> workV1_;

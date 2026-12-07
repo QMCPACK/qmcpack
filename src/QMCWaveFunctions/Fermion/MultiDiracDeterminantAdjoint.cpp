@@ -43,10 +43,10 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(std::unique_ptr<SPOSe
       buildAdjoint_timer_(createGlobalTimer("MultiDiracDeterminantAdjoint::buildAdjoint")),
       evalWalker_timer_(createGlobalTimer("MultiDiracDeterminantAdjoint::evalWalker"))
 {
-  ciConfigList      = std::make_shared<std::vector<ci_configuration2>>();
-  refdet_occup      = std::make_shared<std::vector<size_t>>();
-  detData           = std::make_shared<std::vector<int>>();
-  uniquePairs       = std::make_shared<std::vector<std::pair<int, int>>>();
+  ciConfigList                = std::make_shared<std::vector<ci_configuration2>>();
+  refdet_occup                = std::make_shared<std::vector<size_t>>();
+  detData                     = std::make_shared<std::vector<int>>();
+  detData_packed_             = std::make_shared<std::vector<int>>();
   unique_virt_cols_           = std::make_shared<std::vector<int>>();
   DetSigns                    = std::make_shared<std::vector<RealType>>();
   ndets_per_excitation_level_ = std::make_shared<std::vector<int>>();
@@ -62,7 +62,7 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeter
       ciConfigList(s.ciConfigList),
       refdet_occup(s.refdet_occup),
       detData(s.detData),
-      uniquePairs(s.uniquePairs),
+      detData_packed_(s.detData_packed_),
       unique_virt_cols_(s.unique_virt_cols_),
       DetSigns(s.DetSigns),
       ndets_per_excitation_level_(s.ndets_per_excitation_level_),
@@ -82,15 +82,14 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
                                                  const std::vector<size_t>& C2nodes_unsorted,
                                                  std::vector<size_t>& C2nodes_sorted)
 {
-  const auto& ref           = configlist_unsorted[ref_det_id];
-  auto& configlist_sorted   = *ciConfigList;
-  auto& data                = *detData;
-  auto& pairs               = *uniquePairs;
-  auto& virt_cols           = *unique_virt_cols_;
-  auto& sign                = *DetSigns;
+  const auto& ref         = configlist_unsorted[ref_det_id];
+  auto& configlist_sorted = *ciConfigList;
+  auto& data              = *detData;
+  auto& data_packed       = *detData_packed_;
+  auto& virt_cols         = *unique_virt_cols_;
+  auto& sign              = *DetSigns;
 
   const size_t nci = configlist_unsorted.size();
-  std::set<std::pair<int, int>> pairs_set;
   std::set<int> virt_set;
 
   size_t nex_max = 0;
@@ -115,18 +114,17 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
     for (size_t k = 0; k < nex; ++k)
       dataMap[nex].push_back(static_cast<int>(ocp[k]));
 
-    for (size_t k1 = 0; k1 < nex; ++k1)
-      for (size_t k2 = 0; k2 < nex; ++k2)
-        pairs_set.emplace(static_cast<int>(pos[k1]), static_cast<int>(uno[k2]));
-
     for (size_t k = 0; k < nex; ++k)
       virt_set.insert(static_cast<int>(uno[k]));
   }
 
   max_exc_level_ = static_cast<int>(nex_max);
-  pairs.assign(pairs_set.begin(), pairs_set.end());
   virt_cols.assign(virt_set.begin(), virt_set.end());
   ndets_per_excitation_level_->assign(nex_max + 1, 0);
+
+  std::vector<int> orb_to_virt(NumOrbitals, -1);
+  for (size_t v = 0; v < virt_cols.size(); ++v)
+    orb_to_virt[virt_cols[v]] = static_cast<int>(v);
 
   std::vector<size_t> det_idx_order;
   det_idx_order.reserve(nci);
@@ -138,6 +136,20 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
     (*ndets_per_excitation_level_)[nex] = static_cast<int>(det_idx_old.size());
   }
   assert(det_idx_order.size() == nci);
+
+  // Build packed copy of detData with virtual orbital indices mapped into [0, n_virt)
+  data_packed = data;
+  for (size_t off = 0; off < data_packed.size();)
+  {
+    const int n = data_packed[off];
+    for (int c = 0; c < n; ++c)
+    {
+      const int v = orb_to_virt[data_packed[off + 1 + n + c]];
+      assert(v >= 0);
+      data_packed[off + 1 + n + c] = v;
+    }
+    off += static_cast<size_t>(3 * n + 1);
+  }
 
   std::vector<size_t> det_idx_reverse(nci, 0);
   configlist_sorted.resize(nci);
@@ -181,12 +193,16 @@ void MultiDiracDeterminantAdjoint::resize()
     dspin_psiV.resize(NumOrbitals);
   }
 
+  const int n_virt = static_cast<int>(unique_virt_cols_->size());
   psiMinv.resize(nel, nel);
   ref_mat_.resize(nel, nel);
-  table_matrix_.resize(nel, NumOrbitals);
-  G_adjoint_.resize(nel, NumOrbitals);
+  psiM_virt_.resize(nel, n_virt);
+  table_matrix_.resize(nel, n_virt);
+  G_adjoint_.resize(nel, n_virt);
   ratios_to_ref_.resize(NumDets);
-  g_e_vec_.resize(NumOrbitals);
+  g_virt_.resize(n_virt);
+  w_virt_.resize(n_virt);
+  h_occ_.resize(nel);
   u_vec_.resize(NumOrbitals);
   psiV_occ_.resize(nel);
   workV1_.resize(nel);
@@ -210,29 +226,30 @@ void MultiDiracDeterminantAdjoint::buildFullTableMatrix()
 {
   ScopedTimer local_timer(buildTable_timer_);
   const auto& virt_cols = *unique_virt_cols_;
-  for (int I = 0; I < NumPtcls; ++I)
-    for (const int J : virt_cols)
-      table_matrix_(I, J) = PsiValue(0);
+  const int n_virt      = static_cast<int>(virt_cols.size());
+  if (n_virt == 0)
+    return;
 
   for (int e = 0; e < NumPtcls; ++e)
   {
-    const PsiValue* inv_e  = psiMinv[e];
     const ValueType* psi_e = psiM[e];
-    for (int I = 0; I < NumPtcls; ++I)
-    {
-      const PsiValue inv_eI = inv_e[I];
-      for (const int J : virt_cols)
-        table_matrix_(I, J) += inv_eI * static_cast<PsiValue>(psi_e[J]);
-    }
+    PsiValue* dst          = psiM_virt_[e];
+    for (int v = 0; v < n_virt; ++v)
+      dst[v] = static_cast<PsiValue>(psi_e[virt_cols[v]]);
   }
+
+  // Row-major: table_matrix_(I, v) = sum_e psiMinv(e, I) * psiM_virt_(e, v)
+  // Col-major: table_matrix_^T(v, I) = psiM_virt_^T(v, e) * (psiMinv^T)^T(e, I)
+  BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, PsiValue(1), psiM_virt_.data(), n_virt, psiMinv.data(), NumPtcls,
+             PsiValue(0), table_matrix_.data(), n_virt);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateRatiosFromTable()
 {
-  const int* it          = detData->data();
-  const size_t nitems    = DetSigns->size();
-  const auto& sign       = *DetSigns;
-  ratios_to_ref_[0]      = PsiValue(1);
+  const int* it       = detData_packed_->data();
+  const size_t nitems = DetSigns->size();
+  const auto& sign    = *DetSigns;
+  ratios_to_ref_[0]   = PsiValue(1);
   for (size_t k = 0; k < nitems; ++k)
   {
     const int n = *it;
@@ -276,10 +293,9 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMoveWithSpin(const ParticleS
 void MultiDiracDeterminantAdjoint::buildAdjoint(const Vector<PsiValue>& eff_C, bool recompute_ratios)
 {
   ScopedTimer local_timer(buildAdjoint_timer_);
-  for (const auto& [I, J] : *uniquePairs)
-    G_adjoint_(I, J) = PsiValue(0);
+  G_adjoint_ = PsiValue(0);
 
-  const int* it       = detData->data();
+  const int* it       = detData_packed_->data();
   const size_t nitems = DetSigns->size();
   const auto& sign    = *DetSigns;
   PsiValue R_acc(0);
@@ -310,9 +326,9 @@ void MultiDiracDeterminantAdjoint::buildAdjoint(const Vector<PsiValue>& eff_C, b
         const int* uno   = it + 1 + n;
         for (int r = 0; r < n; ++r)
         {
-          const int I = pos[r];
+          PsiValue* G_row = G_adjoint_[pos[r]];
           for (int c = 0; c < n; ++c)
-            G_adjoint_(I, uno[c]) += w * cof_work_[r * n + c];
+            G_row[uno[c]] += w * cof_work_[r * n + c];
         }
       }
       else if (recompute_ratios)
@@ -330,25 +346,29 @@ void MultiDiracDeterminantAdjoint::buildAdjoint(const Vector<PsiValue>& eff_C, b
 void MultiDiracDeterminantAdjoint::computeLinearFunctional(int e)
 {
   const auto& virt_cols = *unique_virt_cols_;
+  const int n_virt      = static_cast<int>(virt_cols.size());
   const auto& occ       = *refdet_occup;
   const PsiValue* inv_e = psiMinv[e];
 
-  for (const int J : virt_cols)
-    g_e_vec_[J] = PsiValue(0);
-
-  for (const auto& [I, J] : *uniquePairs)
-    g_e_vec_[J] += inv_e[I] * G_adjoint_(I, J);
-
   std::fill(u_vec_.begin(), u_vec_.end(), PsiValue(0));
-  for (const int J : virt_cols)
-    u_vec_[J] = g_e_vec_[J];
 
-  for (int I = 0; I < NumPtcls; ++I)
+  if (n_virt > 0)
   {
-    PsiValue h_I(0);
-    for (const int J : virt_cols)
-      h_I += table_matrix_(I, J) * g_e_vec_[J];
-    u_vec_[occ[I]] += R_adjoint_ * inv_e[I] - h_I;
+    // g_virt_[v] = sum_I G_adjoint_(I, v) * inv_e[I]
+    BLAS::gemv('N', n_virt, NumPtcls, PsiValue(1), G_adjoint_.data(), n_virt, inv_e, 1, PsiValue(0), g_virt_.data(), 1);
+    // h_occ_[I] = sum_v table_matrix_(I, v) * g_virt_[v]
+    BLAS::gemv('T', n_virt, NumPtcls, PsiValue(1), table_matrix_.data(), n_virt, g_virt_.data(), 1, PsiValue(0),
+               h_occ_.data(), 1);
+
+    for (int v = 0; v < n_virt; ++v)
+      u_vec_[virt_cols[v]] = g_virt_[v];
+    for (int I = 0; I < NumPtcls; ++I)
+      u_vec_[occ[I]] += R_adjoint_ * inv_e[I] - h_occ_[I];
+  }
+  else
+  {
+    for (int I = 0; I < NumPtcls; ++I)
+      u_vec_[occ[I]] += R_adjoint_ * inv_e[I];
   }
 }
 
@@ -625,16 +645,17 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
     InverseUpdateByRow(psiMinv, psiV_occ_, workV1_, workV2_, e, r0);
     log_value_ref_det_ += convertValueToLog(r0);
 
-    // Rank-1 update of table_matrix_: T'(I, J) = T(I, J) + (c_e[I] / r0) * (v_J - sum_{I'} v_occ[I'] T(I', J))
-    const PsiValue inv_r0 = PsiValue(1) / r0;
-    for (const int J : *unique_virt_cols_)
+    // Rank-1 update of table_matrix_: T'(I, v) = T(I, v) + (c_e[I] / r0) * (v_v - sum_{I'} v_occ[I'] T(I', v))
+    const auto& virt_cols = *unique_virt_cols_;
+    const int n_virt      = static_cast<int>(virt_cols.size());
+    if (n_virt > 0)
     {
-      PsiValue w_J = static_cast<PsiValue>(psiV[J]);
-      for (int I = 0; I < NumPtcls; ++I)
-        w_J -= psiV_occ_[I] * table_matrix_(I, J);
-      const PsiValue scale = w_J * inv_r0;
-      for (int I = 0; I < NumPtcls; ++I)
-        table_matrix_(I, J) += c_e_buf_[I] * scale;
+      for (int v = 0; v < n_virt; ++v)
+        w_virt_[v] = static_cast<PsiValue>(psiV[virt_cols[v]]);
+      BLAS::gemv('N', n_virt, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, PsiValue(1),
+                 w_virt_.data(), 1);
+      BLAS::ger(n_virt, NumPtcls, PsiValue(1) / r0, w_virt_.data(), 1, c_e_buf_.data(), 1, table_matrix_.data(),
+                n_virt);
     }
   }
   else
@@ -707,18 +728,21 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
   const int ndets       = getNumDets();
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
+  const int n_virt      = static_cast<int>(virt_cols.size());
   const auto& sign      = *DetSigns;
 
   grads_out.resize(ndets, NumPtcls);
   lapls_out.resize(ndets, NumPtcls);
 
   // Precompute reference derivative ratios g0(e, d), l0(e) and orthogonalized virtual derivatives
-  // wg(e, d, J) = dpsiM(e, J)[d] - sum_I dpsiM(e, occ[I])[d] * T(I, J)
-  // wl(e, J)    = d2psiM(e, J)   - sum_I d2psiM(e, occ[I])   * T(I, J)
+  // wg(e * DIM + d, v) = dpsiM(e, virt_cols[v])[d] - sum_I dpsiM(e, occ[I])[d] * T(I, v)
+  // wl(e, v)           = d2psiM(e, virt_cols[v])   - sum_I d2psiM(e, occ[I])   * T(I, v)
   std::vector<TinyVector<PsiValue, DIM>> g0(NumPtcls);
   std::vector<PsiValue> l0(NumPtcls);
-  Matrix<PsiValue> wg(NumPtcls * DIM, NumOrbitals);
-  Matrix<PsiValue> wl(NumPtcls, NumOrbitals);
+  Matrix<PsiValue> wg(NumPtcls * DIM, n_virt);
+  Matrix<PsiValue> wl(NumPtcls, n_virt);
+  Matrix<PsiValue> dpsi_occ(NumPtcls * DIM, NumPtcls);
+  Matrix<PsiValue> d2psi_occ(NumPtcls, NumPtcls);
 
   for (int e = 0; e < NumPtcls; ++e)
   {
@@ -730,34 +754,37 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
       const PsiValue inv_Ie = inv_e[I];
       const size_t oI       = occ[I];
       for (int d = 0; d < DIM; ++d)
-        g0_e[d] += inv_Ie * static_cast<PsiValue>(dpsiM(e, oI)[d]);
-      l0_e += inv_Ie * static_cast<PsiValue>(d2psiM(e, oI));
+      {
+        const PsiValue dg       = static_cast<PsiValue>(dpsiM(e, oI)[d]);
+        dpsi_occ(e * DIM + d, I) = dg;
+        g0_e[d] += inv_Ie * dg;
+      }
+      const PsiValue dl = static_cast<PsiValue>(d2psiM(e, oI));
+      d2psi_occ(e, I)   = dl;
+      l0_e += inv_Ie * dl;
     }
     g0[e] = g0_e;
     l0[e] = l0_e;
 
-    for (const int J : virt_cols)
+    for (int v = 0; v < n_virt; ++v)
     {
-      TinyVector<PsiValue, DIM> wg_e;
+      const int J = virt_cols[v];
       for (int d = 0; d < DIM; ++d)
-        wg_e[d] = static_cast<PsiValue>(dpsiM(e, J)[d]);
-      PsiValue wl_e = static_cast<PsiValue>(d2psiM(e, J));
-      for (int I = 0; I < NumPtcls; ++I)
-      {
-        const PsiValue t_IJ = table_matrix_(I, J);
-        const size_t oI     = occ[I];
-        for (int d = 0; d < DIM; ++d)
-          wg_e[d] -= static_cast<PsiValue>(dpsiM(e, oI)[d]) * t_IJ;
-        wl_e -= static_cast<PsiValue>(d2psiM(e, oI)) * t_IJ;
-      }
-      for (int d = 0; d < DIM; ++d)
-        wg(e * DIM + d, J) = wg_e[d];
-      wl(e, J) = wl_e;
+        wg(e * DIM + d, v) = static_cast<PsiValue>(dpsiM(e, J)[d]);
+      wl(e, v) = static_cast<PsiValue>(d2psiM(e, J));
     }
   }
 
+  if (n_virt > 0)
+  {
+    BLAS::gemm('N', 'N', n_virt, NumPtcls * DIM, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, dpsi_occ.data(),
+               NumPtcls, PsiValue(1), wg.data(), n_virt);
+    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, d2psi_occ.data(),
+               NumPtcls, PsiValue(1), wl.data(), n_virt);
+  }
+
   std::vector<PsiValue> a_col(std::max(1, max_exc_level_));
-  const int* it = detData->data();
+  const int* it = detData_packed_->data();
   for (int k = 0; k < ndets; ++k)
   {
     const int n = *it;
@@ -793,10 +820,10 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
         for (int c = 0; c < n; ++c)
         {
           const PsiValue sa = s_k * a_col[c];
-          const int J       = uno[c];
+          const int v       = uno[c];
           for (int d = 0; d < DIM; ++d)
-            g_acc[d] += sa * wg(e * DIM + d, J);
-          l_acc += sa * wl(e, J);
+            g_acc[d] += sa * wg(e * DIM + d, v);
+          l_acc += sa * wl(e, v);
         }
         for (int d = 0; d < DIM; ++d)
           grads_out(k, e)[d] = static_cast<ValueType>(g_acc[d]);
@@ -815,6 +842,7 @@ void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualPartic
   const int ndets       = getNumDets();
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
+  const int n_virt      = static_cast<int>(virt_cols.size());
   const auto& sign      = *DetSigns;
 
   assert(e >= 0 && e < NumPtcls);
@@ -828,16 +856,16 @@ void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualPartic
     r0 += inv_e[I] * psiV_occ_[I];
   }
 
-  for (const int J : virt_cols)
+  if (n_virt > 0)
   {
-    PsiValue w_J = static_cast<PsiValue>(psiV[J]);
-    for (int I = 0; I < NumPtcls; ++I)
-      w_J -= psiV_occ_[I] * table_matrix_(I, J);
-    g_e_vec_[J] = w_J;
+    for (int v = 0; v < n_virt; ++v)
+      w_virt_[v] = static_cast<PsiValue>(psiV[virt_cols[v]]);
+    BLAS::gemv('N', n_virt, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, PsiValue(1),
+               w_virt_.data(), 1);
   }
 
   det_ratios_vp.resize(ndets);
-  const int* it = detData->data();
+  const int* it = detData_packed_->data();
   for (int k = 0; k < ndets; ++k)
   {
     const int n = *it;
@@ -858,7 +886,7 @@ void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualPartic
         const PsiValue inv_re = inv_e[pos[r]];
         PsiValue row_sum(0);
         for (int c = 0; c < n; ++c)
-          row_sum += cof_work_[r * n + c] * g_e_vec_[uno[c]];
+          row_sum += cof_work_[r * n + c] * w_virt_[uno[c]];
         corr += inv_re * row_sum;
       }
       det_ratios_vp[k] = s_k * (det_k * r0 + corr);
