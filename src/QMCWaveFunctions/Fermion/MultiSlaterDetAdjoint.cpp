@@ -425,33 +425,32 @@ void MultiSlaterDetAdjoint::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
   }
 }
 
+bool MultiSlaterDetAdjoint::hasActiveCIVars() const
+{
+  if (!CI_Optimizable || !myVars)
+    return false;
+  for (int k = 0; k < myVars->size(); ++k)
+    if (myVars->where(k) >= 0)
+      return true;
+  return false;
+}
+
 void MultiSlaterDetAdjoint::evaluateDerivativesWF(ParticleSet& P,
                                                   const OptVariables& optvars,
                                                   Vector<ValueType>& dlogpsi)
 {
-  if (CI_Optimizable && myVars)
+  if (hasActiveCIVars())
   {
-    bool recalculate = false;
-    for (int k = 0; k < myVars->size(); ++k)
-      if (myVars->where(k) >= 0)
-      {
-        recalculate = true;
-        break;
-      }
+    Vector<ValueType> dlogpsi_local;
+    evaluateDerivativesMSD(dlogpsi_local);
 
-    if (recalculate)
+    const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
+    assert(dlogpsi_local.size() == nparams);
+    for (size_t i = 0; i < nparams; ++i)
     {
-      Vector<ValueType> dlogpsi_local;
-      evaluateDerivativesMSD(dlogpsi_local);
-
-      const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
-      assert(dlogpsi_local.size() == nparams);
-      for (size_t i = 0; i < nparams; ++i)
-      {
-        const int kk = myVars->where(i);
-        if (kk >= 0)
-          dlogpsi[kk] = dlogpsi_local[i];
-      }
+      const int kk = myVars->where(i);
+      if (kk >= 0)
+        dlogpsi[kk] = dlogpsi_local[i];
     }
   }
 
@@ -470,14 +469,7 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
     if (det->isOptimizable())
       any_det_opt = true;
 
-  bool recalculate_ci = false;
-  if (CI_Optimizable && myVars)
-    for (int k = 0; k < myVars->size(); ++k)
-      if (myVars->where(k) >= 0)
-      {
-        recalculate_ci = true;
-        break;
-      }
+  const bool recalculate_ci = hasActiveCIVars();
 
   if (!recalculate_ci && !any_det_opt)
     return;
@@ -583,16 +575,7 @@ void MultiSlaterDetAdjoint::evaluateDerivRatios(const VirtualParticleSet& VP,
   const unsigned det_id = static_cast<unsigned>(getDetID(VP.refPtcl));
   ensureAdjointReady(static_cast<int>(det_id));
 
-  bool recalculate = false;
-  if (CI_Optimizable && myVars)
-    for (int k = 0; k < myVars->size(); ++k)
-      if (myVars->where(k) >= 0)
-      {
-        recalculate = true;
-        break;
-      }
-
-  if (!recalculate)
+  if (!hasActiveCIVars())
   {
     Dets[det_id]->evalRatiosVPFromAdjoint(VP, ratios);
     return;

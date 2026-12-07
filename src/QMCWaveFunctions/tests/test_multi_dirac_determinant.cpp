@@ -468,6 +468,23 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
   tree.evaluateForwardTangent(T, dT, k0, node_val, node_adj, tree_k_dets);
   for (size_t k = 0; k < ndets; ++k)
     CHECK(tree_k_dets[k] == ValueApprox(ref_k_dets[k]).epsilon(1e-11));
+
+  // Verify rank-1 tangent (evaluateForwardRank1) against dense dT = a * b^T
+  Vector<PsiValue> a(nelec), b(nvirt);
+  Matrix<PsiValue> dT_rank1(nelec, nvirt);
+  for (int r = 0; r < nelec; ++r)
+    a[r] = dT(r, 0);
+  for (int c = 0; c < nvirt; ++c)
+    b[c] = dT(0, c);
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+      dT_rank1(r, c) = a[r] * b[c];
+
+  Vector<PsiValue> ref_rank1, tree_rank1;
+  tree.evaluateForwardTangent(T, dT_rank1, k0, node_val, node_adj, ref_rank1);
+  tree.evaluateForwardRank1(T, a.data(), b.data(), k0, node_val, node_adj, tree_rank1);
+  for (size_t k = 0; k < ndets; ++k)
+    CHECK(tree_rank1[k] == ValueApprox(ref_rank1[k]).epsilon(1e-11));
 }
 
 } // namespace qmcplusplus

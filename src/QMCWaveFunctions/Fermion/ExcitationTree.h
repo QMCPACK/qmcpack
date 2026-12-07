@@ -343,7 +343,7 @@ public:
     return R_acc;
   }
 
-  /** Forward-mode AD (tangent) pass for a one-body operator (k0, dT):
+  /** Forward-mode AD (tangent) pass for a general one-body operator (k0, dT):
    *  Computes k_dets_out[k] = s_k * (det(T^{(k)}) * k0 + d/deps det(T^{(k)} + eps * dT^{(k)})|_{eps=0})
    *  for all unique determinants k in O(sum_l l * N_l).
    */
@@ -354,6 +354,36 @@ public:
                               std::vector<T>& node_val,
                               std::vector<T>& node_dval,
                               Vector<T>& k_dets_out) const
+  {
+    evaluateForwardTangentImpl(
+        table, [&](int r, int c) { return dT(r, c); }, k0, node_val, node_dval, k_dets_out);
+  }
+
+  /** Forward-mode AD (tangent) pass for a rank-1 perturbation dT(r, c) = a[r] * b[c]
+   *  with scalar reference factor r0, without materializing dT:
+   *  Computes det_ratios_out[k] = s_k * (det(T^{(k)}) * r0 + tr(cof(T^{(k)})^T * (a b^T)^{(k)})).
+   */
+  template<typename T>
+  void evaluateForwardRank1(const Matrix<T>& table,
+                            const T* a,
+                            const T* b,
+                            T r0,
+                            std::vector<T>& node_val,
+                            std::vector<T>& node_dval,
+                            Vector<T>& det_ratios_out) const
+  {
+    evaluateForwardTangentImpl(
+        table, [a, b](int r, int c) { return a[r] * b[c]; }, r0, node_val, node_dval, det_ratios_out);
+  }
+
+private:
+  template<typename T, typename DTElementFn>
+  void evaluateForwardTangentImpl(const Matrix<T>& table,
+                                  DTElementFn&& dT_at,
+                                  T k0,
+                                  std::vector<T>& node_val,
+                                  std::vector<T>& node_dval,
+                                  Vector<T>& k_dets_out) const
   {
     const size_t ndets = det_node_.size();
     k_dets_out.resize(ndets);
@@ -367,7 +397,7 @@ public:
       const int r  = node_last_row_[u];
       const int c  = node_col1_[u];
       node_val[u]  = table(r, c);
-      node_dval[u] = dT(r, c);
+      node_dval[u] = dT_at(r, c);
     }
 
     for (int l = 2; l <= max_level_; ++l)
@@ -381,7 +411,6 @@ public:
       {
         const int r        = node_last_row_[base_u + u];
         const T* T_row     = table[r];
-        const T* dT_row    = dT[r];
         const int* cols    = node_cols_.data() + base_edge + u * l;
         const int* parents = node_parents_.data() + base_edge + u * l;
 
@@ -390,13 +419,13 @@ public:
         bool pos = start_pos;
         for (int j = 0; j < l; ++j)
         {
-          const int c   = cols[j];
-          const int pj  = parents[j];
-          const T t_v   = T_row[c] * node_val[pj];
-          const T t_dv  = dT_row[c] * node_val[pj] + T_row[c] * node_dval[pj];
-          val_acc       = pos ? (val_acc + t_v) : (val_acc - t_v);
-          dval_acc      = pos ? (dval_acc + t_dv) : (dval_acc - t_dv);
-          pos           = !pos;
+          const int c  = cols[j];
+          const int pj = parents[j];
+          const T t_v  = T_row[c] * node_val[pj];
+          const T t_dv = dT_at(r, c) * node_val[pj] + T_row[c] * node_dval[pj];
+          val_acc      = pos ? (val_acc + t_v) : (val_acc - t_v);
+          dval_acc     = pos ? (dval_acc + t_dv) : (dval_acc - t_dv);
+          pos          = !pos;
         }
         node_val[base_u + u]  = val_acc;
         node_dval[base_u + u] = dval_acc;
@@ -409,8 +438,6 @@ public:
       k_dets_out[k] = static_cast<T>(det_tree_sign_[k]) * (node_val[u] * k0 + node_dval[u]);
     }
   }
-
-private:
   int max_level_ = 0;
   int num_nodes_ = 0;
 

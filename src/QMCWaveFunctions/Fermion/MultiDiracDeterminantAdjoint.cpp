@@ -852,11 +852,9 @@ void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualPartic
                                                              Vector<PsiValue>& det_ratios_vp)
 {
   const int e           = VP.refPtcl - FirstIndex;
-  const int ndets       = getNumDets();
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
-  const auto& sign      = *DetSigns;
 
   assert(e >= 0 && e < NumPtcls);
   Phi->evaluateValue(VP, q, psiV);
@@ -877,35 +875,7 @@ void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualPartic
                w_virt_.data(), 1);
   }
 
-  det_ratios_vp.resize(ndets);
-  const int* it = detData_packed_->data();
-  for (int k = 0; k < ndets; ++k)
-  {
-    const int n = *it;
-    if (k == ReferenceDeterminant)
-    {
-      det_ratios_vp[0] = r0;
-    }
-    else
-    {
-      const PsiValue det_k = det_calculator_.evaluateWithCofactors(table_matrix_, it + 1, n, cof_work_.data());
-      const PsiValue s_k   = static_cast<PsiValue>(sign[k]);
-      const int* pos       = it + 1;
-      const int* uno       = it + 1 + n;
-
-      PsiValue corr(0);
-      for (int r = 0; r < n; ++r)
-      {
-        const PsiValue inv_re = inv_e[pos[r]];
-        PsiValue row_sum(0);
-        for (int c = 0; c < n; ++c)
-          row_sum += cof_work_[r * n + c] * w_virt_[uno[c]];
-        corr += inv_re * row_sum;
-      }
-      det_ratios_vp[k] = s_k * (det_k * r0 + corr);
-    }
-    it += 3 * n + 1;
-  }
+  excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, w_virt_.data(), r0, tree_val_, tree_adj_, det_ratios_vp);
 }
 
 void MultiDiracDeterminantAdjoint::buildOptVariables(const std::vector<size_t>& C2node)

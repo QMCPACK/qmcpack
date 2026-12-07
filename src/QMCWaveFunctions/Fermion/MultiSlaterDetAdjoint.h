@@ -129,6 +129,7 @@ public:
 
 private:
   int getDetID(const int iat) const { return static_cast<int>(DetID[iat]); }
+  bool hasActiveCIVars() const;
   void precomputeC_otherDs(int ig);
   void ensureAdjointReady(int det_id);
   LogValue evaluateVGLFromDets(const ParticleSet& P,
