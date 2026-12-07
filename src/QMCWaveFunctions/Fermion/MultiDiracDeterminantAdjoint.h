@@ -20,6 +20,7 @@
 #include "Particle/ParticleSet.h"
 #include "QMCWaveFunctions/SPOSet.h"
 #include "QMCWaveFunctions/Fermion/ci_configuration2.h"
+#include "QMCWaveFunctions/Fermion/DiracMatrix.h"
 #include "QMCWaveFunctions/Fermion/SmallMatrixDetCalculator.h"
 #include "Utilities/TimerManager.h"
 
@@ -187,7 +188,6 @@ private:
   GradMatrix dpsiM;
   ValueMatrix d2psiM;
   ValueMatrix dspin_psiM;
-  ValueMatrix TpsiM;
 
   // Scratch vectors for proposed single-particle move
   ValueVector psiV;
@@ -195,8 +195,10 @@ private:
   ValueVector d2psiV;
   ValueVector dspin_psiV;
 
-  // Full-precision inverse, table matrix, ratios, and adjoint linear-functional state
+  // Full-precision transposed inverse (M_0^{-1})^T [row=electron, col=occ orbital],
+  // table matrix, ratios, and adjoint linear-functional state
   Matrix<PsiValue> psiMinv;
+  Matrix<PsiValue> ref_mat_;
   Matrix<PsiValue> table_matrix_;
   Matrix<PsiValue> G_adjoint_;
   Vector<PsiValue> ratios_to_ref_;
@@ -206,9 +208,8 @@ private:
   Vector<PsiValue> workV1_;
   Vector<PsiValue> workV2_;
   Vector<PsiValue> c_e_buf_;
-  Vector<PsiValue> WorkSpace_;
-  std::vector<int> Pivot_;
   std::vector<PsiValue> cof_work_;
+  DiracMatrix<PsiValue> det_inverter_;
   SmallMatrixDetCalculator<PsiValue> det_calculator_;
 
   LogValue log_value_ref_det_{0, 0};
