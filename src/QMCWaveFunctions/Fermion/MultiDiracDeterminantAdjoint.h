@@ -108,6 +108,42 @@ public:
   void updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch);
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf);
 
+  /** On-demand per-unique-determinant gradients and Laplacians (D_k derivatives / D_0)
+   *  computed via cofactors for parameter derivative evaluation.
+   */
+  void evaluateGradsLaplsAllDets(Matrix<GradType>& grads_out, Matrix<ValueType>& lapls_out);
+
+  /** On-demand ratios D_k(r_e -> r_q) / D_0(r_e) for all unique determinants at virtual point q. */
+  void evaluateAllDetRatiosForVP(const VirtualParticleSet& VP, int q, Vector<PsiValue>& det_ratios_vp);
+
+  /** Optimization / orbital rotation support. */
+  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) { Phi->extractOptimizableObjectRefs(opt_obj_refs); }
+  void checkOutVariables(const OptVariables& active) { Phi->checkOutVariables(active); }
+  void buildOptVariables(const std::vector<size_t>& C2node);
+
+  void evaluateDerivatives(ParticleSet& P,
+                           const OptVariables& optvars,
+                           Vector<ValueType>& dlogpsi,
+                           Vector<ValueType>& dhpsioverpsi,
+                           const MultiDiracDeterminantAdjoint& pseudo_dn,
+                           const ValueType& psiCurrent,
+                           const std::vector<ValueType>& Coeff,
+                           const std::vector<size_t>& C2node_up,
+                           const std::vector<size_t>& C2node_dn,
+                           const Matrix<GradType>& grads_up,
+                           const Matrix<GradType>& grads_dn,
+                           const Matrix<ValueType>& lapls_up,
+                           const Matrix<ValueType>& lapls_dn);
+
+  void evaluateDerivativesWF(ParticleSet& P,
+                             const OptVariables& optvars,
+                             Vector<ValueType>& dlogpsi,
+                             const MultiDiracDeterminantAdjoint& pseudo_dn,
+                             const PsiValue& psiCurrent,
+                             const std::vector<ValueType>& Coeff,
+                             const std::vector<size_t>& C2node_up,
+                             const std::vector<size_t>& C2node_dn);
+
   // Accessors
   int getNumDets() const { return static_cast<int>(ciConfigList->size()); }
   int getNumPtcls() const { return NumPtcls; }
@@ -144,6 +180,7 @@ private:
   std::shared_ptr<std::vector<int>> unique_virt_cols_;
   std::shared_ptr<std::vector<RealType>> DetSigns;
   int max_exc_level_ = 0;
+  std::vector<std::vector<int>> lookup_tbl_;
 
   // Per-walker SPO values & derivatives
   ValueMatrix psiM;

@@ -13,7 +13,9 @@
 #define QMCPLUSPLUS_MULTISLATERDET_ADJOINT_H
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Configuration.h"
@@ -23,13 +25,15 @@
 
 namespace qmcplusplus
 {
+struct CSFData;
+
 /** CPU-only Multi-Slater Determinant using precomputed cross-spin coefficients (C_otherDs)
  *  and the Filippi-Assaraf-Moroni (2016) adjoint/cofactor linear-functional algorithm.
  *
  *  Proposed moves have zero side effects and restore() is a no-op.
  *  All state updates are deferred to acceptMove().
  */
-class MultiSlaterDetAdjoint : public WaveFunctionComponent
+class MultiSlaterDetAdjoint : public WaveFunctionComponent, public OptimizableObject
 {
 public:
   using ValueVector = OrbitalSetTraits<ValueType>::ValueVector;
@@ -39,12 +43,24 @@ public:
   ~MultiSlaterDetAdjoint() override = default;
 
   void initialize(std::shared_ptr<const std::vector<std::vector<size_t>>> C2node_in,
-                  std::shared_ptr<const std::vector<ValueType>> C_in);
+                  std::shared_ptr<std::vector<ValueType>> C_in,
+                  std::shared_ptr<OptVariables> myVars_in   = nullptr,
+                  std::shared_ptr<CSFData> csf_data_in      = nullptr,
+                  bool optimizable                          = false,
+                  bool ci_optimizable                       = false);
 
   std::string getClassName() const override { return "MultiSlaterDetAdjoint"; }
   bool isFermionic() const final { return true; }
   bool isMultiDet() const final { return true; }
-  bool isOptimizable() const override { return false; }
+  bool isOptimizable() const override { return true; }
+  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
+  void checkInVariablesExclusive(OptVariables& active) override;
+  void checkOutVariables(const OptVariables& active) override;
+  void resetParametersExclusive(const OptVariables& active) override;
+  void buildOptVariables();
+
+  void calcIndividualDetRatios(Vector<ValueType>& ratios);
+  const std::vector<ValueType>& getLinearExpansionCoefs() const;
 
   const MultiDiracDeterminantAdjoint& getDet(int i) const { return *Dets[i]; }
   int getDetSize() const { return static_cast<int>(Dets.size()); }
@@ -101,6 +117,13 @@ public:
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override;
 
+  void evaluateDerivativesWF(ParticleSet& P, const OptVariables& optvars, Vector<ValueType>& dlogpsi) override;
+
+  void evaluateDerivRatios(const VirtualParticleSet& VP,
+                           const OptVariables& optvars,
+                           std::vector<ValueType>& ratios,
+                           Matrix<ValueType>& dratios) override;
+
 private:
   int getDetID(const int iat) const { return static_cast<int>(DetID[iat]); }
   void precomputeC_otherDs(int ig);
@@ -108,13 +131,30 @@ private:
   LogValue evaluateVGLFromDets(const ParticleSet& P,
                                ParticleSet::ParticleGradient& g_tmp,
                                ParticleSet::ParticleLaplacian& l_tmp);
+  void evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
+                              const Vector<PsiValue>* det_ratios_vp = nullptr,
+                              unsigned vp_det_id                    = 0,
+                              PsiValue vp_psi                       = PsiValue(0)) const;
+  void evaluateMultiDiracDeterminantDerivatives(ParticleSet& P,
+                                                const OptVariables& optvars,
+                                                Vector<ValueType>& dlogpsi,
+                                                Vector<ValueType>& dhpsioverpsi,
+                                                const std::vector<Matrix<GradType>>& all_grads,
+                                                const std::vector<Matrix<ValueType>>& all_lapls);
+  void evaluateMultiDiracDeterminantDerivativesWF(ParticleSet& P,
+                                                  const OptVariables& optvars,
+                                                  Vector<ValueType>& dlogpsi);
 
   std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> Dets;
   std::vector<size_t> DetID;
 
-  // Shared read-only CI expansion (shallow-copied in makeClone)
+  // Shared CI expansion and optimization metadata (shallow-copied in makeClone)
   std::shared_ptr<const std::vector<std::vector<size_t>>> C2node;
-  std::shared_ptr<const std::vector<ValueType>> C;
+  std::shared_ptr<std::vector<ValueType>> C;
+  std::shared_ptr<OptVariables> myVars;
+  std::shared_ptr<CSFData> csf_data_;
+  bool Optimizable    = false;
+  bool CI_Optimizable = false;
 
   // Precomputed cross-spin coefficients per spin group, in full precision
   std::vector<Vector<PsiValue>> C_otherDs;

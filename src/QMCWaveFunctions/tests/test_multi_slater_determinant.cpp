@@ -143,28 +143,24 @@ void test_LiH_msd(const std::string& spo_xml_string,
 
 
   OptVariables active;
-  int nparam = 0;
-  if (msd_refvec.size() == 1)
-  {
-    twf.checkInVariables(active);
+  twf.checkInVariables(active);
 
-    nparam = active.size_of_active();
-    REQUIRE(nparam == 1486);
+  const int nparam = active.size_of_active();
+  REQUIRE(nparam == 1486);
 
-    using ValueType = QMCTraits::ValueType;
-    Vector<ValueType> dlogpsi(nparam);
-    Vector<ValueType> dhpsioverpsi(nparam);
-    twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
+  using ValueType = QMCTraits::ValueType;
+  Vector<ValueType> dlogpsi(nparam);
+  Vector<ValueType> dhpsioverpsi(nparam);
+  twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
 
-    // Numbers not validated
-    CHECK(dlogpsi[0] == ValueApprox(0.006449058893092842));
-    CHECK(dlogpsi[1] == ValueApprox(-0.01365690177395768));
-    CHECK(dlogpsi[nparam - 1] == ValueApprox(0.1641910574099575));
+  // Numbers not validated
+  CHECK(dlogpsi[0] == ValueApprox(0.006449058893092842));
+  CHECK(dlogpsi[1] == ValueApprox(-0.01365690177395768));
+  CHECK(dlogpsi[nparam - 1] == ValueApprox(0.1641910574099575));
 
-    CHECK(dhpsioverpsi[0] == ValueApprox(0.2207480131794138));
-    CHECK(dhpsioverpsi[1] == ValueApprox(0.009316665149067847));
-    CHECK(dhpsioverpsi[nparam - 1] == ValueApprox(0.982665984797896));
-  }
+  CHECK(dhpsioverpsi[0] == ValueApprox(0.2207480131794138));
+  CHECK(dhpsioverpsi[1] == ValueApprox(0.009316665149067847));
+  CHECK(dhpsioverpsi[nparam - 1] == ValueApprox(0.982665984797896));
 
   if (test_nlpp_algorithm_batched)
   {
@@ -196,18 +192,15 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-    if (msd_refvec.size() == 1)
-    {
-      std::fill(ratios2.begin(), ratios2.end(), 0);
-      Matrix<ValueType> dratio(2, nparam);
-      twf.evaluateDerivRatios(VP, active, ratios2, dratio);
+    std::fill(ratios2.begin(), ratios2.end(), 0);
+    Matrix<ValueType> dratio(2, nparam);
+    twf.evaluateDerivRatios(VP, active, ratios2, dratio);
 
-      CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
-      CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
+    CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
+    CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-      CHECK(std::real(dratio[0][0]) == Approx(0.248887465));
-      CHECK(std::real(dratio[0][1]) == Approx(0.135021218));
-    }
+    CHECK(std::real(dratio[0][0]) == Approx(0.248887465));
+    CHECK(std::real(dratio[0][1]) == Approx(0.135021218));
   }
 
   //test acceptMove
@@ -1051,7 +1044,7 @@ TEST_CASE("LiH multi Slater dets adjoint", "[wavefunction]")
       </sposet>
     </sposet_collection>
     <determinantset>
-      <multideterminant optimize="no" spo_up="spo-up" spo_dn="spo-dn" algorithm="adjoint">
+      <multideterminant optimize="yes" spo_up="spo-up" spo_dn="spo-dn" algorithm="adjoint">
         <detlist size="1487" type="DETS" cutoff="1e-20" href="LiH.orbs.h5"/>
       </multideterminant>
     </determinantset>

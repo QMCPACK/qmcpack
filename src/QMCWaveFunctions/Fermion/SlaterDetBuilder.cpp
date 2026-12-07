@@ -581,33 +581,6 @@ std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::createMSDFast(
     }
   }
 
-  if (msd_algorithm == "adjoint")
-  {
-    std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> dets;
-    dets.reserve(nGroups);
-    for (size_t grp = 0; grp < nGroups; grp++)
-    {
-      dets.emplace_back(std::make_unique<MultiDiracDeterminantAdjoint>(std::move(spo_clones[grp]), spinor,
-                                                                       targetPtcl.first(grp),
-                                                                       targetPtcl.groupsize(grp)));
-      dets[grp]->createDetData(C2nodes[grp][refdet_id], config_lists[grp], C2nodes[grp], C2nodes_sorted[grp]);
-    }
-
-    auto msd_adjoint = std::make_unique<MultiSlaterDetAdjoint>(target_ptcl, std::move(dets));
-    msd_adjoint->initialize(std::move(C2nodes_sorted_ptr), std::move(C_ptr));
-    return msd_adjoint;
-  }
-
-  std::vector<std::unique_ptr<MultiDiracDeterminant>> dets;
-  dets.reserve(nGroups);
-  for (size_t grp = 0; grp < nGroups; grp++)
-  {
-    dets.emplace_back(std::make_unique<MultiDiracDeterminant>(std::move(spo_clones[grp]), spinor, targetPtcl.first(grp),
-                                                              targetPtcl.groupsize(grp)));
-    // reorder unique determinants for a given spin based on the selected reference determinant
-    dets[grp]->createDetData(C2nodes[grp][refdet_id], config_lists[grp], C2nodes[grp], C2nodes_sorted[grp]);
-  }
-
   auto myVars_ptr     = std::make_unique<OptVariables>();
   auto& myVars(*myVars_ptr);
   bool Optimizable    = false;
@@ -650,7 +623,7 @@ std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::createMSDFast(
   bool any_optimizable = false;
   for (size_t grp = 0; grp < nGroups; grp++)
   {
-    if (dets[grp]->isOptimizable() == true)
+    if (spo_clones[grp]->isOptimizable() == true)
     {
       any_optimizable = true;
       break;
@@ -660,7 +633,7 @@ std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::createMSDFast(
   {
     for (size_t grp = 0; grp < nGroups; grp++)
     {
-      if (dets[grp]->isOptimizable() != true)
+      if (spo_clones[grp]->isOptimizable() != true)
         APP_ABORT("Optimizing the SPOSet of only only species is not supported!\n");
     }
     if (csf_data_ptr)
@@ -677,6 +650,35 @@ std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::createMSDFast(
                      "preserved!\n";
 
     Optimizable = true;
+  }
+
+  if (msd_algorithm == "adjoint")
+  {
+    std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> dets;
+    dets.reserve(nGroups);
+    for (size_t grp = 0; grp < nGroups; grp++)
+    {
+      dets.emplace_back(std::make_unique<MultiDiracDeterminantAdjoint>(std::move(spo_clones[grp]), spinor,
+                                                                       targetPtcl.first(grp),
+                                                                       targetPtcl.groupsize(grp)));
+      dets[grp]->createDetData(C2nodes[grp][refdet_id], config_lists[grp], C2nodes[grp], C2nodes_sorted[grp]);
+    }
+
+    auto msd_adjoint = std::make_unique<MultiSlaterDetAdjoint>(target_ptcl, std::move(dets));
+    msd_adjoint->initialize(std::move(C2nodes_sorted_ptr), std::move(C_ptr), std::move(myVars_ptr),
+                            std::move(csf_data_ptr), Optimizable, CI_Optimizable);
+    msd_adjoint->buildOptVariables();
+    return msd_adjoint;
+  }
+
+  std::vector<std::unique_ptr<MultiDiracDeterminant>> dets;
+  dets.reserve(nGroups);
+  for (size_t grp = 0; grp < nGroups; grp++)
+  {
+    dets.emplace_back(std::make_unique<MultiDiracDeterminant>(std::move(spo_clones[grp]), spinor, targetPtcl.first(grp),
+                                                              targetPtcl.groupsize(grp)));
+    // reorder unique determinants for a given spin based on the selected reference determinant
+    dets[grp]->createDetData(C2nodes[grp][refdet_id], config_lists[grp], C2nodes[grp], C2nodes_sorted[grp]);
   }
 
   const bool use_precompute = (msd_algorithm == "precomputed_table_method");
