@@ -98,84 +98,6 @@ TEST_CASE("SmallMatrixDetCalculator::evaluate-Small", "[wavefunction][fermion][m
   CHECK(double_test.generic_evaluate(1 << 12) == Approx(-1.3586431786));
 }
 
-TEST_CASE("SmallMatrixDetCalculator::evaluateWithCofactors", "[wavefunction][fermion][multidet]")
-{
-  using OffloadMatrix = Matrix<double, OffloadPinnedAllocator<double>>;
-
-  for (int n : {1, 2, 3, 4, 5, 6, 8})
-  {
-    SmallMatrixDetCalculator<double> calc;
-    calc.resize(n);
-    OffloadMatrix dots(n, n);
-    std::vector<int> idx(2 * n);
-    for (int i = 0; i < n; ++i)
-    {
-      idx[i]     = i;
-      idx[n + i] = i;
-      for (int j = 0; j < n; ++j)
-        dots(i, j) = (i == j ? 2.5 : 0.0) + 0.3 * std::sin(1.7 * (i + 1) + 2.3 * (j + 1));
-    }
-
-    std::vector<double> cof(n * n);
-    const double det_cof  = calc.evaluateWithCofactors(dots, idx.data(), n, cof.data());
-    const double det_eval = calc.evaluate(dots, idx.data(), n);
-    CHECK(det_cof == Approx(det_eval).epsilon(1e-10));
-
-    // Verify S * cof^T == det(S) * I
-    for (int r = 0; r < n; ++r)
-      for (int c = 0; c < n; ++c)
-      {
-        double sum = 0.0;
-        for (int k = 0; k < n; ++k)
-          sum += dots(r, k) * cof[c * n + k];
-        const double expected = (r == c) ? det_cof : 0.0;
-        CHECK(sum == Approx(expected).epsilon(1e-10).margin(1e-10));
-      }
-  }
-
-  // Also test singular matrix (rank n-1) for n = 5 and n = 6: det == 0, cofactors non-zero and exact
-  for (int n : {5, 6})
-  {
-    SmallMatrixDetCalculator<double> calc;
-    calc.resize(n);
-    OffloadMatrix dots(n, n);
-    std::vector<int> idx(2 * n);
-    for (int i = 0; i < n; ++i)
-    {
-      idx[i]     = i;
-      idx[n + i] = i;
-      for (int j = 0; j < n; ++j)
-        dots(i, j) = (i == j ? 2.0 : 0.0) + 0.25 * std::cos(1.3 * (i + 1) - 1.9 * (j + 1));
-    }
-    // Make last row equal to first row => singular (rank n-1)
-    for (int j = 0; j < n; ++j)
-      dots(n - 1, j) = dots(0, j);
-
-    std::vector<double> cof(n * n);
-    const double det_cof = calc.evaluateWithCofactors(dots, idx.data(), n, cof.data());
-    CHECK(det_cof == Approx(0.0).margin(1e-10));
-
-    // Verify Matrix Determinant Lemma for a rank-1 perturbation: det(S + u v^T) == v^T cof^T u == sum_{r,c} cof(r,c) u_r v_c
-    std::vector<double> u(n), v(n);
-    OffloadMatrix dots_pert(n, n);
-    for (int i = 0; i < n; ++i)
-    {
-      u[i] = 0.4 * (i + 1);
-      v[i] = -0.3 * (i + 2);
-    }
-    double predicted_det = det_cof;
-    for (int r = 0; r < n; ++r)
-      for (int c = 0; c < n; ++c)
-      {
-        dots_pert(r, c) = dots(r, c) + u[r] * v[c];
-        predicted_det += cof[r * n + c] * u[r] * v[c];
-      }
-    const double actual_det = calc.evaluate(dots_pert, idx.data(), n);
-    CHECK(std::abs(actual_det) > 1e-2);
-    CHECK(predicted_det == Approx(actual_det).epsilon(1e-10));
-  }
-}
-
 TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
 {
   using PosType   = ParticleSet::PosType;
@@ -408,10 +330,13 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
 #endif
   }
 
-  // Reference computation via SmallMatrixDetCalculator::evaluateWithCofactors
+  // Reference computation via SmallMatrixDetCalculator::evaluate on n x n and (n-1) x (n-1) minors
   SmallMatrixDetCalculator<PsiValue> calc;
   calc.resize(6);
-  std::vector<PsiValue> cof(36);
+  Matrix<PsiValue, OffloadPinnedAllocator<PsiValue>> T_off(nelec, nvirt);
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+      T_off(r, c) = T(r, c);
   Vector<PsiValue> ref_ratios(ndets);
   Matrix<PsiValue> ref_G(nelec, nvirt);
   ref_G = PsiValue(0);
@@ -426,13 +351,14 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
   Vector<PsiValue> ref_k_dets(ndets);
   ref_k_dets[0] = k0;
 
+  std::vector<int> minor_idx(12);
   const int* it = det_data.data();
   for (size_t k = 0; k < ndets; ++k)
   {
     const int n = *it;
     if (k > 0)
     {
-      const PsiValue det_k = calc.evaluateWithCofactors(T, it + 1, n, cof.data());
+      const PsiValue det_k = calc.evaluate(T_off, it + 1, n);
       const PsiValue s_k   = static_cast<PsiValue>(det_signs[k]);
       ref_ratios[k]        = s_k * det_k;
       ref_R += eff_C[k] * ref_ratios[k];
@@ -442,8 +368,22 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
       for (int r = 0; r < n; ++r)
         for (int c = 0; c < n; ++c)
         {
-          ref_G(pos[r], uno[c]) += eff_C[k] * s_k * cof[r * n + c];
-          tr += cof[r * n + c] * dT(pos[r], uno[c]);
+          PsiValue cof_rc(1);
+          if (n > 1)
+          {
+            int dst = 0;
+            for (int rr = 0; rr < n; ++rr)
+              if (rr != r)
+                minor_idx[dst++] = pos[rr];
+            for (int cc = 0; cc < n; ++cc)
+              if (cc != c)
+                minor_idx[dst++] = uno[cc];
+            cof_rc = calc.evaluate(T_off, minor_idx.data(), n - 1);
+            if ((r + c) & 1)
+              cof_rc = -cof_rc;
+          }
+          ref_G(pos[r], uno[c]) += eff_C[k] * s_k * cof_rc;
+          tr += cof_rc * dT(pos[r], uno[c]);
         }
       ref_k_dets[k] = s_k * (det_k * k0 + tr);
     }

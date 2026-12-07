@@ -33,13 +33,11 @@ template<typename T>
 struct SmallMatrixDetCalculator
 {
   std::vector<T> M;
-  std::vector<T> Work;
   std::vector<int> Pivot;
 
   void resize(int n)
   {
     M.resize(n * n);
-    Work.resize(n * n);
     Pivot.resize(n);
   }
 
@@ -133,167 +131,17 @@ struct SmallMatrixDetCalculator
    */
   template<typename DT>
   using OffloadMatrix = Matrix<DT, OffloadPinnedAllocator<DT>>;
-  template<typename MAT, typename ITER>
-  inline T evaluate(const MAT& dots, ITER it, int n)
+  template<typename ITER>
+  inline T evaluate(const OffloadMatrix<T>& dots, ITER it, int n)
   {
     typename std::vector<T>::iterator d = M.begin();
     for (int i = 0; i < n; i++)
       for (int j = 0; j < n; j++)
       {
         //performance through proper iterator indistiquishable from data pointer
-        *(d++) = static_cast<T>(dots(*(it + i), *(it + n + j)));
+        *(d++) = dots(*(it + i), *(it + n + j));
       }
     return Determinant(M.data(), n, n, Pivot.data());
-  }
-
-  /** Compute det(S) and its cofactor matrix cof[r * n + c] = (-1)^(r+c) det(S_{\r, \c})
-   *  for the n x n submatrix S(r, c) = dots(it[r], it[n + c]).
-   */
-  template<typename MAT, typename ITER>
-  inline T evaluateWithCofactors(const MAT& dots, ITER it, int n, T* cof)
-  {
-    if (n == 1)
-    {
-      cof[0] = T(1);
-      return static_cast<T>(dots(*it, *(it + 1)));
-    }
-    if (n == 2)
-    {
-      const int i0 = *it, i1 = *(it + 1);
-      const int a0 = *(it + 2), a1 = *(it + 3);
-      const T s00 = static_cast<T>(dots(i0, a0));
-      const T s01 = static_cast<T>(dots(i0, a1));
-      const T s10 = static_cast<T>(dots(i1, a0));
-      const T s11 = static_cast<T>(dots(i1, a1));
-      cof[0]      = s11;
-      cof[1]      = -s10;
-      cof[2]      = -s01;
-      cof[3]      = s00;
-      return s00 * s11 - s10 * s01;
-    }
-    if (n == 3)
-    {
-      const int i0 = *it, i1 = *(it + 1), i2 = *(it + 2);
-      const int a0 = *(it + 3), a1 = *(it + 4), a2 = *(it + 5);
-      const T s00 = static_cast<T>(dots(i0, a0)), s01 = static_cast<T>(dots(i0, a1)), s02 = static_cast<T>(dots(i0, a2));
-      const T s10 = static_cast<T>(dots(i1, a0)), s11 = static_cast<T>(dots(i1, a1)), s12 = static_cast<T>(dots(i1, a2));
-      const T s20 = static_cast<T>(dots(i2, a0)), s21 = static_cast<T>(dots(i2, a1)), s22 = static_cast<T>(dots(i2, a2));
-      cof[0]      = s11 * s22 - s21 * s12;
-      cof[1]      = -(s10 * s22 - s20 * s12);
-      cof[2]      = s10 * s21 - s20 * s11;
-      cof[3]      = -(s01 * s22 - s21 * s02);
-      cof[4]      = s00 * s22 - s20 * s02;
-      cof[5]      = -(s00 * s21 - s20 * s01);
-      cof[6]      = s01 * s12 - s11 * s02;
-      cof[7]      = -(s00 * s12 - s10 * s02);
-      cof[8]      = s00 * s11 - s10 * s01;
-      return s00 * cof[0] + s01 * cof[1] + s02 * cof[2];
-    }
-
-    if (static_cast<int>(M.size()) < n * n)
-      resize(n);
-
-    // Fill S in row-major order into Work (keep a clean copy in case of singular fallback)
-    for (int r = 0; r < n; ++r)
-    {
-      const int row_idx = *(it + r);
-      for (int c = 0; c < n; ++c)
-      {
-        const T val        = static_cast<T>(dots(row_idx, *(it + n + c)));
-        Work[r * n + c]    = val;
-        M[r * n + c]       = val;
-      }
-    }
-
-    if (n == 4)
-    {
-      auto minor3 = [&](int skip_r, int skip_c) {
-        T m[9];
-        int idx = 0;
-        for (int r = 0; r < 4; ++r)
-        {
-          if (r == skip_r)
-            continue;
-          for (int c = 0; c < 4; ++c)
-          {
-            if (c == skip_c)
-              continue;
-            m[idx++] = Work[r * 4 + c];
-          }
-        }
-        return evaluate(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]);
-      };
-      for (int r = 0; r < 4; ++r)
-        for (int c = 0; c < 4; ++c)
-        {
-          const T m3       = minor3(r, c);
-          cof[r * 4 + c]   = ((r + c) & 1) ? -m3 : m3;
-        }
-      return Work[0] * cof[0] + Work[1] * cof[1] + Work[2] * cof[2] + Work[3] * cof[3];
-    }
-
-    // General n >= 5: promote float/complex<float> to double/complex<double> for stable O(n^3) LU + inverse
-    using FullT     = std::conditional_t<std::is_same_v<T, float>, double,
-                                     std::conditional_t<std::is_same_v<T, std::complex<float>>, std::complex<double>, T>>;
-    using FullRealT = decltype(std::abs(FullT()));
-    std::vector<FullT> M_full(n * n), S_full(n * n);
-    for (int i = 0; i < n * n; ++i)
-      M_full[i] = S_full[i] = static_cast<FullT>(Work[i]);
-
-    LUFactorization(n, n, M_full.data(), n, Pivot.data());
-    FullT det(1);
-    FullRealT max_diag = FullRealT(0);
-    FullRealT min_diag = std::numeric_limits<FullRealT>::max();
-    for (int i = 0, ip = 1; i < n; ++i, ++ip)
-    {
-      const FullT diag  = M_full[i * n + i];
-      const FullRealT a = std::abs(diag);
-      max_diag          = std::max(max_diag, a);
-      min_diag          = std::min(min_diag, a);
-      det *= (Pivot[i] == ip) ? diag : -diag;
-    }
-
-    const FullRealT sing_tol = FullRealT(1e-10);
-    if (max_diag > FullRealT(0) && min_diag > sing_tol * max_diag)
-    {
-      // Invert LU in-place; M_full will hold S^{-1} in row-major order
-      std::vector<FullT> inv_work(n * n);
-      int status = 0;
-      LAPACK::getri(n, M_full.data(), n, Pivot.data(), inv_work.data(), static_cast<int>(inv_work.size()), status);
-      if (status == 0)
-      {
-        for (int r = 0; r < n; ++r)
-          for (int c = 0; c < n; ++c)
-            cof[r * n + c] = static_cast<T>(det * M_full[c * n + r]);
-        return static_cast<T>(det);
-      }
-    }
-
-    // Singular or near-singular fallback: compute each (n-1)x(n-1) minor directly in full precision
-    std::vector<FullT> sub((n - 1) * (n - 1));
-    std::vector<int> sub_piv(n - 1);
-    for (int r = 0; r < n; ++r)
-      for (int c = 0; c < n; ++c)
-      {
-        int idx = 0;
-        for (int rr = 0; rr < n; ++rr)
-        {
-          if (rr == r)
-            continue;
-          for (int cc = 0; cc < n; ++cc)
-          {
-            if (cc == c)
-              continue;
-            sub[idx++] = S_full[rr * n + cc];
-          }
-        }
-        const FullT m  = Determinant(sub.data(), n - 1, n - 1, sub_piv.data());
-        cof[r * n + c] = static_cast<T>(((r + c) & 1) ? -m : m);
-      }
-    FullT det_exact(0);
-    for (int c = 0; c < n; ++c)
-      det_exact += S_full[c] * static_cast<FullT>(cof[c]);
-    return static_cast<T>(det_exact);
   }
 };
 
