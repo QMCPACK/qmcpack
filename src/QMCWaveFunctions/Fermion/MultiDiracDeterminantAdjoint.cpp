@@ -210,6 +210,7 @@ void MultiDiracDeterminantAdjoint::resize()
   c_e_buf_.resize(nel);
   cof_work_.resize(static_cast<size_t>(max_exc_level_) * static_cast<size_t>(max_exc_level_));
   det_calculator_.resize(std::max(1, max_exc_level_));
+  cached_u_electron_ = -1;
 }
 
 void MultiDiracDeterminantAdjoint::invertRefDetFromPsiM()
@@ -220,11 +221,13 @@ void MultiDiracDeterminantAdjoint::invertRefDetFromPsiM()
     for (int I = 0; I < NumPtcls; ++I)
       ref_mat_(e, I) = static_cast<PsiValue>(psiM(e, occ[I]));
   det_inverter_.invert_transpose(ref_mat_, psiMinv, log_value_ref_det_);
+  cached_u_electron_ = -1;
 }
 
 void MultiDiracDeterminantAdjoint::buildFullTableMatrix()
 {
   ScopedTimer local_timer(buildTable_timer_);
+  cached_u_electron_    = -1;
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
   if (n_virt == 0)
@@ -340,11 +343,15 @@ void MultiDiracDeterminantAdjoint::buildAdjoint(const Vector<PsiValue>& eff_C, b
     it += 3 * n + 1;
   }
 
-  R_adjoint_ = R_acc;
+  R_adjoint_         = R_acc;
+  cached_u_electron_ = -1;
 }
 
 void MultiDiracDeterminantAdjoint::computeLinearFunctional(int e)
 {
+  if (cached_u_electron_ == e)
+    return;
+
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
   const auto& occ       = *refdet_occup;
@@ -370,6 +377,8 @@ void MultiDiracDeterminantAdjoint::computeLinearFunctional(int e)
     for (int I = 0; I < NumPtcls; ++I)
       u_vec_[occ[I]] += R_adjoint_ * inv_e[I];
   }
+
+  cached_u_electron_ = e;
 }
 
 MultiDiracDeterminantAdjoint::GradType MultiDiracDeterminantAdjoint::evalGradFromAdjoint(int iat)
@@ -664,6 +673,7 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
     invertRefDetFromPsiM();
     buildFullTableMatrix();
   }
+  cached_u_electron_ = -1;
 }
 
 void MultiDiracDeterminantAdjoint::registerData(ParticleSet& P, WFBufferType& buf)
