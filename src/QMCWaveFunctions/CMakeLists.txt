@@ -122,6 +122,7 @@ set(FERMION_SRCS
     Fermion/DiracDeterminant.cpp
     Fermion/MultiDiracDeterminant.cpp
     Fermion/MultiDiracDeterminantAdjoint.cpp
+    Fermion/MultiSlaterDetBase.cpp
     Fermion/MultiSlaterDetAdjoint.cpp
     Fermion/SlaterDet.cpp
     Fermion/SlaterDetBuilder.cpp

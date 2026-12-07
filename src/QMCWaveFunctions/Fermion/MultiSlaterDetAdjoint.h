@@ -25,8 +25,6 @@
 
 namespace qmcplusplus
 {
-struct CSFData;
-
 /** CPU-only Multi-Slater Determinant using precomputed cross-spin coefficients (C_otherDs)
  *  and the Filippi-Assaraf-Moroni (2016) adjoint/cofactor linear-functional algorithm.
  *
@@ -50,21 +48,15 @@ public:
                   bool ci_optimizable                       = false);
 
   std::string getClassName() const override { return "MultiSlaterDetAdjoint"; }
-  bool isOptimizable() const override { return true; }
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
-  void checkInVariablesExclusive(OptVariables& active) override;
   void checkOutVariables(const OptVariables& active) override;
   void resetParametersExclusive(const OptVariables& active) override;
   void buildOptVariables();
 
   void calcIndividualDetRatios(Vector<ValueType>& ratios) override;
-  const std::vector<ValueType>& getLinearExpansionCoefs() const override;
 
   const MultiDiracDeterminantAdjoint& getDet(int i) const { return *Dets[i]; }
   int getDetSize() const { return static_cast<int>(Dets.size()); }
-  int getNumSlaterDets() const override { return static_cast<int>(C->size()); }
-  const std::vector<ValueType>& get_C() const override { return *C; }
-  const std::vector<std::vector<size_t>>& get_C2node() const override { return *C2node; }
   std::vector<TWFFastDerivWrapper::MultiDiracDetView> getMultiDiracDetViews() const override;
 
   LogValue evaluateLog(const ParticleSet& P,
@@ -129,7 +121,6 @@ public:
 
 private:
   int getDetID(const int iat) const { return static_cast<int>(DetID[iat]); }
-  bool hasActiveCIVars() const;
   void precomputeC_otherDs(int ig);
   void ensureAdjointReady(int det_id);
   LogValue evaluateVGLFromDets(const ParticleSet& P,
@@ -151,14 +142,7 @@ private:
 
   std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> Dets;
   std::vector<size_t> DetID;
-
-  // Shared CI expansion and optimization metadata (shallow-copied in makeClone)
-  std::shared_ptr<const std::vector<std::vector<size_t>>> C2node;
-  std::shared_ptr<std::vector<ValueType>> C;
-  std::shared_ptr<OptVariables> myVars;
-  std::shared_ptr<CSFData> csf_data_;
-  bool Optimizable    = false;
-  bool CI_Optimizable = false;
+  bool Optimizable = false;
 
   // Precomputed cross-spin coefficients per spin group, in full precision
   std::vector<Vector<PsiValue>> C_otherDs;

@@ -49,12 +49,10 @@ void MultiSlaterDetAdjoint::initialize(std::shared_ptr<const std::vector<std::ve
                                        bool optimizable,
                                        bool ci_optimizable)
 {
-  C2node         = std::move(C2node_in);
-  C              = std::move(C_in);
-  myVars         = myVars_in ? std::move(myVars_in) : std::make_shared<OptVariables>();
-  csf_data_      = std::move(csf_data_in);
-  Optimizable    = optimizable;
-  CI_Optimizable = ci_optimizable;
+  initializeCI(std::move(C2node_in), std::move(C_in),
+               myVars_in ? std::move(myVars_in) : std::make_shared<OptVariables>(), std::move(csf_data_in),
+               ci_optimizable);
+  Optimizable = optimizable;
   assert(C2node->size() == Dets.size());
   for (size_t id = 0; id < Dets.size(); ++id)
   {
@@ -300,19 +298,9 @@ void MultiSlaterDetAdjoint::extractOptimizableObjectRefs(UniqueOptObjRefs& opt_o
     Dets[i]->extractOptimizableObjectRefs(opt_obj_refs);
 }
 
-void MultiSlaterDetAdjoint::checkInVariablesExclusive(OptVariables& active)
-{
-  if (CI_Optimizable && myVars && myVars->size())
-  {
-    myVars->setIndexDefault();
-    active.insertFrom(*myVars);
-  }
-}
-
 void MultiSlaterDetAdjoint::checkOutVariables(const OptVariables& active)
 {
-  if (CI_Optimizable && myVars)
-    myVars->getIndex(active);
+  checkOutCIVariables(active);
 
   for (size_t id = 0; id < Dets.size(); ++id)
     if (Dets[id]->isOptimizable())
@@ -324,36 +312,7 @@ void MultiSlaterDetAdjoint::resetParametersExclusive(const OptVariables& active)
   if (!CI_Optimizable || !myVars)
     return;
 
-  if (csf_data_)
-  {
-    ValueType* restrict CSFcoeff_p = csf_data_->coeffs.data();
-    for (size_t i = 0; i < csf_data_->coeffs.size() - 1; ++i)
-    {
-      const int loc = myVars->where(i);
-      if (loc >= 0)
-        CSFcoeff_p[i + 1] = (*myVars)[i] = active[loc];
-    }
-    size_t cnt                              = 0;
-    ValueType* restrict C_p                 = C->data();
-    const RealType* restrict CSFexpansion_p = csf_data_->expansion.data();
-    for (size_t i = 0; i < csf_data_->dets_per_csf.size(); ++i)
-      for (size_t k = 0; k < csf_data_->dets_per_csf[i]; ++k)
-      {
-        C_p[cnt] = CSFcoeff_p[i] * CSFexpansion_p[cnt];
-        ++cnt;
-      }
-  }
-  else
-  {
-    ValueType* restrict C_p = C->data();
-    for (size_t i = 0; i < C->size() - 1; ++i)
-    {
-      const int loc = myVars->where(i);
-      if (loc >= 0)
-        C_p[i + 1] = (*myVars)[i] = active[loc];
-    }
-  }
-
+  MultiSlaterDetBase::resetParametersExclusive(active);
   std::fill(adjoint_valid_.begin(), adjoint_valid_.end(), false);
 }
 
@@ -375,12 +334,6 @@ void MultiSlaterDetAdjoint::calcIndividualDetRatios(Vector<ValueType>& ratios)
       cdet *= Dets[id]->getRatiosToRefDet()[(*C2node)[id][i]];
     ratios[i] = static_cast<ValueType>(cdet);
   }
-}
-
-const std::vector<WaveFunctionComponent::ValueType>& MultiSlaterDetAdjoint::getLinearExpansionCoefs() const
-{
-  assert(!csf_data_);
-  return *C;
 }
 
 void MultiSlaterDetAdjoint::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
@@ -423,16 +376,6 @@ void MultiSlaterDetAdjoint::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
       dlogpsi[i - 1] = static_cast<ValueType>(cdet);
     }
   }
-}
-
-bool MultiSlaterDetAdjoint::hasActiveCIVars() const
-{
-  if (!CI_Optimizable || !myVars)
-    return false;
-  for (int k = 0; k < myVars->size(); ++k)
-    if (myVars->where(k) >= 0)
-      return true;
-  return false;
 }
 
 void MultiSlaterDetAdjoint::evaluateDerivativesWF(ParticleSet& P,
