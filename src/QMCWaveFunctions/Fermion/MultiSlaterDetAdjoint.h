@@ -19,7 +19,7 @@
 #include <vector>
 
 #include "Configuration.h"
-#include "QMCWaveFunctions/WaveFunctionComponent.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetBase.h"
 #include "QMCWaveFunctions/Fermion/MultiDiracDeterminantAdjoint.h"
 #include "Utilities/TimerManager.h"
 
@@ -33,7 +33,7 @@ struct CSFData;
  *  Proposed moves have zero side effects and restore() is a no-op.
  *  All state updates are deferred to acceptMove().
  */
-class MultiSlaterDetAdjoint : public WaveFunctionComponent, public OptimizableObject
+class MultiSlaterDetAdjoint : public MultiSlaterDetBase
 {
 public:
   using ValueVector = OrbitalSetTraits<ValueType>::ValueVector;
@@ -50,8 +50,6 @@ public:
                   bool ci_optimizable                       = false);
 
   std::string getClassName() const override { return "MultiSlaterDetAdjoint"; }
-  bool isFermionic() const final { return true; }
-  bool isMultiDet() const final { return true; }
   bool isOptimizable() const override { return true; }
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
   void checkInVariablesExclusive(OptVariables& active) override;
@@ -59,14 +57,15 @@ public:
   void resetParametersExclusive(const OptVariables& active) override;
   void buildOptVariables();
 
-  void calcIndividualDetRatios(Vector<ValueType>& ratios);
-  const std::vector<ValueType>& getLinearExpansionCoefs() const;
+  void calcIndividualDetRatios(Vector<ValueType>& ratios) override;
+  const std::vector<ValueType>& getLinearExpansionCoefs() const override;
 
   const MultiDiracDeterminantAdjoint& getDet(int i) const { return *Dets[i]; }
   int getDetSize() const { return static_cast<int>(Dets.size()); }
-  int getNumSlaterDets() const { return static_cast<int>(C->size()); }
-  const std::vector<ValueType>& get_C() const { return *C; }
-  const std::vector<std::vector<size_t>>& get_C2node() const { return *C2node; }
+  int getNumSlaterDets() const override { return static_cast<int>(C->size()); }
+  const std::vector<ValueType>& get_C() const override { return *C; }
+  const std::vector<std::vector<size_t>>& get_C2node() const override { return *C2node; }
+  std::vector<TWFFastDerivWrapper::MultiDiracDetView> getMultiDiracDetViews() const override;
 
   LogValue evaluateLog(const ParticleSet& P,
                        ParticleSet::ParticleGradient& G,

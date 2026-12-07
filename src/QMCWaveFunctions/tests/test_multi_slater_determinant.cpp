@@ -112,7 +112,7 @@ void test_LiH_msd(const std::string& spo_xml_string,
 
   if (msd_refvec.size() == 1)
   {
-    MultiSlaterDetTableMethod& msd = msd_refvec[0];
+    MultiSlaterDetBase& msd = msd_refvec[0];
     Vector<ValueType> individual_det_ratios;
     msd.calcIndividualDetRatios(individual_det_ratios);
     CHECK(individual_det_ratios[0] == ValueApprox(-1.4357837882));

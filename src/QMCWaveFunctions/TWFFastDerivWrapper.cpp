@@ -12,8 +12,7 @@
 
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 #include <iostream>
-#include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
-#include "QMCWaveFunctions/Fermion/MultiSlaterDetAdjoint.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetBase.h"
 #include "Numerics/DeterminantOperators.h"
 #include "type_traits/ConvertToReal.h"
 #include "Numerics/MatrixOperators.h"
@@ -65,7 +64,7 @@ void TWFFastDerivWrapper::addGroup(const ParticleSet& P, const IndexType gid, SP
   }
 }
 
-void TWFFastDerivWrapper::addMultiSlaterDet(const ParticleSet& P, const WaveFunctionComponent* msd)
+void TWFFastDerivWrapper::addMultiSlaterDet(const ParticleSet& P, const MultiSlaterDetBase* msd)
 {
   if (multislaterdet_)
   {
@@ -82,24 +81,11 @@ std::vector<TWFFastDerivWrapper::MultiDiracDetView> TWFFastDerivWrapper::getMult
     const ParticleSet& P,
     std::vector<IndexType>& mdd_spo_ids) const
 {
-  std::vector<MultiDiracDetView> views;
+  auto views = getMultiSlaterDet().getMultiDiracDetViews();
   mdd_spo_ids.clear();
-  auto collect = [&](const auto& msd) {
-    const int n_mdd = msd.getDetSize();
-    views.reserve(n_mdd);
-    mdd_spo_ids.reserve(n_mdd);
-    for (int i = 0; i < n_mdd; ++i)
-    {
-      const auto& det = msd.getDet(i);
-      views.push_back(MultiDiracDetView::from(det));
-      mdd_spo_ids.push_back(getTWFGroupIndex(P.getGroupID(det.getFirstIndex())));
-    }
-  };
-  const auto& wfc = getMultiSlaterDet();
-  if (const auto* msd_adj = dynamic_cast<const MultiSlaterDetAdjoint*>(&wfc))
-    collect(*msd_adj);
-  else
-    collect(static_cast<const MultiSlaterDetTableMethod&>(wfc));
+  mdd_spo_ids.reserve(views.size());
+  for (const auto& v : views)
+    mdd_spo_ids.push_back(getTWFGroupIndex(P.getGroupID(v.first_index)));
   return views;
 }
 
@@ -697,12 +683,10 @@ std::tuple<TWFFastDerivWrapper::ValueType, TWFFastDerivWrapper::ValueType, TWFFa
                                                     const std::vector<ValueVector>& dvals_O,
                                                     const std::vector<ValueVector>& dvals_dmu) const
 {
-  const auto& wfc                                = getMultiSlaterDet();
-  const auto* msd_adj                            = dynamic_cast<const MultiSlaterDetAdjoint*>(&wfc);
-  const auto* msd_tbl                            = msd_adj ? nullptr : &static_cast<const MultiSlaterDetTableMethod&>(wfc);
-  const int num_slaterdets                       = msd_adj ? msd_adj->getNumSlaterDets() : msd_tbl->getNumSlaterDets();
-  const std::vector<ValueType>& C                = msd_adj ? msd_adj->get_C() : msd_tbl->get_C();
-  const std::vector<std::vector<size_t>>& C2node = msd_adj ? msd_adj->get_C2node() : msd_tbl->get_C2node();
+  const auto& msd                                = getMultiSlaterDet();
+  const int num_slaterdets                       = msd.getNumSlaterDets();
+  const std::vector<ValueType>& C                = msd.get_C();
+  const std::vector<std::vector<size_t>>& C2node = msd.get_C2node();
 
   const int num_groups = static_cast<int>(mdds.size());
 

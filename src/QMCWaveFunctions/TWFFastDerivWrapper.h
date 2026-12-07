@@ -23,6 +23,8 @@
 
 namespace qmcplusplus
 {
+class MultiSlaterDetBase;
+
 /**
  *  TWFFastDerivWrapper is a wrapper class for TrialWavefunction that provides separate and low level access to the Jastrow and 
  *  SPOSet objects.  This is so that observables can be recast in matrix form and their derivatives taken efficiently. 
@@ -68,11 +70,11 @@ public:
    * the caller should also iterate over MultiDiracDeterminants in the MSD and register the associated SPOSets
    * 
    * @param P. ParticleSet 
-   * @param msd. Pointer to MultiSlaterDetTableMethod
+   * @param msd. Pointer to MultiSlaterDetBase
    */
-  void addMultiSlaterDet(const ParticleSet& P, const WaveFunctionComponent* msd);
+  void addMultiSlaterDet(const ParticleSet& P, const MultiSlaterDetBase* msd);
   inline bool hasMultiSlaterDet() const { return multislaterdet_; }
-  inline const WaveFunctionComponent& getMultiSlaterDet() const
+  inline const MultiSlaterDetBase& getMultiSlaterDet() const
   {
     if (!multislaterdet_)
     {
@@ -445,9 +447,9 @@ private:
   std::vector<ValueMatrix> psi_M_;
   std::vector<ValueMatrix> psi_M_inv_;
   std::vector<WaveFunctionComponent*> jastrow_list_;
-  // pointer to MultiSlaterDetTableMethod if one has been registered, otherwise nullptr
+  // pointer to MultiSlaterDetBase if one has been registered, otherwise nullptr
   // access constituent MultiDiracDets and SPOsets through this slaterdet (associate with spos_ via group ID)
-  const WaveFunctionComponent* multislaterdet_ = nullptr;
+  const MultiSlaterDetBase* multislaterdet_ = nullptr;
 
   struct TWFFastDerivWrapperMultiWalkerMem;
   ResourceHandle<TWFFastDerivWrapperMultiWalkerMem> mw_mem_handle_;

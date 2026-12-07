@@ -23,7 +23,7 @@ namespace qmcplusplus
 {
 MultiSlaterDetAdjoint::MultiSlaterDetAdjoint(ParticleSet& targetPtcl,
                                              std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>>&& dets)
-    : OptimizableObject("MultiSlaterDetAdjoint"),
+    : MultiSlaterDetBase("MultiSlaterDetAdjoint"),
       Dets(std::move(dets)),
       DetID(targetPtcl.getTotalNum()),
       C_otherDs(Dets.size()),
@@ -710,6 +710,15 @@ void MultiSlaterDetAdjoint::registerTWFFastDerivWrapper(const ParticleSet& P, TW
   for (size_t i = 0; i < Dets.size(); ++i)
     Dets[i]->registerTWFFastDerivWrapper(P, twf);
   twf.addMultiSlaterDet(P, this);
+}
+
+std::vector<TWFFastDerivWrapper::MultiDiracDetView> MultiSlaterDetAdjoint::getMultiDiracDetViews() const
+{
+  std::vector<TWFFastDerivWrapper::MultiDiracDetView> views;
+  views.reserve(Dets.size());
+  for (const auto& det : Dets)
+    views.push_back(TWFFastDerivWrapper::MultiDiracDetView::from(*det));
+  return views;
 }
 
 } // namespace qmcplusplus

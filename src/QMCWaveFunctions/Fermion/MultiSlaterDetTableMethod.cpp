@@ -43,7 +43,7 @@ struct MultiSlaterDetTableMethod::MultiSlaterDetTableMethodMultiWalkerResource :
 MultiSlaterDetTableMethod::MultiSlaterDetTableMethod(ParticleSet& targetPtcl,
                                                      std::vector<std::unique_ptr<MultiDiracDeterminant>>&& dets,
                                                      bool use_pre_computing)
-    : OptimizableObject("CI"),
+    : MultiSlaterDetBase("CI"),
       RatioTimer(createGlobalTimer(getClassName() + "::ratio")),
       offload_timer(createGlobalTimer(getClassName() + "::offload")),
       EvalGradTimer(createGlobalTimer(getClassName() + "::evalGrad")),
@@ -1263,5 +1263,14 @@ void MultiSlaterDetTableMethod::registerTWFFastDerivWrapper(const ParticleSet& P
     Dets[i]->registerTWFFastDerivWrapper(P, twf);
   }
   twf.addMultiSlaterDet(P, this);
+}
+
+std::vector<TWFFastDerivWrapper::MultiDiracDetView> MultiSlaterDetTableMethod::getMultiDiracDetViews() const
+{
+  std::vector<TWFFastDerivWrapper::MultiDiracDetView> views;
+  views.reserve(Dets.size());
+  for (const auto& det : Dets)
+    views.push_back(TWFFastDerivWrapper::MultiDiracDetView::from(*det));
+  return views;
 }
 } // namespace qmcplusplus

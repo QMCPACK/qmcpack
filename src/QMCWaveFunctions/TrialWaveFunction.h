@@ -40,7 +40,7 @@
 namespace qmcplusplus
 {
 class SlaterDet;
-class MultiSlaterDetTableMethod;
+class MultiSlaterDetBase;
 class TWFFastDerivWrapper;
 
 /** @ingroup MBWfs
@@ -564,7 +564,7 @@ public:
   RefVector<SlaterDet> findSD() const;
 
   /// find MSD WFCs if exist
-  RefVector<MultiSlaterDetTableMethod> findMSD() const;
+  RefVector<MultiSlaterDetBase> findMSD() const;
 
 
 private:
