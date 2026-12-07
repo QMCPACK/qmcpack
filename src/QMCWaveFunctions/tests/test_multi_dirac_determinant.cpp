@@ -334,4 +334,140 @@ TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
     CHECK(g_after_ratio_update[d] == ValueApprox(exp_grad2[d]).epsilon(eps));
 }
 
+TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wavefunction]")
+{
+  using RealType = QMCTraits::RealType;
+  using PsiValue = MultiDiracDeterminantAdjoint::PsiValue;
+
+  const int nelec = 6;
+  const int nvirt = 7;
+
+  // Build a deterministic table T and tangent dT (complex when QMC_COMPLEX is defined)
+  Matrix<PsiValue> T(nelec, nvirt);
+  Matrix<PsiValue> dT(nelec, nvirt);
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+    {
+      const double re  = std::sin(0.37 * (r + 1) + 0.71 * (c + 1)) + 0.25 * (r == c ? 1.0 : 0.0);
+      const double dre = std::cos(0.53 * (r + 1) - 0.29 * (c + 1));
+#if defined(QMC_COMPLEX)
+      const double im  = std::cos(0.19 * (r + 1) + 0.43 * (c + 1));
+      const double dim = std::sin(0.61 * (r + 1) - 0.17 * (c + 1));
+      T(r, c)          = PsiValue(re, im);
+      dT(r, c)         = PsiValue(dre, dim);
+#else
+      T(r, c)  = PsiValue(re);
+      dT(r, c) = PsiValue(dre);
+#endif
+    }
+
+  // Construct detData with excitations n = 0, 1, 2, 3, 4, 5, 6 including shared prefixes and unsorted indices
+  std::vector<int> det_data;
+  std::vector<RealType> det_signs;
+  auto push_det = [&](const std::vector<int>& rows, const std::vector<int>& cols, RealType s) {
+    assert(rows.size() == cols.size());
+    const int n = static_cast<int>(rows.size());
+    det_data.push_back(n);
+    for (int r : rows)
+      det_data.push_back(r);
+    for (int c : cols)
+      det_data.push_back(c);
+    for (int r : rows)
+      det_data.push_back(r);
+    det_signs.push_back(s);
+  };
+
+  push_det({}, {}, RealType(1));                                                // ref (n=0)
+  push_det({0}, {1}, RealType(1));                                              // n=1
+  push_det({2}, {4}, RealType(-1));                                             // n=1
+  push_det({0, 1}, {1, 2}, RealType(1));                                        // n=2
+  push_det({1, 0}, {3, 2}, RealType(-1));                                       // n=2 (unsorted rows & cols)
+  push_det({0, 1, 2}, {0, 1, 2}, RealType(1));                                  // n=3
+  push_det({0, 1, 2}, {0, 1, 3}, RealType(-1));                                 // n=3 (shares prefix with above)
+  push_det({0, 1, 2, 3}, {0, 1, 2, 3}, RealType(1));                            // n=4
+  push_det({0, 1, 2, 3}, {0, 1, 2, 4}, RealType(-1));                           // n=4 (shares prefix)
+  push_det({3, 1, 2, 0}, {4, 2, 5, 1}, RealType(1));                            // n=4 (unsorted)
+  push_det({0, 1, 2, 3, 4}, {0, 1, 2, 3, 4}, RealType(-1));                     // n=5
+  push_det({0, 1, 2, 3, 4}, {0, 1, 2, 3, 5}, RealType(1));                      // n=5 (shares prefix)
+  push_det({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3, 4, 5}, RealType(1));                // n=6
+  push_det({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3, 4, 6}, RealType(-1));               // n=6 (shares prefix)
+
+  const size_t ndets = det_signs.size();
+  ExcitationTree<RealType> tree;
+  tree.build(det_data, det_signs);
+  CHECK(tree.getMaxLevel() == 6);
+  CHECK(tree.getNumNodes() > 0);
+
+  Vector<PsiValue> eff_C(ndets);
+  for (size_t k = 0; k < ndets; ++k)
+  {
+#if defined(QMC_COMPLEX)
+    eff_C[k] = PsiValue(0.3 * static_cast<double>(k + 1) - 1.1, -0.2 * static_cast<double>(k) + 0.5);
+#else
+    eff_C[k] = PsiValue(0.3 * static_cast<double>(k + 1) - 1.1);
+#endif
+  }
+
+  // Reference computation via SmallMatrixDetCalculator::evaluateWithCofactors
+  SmallMatrixDetCalculator<PsiValue> calc;
+  calc.resize(6);
+  std::vector<PsiValue> cof(36);
+  Vector<PsiValue> ref_ratios(ndets);
+  Matrix<PsiValue> ref_G(nelec, nvirt);
+  ref_G = PsiValue(0);
+  PsiValue ref_R = eff_C[0];
+  ref_ratios[0]  = PsiValue(1);
+
+#if defined(QMC_COMPLEX)
+  const PsiValue k0(1.23, -0.45);
+#else
+  const PsiValue k0(1.23);
+#endif
+  Vector<PsiValue> ref_k_dets(ndets);
+  ref_k_dets[0] = k0;
+
+  const int* it = det_data.data();
+  for (size_t k = 0; k < ndets; ++k)
+  {
+    const int n = *it;
+    if (k > 0)
+    {
+      const PsiValue det_k = calc.evaluateWithCofactors(T, it + 1, n, cof.data());
+      const PsiValue s_k   = static_cast<PsiValue>(det_signs[k]);
+      ref_ratios[k]        = s_k * det_k;
+      ref_R += eff_C[k] * ref_ratios[k];
+      const int* pos = it + 1;
+      const int* uno = it + 1 + n;
+      PsiValue tr(0);
+      for (int r = 0; r < n; ++r)
+        for (int c = 0; c < n; ++c)
+        {
+          ref_G(pos[r], uno[c]) += eff_C[k] * s_k * cof[r * n + c];
+          tr += cof[r * n + c] * dT(pos[r], uno[c]);
+        }
+      ref_k_dets[k] = s_k * (det_k * k0 + tr);
+    }
+    it += 3 * n + 1;
+  }
+
+  std::vector<PsiValue> node_val(tree.getNumNodes());
+  std::vector<PsiValue> node_adj(tree.getNumNodes());
+  Vector<PsiValue> tree_ratios(ndets);
+  Matrix<PsiValue> tree_G(nelec, nvirt);
+
+  const PsiValue tree_R = tree.evaluateAdjoint(T, eff_C, true, node_val, node_adj, tree_ratios, tree_G);
+
+  CHECK(tree_R == ValueApprox(ref_R).epsilon(1e-11));
+  for (size_t k = 0; k < ndets; ++k)
+    CHECK(tree_ratios[k] == ValueApprox(ref_ratios[k]).epsilon(1e-11));
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+      CHECK(tree_G(r, c) == ValueApprox(ref_G(r, c)).epsilon(1e-11));
+
+  Vector<PsiValue> tree_k_dets;
+  tree.evaluateForwardTangent(T, dT, k0, node_val, node_adj, tree_k_dets);
+  for (size_t k = 0; k < ndets; ++k)
+    CHECK(tree_k_dets[k] == ValueApprox(ref_k_dets[k]).epsilon(1e-11));
+}
+
 } // namespace qmcplusplus

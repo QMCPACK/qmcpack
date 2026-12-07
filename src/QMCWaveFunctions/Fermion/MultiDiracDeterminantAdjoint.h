@@ -22,6 +22,7 @@
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 #include "QMCWaveFunctions/Fermion/ci_configuration2.h"
 #include "QMCWaveFunctions/Fermion/DiracMatrix.h"
+#include "QMCWaveFunctions/Fermion/ExcitationTree.h"
 #include "QMCWaveFunctions/Fermion/SmallMatrixDetCalculator.h"
 #include "Utilities/TimerManager.h"
 
@@ -193,6 +194,7 @@ private:
   std::shared_ptr<std::vector<int>> unique_virt_cols_;
   std::shared_ptr<std::vector<RealType>> DetSigns;
   std::shared_ptr<std::vector<int>> ndets_per_excitation_level_;
+  std::shared_ptr<ExcitationTree<RealType>> excitation_tree_;
   int max_exc_level_ = 0;
   std::vector<std::vector<int>> lookup_tbl_;
 
@@ -226,6 +228,8 @@ private:
   Vector<PsiValue> workV2_;
   Vector<PsiValue> c_e_buf_;
   std::vector<PsiValue> cof_work_;
+  std::vector<PsiValue> tree_val_;
+  std::vector<PsiValue> tree_adj_;
   DiracMatrix<PsiValue> det_inverter_;
   SmallMatrixDetCalculator<PsiValue> det_calculator_;
 

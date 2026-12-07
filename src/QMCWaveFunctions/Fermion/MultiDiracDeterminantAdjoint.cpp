@@ -50,6 +50,7 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(std::unique_ptr<SPOSe
   unique_virt_cols_           = std::make_shared<std::vector<int>>();
   DetSigns                    = std::make_shared<std::vector<RealType>>();
   ndets_per_excitation_level_ = std::make_shared<std::vector<int>>();
+  excitation_tree_            = std::make_shared<ExcitationTree<RealType>>();
 }
 
 MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeterminantAdjoint& s)
@@ -66,6 +67,7 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeter
       unique_virt_cols_(s.unique_virt_cols_),
       DetSigns(s.DetSigns),
       ndets_per_excitation_level_(s.ndets_per_excitation_level_),
+      excitation_tree_(s.excitation_tree_),
       max_exc_level_(s.max_exc_level_),
       lookup_tbl_(s.lookup_tbl_),
       UpdateMode(s.UpdateMode),
@@ -169,6 +171,7 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   for (size_t i = 0; i < C2nodes_unsorted.size(); ++i)
     C2nodes_sorted[i] = det_idx_reverse[C2nodes_unsorted[i]];
 
+  excitation_tree_->build(*detData_packed_, *DetSigns);
   resize();
 }
 
@@ -209,6 +212,8 @@ void MultiDiracDeterminantAdjoint::resize()
   workV2_.resize(nel);
   c_e_buf_.resize(nel);
   cof_work_.resize(static_cast<size_t>(max_exc_level_) * static_cast<size_t>(max_exc_level_));
+  tree_val_.resize(excitation_tree_->getNumNodes());
+  tree_adj_.resize(excitation_tree_->getNumNodes());
   det_calculator_.resize(std::max(1, max_exc_level_));
   cached_u_electron_ = -1;
 }
@@ -249,20 +254,7 @@ void MultiDiracDeterminantAdjoint::buildFullTableMatrix()
 
 void MultiDiracDeterminantAdjoint::evaluateRatiosFromTable()
 {
-  const int* it       = detData_packed_->data();
-  const size_t nitems = DetSigns->size();
-  const auto& sign    = *DetSigns;
-  ratios_to_ref_[0]   = PsiValue(1);
-  for (size_t k = 0; k < nitems; ++k)
-  {
-    const int n = *it;
-    if (k != ReferenceDeterminant)
-    {
-      const PsiValue det_k = det_calculator_.evaluate(table_matrix_, it + 1, n);
-      ratios_to_ref_[k]    = static_cast<PsiValue>(sign[k]) * det_k;
-    }
-    it += 3 * n + 1;
-  }
+  excitation_tree_->evaluateRatios(table_matrix_, tree_val_, ratios_to_ref_);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateForWalkerMove(const ParticleSet& P, bool fromScratch)
@@ -296,54 +288,8 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMoveWithSpin(const ParticleS
 void MultiDiracDeterminantAdjoint::buildAdjoint(const Vector<PsiValue>& eff_C, bool recompute_ratios)
 {
   ScopedTimer local_timer(buildAdjoint_timer_);
-  G_adjoint_ = PsiValue(0);
-
-  const int* it       = detData_packed_->data();
-  const size_t nitems = DetSigns->size();
-  const auto& sign    = *DetSigns;
-  PsiValue R_acc(0);
-
-  for (size_t k = 0; k < nitems; ++k)
-  {
-    const int n = *it;
-    if (k == ReferenceDeterminant)
-    {
-      if (recompute_ratios)
-        ratios_to_ref_[0] = PsiValue(1);
-      R_acc += eff_C[0];
-    }
-    else
-    {
-      const PsiValue c_k = eff_C[k];
-      if (c_k != PsiValue(0))
-      {
-        const PsiValue det_k = det_calculator_.evaluateWithCofactors(table_matrix_, it + 1, n, cof_work_.data());
-        const PsiValue s_k   = static_cast<PsiValue>(sign[k]);
-        const PsiValue r_k   = s_k * det_k;
-        if (recompute_ratios)
-          ratios_to_ref_[k] = r_k;
-        R_acc += c_k * r_k;
-
-        const PsiValue w = c_k * s_k;
-        const int* pos   = it + 1;
-        const int* uno   = it + 1 + n;
-        for (int r = 0; r < n; ++r)
-        {
-          PsiValue* G_row = G_adjoint_[pos[r]];
-          for (int c = 0; c < n; ++c)
-            G_row[uno[c]] += w * cof_work_[r * n + c];
-        }
-      }
-      else if (recompute_ratios)
-      {
-        const PsiValue det_k = det_calculator_.evaluate(table_matrix_, it + 1, n);
-        ratios_to_ref_[k]    = static_cast<PsiValue>(sign[k]) * det_k;
-      }
-    }
-    it += 3 * n + 1;
-  }
-
-  R_adjoint_         = R_acc;
+  R_adjoint_ = excitation_tree_->evaluateAdjoint(table_matrix_, eff_C, recompute_ratios, tree_val_, tree_adj_,
+                                                 ratios_to_ref_, G_adjoint_);
   cached_u_electron_ = -1;
 }
 
@@ -847,11 +793,9 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
 void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A,
                                                                Vector<PsiValue>& k_dets)
 {
-  const int ndets       = getNumDets();
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
-  const auto& sign      = *DetSigns;
 
   Matrix<PsiValue> B_occ(NumPtcls, NumPtcls);
   Matrix<PsiValue> B_virt(NumPtcls, n_virt);
@@ -860,11 +804,11 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
   PsiValue k0(0);
   for (int e = 0; e < NumPtcls; ++e)
   {
-    const GradType& A_e        = A[FirstIndex + e];
-    const GradType* dpsi_e     = dpsiM[e];
-    const ValueType* d2psi_e   = d2psiM[e];
-    const PsiValue* inv_e      = psiMinv[e];
-    PsiValue* B_occ_e          = B_occ[e];
+    const GradType& A_e      = A[FirstIndex + e];
+    const GradType* dpsi_e   = dpsiM[e];
+    const ValueType* d2psi_e = d2psiM[e];
+    const PsiValue* inv_e    = psiMinv[e];
+    PsiValue* B_occ_e        = B_occ[e];
 
     for (int I = 0; I < NumPtcls; ++I)
     {
@@ -900,32 +844,7 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
                PsiValue(0), dT.data(), n_virt);
   }
 
-  k_dets.resize(ndets);
-  const int* it = detData_packed_->data();
-  for (int k = 0; k < ndets; ++k)
-  {
-    const int n = *it;
-    if (k == ReferenceDeterminant)
-    {
-      k_dets[0] = k0;
-    }
-    else
-    {
-      const PsiValue det_k = det_calculator_.evaluateWithCofactors(table_matrix_, it + 1, n, cof_work_.data());
-      const int* pos       = it + 1;
-      const int* uno       = it + 1 + n;
-
-      PsiValue tr(0);
-      for (int r = 0; r < n; ++r)
-      {
-        const PsiValue* dT_row = dT[pos[r]];
-        for (int c = 0; c < n; ++c)
-          tr += cof_work_[r * n + c] * dT_row[uno[c]];
-      }
-      k_dets[k] = static_cast<PsiValue>(sign[k]) * (det_k * k0 + tr);
-    }
-    it += 3 * n + 1;
-  }
+  excitation_tree_->evaluateForwardTangent(table_matrix_, dT, k0, tree_val_, tree_adj_, k_dets);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualParticleSet& VP,
