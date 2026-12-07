@@ -1,0 +1,140 @@
+//////////////////////////////////////////////////////////////////////////////////////
+// This file is distributed under the University of Illinois/NCSA Open Source License.
+// See LICENSE file in top directory for details.
+//
+// Copyright (c) 2026 QMCPACK developers.
+//
+// File developed by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
+//
+// File created by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
+//////////////////////////////////////////////////////////////////////////////////////
+
+#ifndef QMCPLUSPLUS_MULTISLATERDET_ADJOINT_H
+#define QMCPLUSPLUS_MULTISLATERDET_ADJOINT_H
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "Configuration.h"
+#include "QMCWaveFunctions/WaveFunctionComponent.h"
+#include "QMCWaveFunctions/Fermion/MultiDiracDeterminantAdjoint.h"
+#include "Utilities/TimerManager.h"
+
+namespace qmcplusplus
+{
+/** CPU-only Multi-Slater Determinant using precomputed cross-spin coefficients (C_otherDs)
+ *  and the Filippi-Assaraf-Moroni (2016) adjoint/cofactor linear-functional algorithm.
+ *
+ *  Proposed moves have zero side effects and restore() is a no-op.
+ *  All state updates are deferred to acceptMove().
+ */
+class MultiSlaterDetAdjoint : public WaveFunctionComponent
+{
+public:
+  using ValueVector = OrbitalSetTraits<ValueType>::ValueVector;
+
+  MultiSlaterDetAdjoint(ParticleSet& targetPtcl,
+                        std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>>&& dets);
+  ~MultiSlaterDetAdjoint() override = default;
+
+  void initialize(std::shared_ptr<const std::vector<std::vector<size_t>>> C2node_in,
+                  std::shared_ptr<const std::vector<ValueType>> C_in);
+
+  std::string getClassName() const override { return "MultiSlaterDetAdjoint"; }
+  bool isFermionic() const final { return true; }
+  bool isMultiDet() const final { return true; }
+  bool isOptimizable() const override { return false; }
+
+  const MultiDiracDeterminantAdjoint& getDet(int i) const { return *Dets[i]; }
+  int getDetSize() const { return static_cast<int>(Dets.size()); }
+  int getNumSlaterDets() const { return static_cast<int>(C->size()); }
+
+  LogValue evaluateLog(const ParticleSet& P,
+                       ParticleSet::ParticleGradient& G,
+                       ParticleSet::ParticleLaplacian& L) override;
+
+  void prepareGroup(ParticleSet& P, int ig) override;
+
+  GradType evalGrad(ParticleSet& P, int iat) override;
+  GradType evalGradWithSpin(ParticleSet& P, int iat, ComplexType& spingrad) override;
+
+  void mw_evalGradWithSpin(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+                           const RefVectorWithLeader<ParticleSet>& p_list,
+                           int iat,
+                           std::vector<GradType>& grad_now,
+                           std::vector<ComplexType>& spingrad_now) const override
+  {
+    mw_evalGradWithSpin_serialized(wfc_list, p_list, iat, grad_now, spingrad_now);
+  }
+
+  PsiValue ratio(ParticleSet& P, int iat) override;
+  PsiValue ratioGrad(ParticleSet& P, int iat, GradType& grad_iat) override;
+  PsiValue ratioGradWithSpin(ParticleSet& P, int iat, GradType& grad_iat, ComplexType& spingrad_iat) override;
+
+  void mw_ratioGradWithSpin(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+                            const RefVectorWithLeader<ParticleSet>& p_list,
+                            int iat,
+                            std::vector<PsiValue>& ratios,
+                            std::vector<GradType>& grad_new,
+                            std::vector<ComplexType>& spingrad_new) const override
+  {
+    mw_ratioGradWithSpin_serialized(wfc_list, p_list, iat, ratios, grad_new, spingrad_new);
+  }
+
+  void evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios) override;
+  void evaluateSpinorRatios(const VirtualParticleSet& VP,
+                            const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                            std::vector<ValueType>& ratios) override;
+
+  void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override;
+  void restore(int iat) override;
+
+  void registerData(ParticleSet& P, WFBufferType& buf) override;
+  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;
+  void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
+
+  std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override;
+
+  void evaluateDerivatives(ParticleSet& P,
+                           const OptVariables& optvars,
+                           Vector<ValueType>& dlogpsi,
+                           Vector<ValueType>& dhpsioverpsi) override;
+
+private:
+  int getDetID(const int iat) const { return static_cast<int>(DetID[iat]); }
+  void precomputeC_otherDs(int ig);
+  void ensureAdjointReady(int det_id);
+  LogValue evaluateVGLFromDets(const ParticleSet& P,
+                               ParticleSet::ParticleGradient& g_tmp,
+                               ParticleSet::ParticleLaplacian& l_tmp);
+
+  std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> Dets;
+  std::vector<size_t> DetID;
+
+  // Shared read-only CI expansion (shallow-copied in makeClone)
+  std::shared_ptr<const std::vector<std::vector<size_t>>> C2node;
+  std::shared_ptr<const std::vector<ValueType>> C;
+
+  // Precomputed cross-spin coefficients per spin group, in full precision
+  std::vector<Vector<PsiValue>> C_otherDs;
+  std::vector<bool> adjoint_valid_;
+
+  ParticleSet::ParticleGradient myG;
+  ParticleSet::ParticleLaplacian myL;
+
+  PsiValue psi_ratio_to_ref_det_{0};
+  PsiValue curRatio{1};
+
+  NewTimer& RatioTimer_;
+  NewTimer& EvalGradTimer_;
+  NewTimer& RatioGradTimer_;
+  NewTimer& PrepareGroupTimer_;
+  NewTimer& UpdateTimer_;
+  NewTimer& AccRejTimer_;
+  NewTimer& EvaluateTimer_;
+};
+
+} // namespace qmcplusplus
+
+#endif
