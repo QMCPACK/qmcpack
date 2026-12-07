@@ -482,53 +482,35 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
   if (!recalculate_ci && !any_det_opt)
     return;
 
-  // Compute per-unique-determinant gradients and Laplacians on demand via cofactors
-  std::vector<Matrix<GradType>> all_grads(Dets.size());
-  std::vector<Matrix<ValueType>> all_lapls(Dets.size());
-  for (size_t id = 0; id < Dets.size(); ++id)
-    Dets[id]->evaluateGradsLaplsAllDets(all_grads[id], all_lapls[id]);
-
   if (recalculate_ci)
   {
-    for (size_t id = 0; id < Dets.size(); ++id)
-      ensureAdjointReady(static_cast<int>(id));
+    ParticleSet::ParticleGradient myG_temp(P.getTotalNum());
+    ParticleSet::ParticleLaplacian myL_temp(P.getTotalNum());
+    myG_temp = GradType(0);
+    myL_temp = ValueType(0);
 
-    const PsiValue psiinv = PsiValue(1.0) / psi_ratio_to_ref_det_;
-    std::vector<std::vector<PsiValue>> laplSum(Dets.size());
     for (size_t id = 0; id < Dets.size(); ++id)
     {
-      const int ndets = Dets[id]->getNumDets();
-      const int nel   = Dets[id]->getNumPtcls();
-      laplSum[id].resize(ndets);
-      for (int i = 0; i < ndets; ++i)
-      {
-        PsiValue s(0);
-        for (int k = 0; k < nel; ++k)
-          s += static_cast<PsiValue>(all_lapls[id](i, k));
-        laplSum[id][i] = s;
-      }
+      ensureAdjointReady(static_cast<int>(id));
+      Dets[id]->evalGradLaplAllFromAdjoint(myG_temp, myL_temp);
     }
 
     PsiValue lapl_sum(0);
-    ParticleSet::ParticleGradient myG_temp(P.getTotalNum());
-    myG_temp = GradType(0);
-    for (size_t id = 0; id < Dets.size(); ++id)
+    PsiValue gg(0);
+    ParticleSet::ParticleGradient drift_diff(P.getTotalNum());
+    for (size_t i = 0; i < P.getTotalNum(); ++i)
     {
-      const int ndets = Dets[id]->getNumDets();
-      const int nel   = Dets[id]->getNumPtcls();
-      const int first = Dets[id]->getFirstIndex();
-      for (int i = 0; i < ndets; ++i)
-      {
-        const PsiValue tmp = C_otherDs[id][i] * psiinv;
-        lapl_sum += tmp * laplSum[id][i];
-        for (int k = 0; k < nel; ++k)
-          myG_temp[first + k] += static_cast<ValueType>(tmp) * all_grads[id](i, k);
-      }
+      lapl_sum += static_cast<PsiValue>(myL_temp[i]);
+      gg += static_cast<PsiValue>(dot(myG_temp[i], myG_temp[i]) - dot(P.G[i], myG_temp[i]));
+      drift_diff[i] = P.G[i] - myG_temp[i];
     }
 
-    PsiValue gg(0);
-    for (size_t i = 0; i < P.getTotalNum(); ++i)
-      gg += static_cast<PsiValue>(dot(myG_temp[i], myG_temp[i]) - dot(P.G[i], myG_temp[i]));
+    std::vector<Vector<PsiValue>> k_dets(Dets.size());
+    for (size_t id = 0; id < Dets.size(); ++id)
+      Dets[id]->evaluateKineticDriftAllDets(drift_diff, k_dets[id]);
+
+    const PsiValue psiinv = PsiValue(1.0) / psi_ratio_to_ref_det_;
+    const PsiValue c_dlog = PsiValue(0.5) * lapl_sum - gg;
 
     if (csf_data_)
     {
@@ -543,35 +525,21 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
           cnt += csf_data_->dets_per_csf[ip];
           continue;
         }
-        PsiValue q0(0);
-        std::vector<PsiValue> v(Dets.size(), PsiValue(0));
+        PsiValue k_acc(0);
         for (size_t k = 0; k < csf_data_->dets_per_csf[ip]; ++k)
         {
           for (size_t id = 0; id < Dets.size(); ++id)
           {
-            const auto& grads_spin = all_grads[id];
-            const size_t spinC     = (*C2node)[id][cnt];
-            PsiValue tmp           = static_cast<PsiValue>(CSFexpansion_p[cnt]) * psiinv;
+            const size_t spinC = (*C2node)[id][cnt];
+            PsiValue tmp       = static_cast<PsiValue>(CSFexpansion_p[cnt]) * psiinv;
             for (size_t other_id = 0; other_id < Dets.size(); ++other_id)
               if (id != other_id)
                 tmp *= Dets[other_id]->getRatiosToRefDet()[(*C2node)[other_id][cnt]];
-            q0 += tmp * laplSum[id][spinC];
-            const int nel   = Dets[id]->getNumPtcls();
-            const int first = Dets[id]->getFirstIndex();
-            for (int l = 0; l < nel; ++l)
-            {
-              const int j = first + l;
-              v[id] += tmp *
-                  static_cast<PsiValue>(dot(P.G[j], grads_spin(spinC, l)) - dot(myG_temp[j], grads_spin(spinC, l)));
-            }
+            k_acc += tmp * k_dets[id][spinC];
           }
           ++cnt;
         }
-        PsiValue dhpsi = PsiValue(-0.5) * (q0 - static_cast<PsiValue>(dlogpsi[kk]) * lapl_sum) -
-            static_cast<PsiValue>(dlogpsi[kk]) * gg;
-        for (size_t id = 0; id < Dets.size(); ++id)
-          dhpsi -= v[id];
-        dhpsioverpsi[kk] = static_cast<ValueType>(dhpsi);
+        dhpsioverpsi[kk] = static_cast<ValueType>(k_acc + static_cast<PsiValue>(dlogpsi[kk]) * c_dlog);
       }
     }
     else
@@ -582,36 +550,29 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
         if (kk < 0)
           continue;
 
-        PsiValue q0(0);
-        std::vector<PsiValue> v(Dets.size(), PsiValue(0));
+        PsiValue k_acc(0);
         for (size_t id = 0; id < Dets.size(); ++id)
         {
-          const auto& grads_spin = all_grads[id];
-          const size_t spinC     = (*C2node)[id][i];
-          PsiValue tmp           = psiinv;
+          const size_t spinC = (*C2node)[id][i];
+          PsiValue tmp       = psiinv;
           for (size_t other_id = 0; other_id < Dets.size(); ++other_id)
             if (id != other_id)
               tmp *= Dets[other_id]->getRatiosToRefDet()[(*C2node)[other_id][i]];
-          q0 += tmp * laplSum[id][spinC];
-          const int nel   = Dets[id]->getNumPtcls();
-          const int first = Dets[id]->getFirstIndex();
-          for (int l = 0; l < nel; ++l)
-          {
-            const int j = first + l;
-            v[id] += tmp *
-                static_cast<PsiValue>(dot(P.G[j], grads_spin(spinC, l)) - dot(myG_temp[j], grads_spin(spinC, l)));
-          }
+          k_acc += tmp * k_dets[id][spinC];
         }
-        PsiValue dhpsi = PsiValue(-0.5) * (q0 - static_cast<PsiValue>(dlogpsi[kk]) * lapl_sum) -
-            static_cast<PsiValue>(dlogpsi[kk]) * gg;
-        for (size_t id = 0; id < Dets.size(); ++id)
-          dhpsi -= v[id];
-        dhpsioverpsi[kk] = static_cast<ValueType>(dhpsi);
+        dhpsioverpsi[kk] = static_cast<ValueType>(k_acc + static_cast<PsiValue>(dlogpsi[kk]) * c_dlog);
       }
     }
   }
 
-  evaluateMultiDiracDeterminantDerivatives(P, optvars, dlogpsi, dhpsioverpsi, all_grads, all_lapls);
+  if (any_det_opt)
+  {
+    std::vector<Matrix<GradType>> all_grads(Dets.size());
+    std::vector<Matrix<ValueType>> all_lapls(Dets.size());
+    for (size_t id = 0; id < Dets.size(); ++id)
+      Dets[id]->evaluateGradsLaplsAllDets(all_grads[id], all_lapls[id]);
+    evaluateMultiDiracDeterminantDerivatives(P, optvars, dlogpsi, dhpsioverpsi, all_grads, all_lapls);
+  }
 }
 
 void MultiSlaterDetAdjoint::evaluateDerivRatios(const VirtualParticleSet& VP,

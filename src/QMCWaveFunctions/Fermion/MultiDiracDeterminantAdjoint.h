@@ -111,9 +111,15 @@ public:
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf);
 
   /** On-demand per-unique-determinant gradients and Laplacians (D_k derivatives / D_0)
-   *  computed via cofactors for parameter derivative evaluation.
+   *  computed via cofactors for orbital-rotation derivative evaluation.
    */
   void evaluateGradsLaplsAllDets(Matrix<GradType>& grads_out, Matrix<ValueType>& lapls_out);
+
+  /** Adjoint one-body kinetic+drift operator evaluation for all unique determinants:
+   *  k_dets[k] = sum_e [ -0.5 * (lapl_e D_k / D_0) - A[FirstIndex+e] . (grad_e D_k / D_0) ]
+   *  computed in O(N_e^2 * N_virt + sum_k n_k^3) without an O(N_e * N_det) loop.
+   */
+  void evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A, Vector<PsiValue>& k_dets);
 
   /** On-demand ratios D_k(r_e -> r_q) / D_0(r_e) for all unique determinants at virtual point q. */
   void evaluateAllDetRatiosForVP(const VirtualParticleSet& VP, int q, Vector<PsiValue>& det_ratios_vp);

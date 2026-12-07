@@ -844,6 +844,90 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
   }
 }
 
+void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A,
+                                                               Vector<PsiValue>& k_dets)
+{
+  const int ndets       = getNumDets();
+  const auto& occ       = *refdet_occup;
+  const auto& virt_cols = *unique_virt_cols_;
+  const int n_virt      = static_cast<int>(virt_cols.size());
+  const auto& sign      = *DetSigns;
+
+  Matrix<PsiValue> B_occ(NumPtcls, NumPtcls);
+  Matrix<PsiValue> B_virt(NumPtcls, n_virt);
+  Matrix<PsiValue> dT(NumPtcls, n_virt);
+
+  PsiValue k0(0);
+  for (int e = 0; e < NumPtcls; ++e)
+  {
+    const GradType& A_e        = A[FirstIndex + e];
+    const GradType* dpsi_e     = dpsiM[e];
+    const ValueType* d2psi_e   = d2psiM[e];
+    const PsiValue* inv_e      = psiMinv[e];
+    PsiValue* B_occ_e          = B_occ[e];
+
+    for (int I = 0; I < NumPtcls; ++I)
+    {
+      const size_t oI = occ[I];
+      PsiValue val    = PsiValue(-0.5) * static_cast<PsiValue>(d2psi_e[oI]);
+      for (int d = 0; d < DIM; ++d)
+        val -= static_cast<PsiValue>(A_e[d]) * static_cast<PsiValue>(dpsi_e[oI][d]);
+      B_occ_e[I] = val;
+      k0 += inv_e[I] * val;
+    }
+
+    if (n_virt > 0)
+    {
+      PsiValue* B_virt_e = B_virt[e];
+      for (int v = 0; v < n_virt; ++v)
+      {
+        const int J  = virt_cols[v];
+        PsiValue val = PsiValue(-0.5) * static_cast<PsiValue>(d2psi_e[J]);
+        for (int d = 0; d < DIM; ++d)
+          val -= static_cast<PsiValue>(A_e[d]) * static_cast<PsiValue>(dpsi_e[J][d]);
+        B_virt_e[v] = val;
+      }
+    }
+  }
+
+  if (n_virt > 0)
+  {
+    // B_virt <- B_virt - B_occ * table_matrix_
+    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, PsiValue(-1), table_matrix_.data(), n_virt, B_occ.data(), NumPtcls,
+               PsiValue(1), B_virt.data(), n_virt);
+    // dT = M_0^{-1} * B_virt = psiMinv^T * B_virt
+    BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, PsiValue(1), B_virt.data(), n_virt, psiMinv.data(), NumPtcls,
+               PsiValue(0), dT.data(), n_virt);
+  }
+
+  k_dets.resize(ndets);
+  const int* it = detData_packed_->data();
+  for (int k = 0; k < ndets; ++k)
+  {
+    const int n = *it;
+    if (k == ReferenceDeterminant)
+    {
+      k_dets[0] = k0;
+    }
+    else
+    {
+      const PsiValue det_k = det_calculator_.evaluateWithCofactors(table_matrix_, it + 1, n, cof_work_.data());
+      const int* pos       = it + 1;
+      const int* uno       = it + 1 + n;
+
+      PsiValue tr(0);
+      for (int r = 0; r < n; ++r)
+      {
+        const PsiValue* dT_row = dT[pos[r]];
+        for (int c = 0; c < n; ++c)
+          tr += cof_work_[r * n + c] * dT_row[uno[c]];
+      }
+      k_dets[k] = static_cast<PsiValue>(sign[k]) * (det_k * k0 + tr);
+    }
+    it += 3 * n + 1;
+  }
+}
+
 void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualParticleSet& VP,
                                                              int q,
                                                              Vector<PsiValue>& det_ratios_vp)
