@@ -12,7 +12,11 @@
 #include "Utilities/for_testing/Catch2Approx.h"
 
 #include "OhmmsPETE/OhmmsMatrix.h"
+#include "Particle/ParticleSet.h"
+#include "Particle/VirtualParticleSet.h"
+#include "QMCWaveFunctions/ElectronGas/FreeOrbital.h"
 #include "QMCWaveFunctions/Fermion/MultiDiracDeterminant.h"
+#include "QMCWaveFunctions/Fermion/MultiDiracDeterminantAdjoint.h"
 
 //#include <stdio.h>
 #include <string>
@@ -170,6 +174,145 @@ TEST_CASE("SmallMatrixDetCalculator::evaluateWithCofactors", "[wavefunction][fer
     CHECK(std::abs(actual_det) > 1e-2);
     CHECK(predicted_det == Approx(actual_det).epsilon(1e-10));
   }
+}
+
+TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
+{
+  using PosType   = ParticleSet::PosType;
+  using RealType  = ParticleSet::RealType;
+  using ValueType = ParticleSet::ValueType;
+  using GradType  = ParticleSet::GradType;
+  using PsiValue  = MultiDiracDeterminantAdjoint::PsiValue;
+  using LogValue  = MultiDiracDeterminantAdjoint::LogValue;
+
+  SimulationCell simulation_cell;
+  ParticleSet elec(simulation_cell);
+  elec.setName("e");
+  elec.create({4});
+  elec.R[0] = {0.4, 0.7, 1.1};
+  elec.R[1] = {1.8, 0.3, 2.5};
+  elec.R[2] = {3.2, 1.9, 0.6};
+  elec.R[3] = {2.3, 4.1, 3.7};
+  elec.update();
+
+  // 9 plane-wave k-points for 4 electrons (covers excitations n = 0, 1, 2, 3, 4)
+  std::vector<PosType> kpts = {
+      {0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0},
+      {0.0, 0.0, 1.0}, {1.0, 1.0, 0.0}, {1.0, 0.0, 1.0},
+      {0.0, 1.0, 1.0}, {1.0, 1.0, 1.0}, {2.0, 0.0, 0.0},
+  };
+
+  // 5 unique configurations: ref (n=0), single (n=1), double (n=2), triple (n=3), quad (n=4)
+  std::vector<ci_configuration2> configs(5);
+  configs[0].occup = {0, 1, 2, 3};
+  configs[1].occup = {0, 1, 2, 4};
+  configs[2].occup = {0, 1, 4, 5};
+  configs[3].occup = {0, 4, 5, 6};
+  configs[4].occup = {4, 5, 6, 7};
+
+  std::vector<size_t> C2nodes_in = {0, 1, 2, 3, 4};
+  std::vector<size_t> C2nodes_sorted;
+
+  auto spo = std::make_unique<FreeOrbital>("free_spo", kpts);
+  MultiDiracDeterminantAdjoint det(std::move(spo), false, 0, 4);
+  det.createDetData(0, configs, C2nodes_in, C2nodes_sorted);
+
+  Vector<PsiValue> eff_C(5);
+  eff_C[C2nodes_sorted[0]] = PsiValue(0.75);
+  eff_C[C2nodes_sorted[1]] = PsiValue(-0.22);
+  eff_C[C2nodes_sorted[2]] = PsiValue(0.18);
+  eff_C[C2nodes_sorted[3]] = PsiValue(-0.14);
+  eff_C[C2nodes_sorted[4]] = PsiValue(0.11);
+
+  det.evaluateForWalkerMove(elec, true);
+  det.buildAdjoint(eff_C, false);
+
+  // Reference clone for fresh evaluations
+  ParticleSet elec_ref(elec);
+  MultiDiracDeterminantAdjoint det_ref(det);
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+
+  auto evalTotalLog = [&](MultiDiracDeterminantAdjoint& d) {
+    return convertValueToLog(d.getRAdjoint()) + d.getLogValueRefDet();
+  };
+
+#if defined(MIXED_PRECISION)
+  const double eps = 5e-3;
+#else
+  const double eps = 1e-6;
+#endif
+
+  // 1) All-particle gradients/Laplacians match single-particle evalGradFromAdjoint
+  ParticleSet::ParticleGradient G_all(4);
+  ParticleSet::ParticleLaplacian L_all(4);
+  det.evalGradLaplAllFromAdjoint(G_all, L_all);
+  for (int iat = 0; iat < 4; ++iat)
+  {
+    const GradType g = det.evalGradFromAdjoint(iat);
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      CHECK(g[d] == ValueApprox(G_all[iat][d]).epsilon(eps));
+  }
+
+  // 2) Proposed move (ratio + ratioGrad) and restore() must have zero side effects
+  const LogValue log_init = evalTotalLog(det);
+  const PosType disp(0.12, -0.09, 0.07);
+  elec_ref.R[1] = elec.R[1] + disp;
+  elec_ref.update();
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+  const LogValue log_moved = evalTotalLog(det_ref);
+  const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - log_init);
+  const GradType exp_grad  = det_ref.evalGradFromAdjoint(1);
+
+  elec.makeMove(1, disp);
+  const PsiValue r1 = det.evalRatioFromAdjoint(elec, 1);
+  CHECK(r1 == ValueApprox(exp_ratio).epsilon(eps));
+  GradType g_new;
+  const PsiValue r2 = det.evalRatioGradFromAdjoint(elec, 1, g_new);
+  CHECK(r2 == ValueApprox(exp_ratio).epsilon(eps));
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_new[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  det.restore(1);
+  elec.rejectMove(1);
+  const GradType g_after_rej = det.evalGradFromAdjoint(1);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after_rej[d] == ValueApprox(G_all[1][d]).epsilon(eps));
+
+  // 3) NLPP VirtualParticleSet ratios
+  VirtualParticleSet VP(elec);
+  std::vector<PosType> vp_displs = {disp, PosType(-0.08, 0.11, -0.05)};
+  VP.makeMoves(elec, 1, vp_displs);
+  std::vector<ValueType> vp_ratios(2);
+  det.evalRatiosVPFromAdjoint(VP, vp_ratios);
+  CHECK(vp_ratios[0] == ValueApprox(static_cast<ValueType>(exp_ratio)).epsilon(eps));
+
+  // 4) acceptMove + buildAdjoint(eff_C, true) matches fresh evaluation
+  elec.makeMove(1, disp);
+  det.evalRatioGradFromAdjoint(elec, 1, g_new);
+  det.acceptMove(elec, 1);
+  elec.acceptMove(1);
+  det.buildAdjoint(eff_C, true);
+  CHECK(evalTotalLog(det) == LogComplexApprox(log_moved).epsilon(eps));
+  const GradType g_after_acc = det.evalGradFromAdjoint(1);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after_acc[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  // 5) Buffer round-trip (registerData / updateBuffer / copyFromBuffer)
+  MultiDiracDeterminantAdjoint::WFBufferType buf;
+  det.registerData(elec, buf);
+  buf.allocate();
+  buf.rewind();
+  det.updateBuffer(elec, buf, false);
+  buf.rewind();
+  MultiDiracDeterminantAdjoint det_buf(det);
+  det_buf.copyFromBuffer(elec, buf);
+  det_buf.buildAdjoint(eff_C, false);
+  CHECK(evalTotalLog(det_buf) == LogComplexApprox(log_moved).epsilon(eps));
+  const GradType g_buf = det_buf.evalGradFromAdjoint(1);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_buf[d] == ValueApprox(exp_grad[d]).epsilon(eps));
 }
 
 } // namespace qmcplusplus

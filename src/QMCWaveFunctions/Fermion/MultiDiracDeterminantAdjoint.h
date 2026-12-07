@@ -1,0 +1,191 @@
+//////////////////////////////////////////////////////////////////////////////////////
+// This file is distributed under the University of Illinois/NCSA Open Source License.
+// See LICENSE file in top directory for details.
+//
+// Copyright (c) 2026 QMCPACK developers.
+//
+// File developed by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
+//
+// File created by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
+//////////////////////////////////////////////////////////////////////////////////////
+
+#ifndef QMCPLUSPLUS_MULTIDIRACDETERMINANT_ADJOINT_H
+#define QMCPLUSPLUS_MULTIDIRACDETERMINANT_ADJOINT_H
+
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "Configuration.h"
+#include "Particle/ParticleSet.h"
+#include "QMCWaveFunctions/SPOSet.h"
+#include "QMCWaveFunctions/Fermion/ci_configuration2.h"
+#include "QMCWaveFunctions/Fermion/SmallMatrixDetCalculator.h"
+#include "Utilities/TimerManager.h"
+
+namespace qmcplusplus
+{
+class VirtualParticleSet;
+
+/** CPU-only MultiDiracDeterminant using the Filippi-Assaraf-Moroni (2016)
+ *  adjoint / cofactor linear-functional formulation.
+ *
+ *  Proposed moves (evalGrad, ratio, ratioGrad, evaluateRatios) have zero side effects
+ *  on the inverse Slater matrix, table matrix, or determinant ratios, so restore() is a no-op.
+ *  All updates (rank-1 inverse update, rank-1 table update, ratios & adjoint rebuild) happen
+ *  strictly on acceptMove().
+ */
+class MultiDiracDeterminantAdjoint : public QMCTraits
+{
+public:
+  using LogValue     = std::complex<QTFull::RealType>;
+  using PsiValue     = QTFull::ValueType;
+  using WFBufferType = ParticleSet::Walker_t::WFBuffer_t;
+
+  using ValueVector = SPOSet::ValueVector;
+  using ValueMatrix = SPOSet::ValueMatrix;
+  using GradVector  = SPOSet::GradVector;
+  using GradMatrix  = SPOSet::GradMatrix;
+
+  enum
+  {
+    ORB_PBYP_RATIO,
+    ORB_PBYP_PARTIAL,
+    ORB_WALKER
+  };
+
+  MultiDiracDeterminantAdjoint(std::unique_ptr<SPOSet>&& spos, bool spinor, int first, int nel);
+  MultiDiracDeterminantAdjoint(const MultiDiracDeterminantAdjoint& s);
+  MultiDiracDeterminantAdjoint& operator=(const MultiDiracDeterminantAdjoint&) = delete;
+  ~MultiDiracDeterminantAdjoint()                                              = default;
+
+  /** Build sorted excitation topology (detData, uniquePairs, unique_virt_cols_, DetSigns). */
+  void createDetData(const int ref_det_id,
+                     const std::vector<ci_configuration2>& configlist_unsorted,
+                     const std::vector<size_t>& C2nodes_unsorted,
+                     std::vector<size_t>& C2nodes_sorted);
+
+  /** Full-walker evaluation: evaluate SPOs (if fromScratch), invert ref det, build full table & ratios. */
+  void evaluateForWalkerMove(const ParticleSet& P, bool fromScratch = true);
+  void evaluateForWalkerMoveWithSpin(const ParticleSet& P, bool fromScratch = true);
+
+  /** Build the adjoint matrix G(I, J) and scalar R = sum_k eff_C[k] * ratios_to_ref_[k].
+   *  When recompute_ratios is true, also updates ratios_to_ref_ in the same pass.
+   */
+  void buildAdjoint(const Vector<PsiValue>& eff_C, bool recompute_ratios = false);
+
+  /** Gradient (and optional spin gradient) at current position using the adjoint linear functional. */
+  GradType evalGradFromAdjoint(int iat);
+  GradType evalGradWithSpinFromAdjoint(int iat, ComplexType& spingrad);
+
+  /** Gradients and Laplacians for all particles in this spin group using the adjoint linear functional. */
+  void evalGradLaplAllFromAdjoint(ParticleSet::ParticleGradient& G, ParticleSet::ParticleLaplacian& L);
+
+  /** Single-particle move ratio (and optional new gradient / spin gradient) with zero side effects. */
+  PsiValue evalRatioFromAdjoint(const ParticleSet& P, int iat);
+  PsiValue evalRatioGradFromAdjoint(const ParticleSet& P, int iat, GradType& grad_new);
+  PsiValue evalRatioGradWithSpinFromAdjoint(const ParticleSet& P,
+                                            int iat,
+                                            GradType& grad_new,
+                                            ComplexType& spingrad_new);
+
+  /** Non-local pseudopotential virtual-particle ratios with zero side effects. */
+  void evalRatiosVPFromAdjoint(const VirtualParticleSet& VP, std::vector<ValueType>& ratios);
+  void evalSpinorRatiosVPFromAdjoint(const VirtualParticleSet& VP,
+                                     const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                     std::vector<ValueType>& ratios);
+
+  /** Commit accepted move for particle iat: update psiM/TpsiM (and derivs if needed),
+   *  rank-1 update psiMinv and table_matrix_ (with near-node fallback to full inversion).
+   */
+  void acceptMove(const ParticleSet& P, int iat);
+
+  /** No-op: proposed moves have zero side effects. */
+  void restore(int /*iat*/) {}
+
+  /** Buffer management for walker serialization. */
+  void registerData(ParticleSet& P, WFBufferType& buf);
+  void updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch);
+  void copyFromBuffer(ParticleSet& P, WFBufferType& buf);
+
+  // Accessors
+  int getNumDets() const { return static_cast<int>(ciConfigList->size()); }
+  int getNumPtcls() const { return NumPtcls; }
+  int getFirstIndex() const { return FirstIndex; }
+  int getLastIndex() const { return LastIndex; }
+  bool isSpinor() const { return is_spinor_; }
+  bool isOptimizable() const { return Phi->isOptimizable(); }
+  LogValue getLogValueRefDet() const { return log_value_ref_det_; }
+  PsiValue getRAdjoint() const { return R_adjoint_; }
+  const Vector<PsiValue>& getRatiosToRefDet() const { return ratios_to_ref_; }
+  const SPOSet& getPhi() const { return *Phi; }
+
+private:
+  void resize();
+  void invertRefDetFromPsiM();
+  void buildFullTableMatrix();
+  void evaluateRatiosFromTable();
+  void computeLinearFunctional(int e);
+
+  static constexpr int ReferenceDeterminant = 0;
+
+  std::unique_ptr<SPOSet> Phi;
+  const int NumOrbitals;
+  const int FirstIndex;
+  const int NumPtcls;
+  const int LastIndex;
+  const bool is_spinor_;
+
+  // Shared read-only CI topology (shallow-copied in makeClone)
+  std::shared_ptr<std::vector<ci_configuration2>> ciConfigList;
+  std::shared_ptr<std::vector<size_t>> refdet_occup;
+  std::shared_ptr<std::vector<int>> detData;
+  std::shared_ptr<std::vector<std::pair<int, int>>> uniquePairs;
+  std::shared_ptr<std::vector<int>> unique_virt_cols_;
+  std::shared_ptr<std::vector<RealType>> DetSigns;
+  int max_exc_level_ = 0;
+
+  // Per-walker SPO values & derivatives
+  ValueMatrix psiM;
+  GradMatrix dpsiM;
+  ValueMatrix d2psiM;
+  ValueMatrix dspin_psiM;
+  ValueMatrix TpsiM;
+
+  // Scratch vectors for proposed single-particle move
+  ValueVector psiV;
+  GradVector dpsiV;
+  ValueVector d2psiV;
+  ValueVector dspin_psiV;
+
+  // Full-precision inverse, table matrix, ratios, and adjoint linear-functional state
+  Matrix<PsiValue> psiMinv;
+  Matrix<PsiValue> table_matrix_;
+  Matrix<PsiValue> G_adjoint_;
+  Vector<PsiValue> ratios_to_ref_;
+  Vector<PsiValue> g_e_vec_;
+  Vector<PsiValue> u_vec_;
+  Vector<PsiValue> psiV_occ_;
+  Vector<PsiValue> workV1_;
+  Vector<PsiValue> workV2_;
+  Vector<PsiValue> c_e_buf_;
+  Vector<PsiValue> WorkSpace_;
+  std::vector<int> Pivot_;
+  std::vector<PsiValue> cof_work_;
+  SmallMatrixDetCalculator<PsiValue> det_calculator_;
+
+  LogValue log_value_ref_det_{0, 0};
+  PsiValue R_adjoint_{0};
+  int UpdateMode   = ORB_WALKER;
+  int WorkingIndex = 0;
+
+  // Timers
+  NewTimer& inverse_timer_;
+  NewTimer& buildTable_timer_;
+  NewTimer& buildAdjoint_timer_;
+  NewTimer& evalWalker_timer_;
+};
+
+} // namespace qmcplusplus
+
+#endif
