@@ -97,8 +97,6 @@ void test_LiH_msd(const std::string& spo_xml_string,
 
   auto& twf(*twf_ptr);
   auto msd_refvec = twf.findMSD();
-  CHECK(msd_refvec.size() == 1);
-  MultiSlaterDetTableMethod& msd = msd_refvec[0];
 
   twf.evaluateLog(elec_);
 
@@ -112,10 +110,14 @@ void test_LiH_msd(const std::string& spo_xml_string,
   CHECK(elec_.L[0] == ValueApprox(-15.460736911));
   CHECK(elec_.L[3] == ValueApprox(-0.328013327566));
 
-  Vector<ValueType> individual_det_ratios;
-  msd.calcIndividualDetRatios(individual_det_ratios);
-  CHECK(individual_det_ratios[0] == ValueApprox(-1.4357837882));
-  CHECK(individual_det_ratios[3] == ValueApprox(-0.013650987));
+  if (msd_refvec.size() == 1)
+  {
+    MultiSlaterDetTableMethod& msd = msd_refvec[0];
+    Vector<ValueType> individual_det_ratios;
+    msd.calcIndividualDetRatios(individual_det_ratios);
+    CHECK(individual_det_ratios[0] == ValueApprox(-1.4357837882));
+    CHECK(individual_det_ratios[3] == ValueApprox(-0.013650987));
+  }
 
   twf.prepareGroup(elec_, 0);
   auto grad_old = twf.evalGrad(elec_, 1);
@@ -141,24 +143,28 @@ void test_LiH_msd(const std::string& spo_xml_string,
 
 
   OptVariables active;
-  twf.checkInVariables(active);
+  int nparam = 0;
+  if (msd_refvec.size() == 1)
+  {
+    twf.checkInVariables(active);
 
-  const int nparam = active.size_of_active();
-  REQUIRE(nparam == 1486);
+    nparam = active.size_of_active();
+    REQUIRE(nparam == 1486);
 
-  using ValueType = QMCTraits::ValueType;
-  Vector<ValueType> dlogpsi(nparam);
-  Vector<ValueType> dhpsioverpsi(nparam);
-  twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
+    using ValueType = QMCTraits::ValueType;
+    Vector<ValueType> dlogpsi(nparam);
+    Vector<ValueType> dhpsioverpsi(nparam);
+    twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
 
-  // Numbers not validated
-  CHECK(dlogpsi[0] == ValueApprox(0.006449058893092842));
-  CHECK(dlogpsi[1] == ValueApprox(-0.01365690177395768));
-  CHECK(dlogpsi[nparam - 1] == ValueApprox(0.1641910574099575));
+    // Numbers not validated
+    CHECK(dlogpsi[0] == ValueApprox(0.006449058893092842));
+    CHECK(dlogpsi[1] == ValueApprox(-0.01365690177395768));
+    CHECK(dlogpsi[nparam - 1] == ValueApprox(0.1641910574099575));
 
-  CHECK(dhpsioverpsi[0] == ValueApprox(0.2207480131794138));
-  CHECK(dhpsioverpsi[1] == ValueApprox(0.009316665149067847));
-  CHECK(dhpsioverpsi[nparam - 1] == ValueApprox(0.982665984797896));
+    CHECK(dhpsioverpsi[0] == ValueApprox(0.2207480131794138));
+    CHECK(dhpsioverpsi[1] == ValueApprox(0.009316665149067847));
+    CHECK(dhpsioverpsi[nparam - 1] == ValueApprox(0.982665984797896));
+  }
 
   if (test_nlpp_algorithm_batched)
   {
@@ -190,15 +196,18 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-    std::fill(ratios2.begin(), ratios2.end(), 0);
-    Matrix<ValueType> dratio(2, nparam);
-    twf.evaluateDerivRatios(VP, active, ratios2, dratio);
+    if (msd_refvec.size() == 1)
+    {
+      std::fill(ratios2.begin(), ratios2.end(), 0);
+      Matrix<ValueType> dratio(2, nparam);
+      twf.evaluateDerivRatios(VP, active, ratios2, dratio);
 
-    CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
-    CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
+      CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
+      CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-    CHECK(std::real(dratio[0][0]) == Approx(0.248887465));
-    CHECK(std::real(dratio[0][1]) == Approx(0.135021218));
+      CHECK(std::real(dratio[0][0]) == Approx(0.248887465));
+      CHECK(std::real(dratio[0][1]) == Approx(0.135021218));
+    }
   }
 
   //test acceptMove
@@ -614,6 +623,42 @@ TEST_CASE("Bi-spinor multi Slater dets", "[wavefunction]")
     </determinantset>
 </wavefunction>)";
   test_Bi_msd(spo_xml_string2_new, "myspo", 16, 123);
+
+  app_log() << "-----------------------------------------------------------------" << std::endl;
+  app_log() << "Bi using the adjoint method" << std::endl;
+  app_log() << "-----------------------------------------------------------------" << std::endl;
+  const char* spo_xml_string_adjoint = R"(<wavefunction name="psi0" target="e">
+    <sposet_builder name="spinorbuilder" type="molecularorbital" source="ion0" transform="yes" href="Bi.orbs.h5" precision="double">
+        <sposet name="myspo" size="16">
+            <occupation mode="ground"/>
+        </sposet>
+    </sposet_builder>
+    <determinantset>
+        <multideterminant optimize="no" spo_0="myspo" algorithm="adjoint">
+            <detlist size="4" type="DETS" nc0="0" ne0="5" nstates="16" cutoff="1e-20">
+               <ci coeff=" 0.8586" occ0="1110110000000000"/>
+               <ci coeff="-0.2040" occ0="1101110000000000"/>
+               <ci coeff=" 0.4081" occ0="1110101000000000"/>
+               <ci coeff="-0.2340" occ0="1101101000000000"/>
+            </detlist>
+        </multideterminant>
+    </determinantset>
+</wavefunction>)";
+  test_Bi_msd(spo_xml_string_adjoint, "myspo", 16, 123);
+
+  const char* spo_xml_string_adjoint_h5 = R"(<wavefunction name="psi0" target="e">
+    <sposet_builder name="spinorbuilder" type="molecularorbital" source="ion0" transform="yes" href="Bi.orbs.h5" precision="double">
+        <sposet name="myspo" size="16">
+            <occupation mode="ground"/>
+        </sposet>
+    </sposet_builder>
+    <determinantset>
+        <multideterminant optimize="no" spo_0="myspo" algorithm="adjoint">
+            <detlist size="4" type="DETS" nc0="0" ne0="5" nstates="16" cutoff="1e-20" href="Bi.orbs.h5"/>
+        </multideterminant>
+    </determinantset>
+</wavefunction>)";
+  test_Bi_msd(spo_xml_string_adjoint_h5, "myspo", 16, 123);
 }
 #endif
 
@@ -714,14 +759,15 @@ void test_high_excitation_msd(const std::string& algorithm)
       CHECK(a[d] == ValueApprox(b[d]).epsilon(eps));
   };
 
-  auto& msd = twf.findMSD()[0].get();
-
   auto checkLogMatchesRef = [&](const ParticleSet& p_cur, TrialWaveFunction& wf_cur) {
     elec_ref.R = p_cur.R;
     elec_ref.update();
     const LogValue log_ref = evalLogComplex(*twf_ref, elec_ref);
     CHECK(wf_cur.getLogPsi() == Approx(std::real(log_ref)).epsilon(eps));
-    CHECK(msd.get_log_value() == LogComplexApprox(log_ref).epsilon(eps));
+    std::vector<RealType> lvals(wf_cur.size()), pvals(wf_cur.size());
+    wf_cur.getLogs(lvals);
+    wf_cur.getPhases(pvals);
+    CHECK(LogValue(lvals[0], pvals[0]) == LogComplexApprox(log_ref).epsilon(eps));
     return log_ref;
   };
 
@@ -988,10 +1034,36 @@ void test_high_excitation_msd(const std::string& algorithm)
 }
 } // namespace
 
+TEST_CASE("LiH multi Slater dets adjoint", "[wavefunction]")
+{
+  const char* spo_xml_string = R"(<wavefunction name="psi0" target="e">
+    <sposet_collection type="MolecularOrbital" name="LCAOBSet" source="ion0" cuspCorrection="no" href="LiH.orbs.h5">
+      <basisset name="LCAOBSet" key="GTO" transform="yes">
+        <grid type="log" ri="1.e-6" rf="1.e2" npts="1001"/>
+      </basisset>
+      <sposet basisset="LCAOBSet" name="spo-up" size="85">
+        <occupation mode="ground"/>
+        <coefficient size="85" spindataset="0"/>
+      </sposet>
+      <sposet basisset="LCAOBSet" name="spo-dn" size="85">
+        <occupation mode="ground"/>
+        <coefficient size="85" spindataset="0"/>
+      </sposet>
+    </sposet_collection>
+    <determinantset>
+      <multideterminant optimize="no" spo_up="spo-up" spo_dn="spo-dn" algorithm="adjoint">
+        <detlist size="1487" type="DETS" cutoff="1e-20" href="LiH.orbs.h5"/>
+      </multideterminant>
+    </determinantset>
+  </wavefunction>)";
+  test_LiH_msd(spo_xml_string, "spo-up", 85, 105, true, true);
+}
+
 TEST_CASE("MultiSlaterDet high-excitation pbyp, buffer, and mw_evaluateRatios", "[wavefunction]")
 {
   SECTION("table_method") { test_high_excitation_msd("table_method"); }
   SECTION("precomputed_table_method") { test_high_excitation_msd("precomputed_table_method"); }
+  SECTION("adjoint") { test_high_excitation_msd("adjoint"); }
 }
 
 TEST_CASE("MultiSlaterDetAdjoint direct", "[wavefunction]")

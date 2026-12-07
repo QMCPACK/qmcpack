@@ -26,7 +26,6 @@ namespace qmcplusplus
 class TrialWaveFunction;
 class BackflowTransformation;
 class DiracDeterminantBase;
-class MultiSlaterDetTableMethod;
 struct CSFData;
 template<typename T>
 class SPOSetT;
@@ -77,11 +76,11 @@ private:
                                                        std::vector<std::unique_ptr<SPOSet>>& unique_sposets,
                                                        const std::unique_ptr<BackflowTransformation>& BFTrans);
 
-  std::unique_ptr<MultiSlaterDetTableMethod> createMSDFast(xmlNodePtr cur,
-                                                           ParticleSet& target_ptcl,
-                                                           std::vector<std::unique_ptr<SPOSet>>&& spo_clones,
-                                                           const bool spinor,
-                                                           const bool use_precompute) const;
+  std::unique_ptr<WaveFunctionComponent> createMSDFast(xmlNodePtr cur,
+                                                       ParticleSet& target_ptcl,
+                                                       std::vector<std::unique_ptr<SPOSet>>&& spo_clones,
+                                                       const bool spinor,
+                                                       const std::string& msd_algorithm) const;
 
 
   bool readDetList(xmlNodePtr cur,
