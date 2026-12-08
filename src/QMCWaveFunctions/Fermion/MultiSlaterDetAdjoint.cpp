@@ -511,46 +511,40 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
   }
 }
 
-void MultiSlaterDetAdjoint::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                                const OptVariables& /*optvars*/,
-                                                std::vector<ValueType>& ratios,
-                                                Matrix<ValueType>& dratios)
+void MultiSlaterDetAdjoint::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                        const OptVariables& /*optvars*/,
+                                                        const std::vector<ValueType>& weights,
+                                                        const std::vector<ValueType>& comp_ratios,
+                                                        Vector<ValueType>& dhpsioverpsi)
 {
+  if (!hasActiveCIVars())
+    return;
+
   const unsigned det_id = static_cast<unsigned>(getDetID(VP.refPtcl));
   ensureAdjointReady(static_cast<int>(det_id));
 
-  if (!hasActiveCIVars())
-  {
-    Dets[det_id]->evalRatiosVPFromAdjoint(VP, ratios);
-    return;
-  }
+  const size_t nq = comp_ratios.size();
+  assert(weights.size() == nq);
 
-  Vector<ValueType> dlogpsi_ref, dlogpsi_vp;
+  Vector<ValueType> dlogpsi_ref, dlogpsi_weighted;
   evaluateDerivativesMSD(dlogpsi_ref);
 
-  ValueVector det_ratios_vp;
-  const int nq         = VP.getTotalNum();
-  const int ndets      = Dets[det_id]->getNumDets();
-  const auto& eff_C    = C_otherDs[det_id];
+  ValueVector det_ratios_weighted;
+  Dets[det_id]->evaluateWeightedDetRatiosForVP(VP, weights, det_ratios_weighted);
+  evaluateDerivativesMSD(dlogpsi_weighted, &det_ratios_weighted, det_id, static_cast<ValueType>(psi_ratio_to_ref_det_));
+
+  PsiValue sum_w_tot(0);
+  for (size_t q = 0; q < nq; ++q)
+    sum_w_tot += static_cast<PsiValue>(weights[q]) * static_cast<PsiValue>(comp_ratios[q]);
+  const ValueType sum_w_tot_v = static_cast<ValueType>(sum_w_tot);
+
   const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
-
-  for (int q = 0; q < nq; ++q)
+  assert(dlogpsi_weighted.size() == nparams);
+  for (size_t i = 0; i < nparams; ++i)
   {
-    Dets[det_id]->evaluateAllDetRatiosForVP(VP, q, det_ratios_vp);
-    ValueType psi_vp(0);
-    for (int k = 0; k < ndets; ++k)
-      psi_vp += eff_C[k] * det_ratios_vp[k];
-
-    ratios[q] = static_cast<ValueType>(static_cast<PsiValue>(psi_vp) / psi_ratio_to_ref_det_);
-
-    evaluateDerivativesMSD(dlogpsi_vp, &det_ratios_vp, det_id, psi_vp);
-    assert(dlogpsi_vp.size() == nparams);
-    for (size_t i = 0; i < nparams; ++i)
-    {
-      const int kk = myVars->where(i);
-      if (kk >= 0)
-        dratios[q][kk] = dlogpsi_vp[i] - dlogpsi_ref[i];
-    }
+    const int kk = myVars->where(i);
+    if (kk >= 0)
+      dhpsioverpsi[kk] += dlogpsi_weighted[i] - sum_w_tot_v * dlogpsi_ref[i];
   }
 }
 

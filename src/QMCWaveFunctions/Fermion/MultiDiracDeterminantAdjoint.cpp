@@ -825,35 +825,46 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
   excitation_tree_->evaluateForwardTangent(table_matrix_, dT, k0, tree_val_, tree_adj_, k_dets);
 }
 
-void MultiDiracDeterminantAdjoint::evaluateAllDetRatiosForVP(const VirtualParticleSet& VP,
-                                                             int q,
-                                                             ValueVector& det_ratios_vp)
+void MultiDiracDeterminantAdjoint::evaluateWeightedDetRatiosForVP(const VirtualParticleSet& VP,
+                                                                   const std::vector<ValueType>& weights,
+                                                                   ValueVector& det_ratios_weighted)
 {
   const int e           = VP.refPtcl - FirstIndex;
   const auto& occ       = *refdet_occup;
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
+  const int nq          = VP.getTotalNum();
 
   assert(e >= 0 && e < NumPtcls);
-  Phi->evaluateValue(VP, q, psiV);
+  assert(static_cast<int>(weights.size()) == nq);
+
+  ValueVector weighted_psiV(NumOrbitals, ValueType(0));
+  for (int q = 0; q < nq; ++q)
+  {
+    Phi->evaluateValue(VP, q, psiV);
+    const ValueType wq = weights[q];
+    for (int J = 0; J < NumOrbitals; ++J)
+      weighted_psiV[J] += wq * psiV[J];
+  }
 
   const ValueType* inv_e = psiMinv[e];
   ValueType r0(0);
   for (int I = 0; I < NumPtcls; ++I)
   {
-    psiV_occ_[I] = psiV[occ[I]];
+    psiV_occ_[I] = weighted_psiV[occ[I]];
     r0 += inv_e[I] * psiV_occ_[I];
   }
 
   if (n_virt > 0)
   {
     for (int v = 0; v < n_virt; ++v)
-      w_virt_[v] = psiV[virt_cols[v]];
+      w_virt_[v] = weighted_psiV[virt_cols[v]];
     BLAS::gemv('N', n_virt, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, ValueType(1),
                w_virt_.data(), 1);
   }
 
-  excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, w_virt_.data(), r0, tree_val_, tree_adj_, det_ratios_vp);
+  excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, w_virt_.data(), r0, tree_val_, tree_adj_,
+                                         det_ratios_weighted);
 }
 
 void MultiDiracDeterminantAdjoint::buildOptVariables(const std::vector<size_t>& C2node)

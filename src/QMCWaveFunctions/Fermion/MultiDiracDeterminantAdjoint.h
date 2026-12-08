@@ -121,8 +121,10 @@ public:
    */
   void evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A, ValueVector& k_dets);
 
-  /** On-demand ratios D_k(r_e -> r_q) / D_0(r_e) for all unique determinants at virtual point q. */
-  void evaluateAllDetRatiosForVP(const VirtualParticleSet& VP, int q, ValueVector& det_ratios_vp);
+  /** Weighted sum of determinant ratios sum_q weights[q] * D_k(r_e -> r_q) / D_0(r_e) in one DAG pass. */
+  void evaluateWeightedDetRatiosForVP(const VirtualParticleSet& VP,
+                                      const std::vector<ValueType>& weights,
+                                      ValueVector& det_ratios_weighted);
 
   /** Optimization / orbital rotation support. */
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) { Phi->extractOptimizableObjectRefs(opt_obj_refs); }
