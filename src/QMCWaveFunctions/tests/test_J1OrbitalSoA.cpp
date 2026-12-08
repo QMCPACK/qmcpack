@@ -12,6 +12,7 @@
 #include "Utilities/for_testing/Catch2Approx.h"
 
 #include "Particle/ParticleSetPool.h"
+#include "Particle/VirtualParticleSet.h"
 #include "QMCWaveFunctions/Jastrow/J1OrbitalSoA.h"
 #include "QMCWaveFunctions/Jastrow/RadialJastrowBuilder.h"
 #include "QMCWaveFunctions/WaveFunctionFactory.h"
@@ -191,10 +192,12 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species", "[wavefunction]")
   OptVariables active;
   twf.checkInVariables(active);
   active.resetIndex();
+  twf.checkOutVariables(active);
   int nparam = active.size_of_active();
   REQUIRE(nparam == 4);
 
   using ValueType = QMCTraits::ValueType;
+  using PosType   = QMCTraits::PosType;
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
@@ -208,6 +211,27 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species", "[wavefunction]")
     CHECK(dlogpsi[i] == ValueApprox(expected_dlogpsi[i]));
     CHECK(dhpsioverpsi[i] == ValueApprox(expected_dhpsioverpsi[i]));
   }
+
+  VirtualParticleSet VP(elec_);
+  std::vector<PosType> newpos(2);
+  newpos[0] = PosType(0.3, 0.2, 0.5) - elec_.R[1];
+  newpos[1] = PosType(0.2, 0.6, 0.4) - elec_.R[1];
+  VP.makeMoves(elec_, 1, newpos);
+
+  std::vector<ValueType> ratios(2, ValueType(0));
+  Matrix<ValueType> dratios(2, nparam);
+  dratios = ValueType(0);
+  twf_component_list[0]->evaluateDerivRatios(VP, active, ratios, dratios);
+
+  CHECK(ratios[0] == ValueApprox(0.913011087942));
+  CHECK(ratios[1] == ValueApprox(0.940061633863));
+  std::vector<std::vector<ValueType>> expected_dratios = {
+      {-0.3859799737, 0.230239964934, -0.0883506973616, 0.0734009298155},
+      {-0.295436903689, 0.155115871586, -0.0435110300439, 0.0352147067252},
+  };
+  for (int q = 0; q < 2; ++q)
+    for (int i = 0; i < nparam; ++i)
+      CHECK(dratios[q][i] == ValueApprox(expected_dratios[q][i]));
 }
 
 TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow", "[wavefunction]")
@@ -287,10 +311,12 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow"
   OptVariables active;
   twf.checkInVariables(active);
   active.resetIndex();
+  twf.checkOutVariables(active);
   int nparam = active.size_of_active();
   REQUIRE(nparam == 2);
 
   using ValueType = QMCTraits::ValueType;
+  using PosType   = QMCTraits::PosType;
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
@@ -304,5 +330,26 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow"
     CHECK(dlogpsi[i] == ValueApprox(expected_dlogpsi[i]));
     CHECK(dhpsioverpsi[i] == ValueApprox(expected_dhpsioverpsi[i]));
   }
+
+  VirtualParticleSet VP(elec_);
+  std::vector<PosType> newpos(2);
+  newpos[0] = PosType(0.3, 0.2, 0.5) - elec_.R[1];
+  newpos[1] = PosType(0.2, 0.6, 0.4) - elec_.R[1];
+  VP.makeMoves(elec_, 1, newpos);
+
+  std::vector<ValueType> ratios(2, ValueType(0));
+  Matrix<ValueType> dratios(2, nparam);
+  dratios = ValueType(0);
+  twf_component_list[0]->evaluateDerivRatios(VP, active, ratios, dratios);
+
+  CHECK(ratios[0] == ValueApprox(0.963834908578));
+  CHECK(ratios[1] == ValueApprox(0.981931190016));
+  std::vector<std::vector<ValueType>> expected_dratios = {
+      {-0.0883506973616, 0.0734009298155},
+      {-0.0435110300439, 0.0352147067252},
+  };
+  for (int q = 0; q < 2; ++q)
+    for (int i = 0; i < nparam; ++i)
+      CHECK(dratios[q][i] == ValueApprox(expected_dratios[q][i]));
 }
 } // namespace qmcplusplus

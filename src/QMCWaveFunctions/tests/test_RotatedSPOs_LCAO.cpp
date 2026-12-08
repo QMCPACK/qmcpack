@@ -15,8 +15,10 @@
 #include "Message/Communicate.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "Particle/ParticleSetPool.h"
+#include "Particle/VirtualParticleSet.h"
 #include "QMCWaveFunctions/WaveFunctionPool.h"
 #include "QMCWaveFunctions/RotatedSPOs.h"
+#include "QMCWaveFunctions/Fermion/DiracDeterminantBase.h"
 #include "QMCWaveFunctions/Fermion/SlaterDet.h"
 #include "QMCWaveFunctions/LCAO/LCAOrbitalSet.h"
 #include "checkMatrix.hpp"
@@ -781,6 +783,119 @@ TEST_CASE("Rotated LCAO Be single determinant", "[qmcapp]")
   CHECK(dhpsioverpsi[7] == ValueApprox(2.491238469662668));
   CHECK(dhpsioverpsi[8] == ValueApprox(-79.37464297365679));
   CHECK(dhpsioverpsi[9] == ValueApprox(-227.0976672502695));
+}
+
+void test_Be_single_det_evaluateDerivRatios(bool use_batch)
+{
+  using ValueType = QMCTraits::ValueType;
+  using PosType   = QMCTraits::PosType;
+
+  ProjectData test_project;
+  Communicate& c(*OHMMS::Controller);
+
+  ParticleSetPool pp(c);
+  setupParticleSetPoolBe(pp);
+
+  WaveFunctionPool wp(test_project.getRuntimeOptions(), pp, c);
+  REQUIRE(wp.empty() == true);
+
+  Libxml2Document doc;
+  REQUIRE(doc.parse("rot_Be_STO.wfnoj.xml"));
+  xmlNodePtr root = doc.getRoot();
+  xmlNodePtr wf   = xmlFirstElementChild(root);
+
+  // Set batch attribute on <slaterdeterminant>
+  bool found_sd = false;
+  for (xmlNodePtr cur = wf->children; cur != nullptr; cur = cur->next)
+    if (xmlStrEqual(cur->name, (const xmlChar*)"determinantset"))
+      for (xmlNodePtr sd = cur->children; sd != nullptr; sd = sd->next)
+        if (xmlStrEqual(sd->name, (const xmlChar*)"slaterdeterminant"))
+        {
+          xmlSetProp(sd, (const xmlChar*)"batch", (const xmlChar*)(use_batch ? "yes" : "no"));
+          found_sd = true;
+        }
+  REQUIRE(found_sd);
+
+  wp.put(wf);
+
+  TrialWaveFunction& psi(wp.getWaveFunction().value());
+  REQUIRE(psi.getOrbitals().size() == 1);
+
+  auto* slater_det = dynamic_cast<SlaterDet*>(psi.getOrbitals()[0].get());
+  REQUIRE(slater_det != nullptr);
+  REQUIRE(slater_det->getNumDets() == 2);
+
+  OptVariables opt_vars;
+  psi.checkInVariables(opt_vars);
+  opt_vars.resetIndex();
+  psi.checkOutVariables(opt_vars);
+  psi.resetParameters(opt_vars);
+  const int nparam = opt_vars.size_of_active();
+  REQUIRE(nparam == 10);
+
+  ParticleSet* elec = pp.getParticleSet("e");
+  elec->update();
+  psi.evaluateLog(*elec);
+
+  // Test both spin channels: electron 1 (up, det 0) and electron 2 (down, det 1)
+  const std::array<int, 2> test_elecs = {1, 2};
+  const std::array<std::array<ValueType, 2>, 2> expected_ratios = {{
+      {120.743912636, 76.4195230787},
+      {-128.482651404, -78.7330530552},
+  }};
+  const std::array<std::array<std::array<ValueType, 10>, 2>, 2> expected_dratios = {{
+      {{
+          {-0.214936076784, 0.749075647646, -0.0188554711399, -4.24479248861, -11.7989672974, 0.662174399003,
+           -2.30774993295, 0.0580898770312, 13.077343539, 36.35022187},
+          {-0.155828337117, 0.781561029748, 0.0275853116836, -4.13507579624, -11.5698310991, 0.480075457883,
+           -2.40783079742, -0.0849847427136, 12.7393286933, 35.6442997808},
+      }},
+      {{
+          {-0.123630513559, -0.142228259152, -0.116376117598, -0.655279061208, -1.09740595102, 0.75749977733,
+           0.871450514405, 0.713051176682, 4.01497760272, 6.72394491944},
+          {-0.0923559934542, -0.118859989299, -0.0908621083314, -0.635555862847, -1.07696089369, 0.5658768411,
+           0.728270172428, 0.5567236182, 3.89413107433, 6.59867546998},
+      }},
+  }};
+
+  for (int idx = 0; idx < 2; ++idx)
+  {
+    const int iel    = test_elecs[idx];
+    const int det_id = idx;
+
+    VirtualParticleSet VP(*elec);
+    std::vector<PosType> deltaV(2);
+    deltaV[0] = PosType(0.3, 0.2, 0.5) - elec->R[iel];
+    deltaV[1] = PosType(0.2, 0.6, 0.4) - elec->R[iel];
+    VP.makeMoves(*elec, iel, deltaV);
+
+    std::vector<ValueType> ratios_sd(2, ValueType(0));
+    Matrix<ValueType> dratios_sd(2, nparam);
+    dratios_sd = ValueType(0);
+    slater_det->evaluateDerivRatios(VP, opt_vars, ratios_sd, dratios_sd);
+
+    std::vector<ValueType> ratios_det(2, ValueType(0));
+    Matrix<ValueType> dratios_det(2, nparam);
+    dratios_det = ValueType(0);
+    slater_det->getDet(det_id).evaluateDerivRatios(VP, opt_vars, ratios_det, dratios_det);
+
+    for (int q = 0; q < 2; ++q)
+    {
+      CHECK(ratios_sd[q] == ValueApprox(expected_ratios[idx][q]));
+      CHECK(ratios_det[q] == ValueApprox(expected_ratios[idx][q]));
+      for (int p = 0; p < nparam; ++p)
+      {
+        CHECK(dratios_sd[q][p] == ValueApprox(expected_dratios[idx][q][p]));
+        CHECK(dratios_det[q][p] == ValueApprox(expected_dratios[idx][q][p]));
+      }
+    }
+  }
+}
+
+TEST_CASE("Rotated LCAO Be single determinant evaluateDerivRatios", "[qmcapp]")
+{
+  SECTION("DiracDeterminant") { test_Be_single_det_evaluateDerivRatios(false); }
+  SECTION("DiracDeterminantBatched") { test_Be_single_det_evaluateDerivRatios(true); }
 }
 
 // Reference values from rot_be_sto_wf.py
