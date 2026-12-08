@@ -551,6 +551,23 @@ public:
                                    std::vector<ValueType>& ratios,
                                    Matrix<ValueType>& dratios);
 
+  /** evaluate weighted parameter derivative contributions for non-local PP quadrature
+   * @param VP VirtualParticleSet containing Nq quadrature points for VP.refPtcl
+   * @param optvars active optimizable variables
+   * @param weights per-knot effective weights excluding this component:
+   *        \f$ w_q^{\text{other}} = w_q^{\text{ECP}} \prod_{j \neq i} r_j(q) \f$
+   * @param comp_ratios precomputed ratios \f$ r_i(q) = Z_i({\bf R}_q) / Z_i({\bf R}) \f$ (length Nq)
+   * @param dhpsioverpsi accumulator for
+   *        \f$ \sum_q w_q^{\text{other}} r_i(q) \partial_\alpha(\ln Z_i({\bf R}_q) - \ln Z_i({\bf R})) \f$
+   *
+   * Default fallback delegates to evaluateDerivRatios and contracts with weights[q] * comp_ratios[q].
+   */
+  virtual void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                           const OptVariables& optvars,
+                                           const std::vector<ValueType>& weights,
+                                           const std::vector<ValueType>& comp_ratios,
+                                           Vector<ValueType>& dhpsioverpsi);
+
   /** evaluate ratios and derivatives to evaluate the SOECP
    * @param VP VirtualParticleSet
    * @param spinor_multiplier contribution of SOECP for up/down channels. Gets multiplied into Spinor SPOSet up/down components

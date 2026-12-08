@@ -397,10 +397,17 @@ SOECPComponent::RealType SOECPComponent::evaluateValueAndDerivatives(ParticleSet
   //Now we need to obtain dlogpsi and dlogpsi_vp
   if (vp)
   {
-    // Compute ratios with VP
+    // Compute projector weights in wvec_ (with unit ratios), then weighted derivatives with VP
+    std::fill(psiratio_.begin(), psiratio_.end(), ValueType(1));
+    calculateProjector(r, dr, sold);
     VirtualParticleSet& vp_set(*vp);
     vp_set.makeMovesWithSpin(W, iel, deltaV_, deltaS_, true, iat);
-    Psi.evaluateDerivRatios(vp_set, optvars, psiratio_, dratio_);
+    Psi.evaluateWeightedDerivRatios(vp_set, optvars, wvec_, psiratio_, dhpsioverpsi);
+
+    ComplexType pairpot(0);
+    for (int iq = 0; iq < total_knots_; iq++)
+      pairpot += wvec_[iq] * psiratio_[iq];
+    return std::real(pairpot);
   }
   else
     for (int iq = 0; iq < total_knots_; iq++)
