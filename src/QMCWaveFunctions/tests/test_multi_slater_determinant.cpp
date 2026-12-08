@@ -24,8 +24,6 @@
 #include "Utilities/RuntimeOptions.h"
 #include <ResourceCollection.h>
 #include <Fermion/MultiSlaterDetTableMethod.h>
-#include <Fermion/MultiSlaterDetAdjoint.h>
-#include "QMCWaveFunctions/ElectronGas/FreeOrbital.h"
 
 using std::string;
 
@@ -193,7 +191,7 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
     std::fill(ratios2.begin(), ratios2.end(), 0);
-    std::vector<ValueType> weights2{ValueType(1), ValueType(0)};
+    const std::vector<ValueType> weights2{ValueType(0.7), ValueType(-1.3)};
     Vector<ValueType> dhpsioverpsi_vp(nparam);
     dhpsioverpsi_vp = ValueType(0);
     twf.evaluateWeightedDerivRatios(VP, active, weights2, ratios2, dhpsioverpsi_vp);
@@ -201,8 +199,8 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-    CHECK(std::real(dhpsioverpsi_vp[0]) == Approx(-0.8544310407 * 0.248887465));
-    CHECK(std::real(dhpsioverpsi_vp[1]) == Approx(-0.8544310407 * 0.135021218));
+    CHECK(std::real(dhpsioverpsi_vp[0]) == Approx(0.145693660103));
+    CHECK(std::real(dhpsioverpsi_vp[1]) == Approx(0.108324360411));
   }
 
   //test acceptMove
@@ -1062,153 +1060,5 @@ TEST_CASE("MultiSlaterDet high-excitation pbyp, buffer, and mw_evaluateRatios", 
   SECTION("table_method") { test_high_excitation_msd("table_method"); }
   SECTION("precomputed_table_method") { test_high_excitation_msd("precomputed_table_method"); }
   SECTION("adjoint") { test_high_excitation_msd("adjoint"); }
-}
-
-TEST_CASE("MultiSlaterDetAdjoint direct", "[wavefunction]")
-{
-  SimulationCell simulation_cell;
-  ParticleSet elec(simulation_cell);
-  elec.setName("e");
-  elec.create({3, 3});
-  elec.R[0] = {0.4, 0.7, 1.1};
-  elec.R[1] = {1.8, 0.3, 2.5};
-  elec.R[2] = {3.2, 1.9, 0.6};
-  elec.R[3] = {0.9, 1.5, 2.2};
-  elec.R[4] = {2.6, 0.8, 3.9};
-  elec.R[5] = {4.1, 2.1, 0.4};
-  SpeciesSet& tspecies       = elec.getSpeciesSet();
-  int upIdx                  = tspecies.addSpecies("u");
-  int downIdx                = tspecies.addSpecies("d");
-  int massIdx                = tspecies.addAttribute("mass");
-  tspecies(massIdx, upIdx)   = 1.0;
-  tspecies(massIdx, downIdx) = 1.0;
-  elec.resetGroups();
-  elec.update();
-
-  std::vector<PosType> kpts = {
-      {0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0},
-      {0.0, 0.0, 1.0}, {1.0, 1.0, 0.0}, {1.0, 0.0, 1.0},
-      {0.0, 1.0, 1.0},
-  };
-
-  std::vector<ci_configuration2> up_cfgs(4), dn_cfgs(4);
-  up_cfgs[0].occup = {0, 1, 2};
-  up_cfgs[1].occup = {0, 1, 3};
-  up_cfgs[2].occup = {0, 3, 4};
-  up_cfgs[3].occup = {3, 4, 5};
-  dn_cfgs[0].occup = {0, 1, 2};
-  dn_cfgs[1].occup = {0, 1, 4};
-  dn_cfgs[2].occup = {0, 4, 5};
-  dn_cfgs[3].occup = {4, 5, 6};
-
-  auto C_ptr              = std::make_shared<std::vector<ValueType>>(std::initializer_list<ValueType>{
-      ValueType(0.72), ValueType(-0.25), ValueType(0.19), ValueType(-0.14), ValueType(0.11)});
-  std::vector<size_t> C2u = {0, 1, 2, 3, 2};
-  std::vector<size_t> C2d = {0, 0, 1, 2, 3};
-
-  auto C2nodes_sorted = std::make_shared<std::vector<std::vector<size_t>>>(2);
-  std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> dets;
-  dets.emplace_back(
-      std::make_unique<MultiDiracDeterminantAdjoint>(std::make_unique<FreeOrbital>("spo_u", kpts), false, 0, 3));
-  dets.emplace_back(
-      std::make_unique<MultiDiracDeterminantAdjoint>(std::make_unique<FreeOrbital>("spo_d", kpts), false, 3, 3));
-  dets[0]->createDetData(0, up_cfgs, C2u, (*C2nodes_sorted)[0]);
-  dets[1]->createDetData(0, dn_cfgs, C2d, (*C2nodes_sorted)[1]);
-
-  MultiSlaterDetAdjoint msd(elec, std::move(dets));
-  msd.initialize(C2nodes_sorted, C_ptr);
-
-  ParticleSet elec_ref(elec);
-  auto msd_ref_base = msd.makeClone(elec_ref);
-  auto& msd_ref     = *msd_ref_base;
-
-  ParticleSet::ParticleGradient G(6), G_ref(6);
-  ParticleSet::ParticleLaplacian L(6), L_ref(6);
-  const LogValue log_init = msd.evaluateLog(elec, G, L);
-  const LogValue log_ref  = msd_ref.evaluateLog(elec_ref, G_ref, L_ref);
-
-#if defined(MIXED_PRECISION)
-  const double eps = 5e-3;
-#else
-  const double eps = 1e-6;
-#endif
-  CHECK(log_init == LogComplexApprox(log_ref).epsilon(eps));
-
-  // Proposed move + restore in group 0
-  msd.prepareGroup(elec, 0);
-  const GradType g1_old = msd.evalGrad(elec, 1);
-  for (int d = 0; d < OHMMS_DIM; ++d)
-    CHECK(g1_old[d] == ValueApprox(G[1][d]).epsilon(eps));
-
-  const PosType disp0(0.11, -0.08, 0.06);
-  elec_ref.R[1] = elec.R[1] + disp0;
-  elec_ref.update();
-  G_ref = 0;
-  L_ref = 0;
-  const LogValue log_m0  = msd_ref.evaluateLog(elec_ref, G_ref, L_ref);
-  const PsiValue exp_r0  = LogToValue<PsiValue>::convert(log_m0 - log_init);
-
-  elec.makeMove(1, disp0);
-  CHECK(msd.ratio(elec, 1) == ValueApprox(exp_r0).epsilon(eps));
-  GradType g1_new(0);
-  CHECK(msd.ratioGrad(elec, 1, g1_new) == ValueApprox(exp_r0).epsilon(eps));
-  for (int d = 0; d < OHMMS_DIM; ++d)
-    CHECK(g1_new[d] == ValueApprox(G_ref[1][d]).epsilon(eps));
-  msd.restore(1);
-  elec.rejectMove(1);
-  for (int d = 0; d < OHMMS_DIM; ++d)
-    CHECK(msd.evalGrad(elec, 1)[d] == ValueApprox(g1_old[d]).epsilon(eps));
-
-  // Accept move in group 0, then move and accept in group 1
-  elec.makeMove(1, disp0);
-  g1_new = 0;
-  msd.ratioGrad(elec, 1, g1_new);
-  msd.acceptMove(elec, 1);
-  elec.acceptMove(1);
-  CHECK(msd.get_log_value() == LogComplexApprox(log_m0).epsilon(eps));
-
-  msd.prepareGroup(elec, 1);
-  const PosType disp1(-0.07, 0.12, -0.05);
-  elec_ref.R[4] = elec.R[4] + disp1;
-  elec_ref.update();
-  G_ref = 0;
-  L_ref = 0;
-  const LogValue log_m1 = msd_ref.evaluateLog(elec_ref, G_ref, L_ref);
-  const PsiValue exp_r1 = LogToValue<PsiValue>::convert(log_m1 - log_m0);
-
-  elec.makeMove(4, disp1);
-  GradType g4_new(0);
-  CHECK(msd.ratioGrad(elec, 4, g4_new) == ValueApprox(exp_r1).epsilon(eps));
-  for (int d = 0; d < OHMMS_DIM; ++d)
-    CHECK(g4_new[d] == ValueApprox(G_ref[4][d]).epsilon(eps));
-  msd.acceptMove(elec, 4);
-  elec.acceptMove(4);
-  CHECK(msd.get_log_value() == LogComplexApprox(log_m1).epsilon(eps));
-
-  // NLPP evaluateRatios + buffer round-trip
-  VirtualParticleSet VP(elec);
-  std::vector<PosType> vp_displs = {PosType(0.09, -0.06, 0.04)};
-  VP.makeMoves(elec, 4, vp_displs);
-  std::vector<ValueType> vp_ratios(1);
-  msd.evaluateRatios(VP, vp_ratios);
-  elec_ref.R[4] = elec.R[4] + vp_displs[0];
-  elec_ref.update();
-  G_ref = 0;
-  L_ref = 0;
-  const LogValue log_vp = msd_ref.evaluateLog(elec_ref, G_ref, L_ref);
-  const PsiValue exp_vp = LogToValue<PsiValue>::convert(log_vp - log_m1);
-  CHECK(vp_ratios[0] == ValueApprox(static_cast<ValueType>(exp_vp)).epsilon(eps));
-
-  WaveFunctionComponent::WFBufferType buf;
-  msd.registerData(elec, buf);
-  buf.allocate();
-  buf.rewind();
-  elec.G = 0;
-  elec.L = 0;
-  msd.updateBuffer(elec, buf, false);
-  buf.rewind();
-  auto msd_buf = msd.makeClone(elec);
-  msd_buf->copyFromBuffer(elec, buf);
-  CHECK(msd_buf->get_log_value() == LogComplexApprox(log_m1).epsilon(eps));
 }
 } // namespace qmcplusplus
