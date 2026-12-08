@@ -785,7 +785,7 @@ TEST_CASE("Rotated LCAO Be single determinant", "[qmcapp]")
   CHECK(dhpsioverpsi[9] == ValueApprox(-227.0976672502695));
 }
 
-void test_Be_single_det_evaluateDerivRatios(bool use_batch)
+void test_Be_single_det_evaluateWeightedDerivRatios(bool use_batch)
 {
   using ValueType = QMCTraits::ValueType;
   using PosType   = QMCTraits::PosType;
@@ -870,32 +870,40 @@ void test_Be_single_det_evaluateDerivRatios(bool use_batch)
     VP.makeMoves(*elec, iel, deltaV);
 
     std::vector<ValueType> ratios_sd(2, ValueType(0));
-    Matrix<ValueType> dratios_sd(2, nparam);
-    dratios_sd = ValueType(0);
-    slater_det->evaluateDerivRatios(VP, opt_vars, ratios_sd, dratios_sd);
+    slater_det->evaluateRatios(VP, ratios_sd);
 
     std::vector<ValueType> ratios_det(2, ValueType(0));
-    Matrix<ValueType> dratios_det(2, nparam);
-    dratios_det = ValueType(0);
-    slater_det->getDet(det_id).evaluateDerivRatios(VP, opt_vars, ratios_det, dratios_det);
+    slater_det->getDet(det_id).evaluateRatios(VP, ratios_det);
 
     for (int q = 0; q < 2; ++q)
     {
       CHECK(ratios_sd[q] == ValueApprox(expected_ratios[idx][q]));
       CHECK(ratios_det[q] == ValueApprox(expected_ratios[idx][q]));
-      for (int p = 0; p < nparam; ++p)
-      {
-        CHECK(dratios_sd[q][p] == ValueApprox(expected_dratios[idx][q][p]));
-        CHECK(dratios_det[q][p] == ValueApprox(expected_dratios[idx][q][p]));
-      }
+    }
+
+    const std::vector<ValueType> weights = {ValueType(0.7), ValueType(-1.3)};
+    Vector<ValueType> dhpsioverpsi_sd(nparam);
+    dhpsioverpsi_sd = ValueType(0);
+    slater_det->evaluateWeightedDerivRatios(VP, opt_vars, weights, ratios_sd, dhpsioverpsi_sd);
+
+    Vector<ValueType> dhpsioverpsi_det(nparam);
+    dhpsioverpsi_det = ValueType(0);
+    slater_det->getDet(det_id).evaluateWeightedDerivRatios(VP, opt_vars, weights, ratios_det, dhpsioverpsi_det);
+
+    for (int p = 0; p < nparam; ++p)
+    {
+      const ValueType expected_val = weights[0] * expected_ratios[idx][0] * expected_dratios[idx][0][p] +
+          weights[1] * expected_ratios[idx][1] * expected_dratios[idx][1][p];
+      CHECK(dhpsioverpsi_sd[p] == ValueApprox(expected_val));
+      CHECK(dhpsioverpsi_det[p] == ValueApprox(expected_val));
     }
   }
 }
 
-TEST_CASE("Rotated LCAO Be single determinant evaluateDerivRatios", "[qmcapp]")
+TEST_CASE("Rotated LCAO Be single determinant evaluateWeightedDerivRatios", "[qmcapp]")
 {
-  SECTION("DiracDeterminant") { test_Be_single_det_evaluateDerivRatios(false); }
-  SECTION("DiracDeterminantBatched") { test_Be_single_det_evaluateDerivRatios(true); }
+  SECTION("DiracDeterminant") { test_Be_single_det_evaluateWeightedDerivRatios(false); }
+  SECTION("DiracDeterminantBatched") { test_Be_single_det_evaluateWeightedDerivRatios(true); }
 }
 
 // Reference values from rot_be_sto_wf.py

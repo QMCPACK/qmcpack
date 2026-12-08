@@ -235,20 +235,18 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
   CHECK(std::real(ratios2[0]) == Approx(0.9871985577));
   CHECK(std::real(ratios2[1]) == Approx(0.9989268241));
 
-  std::fill(ratios2.begin(), ratios2.end(), 0);
-  Matrix<ValueType> dratio(2, num_opt_vars);
-  dratio = ValueType(0);
-  j2->evaluateDerivRatios(VP, optvars, ratios2, dratio);
+  const std::vector<ValueType> weights2 = {ValueType(0.7), ValueType(-1.3)};
+  Vector<ValueType> dhpsioverpsi_vp(num_opt_vars);
+  dhpsioverpsi_vp = ValueType(0);
+  j2->evaluateWeightedDerivRatios(VP, optvars, weights2, ratios2, dhpsioverpsi_vp);
 
-  CHECK(std::real(ratios2[0]) == Approx(0.9871985577));
-  CHECK(std::real(ratios2[1]) == Approx(0.9989268241));
   std::vector<std::vector<ValueType>> expected_dratio = {
       {-5.981454147688e-02, -8.702833586384e-03, 6.835070839660e-02, 1.666666666667e-04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
       {-4.532727188475e-03, -1.940710866367e-03, 6.424046325443e-03, 4.939172939967e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
   };
-  for (int q = 0; q < 2; ++q)
-    for (int i = 0; i < num_opt_vars; ++i)
-      CHECK(dratio[q][i] == ValueApprox(expected_dratio[q][i]));
+  for (int i = 0; i < num_opt_vars; ++i)
+    CHECK(dhpsioverpsi_vp[i] == ValueApprox(weights2[0] * ValueType(0.9871985577) * expected_dratio[0][i] +
+                                            weights2[1] * ValueType(0.9989268241) * expected_dratio[1][i]));
 
   //test acceptMove
   elec_.makeMove(1, newpos - elec_.R[1]);

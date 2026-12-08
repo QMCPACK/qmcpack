@@ -219,19 +219,23 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species", "[wavefunction]")
   VP.makeMoves(elec_, 1, newpos);
 
   std::vector<ValueType> ratios(2, ValueType(0));
-  Matrix<ValueType> dratios(2, nparam);
-  dratios = ValueType(0);
-  twf_component_list[0]->evaluateDerivRatios(VP, active, ratios, dratios);
+  twf_component_list[0]->evaluateRatios(VP, ratios);
+  const std::vector<ValueType> expected_ratios = {0.913011087942, 0.940061633863};
+  CHECK(ratios[0] == ValueApprox(expected_ratios[0]));
+  CHECK(ratios[1] == ValueApprox(expected_ratios[1]));
 
-  CHECK(ratios[0] == ValueApprox(0.913011087942));
-  CHECK(ratios[1] == ValueApprox(0.940061633863));
+  const std::vector<ValueType> weights = {ValueType(0.7), ValueType(-1.3)};
+  Vector<ValueType> dhpsioverpsi_vp(nparam);
+  dhpsioverpsi_vp = ValueType(0);
+  twf_component_list[0]->evaluateWeightedDerivRatios(VP, active, weights, ratios, dhpsioverpsi_vp);
+
   std::vector<std::vector<ValueType>> expected_dratios = {
       {-0.3859799737, 0.230239964934, -0.0883506973616, 0.0734009298155},
       {-0.295436903689, 0.155115871586, -0.0435110300439, 0.0352147067252},
   };
-  for (int q = 0; q < 2; ++q)
-    for (int i = 0; i < nparam; ++i)
-      CHECK(dratios[q][i] == ValueApprox(expected_dratios[q][i]));
+  for (int i = 0; i < nparam; ++i)
+    CHECK(dhpsioverpsi_vp[i] == ValueApprox(weights[0] * expected_ratios[0] * expected_dratios[0][i] +
+                                            weights[1] * expected_ratios[1] * expected_dratios[1][i]));
 }
 
 TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow", "[wavefunction]")
@@ -338,18 +342,22 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow"
   VP.makeMoves(elec_, 1, newpos);
 
   std::vector<ValueType> ratios(2, ValueType(0));
-  Matrix<ValueType> dratios(2, nparam);
-  dratios = ValueType(0);
-  twf_component_list[0]->evaluateDerivRatios(VP, active, ratios, dratios);
+  twf_component_list[0]->evaluateRatios(VP, ratios);
+  const std::vector<ValueType> expected_ratios = {0.963834908578, 0.981931190016};
+  CHECK(ratios[0] == ValueApprox(expected_ratios[0]));
+  CHECK(ratios[1] == ValueApprox(expected_ratios[1]));
 
-  CHECK(ratios[0] == ValueApprox(0.963834908578));
-  CHECK(ratios[1] == ValueApprox(0.981931190016));
+  const std::vector<ValueType> weights = {ValueType(0.7), ValueType(-1.3)};
+  Vector<ValueType> dhpsioverpsi_vp(nparam);
+  dhpsioverpsi_vp = ValueType(0);
+  twf_component_list[0]->evaluateWeightedDerivRatios(VP, active, weights, ratios, dhpsioverpsi_vp);
+
   std::vector<std::vector<ValueType>> expected_dratios = {
       {-0.0883506973616, 0.0734009298155},
       {-0.0435110300439, 0.0352147067252},
   };
-  for (int q = 0; q < 2; ++q)
-    for (int i = 0; i < nparam; ++i)
-      CHECK(dratios[q][i] == ValueApprox(expected_dratios[q][i]));
+  for (int i = 0; i < nparam; ++i)
+    CHECK(dhpsioverpsi_vp[i] == ValueApprox(weights[0] * expected_ratios[0] * expected_dratios[0][i] +
+                                            weights[1] * expected_ratios[1] * expected_dratios[1][i]));
 }
 } // namespace qmcplusplus
