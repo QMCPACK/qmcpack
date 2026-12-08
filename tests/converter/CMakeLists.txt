@@ -124,6 +124,34 @@ add_converter_test(test_C4_MSD_excited)
 add_converter_test(test_diamond2_rmg)
 add_converter_test(test_O_rmg)
 
+set(converter_exe $<TARGET_FILE:convert4qmc>)
+if(HAVE_MPI)
+  list(PREPEND converter_exe ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1 ${MPIEXEC_PREFLAGS})
+endif()
+
+function(ADD_CONVERTER_ARGUMENT_FAILURE_TEST test_name expected)
+  add_test(
+    NAME deterministic-converter-${test_name}
+    COMMAND
+      ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/src/QMCTools/ppconvert/test/expect_failure.py" --contains
+      "${expected}" -- ${converter_exe} ${ARGN})
+  set_tests_properties(deterministic-converter-${test_name} PROPERTIES LABELS "converter;deterministic" TIMEOUT 120)
+endfunction()
+
+add_converter_argument_failure_test(missing-input "Missing argument for -gamess" -gamess)
+add_converter_argument_failure_test(missing-image-count "Missing argument for -NbImages" -NbImages 2 3)
+add_converter_argument_failure_test(invalid-state "Invalid integer for -TargetState" -TargetState 3bad)
+add_converter_argument_failure_test(overflowing-count "Invalid integer for -NaturalOrbitals" -NaturalOrbitals 999999999999)
+add_converter_argument_failure_test(nonfinite-threshold "Invalid real number for -threshold" -threshold nan)
+add_converter_argument_failure_test(invalid-grid-first "Invalid real number for -first" -gamess ignored.out -first 1e-6junk)
+add_converter_argument_failure_test(missing-grid-size "Missing argument for -size" -gamess ignored.out -size)
+
+add_test(
+  NAME deterministic-converter-valid-options
+  COMMAND ${converter_exe} -gamess "${CMAKE_CURRENT_SOURCE_DIR}/test_He_sto3g/he.out" -prefix validated-options
+          -threshold 1e-8 -NbImages 2 3 4 -first 1e-6 -last 100 -size +1001 -numMO 1)
+set_tests_properties(deterministic-converter-valid-options PROPERTIES LABELS "converter;deterministic" TIMEOUT 120)
+
 if(HAVE_GPAW)
   include("${qmcpack_SOURCE_DIR}/CMake/python.cmake")
   check_python_reqs("numpy;h5py;ase;gpaw" gpaw4qmcpack_test add_tests)
