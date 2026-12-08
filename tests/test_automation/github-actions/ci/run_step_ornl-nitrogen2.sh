@@ -69,7 +69,6 @@ case "$1" in
     amdgpu-arch
 
     cmake -GNinja \
-          -DCMAKE_C_COMPILER=amdclang \
           -DCMAKE_CXX_COMPILER=amdclang++ \
           -DPython3_EXECUTABLE=python3.14 \
           -DQMC_MPI=0 \

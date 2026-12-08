@@ -241,24 +241,24 @@ Quick build instructions (try first)
 If you are feeling lucky and are on a standard UNIX-like system such as
 a Linux workstation, the following might quickly give a working QMCPACK:
 
-The safest quick build option is to specify the C and C++ compilers
-through their MPI wrappers. Here we use Intel MPI and Intel compilers.
-Move to the build directory, run CMake, and make
+Specify the C++ compiler directly (e.g., ``g++``, ``clang++``, ``icpx``) and
+let CMake's ``FindMPI`` locate MPI (avoiding MPI compiler wrappers such as
+``mpicxx``, ``mpiicpx``, or Cray ``CC`` as ``CMAKE_CXX_COMPILER``). Move to the
+build directory, run CMake, and make:
 
 ::
 
   cd build
-  cmake -DCMAKE_CXX_COMPILER=mpiicpc ..
+  cmake -DCMAKE_CXX_COMPILER=g++ ..
   make -j 8
 
 You can increase the "8" to the number of cores on your system for
-faster builds. Substitute mpicxx or other wrapped compiler names to suit
-your system. For example, with OpenMPI use
+faster builds. For example, with Intel oneAPI compilers use:
 
 ::
 
   cd build
-  cmake -DCMAKE_CXX_COMPILER=mpicxx ..
+  cmake -DCMAKE_CXX_COMPILER=icpx ..
   make -j 8
 
 If you are feeling particularly lucky, you can skip the compiler specification:
@@ -311,6 +311,10 @@ the path to the source directory.
 
   ::
 
+    QMC_MPI               ON(default)/OFF. Enable/disable MPI parallelization.
+                          If MPI is not found or the wrong MPI is picked up, specify MPI via
+                          MPI_HOME, CMAKE_PREFIX_PATH, or -DMPI_CXX_COMPILER=<wrapper>.
+    QMC_OMP               ON(default)/OFF. Enable/disable OpenMP threading.
     QMC_COMPLEX           ON/OFF(default). Build the complex (general twist/k-point) version.
     QMC_MIXED_PRECISION   ON/OFF(default). Build the mixed precision (mixing double/float) version
                           Mixed precision calculations can be signifiantly faster but should be
@@ -566,7 +570,7 @@ than usually needed for comprehensiveness:
 
 ::
 
-  export CXX=mpic++
+  export CXX=g++
   export HDF5_ROOT=/opt/hdf5
   export BOOST_ROOT=/opt/boost
 
@@ -596,12 +600,12 @@ additional hints, as described in the following:
 Using Intel MKL with non-Intel compilers
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To use Intel MKL with, e.g. an MPICH wrapped gcc:
+To use Intel MKL with, e.g., GNU ``g++``:
 
 ::
 
   cmake \
-    -DCMAKE_CXX_COMPILER=mpicxx \
+    -DCMAKE_CXX_COMPILER=g++ \
     -DVendorPerfLibs_ROOT=YOUR_INTEL_MKL_ROOT_DIRECTORY \
     ..
 
@@ -632,22 +636,24 @@ Cross compiling is often difficult but is required on supercomputers
 with distinct host and compute processor generations or architectures.
 QMCPACK tried to do its best with CMake to facilitate cross compiling.
 
-- On a machine using a Cray programming environment, we rely on
-  compiler wrappers provided by Cray to correctly set architecture-specific
-  flags.
+- On a Cray machine, avoid using the Cray compiler wrapper (``CC``), as it
+  can cause issues with include and library paths. Instead, unload the
+  ``craype`` module (``module unload craype``) to completely hide Cray
+  compiler wrappers and avoid unintended side effects (for example, in HDF5
+  library detection), specify the underlying C++ compiler directly as
+  ``CMAKE_CXX_COMPILER``, and pass the target architecture flags explicitly in
+  ``CMAKE_CXX_FLAGS``.
 
-- If not on a Cray machine, by default we assume building for
-  the host architecture (e.g., -xHost is added for the Intel compiler
-  and -march=native is added for GNU/Clang compilers).
+- By default, QMCPACK assumes building for the host architecture (e.g.,
+  ``-xHost`` is added for the Intel compiler and ``-march=native`` is added
+  for GNU/Clang compilers).
 
-- If -x/-ax or -march is specified by the user in CMAKE\_C\_FLAGS and CMAKE\_CXX\_FLAGS,
-  we respect the user's intention and do not add any architecture-specific flags.
+- If ``-x``/``-ax`` or ``-march`` is specified by the user in ``CMAKE_CXX_FLAGS``,
+  QMCPACK respects the user's intention and does not add architecture-specific flags.
 
 The general strategy for cross compiling should therefore be to
-manually set CMAKE\_C\_FLAGS and CMAKE\_CXX\_FLAGS for the target
-architecture. Using ``make VERBOSE=1`` is a useful way to check the
-final compilation options.  If on a Cray machine, selection of the
-appropriate programming environment should be sufficient.
+manually set ``CMAKE_CXX_FLAGS`` for the target architecture. Using
+``make VERBOSE=1`` is a useful way to check the final compilation options.
 
 .. _installexamples:
 
@@ -1840,7 +1846,7 @@ Some tips to help troubleshoot installations of QMCPACK:
 
   ::
 
-      cmake -DCMAKE_CXX_COMPILER=/full/path/to/mpicxx ..
+      cmake -DCMAKE_CXX_COMPILER=/full/path/to/g++ ..
 
 - To monitor the compiler and linker settings, use a verbose build, ``make
   VERBOSE=1``. If an individual source file fails to compile you

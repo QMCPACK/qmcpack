@@ -152,8 +152,8 @@ function(
     if(${TOT_PROCS} GREATER ${TEST_MAX_PROCS})
       message(VERBOSE "Disabling test ${TESTNAME} (exceeds maximum number of processors ${TEST_MAX_PROCS})")
     else()
-      add_test(NAME ${TESTNAME} COMMAND ${QMC_GPU_TEST_LAUNCHER} ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${PROCS}
-                                        ${MPIEXEC_PREFLAGS} ${QMC_APP} ${ARGN})
+      add_test(NAME ${TESTNAME} COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${PROCS} ${MPIEXEC_PREFLAGS}
+                                        ${QMC_GPU_TEST_LAUNCHER} ${QMC_APP} ${ARGN})
       set_tests_properties(
         ${TESTNAME}
         PROPERTIES FAIL_REGULAR_EXPRESSION
@@ -256,61 +256,75 @@ if(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
   endfunction()
 else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
 
-  # Extract the output prefix from a QMCPACK XML input.  Keeping this value
-  # coupled to the input prevents scalar checks from reading another run's
-  # output when an input is renamed or copied.
-  function(GET_QMC_PROJECT_ID INPUT_FILE PROJECT_ID)
-    if(NOT EXISTS "${INPUT_FILE}")
-      message(FATAL_ERROR "QMCPACK input file not found: ${INPUT_FILE}")
-    endif()
-
-    file(READ "${INPUT_FILE}" INPUT_XML)
-    string(REGEX MATCH "<project[ \t\r\n]+[^>]*>" PROJECT_TAG "${INPUT_XML}")
-    if(NOT PROJECT_TAG)
-      message(FATAL_ERROR "No project element found in QMCPACK input: ${INPUT_FILE}")
-    endif()
-
-    string(REGEX MATCH "(^|[ \t\r\n])id[ \t\r\n]*=[ \t\r\n]*\"[^\"]+\"" PROJECT_ID_ATTRIBUTE "${PROJECT_TAG}")
-    if(NOT PROJECT_ID_ATTRIBUTE)
-      string(REGEX MATCH "(^|[ \t\r\n])id[ \t\r\n]*=[ \t\r\n]*'[^']+'" PROJECT_ID_ATTRIBUTE "${PROJECT_TAG}")
-    endif()
-    if(NOT PROJECT_ID_ATTRIBUTE)
-      message(FATAL_ERROR "No project id found in QMCPACK input: ${INPUT_FILE}")
-    endif()
-
-    string(REGEX REPLACE "^[^=]*=[ \t\r\n]*['\"]([^'\"]+)['\"]$" "\\1" PROJECT_ID_VALUE "${PROJECT_ID_ATTRIBUTE}")
-    set(${PROJECT_ID}
-        "${PROJECT_ID_VALUE}"
-        PARENT_SCOPE)
-  endfunction()
-
   # Add a test run and associated scalar checks
-  # ---required inputs---
+  # Arguments
   # BASE_NAME - name of test (number of MPI processes, number of threads, and value to check (if applicable)
   #             will be appended to get the full test name)
   # BASE_DIR - source location of test input files
   # INPUT_FILE - XML input file to QMCPACK
-  # PROCS - number of MPI processes
-  # THREADS - number of OpenMP threads
-  # SHOULD_SUCCEED - whether the test is expected to pass or fail.  Expected failing tests will not have
-  #                  the scalar tests added.
-  # ---optional inputs---
-  # ---any number of SERIES/SCALAR_VALUES list pairs can be provided
-  # ---input pairs beyond the first result in the series number being added to the test name
-  # ---support for this functionality is provided through the ARGN catch-all input list
-  # SERIES - series index to compute
-  # SCALAR_VALUES - list of output values to check with check_scalars.py
-  #                 The list entries alternate between the value name and the value (usually a string with the
-  #                 both the average and error).
+  # PROCS - number of MPI processes (default: 1)
+  # THREADS - number of OpenMP threads (default: 1)
+  # SHOULD_SUCCEED - whether the test is expected to pass or fail (default: TRUE). Expected failing tests
+  #                  will not have the scalar tests added.
+  # SERIES - list of series indices to compute (default: 0 if a single SCALAR_VALUES list is provided)
+  # SCALAR_VALUES - list of variable names holding output values to check with check_scalars.py.
+  #                 Must have the same number of entries as SERIES (when SERIES is specified).
+  #                 Each list's entries alternate between the value name and the value (usually a string
+  #                 with both the average and error).
+  #                 Pairs beyond the first result in the series number being added to the test name.
 
-  function(
-    QMC_RUN_AND_CHECK
-    BASE_NAME
-    BASE_DIR
-    INPUT_FILE
-    PROCS
-    THREADS
-    SHOULD_SUCCEED)
+  function(QMC_RUN_AND_CHECK)
+    set(options "")
+    set(one_value_args
+        BASE_NAME
+        BASE_DIR
+        INPUT_FILE
+        PROCS
+        THREADS
+        SHOULD_SUCCEED)
+    set(multi_value_args SERIES SCALAR_VALUES)
+
+    cmake_parse_arguments(QRC "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+    if(QRC_UNPARSED_ARGUMENTS)
+      message(FATAL_ERROR "QMC_RUN_AND_CHECK called with unknown or unparsed arguments: ${QRC_UNPARSED_ARGUMENTS}")
+    endif()
+
+    if(NOT QRC_BASE_NAME OR NOT QRC_BASE_DIR OR NOT QRC_INPUT_FILE)
+      message(FATAL_ERROR "QMC_RUN_AND_CHECK requires BASE_NAME, BASE_DIR, and INPUT_FILE")
+    endif()
+
+    set(BASE_NAME ${QRC_BASE_NAME})
+    set(BASE_DIR ${QRC_BASE_DIR})
+    set(INPUT_FILE ${QRC_INPUT_FILE})
+
+    set(PROCS 1)
+    if(QRC_PROCS)
+      set(PROCS ${QRC_PROCS})
+    endif()
+
+    set(THREADS 1)
+    if(QRC_THREADS)
+      set(THREADS ${QRC_THREADS})
+    endif()
+
+    set(SHOULD_SUCCEED TRUE)
+    if(DEFINED QRC_SHOULD_SUCCEED)
+      set(SHOULD_SUCCEED ${QRC_SHOULD_SUCCEED})
+    endif()
+
+    list(LENGTH QRC_SERIES SERIES_LEN)
+    list(LENGTH QRC_SCALAR_VALUES SCALAR_VALUES_LEN)
+    if(SERIES_LEN EQUAL 0 AND SCALAR_VALUES_LEN EQUAL 1)
+      set(QRC_SERIES 0)
+      set(SERIES_LEN 1)
+    elseif(NOT SERIES_LEN EQUAL SCALAR_VALUES_LEN)
+      message(
+        FATAL_ERROR
+          "QMC_RUN_AND_CHECK (${BASE_NAME}): SERIES (count ${SERIES_LEN}) and SCALAR_VALUES (count ${SCALAR_VALUES_LEN}) must have the same length"
+      )
+    endif()
+
     # Map from name of check to appropriate flag for check_scalars.py
     list(
       APPEND
@@ -397,65 +411,56 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
       #MESSAGE("Test ${FULL_NAME} should fail")
     endif()
 
-    if(TEST_ADDED AND SHOULD_SUCCEED)
-      get_qmc_project_id("${BASE_DIR}/${INPUT_FILE}" PREFIX)
-      set(IDX0 0)
-      foreach(V ${ARGN})
-        math(EXPR MOD_IDX0 "${IDX0}%2")
-        if(MOD_IDX0 EQUAL 0)
-          #MESSAGE("   SERIES   : ${V}")
-          set(SERIES ${V})
+    if(TEST_ADDED AND SHOULD_SUCCEED AND SERIES_LEN GREATER 0)
+      math(EXPR LAST_SERIES_IDX "${SERIES_LEN} - 1")
+      foreach(PAIR_IDX RANGE 0 ${LAST_SERIES_IDX})
+        list(GET QRC_SERIES ${PAIR_IDX} SERIES)
+        list(GET QRC_SCALAR_VALUES ${PAIR_IDX} SCALAR_VALUES)
+        set(SCALAR_VALUE_FOUND FALSE)
+        if(NOT ${SCALAR_VALUES})
+          message(FATAL_ERROR "Scalar values not found in variable ${SCALAR_VALUES}")
         endif()
-        if(MOD_IDX0 EQUAL 1)
-          #MESSAGE("   CHECKLIST: ${V}")
-          set(SCALAR_VALUES ${V})
-          set(SCALAR_VALUE_FOUND FALSE)
-          if(NOT ${SCALAR_VALUES})
-            message(FATAL_ERROR "Scalar values not found in variable ${SCALAR_VALUES}")
-          endif()
-          foreach(SCALAR_CHECK IN LISTS SCALAR_CHECK_TYPE)
-            list(FIND ${SCALAR_VALUES} ${SCALAR_CHECK} IDX1)
-            if(IDX1 GREATER -1)
-              set(SCALAR_VALUE_FOUND TRUE)
-              list(FIND SCALAR_CHECK_TYPE ${SCALAR_CHECK} IDX)
-              list(GET CHECK_SCALAR_FLAG ${IDX} FLAG)
+        foreach(SCALAR_CHECK IN LISTS SCALAR_CHECK_TYPE)
+          list(FIND ${SCALAR_VALUES} ${SCALAR_CHECK} IDX1)
+          if(IDX1 GREATER -1)
+            set(SCALAR_VALUE_FOUND TRUE)
+            list(FIND SCALAR_CHECK_TYPE ${SCALAR_CHECK} IDX)
+            list(GET CHECK_SCALAR_FLAG ${IDX} FLAG)
 
-              math(EXPR IDX2 "${IDX1} + 1")
-              list(GET ${SCALAR_VALUES} ${IDX2} VALUE)
+            math(EXPR IDX2 "${IDX1} + 1")
+            list(GET ${SCALAR_VALUES} ${IDX2} VALUE)
 
-              if(IDX0 LESS 2)
-                set(TEST_NAME "${FULL_NAME}-${SCALAR_CHECK}")
-              else()
-                set(TEST_NAME "${FULL_NAME}-s${SERIES}-${SCALAR_CHECK}")
-              endif()
-              #MESSAGE("Adding scalar check ${TEST_NAME}")
-              set(CHECK_CMD
-                  ${qmcpack_SOURCE_DIR}/tests/scripts/check_scalars.py
-                  --ns
-                  3
-                  --series
-                  ${SERIES}
-                  -p
-                  ${PREFIX}
-                  -e
-                  2
-                  ${FLAG}
-                  ${VALUE})
-              #MESSAGE("check command = ${CHECK_CMD}")
-              add_test(
-                NAME ${TEST_NAME}
-                COMMAND ${Python3_EXECUTABLE} ${CHECK_CMD}
-                WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${FULL_NAME}")
-              set_property(TEST ${TEST_NAME} APPEND PROPERTY DEPENDS ${FULL_NAME})
-              set_property(TEST ${TEST_NAME} APPEND PROPERTY LABELS "QMCPACK-checking-results")
+            if(PAIR_IDX EQUAL 0)
+              set(TEST_NAME "${FULL_NAME}-${SCALAR_CHECK}")
+            else()
+              set(TEST_NAME "${FULL_NAME}-s${SERIES}-${SCALAR_CHECK}")
             endif()
-          endforeach(SCALAR_CHECK)
-          if(NOT SCALAR_VALUE_FOUND)
-            message(FATAL_ERROR "Unknown scalar value to check in ${${SCALAR_VALUES}}")
+            #MESSAGE("Adding scalar check ${TEST_NAME}")
+            set(CHECK_CMD
+                ${qmcpack_SOURCE_DIR}/tests/scripts/check_scalars.py
+                --ns
+                3
+                --series
+                ${SERIES}
+                --input-xml
+                ${INPUT_FILE}
+                -e
+                2
+                ${FLAG}
+                ${VALUE})
+            #MESSAGE("check command = ${CHECK_CMD}")
+            add_test(
+              NAME ${TEST_NAME}
+              COMMAND ${Python3_EXECUTABLE} ${CHECK_CMD}
+              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${FULL_NAME}")
+            set_property(TEST ${TEST_NAME} APPEND PROPERTY DEPENDS ${FULL_NAME})
+            set_property(TEST ${TEST_NAME} APPEND PROPERTY LABELS "QMCPACK-checking-results")
           endif()
+        endforeach(SCALAR_CHECK)
+        if(NOT SCALAR_VALUE_FOUND)
+          message(FATAL_ERROR "Unknown scalar value to check in ${${SCALAR_VALUES}}")
         endif()
-        math(EXPR IDX0 "${IDX0}+1")
-      endforeach(V)
+      endforeach()
     endif()
   endfunction()
 
@@ -527,15 +532,6 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
     endif()
 
     if(TEST_ADDED AND NOT SHOULD_FAIL)
-      get_qmc_project_id("${BASE_DIR}/${INPUT_FILE}" PREFIX)
-      file(READ "${BASE_DIR}/${INPUT_FILE}" INPUT_XML)
-      string(REGEX MATCH
-                   "<parameter[ \t\r\n]+[^>]*name[ \t\r\n]*=[ \t\r\n]*['\"]output_param_file['\"][^>]*>[ \t\r\n]*yes[ \t\r\n]*</parameter>"
-                   WRITES_PARAMETER_OUTPUT
-                   "${INPUT_XML}")
-      if(WRITES_PARAMETER_OUTPUT)
-        set(PREFIX "${PREFIX}.param")
-      endif()
       # Derefence the list of scalar values by variable name
       set(SCALAR_VALUES "${${QRC_SCALAR_VALUES}}")
 
@@ -563,8 +559,8 @@ else(QMC_NO_SLOW_CUSTOM_TESTING_COMMANDS)
             3
             --series
             ${SERIES}
-            -p
-            ${PREFIX}
+            --input-xml
+            ${INPUT_FILE}
             -e
             ${EQUIL}
             --name
@@ -711,5 +707,31 @@ function(add_test_check_file_existence TEST_DEP_IN FILE_NAME SHOULD_SUCCEED)
       set_property(TEST ${TESTNAME} PROPERTY WILL_FAIL TRUE)
     endif()
     set_tests_properties(${TESTNAME} PROPERTIES DEPENDS ${TEST_DEP_IN})
+  endif()
+endfunction()
+
+# Check DMC population does not vary.
+function(add_test_check_fixed_population TEST_DEP_IN REPORT EXPECTED)
+  if(TEST ${TEST_DEP_IN})
+    get_test_property(${TEST_DEP_IN} WORKING_DIRECTORY WORK_DIR)
+    set(TESTNAME ${TEST_DEP_IN}-fixed-population)
+    add_test(
+      NAME ${TESTNAME}
+      COMMAND ${CMAKE_COMMAND} "-DREPORT=${WORK_DIR}/${REPORT}" "-DEXPECTED=${EXPECTED}"
+              -P "${qmcpack_SOURCE_DIR}/tests/scripts/check_fixed_population.cmake")
+    set_tests_properties(${TESTNAME} PROPERTIES DEPENDS ${TEST_DEP_IN} LABELS "QMCPACK-checking-results")
+  endif()
+endfunction()
+
+# Check DMC population varies.
+function(add_test_check_variable_population TEST_DEP_IN REPORT)
+  if(TEST ${TEST_DEP_IN})
+    get_test_property(${TEST_DEP_IN} WORKING_DIRECTORY WORK_DIR)
+    set(TESTNAME ${TEST_DEP_IN}-variable-population)
+    add_test(
+      NAME ${TESTNAME}
+      COMMAND ${CMAKE_COMMAND} "-DREPORT=${WORK_DIR}/${REPORT}"
+              -P "${qmcpack_SOURCE_DIR}/tests/scripts/check_variable_population.cmake")
+    set_tests_properties(${TESTNAME} PROPERTIES DEPENDS ${TEST_DEP_IN} LABELS "QMCPACK-checking-results")
   endif()
 endfunction()

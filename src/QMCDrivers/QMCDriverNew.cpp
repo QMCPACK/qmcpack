@@ -197,34 +197,36 @@ void QMCDriverNew::putWalkers(std::vector<xmlNodePtr>& wset)
 
 void QMCDriverNew::recordBlock(int block)
 {
-  if (qmcdriver_input_.get_check_point_period() > 0 &&
-      (block + 1) % qmcdriver_input_.get_check_point_period() == 0 &&
+  if (qmcdriver_input_.get_check_point_period() > 0 && (block + 1) % qmcdriver_input_.get_check_point_period() == 0 &&
       (block + 1) < qmcdriver_input_.get_max_blocks())
   {
-    ScopedTimer local_timer(timers_.checkpoint_timer);
     population_.saveWalkerConfigurations(walker_configs_ref_);
     setWalkerOffsets(walker_configs_ref_, myComm);
-    wOut->dump(walker_configs_ref_, get_root_name(), block);
-    RandomNumberControl::write(rngs_, get_root_name(), myComm);
+    {
+      ScopedTimer local_timer(timers_.checkpoint_timer);
+      wOut->dump(walker_configs_ref_, get_root_name(), block);
+      RandomNumberControl::write(rngs_, get_root_name(), myComm);
+    }
   }
 }
 
 void QMCDriverNew::finalize(int block, bool dumpwalkers)
 {
+  infoSummary.flush();
+  infoLog.flush();
+
   population_.saveWalkerConfigurations(walker_configs_ref_);
   setWalkerOffsets(walker_configs_ref_, myComm);
   app_log() << "  Carry over " << walker_configs_ref_.getGlobalNumWalkers()
             << " walker configurations to the next QMC driver." << std::endl;
 
-  const bool dump_config = qmcdriver_input_.get_check_point_period() >= 0;
-  if (dump_config && dumpwalkers)
-    wOut->dump(walker_configs_ref_, get_root_name(), block);
-
-  infoSummary.flush();
-  infoLog.flush();
-
-  if (dump_config)
+  if (const bool dump_config = qmcdriver_input_.get_check_point_period() >= 0; dump_config)
+  {
+    ScopedTimer local_timer(timers_.checkpoint_timer);
+    if (dumpwalkers)
+      wOut->dump(walker_configs_ref_, get_root_name(), block);
     RandomNumberControl::write(rngs_, get_root_name(), myComm);
+  }
 }
 
 void QMCDriverNew::makeLocalWalkers(IndexType nwalkers, RealType reserve)
@@ -251,7 +253,8 @@ void QMCDriverNew::makeLocalWalkers(IndexType nwalkers, RealType reserve)
 void QMCDriverNew::initialLogEvaluation(int crowd_id,
                                         UPtrVector<Crowd>& crowds,
                                         const RefVector<ContextForSteps>& context_for_steps,
-                                        const bool serializing_crowd_walkers)
+                                        const bool serializing_crowd_walkers,
+                                        const bool preserve_weights)
 {
   Crowd& crowd = *(crowds[crowd_id]);
   if (crowd.size() == 0)
@@ -305,12 +308,12 @@ void QMCDriverNew::initialLogEvaluation(int crowd_id,
   for (int iw = 0; iw < crowd.size(); ++iw)
     savePropertiesIntoWalker(walker_hamiltonians[iw], walkers[iw]);
 
-  auto doesDoinTheseLastMatter = [](MCPWalker& walker) {
-    walker.Weight     = 1.;
+  for (MCPWalker& walker : walkers)
+  {
+    if (!preserve_weights)
+      walker.Weight = 1.;
     walker.wasTouched = false;
-  };
-  for (int iw = 0; iw < crowd.size(); ++iw)
-    doesDoinTheseLastMatter(walkers[iw]);
+  }
 }
 
 

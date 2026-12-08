@@ -12,14 +12,12 @@ if(QMC_COMPLEX)
   list(APPEND Al-1x1x1-Gaussian_pp_Tw_cplx_LONG_SCALARS "nonlocalecp" "1.591560552665 0.016677475370")
   list(APPEND Al-1x1x1-Gaussian_pp_Tw_cplx_LONG_SCALARS "ionion" "-10.812685912000 0.020000000000")
   qmc_run_and_check(
-    long-Al_1x1x1_pp-sd_lcao_jas_cplx-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
-    vmc_long.in.xml
-    1
-    16
-    TRUE
-    0
-    Al-1x1x1-Gaussian_pp_Tw_cplx_LONG_SCALARS #VMC
+    BASE_NAME long-Al_1x1x1_pp-sd_lcao_jas_cplx-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
+    INPUT_FILE vmc_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES Al-1x1x1-Gaussian_pp_Tw_cplx_LONG_SCALARS #VMC
   )
 
   # VMC short run with no Jastrows
@@ -34,14 +32,12 @@ if(QMC_COMPLEX)
   list(APPEND Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT_SCALARS "nonlocalecp" "1.591560552665 0.047099343376")
   list(APPEND Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT_SCALARS "ionion" "-10.812685912000 0.020000000000")
   qmc_run_and_check(
-    short-Al_1x1x1_pp-sd_lcao_jas_cplx-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
-    vmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT_SCALARS #VMC
+    BASE_NAME short-Al_1x1x1_pp-sd_lcao_jas_cplx-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
+    INPUT_FILE vmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT_SCALARS #VMC
   )
 
 else()

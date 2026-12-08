@@ -11,12 +11,12 @@ do
   if module is-loaded $module_name ; then module unload $module_name; fi
 done
 
-module load PrgEnv-amd amd/6.3.1
-module unload darshan-runtime
-unset HIP_PATH # it messed up clang as a HIP compiler.
-module unload cray-libsci
+module load PrgEnv-amd amd/10.0.0
+module unload darshan-runtime cray-libsci
+#unset HIP_PATH # it messed up clang as a HIP compiler.
 module load cray-fftw cray-hdf5-parallel
-module load Core/25.03 cmake openblas/0.3.28-omp
+module unload craype
+module load Core/26.05 cmake openblas/0.3.30-omp
 
 # edit this line if you are not a member of mat151
 export BOOST_ROOT=/ccs/proj/mat151/opt/boost/1_81_0
@@ -24,7 +24,7 @@ export BOOST_ROOT=/ccs/proj/mat151/opt/boost/1_81_0
 module list >& module_list.txt
 
 TYPE=Release
-Compiler=rocm631
+Compiler=rocm1000
 
 if [[ $# -eq 0 ]]; then
   source_folder=`pwd`
@@ -46,7 +46,7 @@ for name in gpu_real_MP gpu_real gpu_cplx_MP gpu_cplx \
             cpu_real_MP cpu_real cpu_cplx_MP cpu_cplx
 do
 
-CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DMPIEXEC_EXECUTABLE=`which srun`"
+CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DMPIEXEC_EXECUTABLE=`which srun` -DQMC_CTEST_NUM_GPUS=8"
 
 if [[ $name == *"cplx"* ]]; then
   CMAKE_FLAGS="$CMAKE_FLAGS -DQMC_COMPLEX=ON"
@@ -73,8 +73,8 @@ echo "**********************************"
 mkdir $folder
 cd $folder
 if [ ! -f CMakeCache.txt ] ; then
-cmake $CMAKE_FLAGS -DCMAKE_C_COMPILER=cc -DCMAKE_CXX_COMPILER=CC \
-      -DCMAKE_CXX_FLAGS="-add-runpath" \
+cmake $CMAKE_FLAGS -DCMAKE_CXX_COMPILER=amdclang++ \
+      -DCMAKE_EXE_LINKER_FLAGS="-Wl,--enable-new-dtags" \
       $source_folder
 fi
 

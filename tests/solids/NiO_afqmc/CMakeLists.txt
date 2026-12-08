@@ -16,14 +16,12 @@ else()
     list(APPEND NIO_AFM_SCALARS "Eloc" "-379.2037 0.0282")
 
     qmc_run_and_check(
-      long-NiO_afm-nomsd-afqmc
-      "${qmcpack_SOURCE_DIR}/tests/solids/NiO_afqmc"
-      qmc_long_afm.in.xml
-      16
-      1
-      TRUE
-      0
-      NIO_AFM_SCALARS # AFQMC
+      BASE_NAME long-NiO_afm-nomsd-afqmc
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_afqmc"
+      INPUT_FILE qmc_long_afm.in.xml
+      PROCS 16
+      SERIES 0
+      SCALAR_VALUES NIO_AFM_SCALARS # AFQMC
     )
 
     maybe_symlink(${QMC_DATA}/NiO/NiO_nm_choldump.h5 ${CMAKE_CURRENT_BINARY_DIR}/NiO_nm_choldump.h5)
@@ -31,14 +29,12 @@ else()
     list(APPEND NIO_NM_SCALARS "Eloc" "-379.2024 0.0192")
 
     qmc_run_and_check(
-      long-NiO_nm-nomsd-afqmc
-      "${qmcpack_SOURCE_DIR}/tests/solids/NiO_afqmc"
-      qmc_long_nm.in.xml
-      16
-      1
-      TRUE
-      0
-      NIO_NM_SCALARS # AFQMC
+      BASE_NAME long-NiO_nm-nomsd-afqmc
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_afqmc"
+      INPUT_FILE qmc_long_nm.in.xml
+      PROCS 16
+      SERIES 0
+      SCALAR_VALUES NIO_NM_SCALARS # AFQMC
     )
 
   else()

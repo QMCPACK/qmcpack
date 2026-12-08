@@ -12,25 +12,21 @@ if(QMC_COMPLEX)
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_LONG_SCALARS "nonlocalecp" "2.113850615398 0.028971593529")
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_LONG_SCALARS "ionion" "-25.55132719 0.000002")
   qmc_run_and_check(
-    long-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
-    vmc_long.in.xml
-    1
-    16
-    TRUE
-    0
-    diamondC_2x1x1-Gaussian_pp_cplx_LONG_SCALARS #VMC
+    BASE_NAME long-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
+    INPUT_FILE vmc_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_LONG_SCALARS #VMC
   )
 
   qmc_run_and_check(
-    long-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
-    vmcbatch_long.in.xml
-    1
-    16
-    TRUE
-    0
-    diamondC_2x1x1-Gaussian_pp_cplx_LONG_SCALARS #VMC
+    BASE_NAME long-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
+    INPUT_FILE vmcbatch_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_LONG_SCALARS #VMC
   )
 
   # VMC short run with no Jastrows
@@ -45,25 +41,21 @@ if(QMC_COMPLEX)
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_SHORT_SCALARS "nonlocalecp" "2.113850615398 0.059863222645")
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_SHORT_SCALARS "ionion" "-25.55132719 0.000002")
   qmc_run_and_check(
-    short-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
-    vmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    diamondC_2x1x1-Gaussian_pp_cplx_SHORT_SCALARS #VMC
+    BASE_NAME short-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
+    INPUT_FILE vmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_SHORT_SCALARS #VMC
   )
 
   qmc_run_and_check(
-    short-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
-    vmcbatch_short.in.xml
-    1
-    16
-    TRUE
-    0
-    diamondC_2x1x1-Gaussian_pp_cplx_SHORT_SCALARS #VMC
+    BASE_NAME short-diamondC_2x1x1_pp_twist-sd_lcao_jas_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx"
+    INPUT_FILE vmcbatch_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_SHORT_SCALARS #VMC
   )
 
 else()

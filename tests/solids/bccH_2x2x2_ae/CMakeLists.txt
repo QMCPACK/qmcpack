@@ -39,36 +39,30 @@ if(NOT MIXED_PRECISION)
   list(APPEND SHORT_BCCH_SCALARS "samples" "64000 0.000000")
 
   qmc_run_and_check(
-    short-bccH_2x2x2_ae-sd_bf_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
-    qmc-short-bf.in.xml
-    1
-    16
-    TRUE
-    0
-    SHORT_BCCH_SCALARS # VMC
+    BASE_NAME short-bccH_2x2x2_ae-sd_bf_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
+    INPUT_FILE qmc-short-bf.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES SHORT_BCCH_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    short-bccH_2x2x2_ae-sd_bf_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
-    qmc-short-bf-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    SHORT_BCCH_SCALARS # VMC
+    BASE_NAME short-bccH_2x2x2_ae-sd_bf_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
+    INPUT_FILE qmc-short-bf-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES SHORT_BCCH_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    short-bccH_2x2x2_ae-sd_pw_bf_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
-    qmc-short-bf-pw-batch.in.xml
-    1
-    16
-    TRUE
-    0
-    SHORT_BCCH_SCALARS # VMC
+    BASE_NAME short-bccH_2x2x2_ae-sd_pw_bf_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
+    INPUT_FILE qmc-short-bf-pw-batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES SHORT_BCCH_SCALARS # VMC
   )
 
   if(QMC_COMPLEX)
@@ -88,24 +82,18 @@ if(NOT MIXED_PRECISION)
   endif()
 
   qmc_run_and_check(
-    deterministic-bccH_2x2x2_ae-sd_bf_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
-    det_qmc-bf-opt.in.xml
-    1
-    1
-    TRUE
-    2
-    DET_BCCH_SCALARS # VMC
+    BASE_NAME deterministic-bccH_2x2x2_ae-sd_bf_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
+    INPUT_FILE det_qmc-bf-opt.in.xml
+    SERIES 2
+    SCALAR_VALUES DET_BCCH_SCALARS # VMC
   )
 
   # Batched backflow is supported by the batched optimization and VMC drivers.
   qmc_run_and_check(
-    deterministic-bccH_2x2x2_ae-sd_bf_jas-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
-    det_qmc-bf-optbatch.in.xml
-    1
-    1
-    TRUE)
+    BASE_NAME deterministic-bccH_2x2x2_ae-sd_bf_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
+    INPUT_FILE det_qmc-bf-optbatch.in.xml)
 
 else()
   message(VERBOSE "Skipping bccH_2x2x2_ae derivative and optimization tests in mixed precision (QMC_MIXED_PRECISION=1)")

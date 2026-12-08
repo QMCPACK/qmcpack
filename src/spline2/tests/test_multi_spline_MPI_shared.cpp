@@ -156,7 +156,7 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
   using base::grid;
   using base::N;
 
-  void test(size_t num_splines, unsigned shared_ranks, bool contiguous_shared = false)
+  void test(size_t num_splines, unsigned shared_ranks, bool contiguous_shared = true)
   {
     auto comm_distributed =
         std::make_unique<Communicate>(OHMMS::Controller->split(OHMMS::Controller->size()));

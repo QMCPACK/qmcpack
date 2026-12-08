@@ -81,7 +81,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wvla")
 
 # set compiler warnings
 string(APPEND CMAKE_CXX_FLAGS
-       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef")
+       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef -Wno-unused-template")
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 11.0)
   string(APPEND CMAKE_CXX_FLAGS " -Wsuggest-override")
@@ -107,11 +107,9 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D_LIBCPP_HARDENING_MODE=_LI
 #     x86_64: -march
 #     powerpc: -mpcu
 #     arm: -mpcu
-#     default or cray: none
+#     default: none
 #--------------------------------------
-if(CMAKE_SYSTEM_NAME STREQUAL "CrayLinuxEnvironment")
-  # It's a cray machine. Don't do anything
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
   # the case for x86_64
   # check if the user has already specified -march=XXXX option for cross-compiling.
   if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")

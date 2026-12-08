@@ -104,35 +104,47 @@ void EinsplineSetBuilder::set_metadata(int numOrbs,
 }
 
 
-std::pair<int, int> EinsplineSetBuilder::obtainMemoryAttributes(const xmlNodePtr cur) const
+SplineMemDistribution EinsplineSetBuilder::obtainMemoryAttributes(const xmlNodePtr cur) const
 {
-  int distributed_ranks = 0;
-  int shared_ranks      = 0;
+  SplineMemDistribution dist;
   processChildren(cur, [&](const std::string& cname, const xmlNodePtr element) {
     if (cname == "coefs_mem")
     {
       OhmmsAttributeSet mem_attr;
-      mem_attr.add(distributed_ranks, "distributed_ranks");
-      mem_attr.add(shared_ranks, "shared_ranks");
+      mem_attr.add(dist.distributed_ranks, "distributed_ranks");
+      mem_attr.add(dist.host_shared_ranks, "shared_ranks");
+      mem_attr.add(dist.device_shared_ranks, "device_shared_ranks");
       mem_attr.put(element);
     }
   });
 
-  if (distributed_ranks < 1)
-    distributed_ranks = 1;
+  if (dist.distributed_ranks < 1)
+    dist.distributed_ranks = 1;
 
-  if (shared_ranks < 1)
-    shared_ranks = 1;
+  if (dist.host_shared_ranks < 1)
+    dist.host_shared_ranks = 1;
 
-  if (const int vnode_ranks = myComm.getVirtualNodeRankCount(); vnode_ranks % (distributed_ranks * shared_ranks) > 0)
+  if (dist.device_shared_ranks < 1)
+    dist.device_shared_ranks = 1;
+
+  const int vnode_ranks = myComm.getVirtualNodeRankCount();
+  if (vnode_ranks % (dist.distributed_ranks * dist.host_shared_ranks) > 0)
     throw std::runtime_error("The virtual node rank count (" + std::to_string(vnode_ranks) +
                              ") is not divisible by the product of distributed_ranks (" +
-                             std::to_string(distributed_ranks) + ") and shared_ranks (" + std::to_string(shared_ranks) +
-                             ") = " + std::to_string(distributed_ranks * shared_ranks) + ".");
-  else if (distributed_ranks * shared_ranks > 1)
+                             std::to_string(dist.distributed_ranks) + ") and shared_ranks (" +
+                             std::to_string(dist.host_shared_ranks) +
+                             ") = " + std::to_string(dist.distributed_ranks * dist.host_shared_ranks) + ".");
+  if (vnode_ranks % (dist.distributed_ranks * dist.device_shared_ranks) > 0)
+    throw std::runtime_error("The virtual node rank count (" + std::to_string(vnode_ranks) +
+                             ") is not divisible by the product of distributed_ranks (" +
+                             std::to_string(dist.distributed_ranks) + ") and device_shared_ranks (" +
+                             std::to_string(dist.device_shared_ranks) +
+                             ") = " + std::to_string(dist.distributed_ranks * dist.device_shared_ranks) + ".");
+
+  if (dist.distributed_ranks * dist.host_shared_ranks > 1 || dist.distributed_ranks * dist.device_shared_ranks > 1)
     app_log() << "  Virtual node rank count: " << vnode_ranks << std::endl;
 
-  return {distributed_ranks, shared_ranks};
+  return dist;
 }
 
 std::unique_ptr<SPOSet> EinsplineSetBuilder::createSPOSetFromXML(const xmlNodePtr cur)

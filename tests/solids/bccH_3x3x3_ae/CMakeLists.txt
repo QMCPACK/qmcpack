@@ -34,36 +34,30 @@ list(APPEND SHORT_BCCH333_SCALARS "ionion" "-36.93144136 0.000001")
 list(APPEND SHORT_BCCH333_SCALARS "samples" "1600 0.000000")
 
 qmc_run_and_check(
-  short-bccH_3x3x3_ae-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
-  qmc-short-bf.in.xml
-  1
-  4
-  TRUE
-  0
-  SHORT_BCCH333_SCALARS # VMC
+  BASE_NAME short-bccH_3x3x3_ae-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
+  INPUT_FILE qmc-short-bf.in.xml
+  THREADS 4
+  SERIES 0
+  SCALAR_VALUES SHORT_BCCH333_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-bccH_3x3x3_ae-sd_bf_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
-  qmc-short-bf-batch.in.xml
-  1
-  4
-  TRUE
-  0
-  SHORT_BCCH333_SCALARS # VMC
+  BASE_NAME short-bccH_3x3x3_ae-sd_bf_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
+  INPUT_FILE qmc-short-bf-batch.in.xml
+  THREADS 4
+  SERIES 0
+  SCALAR_VALUES SHORT_BCCH333_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-bccH_3x3x3_ae-sd_pw_bf_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
-  qmc-short-bf-pw-batch.in.xml
-  1
-  4
-  TRUE
-  0
-  SHORT_BCCH333_SCALARS # VMC
+  BASE_NAME short-bccH_3x3x3_ae-sd_pw_bf_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
+  INPUT_FILE qmc-short-bf-pw-batch.in.xml
+  THREADS 4
+  SERIES 0
+  SCALAR_VALUES SHORT_BCCH333_SCALARS # VMC
 )
 
 list(APPEND DET_BCCH333_SCALARS "totenergy" "-29.43672031 0.5")
@@ -74,25 +68,19 @@ list(APPEND DET_BCCH333_SCALARS "ionion" "-36.93144136 0.000001")
 list(APPEND DET_BCCH333_SCALARS "samples" "20 0.000000")
 
 qmc_run_and_check(
-  deterministic-bccH_3x3x3_ae-sd_bf_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
-  det-qmc-bf.in.xml
-  1
-  1
-  TRUE
-  0
-  DET_BCCH333_SCALARS # VMC
+  BASE_NAME deterministic-bccH_3x3x3_ae-sd_bf_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
+  INPUT_FILE det-qmc-bf.in.xml
+  SERIES 0
+  SCALAR_VALUES DET_BCCH333_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  deterministic-bccH_3x3x3_ae-sd_bf_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
-  det-qmc-bf-batch.in.xml
-  1
-  1
-  TRUE
-  0
-  DET_BCCH333_SCALARS # VMC
+  BASE_NAME deterministic-bccH_3x3x3_ae-sd_bf_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
+  INPUT_FILE det-qmc-bf-batch.in.xml
+  SERIES 0
+  SCALAR_VALUES DET_BCCH333_SCALARS # VMC
 )
 
 get_property(CURRENT_TESTS DIRECTORY PROPERTY TESTS)
