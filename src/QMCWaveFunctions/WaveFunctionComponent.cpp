@@ -332,6 +332,28 @@ void WaveFunctionComponent::evaluateDerivRatios(const VirtualParticleSet& VP,
   evaluateRatios(VP, ratios);
 }
 
+void WaveFunctionComponent::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                        const OptVariables& optvars,
+                                                        const std::vector<ValueType>& weights,
+                                                        const std::vector<ValueType>& comp_ratios,
+                                                        Vector<ValueType>& dhpsioverpsi)
+{
+  const size_t nq       = comp_ratios.size();
+  const size_t num_vars = optvars.size_of_active();
+  assert(weights.size() == nq);
+  std::vector<ValueType> ratios_tmp(nq);
+  Matrix<ValueType> dratios(nq, num_vars);
+  dratios = ValueType(0);
+  evaluateDerivRatios(VP, optvars, ratios_tmp, dratios);
+  for (size_t q = 0; q < nq; ++q)
+  {
+    const ValueType wq  = weights[q] * comp_ratios[q];
+    const ValueType* dq = dratios[q];
+    for (size_t v = 0; v < num_vars; ++v)
+      dhpsioverpsi[v] += wq * dq[v];
+  }
+}
+
 void WaveFunctionComponent::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
                                                       const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                                       const OptVariables& optvars,

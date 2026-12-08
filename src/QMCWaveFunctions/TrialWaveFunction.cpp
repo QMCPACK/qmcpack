@@ -1236,20 +1236,43 @@ void TrialWaveFunction::mw_evaluateSpinorRatios(
   }
 }
 
-void TrialWaveFunction::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                            const OptVariables& optvars,
-                                            std::vector<ValueType>& ratios,
-                                            Matrix<ValueType>& dratio)
+void TrialWaveFunction::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                    const OptVariables& optvars,
+                                                    const std::vector<ValueType>& weights,
+                                                    std::vector<ValueType>& ratios,
+                                                    Vector<ValueType>& dhpsioverpsi)
 {
-  std::fill(ratios.begin(), ratios.end(), 1.0);
-  std::fill(dratio.begin(), dratio.end(), 0.0);
-  std::vector<ValueType> t(ratios.size());
-  for (int i = 0; i < Z.size(); ++i)
+  const size_t nq = ratios.size();
+  assert(weights.size() == nq);
+
+  const size_t ncomp = Z.size();
+  std::vector<std::vector<ValueType>> comp_ratios(ncomp, std::vector<ValueType>(nq));
+  std::fill(ratios.begin(), ratios.end(), ValueType(1));
+
+  for (size_t i = 0; i < ncomp; ++i)
   {
+    ScopedTimer z_timer(WFC_timers_[NL_TIMER + TIMER_SKIP * i]);
+    Z[i]->evaluateRatios(VP, comp_ratios[i]);
+    for (size_t q = 0; q < nq; ++q)
+      ratios[q] *= comp_ratios[i][q];
+  }
+
+  std::vector<ValueType> w_other(nq);
+  for (size_t i = 0; i < ncomp; ++i)
+  {
+    if (!Z[i]->isOptimizable())
+      continue;
+
     ScopedTimer z_timer(WFC_timers_[DERIVS_TIMER + TIMER_SKIP * i]);
-    Z[i]->evaluateDerivRatios(VP, optvars, t, dratio);
-    for (int j = 0; j < ratios.size(); ++j)
-      ratios[j] *= t[j];
+    for (size_t q = 0; q < nq; ++q)
+    {
+      ValueType w = weights[q];
+      for (size_t j = 0; j < ncomp; ++j)
+        if (j != i)
+          w *= comp_ratios[j][q];
+      w_other[q] = w;
+    }
+    Z[i]->evaluateWeightedDerivRatios(VP, optvars, w_other, comp_ratios[i], dhpsioverpsi);
   }
 }
 
