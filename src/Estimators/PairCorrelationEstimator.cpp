@@ -179,7 +179,7 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
           const int loc     = static_cast<int>(delta_inv_ * r);
           const int jg      = pset.GroupID[j];
           const int pair_id = gen_pair_id(ig, jg, num_species_);
-          data_[pair_id * num_bins_ + loc] += norm_factor_(pair_id + 1, loc);
+          data_[pair_id * num_bins_ + loc] += weight * norm_factor_(pair_id + 1, loc);
         }
       }
     }
@@ -199,7 +199,7 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
           {
             int toff = (gid[j] + koff) * num_bins_;
             int loc  = static_cast<int>(delta_inv_ * r);
-            data_[toff + loc] += norm_factor_(0, loc) * overNI;
+            data_[toff + loc] += weight * norm_factor_(0, loc) * overNI;
           }
         }
       }
