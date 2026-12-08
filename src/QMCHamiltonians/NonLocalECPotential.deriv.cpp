@@ -82,9 +82,16 @@ NonLocalECPComponent::RealType NonLocalECPComponent::evaluateValueAndDerivatives
   if (vp)
   {
     VirtualParticleSet& vp_set(*vp);
-    // Compute ratios with VP
+    // Compute ratios and knot-weighted derivatives with VP
     vp_set.makeMoves(W, iel, deltaV_, true, iat);
-    psi.evaluateDerivRatios(vp_set, optvars, psiratio, dratio);
+    for (int j = 0; j < nknot; j++)
+      wvec[j] = static_cast<ValueType>(knot_pots_[j]);
+    psi.evaluateWeightedDerivRatios(vp_set, optvars, wvec, psiratio, dhpsioverpsi);
+
+    RealType pairpot(0);
+    for (int j = 0; j < nknot; j++)
+      pairpot += std::real(knot_pots_[j] * psiratio[j]);
+    return pairpot;
   }
   else
   {
