@@ -377,21 +377,17 @@ void SPOSetT<T>::evaluateDerivativesWF(ParticleSet& P,
 }
 
 template<typename T>
-void SPOSetT<T>::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                     const OptVariables& optvars,
-                                     ValueVector& psi,
-                                     const ValueVector& psiinv,
-                                     std::vector<ValueType>& ratios,
-                                     Matrix<ValueType>& dratios,
-                                     int FirstIndex,
-                                     int LastIndex)
+void SPOSetT<T>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                             const OptVariables& optvars,
+                                             const std::vector<ValueType>& weights,
+                                             const std::vector<ValueType>& comp_ratios,
+                                             Vector<ValueType>& dhpsioverpsi,
+                                             int FirstIndex,
+                                             int LastIndex)
 {
-  // Match the fallback in WaveFunctionComponent that evaluates just the ratios
-  evaluateDetRatios(VP, psi, psiinv, ratios);
-
   if (isOptimizable())
     throw std::logic_error("Bug!! " + getClassName() +
-                           "::evaluateDerivRatios "
+                           "::evaluateWeightedDerivRatios "
                            "must be overloaded when the SPOSet is optimizable.");
 }
 

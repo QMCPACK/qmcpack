@@ -99,10 +99,11 @@ public:
                             const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                             std::vector<ValueType>& ratios) override;
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override;
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override;
 
   void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
                                  const std::pair<ValueVector, ValueVector>& spinor_multiplier,
