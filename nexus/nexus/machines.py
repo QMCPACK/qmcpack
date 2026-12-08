@@ -1743,13 +1743,11 @@ class Supercomputer(Machine):
         if isinstance(job,Job):
             jid = job.internal_id
             pid = job.system_id
-            if pid is None:
-                msg = f'job {jid} does not have a process id issued by the scheduler'
-                raise ProcessLookupError(msg)
-            #end if
             self.process_job(job)
             self.jobs[jid] = job
-            if not nexus_config.dynamic:
+            if pid is None:
+                self.waiting.add(jid)
+            elif not nexus_config.dynamic:
                 self.running.add(jid)
                 process = obj(job=job)
                 self.processes[pid] = process
