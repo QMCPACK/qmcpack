@@ -716,11 +716,11 @@ void LCAOrbitalSet::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
       istart += nvp_i;
     }
     auto* invRow_deviceptr_list_ptr = invRow_deviceptr_list.data();
-    auto* vp_phi_v_ptr              = vp_phi_v.data();
+    auto* vp_phi_v_ptr              = vp_phi_v.device_data();
     auto* rg_buffer_ptr             = rg_buffer.data();
     PRAGMA_OFFLOAD("omp target teams distribute parallel for \
       map(always,to: invRow_deviceptr_list_ptr[:nVPs]) \
-      map(to: vp_phi_v_ptr[:nVPs*requested_orb_size]) \
+      is_device_ptr(vp_phi_v_ptr) \
       map(always, from: rg_buffer_ptr[:nVPs])")
     for (size_t ivp = 0; ivp < nVPs; ivp++)
     {
@@ -804,13 +804,13 @@ void LCAOrbitalSet::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
       invRow_deviceptr_list[iw] = invRow_ptr_list[iw];
 
     auto* invRow_deviceptr_list_ptr = invRow_deviceptr_list.data();
-    auto* phi_vgl_v_ptr             = phi_vgl_v.data();
+    auto* phi_vgl_v_ptr             = phi_vgl_v.device_data();
     auto* rg_buffer_ptr             = rg_buffer.data();
     const size_t phi_vgl_stride     = nw * norb_requested;
 
     PRAGMA_OFFLOAD("omp target teams distribute \
                   map(always,to: invRow_deviceptr_list_ptr[:nw]) \
-                  map(to: phi_vgl_v_ptr[:nw*norb_requested]) \
+                  is_device_ptr(phi_vgl_v_ptr) \
                   map(always, from: rg_buffer_ptr[:rg_buffer.size()])")
     for (size_t iw = 0; iw < nw; iw++)
     {
