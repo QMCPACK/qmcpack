@@ -74,7 +74,7 @@ set(FERMION_SRCS ${FERMION_SRCS} ElectronGas/FreeOrbital.cpp ElectronGas/FreeOrb
 if(OHMMS_DIM MATCHES 3)
 
   set(JASTROW_SRCS ${JASTROW_SRCS} Jastrow/eeI_JastrowBuilder.cpp Jastrow/JeeIOrbitalSoA.cpp
-                   Jastrow/CountingJastrowBuilder.cpp)
+                   Jastrow/PolynomialFunctor3D.cpp Jastrow/CountingJastrowBuilder.cpp)
 
   set(FERMION_SRCS ${FERMION_SRCS} LCAO/LCAOrbitalSet.cpp LCAO/LCAOrbitalBuilder.cpp LCAO/MultiQuinticSpline1D.cpp
                    LCAO/AOBasisBuilder.cpp LCAO/SoaLocalizedBasisSet.cpp)
