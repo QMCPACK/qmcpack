@@ -17,6 +17,7 @@
 #include "Particle/ParticleSetPool.h"
 #include "Particle/VirtualParticleSet.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
+#include "QMCHamiltonians/NLPPJob.h"
 #include "BsplineFactory/EinsplineSetBuilder.h"
 #include "QMCWaveFunctions/Fermion/DiracDeterminant.h"
 #include "QMCWaveFunctions/Fermion/SlaterDet.h"
@@ -385,7 +386,7 @@ TEST_CASE("TrialWaveFunction_diamondC_1x1x1", "[wavefunction]")
   * This test fails with the buggy code, and now makes sure TWF has the right behavior.
   }
   */
-TEST_CASE("TrialWaveFunction::mw_evalGrad for spinors", "[wavefunction]")
+TEST_CASE("TrialWaveFunction spinor mw_evalGrad and evaluateWeightedSpinorDerivRatios", "[wavefunction]")
 {
   ProjectData test_project;
   Communicate& comm(*OHMMS::Controller);
@@ -497,6 +498,68 @@ TEST_CASE("TrialWaveFunction::mw_evalGrad for spinors", "[wavefunction]")
   TrialWaveFunction::mw_evalGrad(psi_ref_list, elec_ref_list, moved_elec_id, grads);
   for (size_t iw = 0; iw < 2; iw++)
     CHECK(grads.grads_spins[iw] == ComplexApprox(spingrad_ref));
+
+  // mw_evaluateSpinorRatios must match the single-walker evaluateSpinorRatios for each walker.
+  {
+    const size_t nq = 2;
+    std::vector<PosType> deltaV1{{0.1, -0.2, 0.15}, {-0.15, 0.25, -0.1}};
+    std::vector<PosType> deltaV2{{0.05, 0.1, -0.2}, {0.2, -0.1, 0.1}};
+    std::vector<RealType> deltaS(nq, 0);
+    NLPPJob<RealType> job1(0, moved_elec_id, 1.0, PosType(0, 0, 1));
+    NLPPJob<RealType> job2(0, moved_elec_id, 1.0, PosType(0, 0, 1));
+
+    VirtualParticleSet vp(elec), vp_clone(elec_clone);
+    using SpinorMult = std::pair<WaveFunctionComponent::ValueVector, WaveFunctionComponent::ValueVector>;
+    SpinorMult mult1, mult2;
+    for (auto* m : {&mult1, &mult2})
+    {
+      m->first.resize(nq);
+      m->second.resize(nq);
+    }
+    mult1.first[0]  = ValueType(0.8, -0.3);
+    mult1.first[1]  = ValueType(-0.4, 0.7);
+    mult1.second[0] = ValueType(-0.5, 0.6);
+    mult1.second[1] = ValueType(0.9, 0.2);
+    mult2.first[0]  = ValueType(0.3, 0.5);
+    mult2.first[1]  = ValueType(0.6, -0.2);
+    mult2.second[0] = ValueType(-0.7, 0.1);
+    mult2.second[1] = ValueType(0.2, 0.4);
+
+    std::vector<ValueType> ratios1(nq), ratios2(nq);
+    {
+      RefVectorWithLeader<VirtualParticleSet> vp_list(vp, {vp, vp_clone});
+      ResourceCollection vp_res("test_vp_res");
+      vp.createResource(vp_res);
+      ResourceCollectionTeamLock<VirtualParticleSet> mw_vp_lock(vp_res, vp_list);
+      VirtualParticleSet::mw_makeMovesWithSpin(vp_list, elec_ref_list, {deltaV1, deltaV2}, {deltaS, deltaS},
+                                               {job1, job2}, false);
+      TrialWaveFunction::mw_evaluateSpinorRatios(psi_ref_list,
+                                                 RefVectorWithLeader<const VirtualParticleSet>(vp, {vp, vp_clone}),
+                                                 {mult1, mult2}, {ratios1, ratios2});
+    }
+
+    // Reference values were generated with this implementation and are guarded as regression values.
+    const std::vector<ValueType> ratios1_ref{ValueType(-0.1625929346571812, 0.3415820910598031),
+                                             ValueType(0.3205714495115362, 0.2683649957874555)};
+    const std::vector<ValueType> ratios2_ref{ValueType(-0.4713363889316915, 0.2416686513484757),
+                                             ValueType(0.3216056531915945, 0.2547511778587398)};
+    for (size_t q = 0; q < nq; ++q)
+    {
+      CHECK(ratios1[q] == ComplexApprox(ratios1_ref[q]));
+      CHECK(ratios2[q] == ComplexApprox(ratios2_ref[q]));
+    }
+    vp.makeMovesWithSpin(elec, moved_elec_id, deltaV1, deltaS, false, 0);
+    vp_clone.makeMovesWithSpin(elec_clone, moved_elec_id, deltaV2, deltaS, false, 0);
+    std::vector<ValueType> ref1(nq), ref2(nq);
+    psi.evaluateSpinorRatios(vp, mult1, ref1);
+    psi_clone->evaluateSpinorRatios(vp_clone, mult2, ref2);
+    for (size_t q = 0; q < nq; ++q)
+    {
+      CHECK(ratios1[q] == ComplexApprox(ref1[q]));
+      CHECK(ratios2[q] == ComplexApprox(ref2[q]));
+      CHECK(std::abs(ratios1[q]) > 0);
+    }
+  }
 
   PosType delta_zero(0, 0, 0);
   std::vector<PosType> displs{delta_zero, delta};
