@@ -51,10 +51,8 @@ std::unique_ptr<WaveFunctionComponent> JeeIOrbitalSoA<FT>::makeClone(ParticleSet
           eeIcopy->addFunc(iG, eG1, eG2, std::move(fc));
         }
       }
-  // Ye: I don't like the following memory allocated by default.
   eeIcopy->myVars.clear();
   eeIcopy->myVars.insertFrom(myVars);
-  eeIcopy->VarOffset = VarOffset;
   return eeIcopy;
 }
 
@@ -210,12 +208,8 @@ void JeeIOrbitalSoA<FT>::checkOutVariables(const OptVariables& active)
 
   FuncIndex.resize(iGroups, eGroups, eGroups);
   FuncIndex = -1;
-  const size_t NumVars = myVars.size();
-  if (NumVars)
+  if (myVars.size())
   {
-    VarOffset.resize(iGroups, eGroups, eGroups);
-    VarOffset     = std::make_pair(-1, -1);
-    int varoffset = myVars.Index[0];
     for (int ig = 0; ig < iGroups; ig++)
       for (int jg = 0; jg < eGroups; jg++)
         for (int kg = 0; kg < eGroups; kg++)
@@ -223,9 +217,7 @@ void JeeIOrbitalSoA<FT>::checkOutVariables(const OptVariables& active)
           FT* func_ijk = F(ig, jg, kg);
           if (func_ijk == nullptr || func_ijk->myVars.Index.empty())
             continue;
-          FuncIndex(ig, jg, kg)        = func_to_idx[func_ijk];
-          VarOffset(ig, jg, kg).first  = func_ijk->myVars.Index.front() - varoffset;
-          VarOffset(ig, jg, kg).second = func_ijk->myVars.Index.size() + VarOffset(ig, jg, kg).first;
+          FuncIndex(ig, jg, kg) = func_to_idx[func_ijk];
         }
   }
 }
