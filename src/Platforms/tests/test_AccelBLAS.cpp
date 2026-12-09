@@ -449,18 +449,24 @@ void test_ger_cases()
 }
 
 template<PlatformKind PL, typename T>
-void test_one_copy(const int n)
+void test_one_copy(const int n, const int incx = 1, const int incy = 1)
 {
   using vec_t = Vector<T, PinnedDualAllocator<T>>;
 
-  vec_t in1(n), in2(n);   // Input vectors
-  vec_t out1(n), out2(n); // Output vectors
+  const int n_in  = n * incx;
+  const int n_out = n * incy;
+
+  vec_t in1(n_in), in2(n_in);     // Input vectors
+  vec_t out1(n_out), out2(n_out); // Output vectors
 
   // Fill data
-  for (int i = 0; i < n; i++)
+  for (int i = 0; i < n_in; i++)
   {
-    in1[i]  = testValue<T>(i, i + 1);
-    in2[i]  = testValue<T>(n - i, -(i + 1));
+    in1[i] = testValue<T>(i, i + 1);
+    in2[i] = testValue<T>(n_in - i, -(i + 1));
+  }
+  for (int i = 0; i < n_out; i++)
+  {
     out1[i] = T(-1);
     out2[i] = T(-1);
   }
@@ -483,16 +489,36 @@ void test_one_copy(const int n)
 
   compute::Queue<PL> queue;
   compute::BLASHandle<PL> h_blas(queue);
-  compute::BLAS::copy_batched(h_blas, n, in_arr.device_data(), 1, out_arr.device_data(), 1, 2);
+  compute::BLAS::copy_batched(h_blas, n, in_arr.device_data(), incx, out_arr.device_data(), incy, 2);
   queue.sync();
   out1.updateFrom();
   out2.updateFrom();
 
-  for (int i = 0; i < n; i++)
+  for (int i = 0; i < n_out; i++)
   {
-    CHECK(out1[i] == in1[i]);
-    CHECK(out2[i] == in2[i]);
+    if (i % incy == 0)
+    {
+      const int idx = (i / incy) * incx;
+      CHECK(out1[i] == in1[idx]);
+      CHECK(out2[i] == in2[idx]);
+    }
+    else
+    {
+      CHECK(out1[i] == T(-1));
+      CHECK(out2[i] == T(-1));
+    }
   }
+}
+
+template<PlatformKind PL>
+void test_copy_stride(const int n, const int incx, const int incy)
+{
+  test_one_copy<PL, float>(n, incx, incy);
+  test_one_copy<PL, double>(n, incx, incy);
+#if defined(QMC_COMPLEX)
+  test_one_copy<PL, std::complex<float>>(n, incx, incy);
+  test_one_copy<PL, std::complex<double>>(n, incx, incy);
+#endif
 }
 
 template<PlatformKind PL>
@@ -501,12 +527,9 @@ void test_copy_cases()
   const int n = 137;
 
   app_log() << "Testing copy_batched" << std::endl;
-  test_one_copy<PL, float>(n);
-  test_one_copy<PL, double>(n);
-#if defined(QMC_COMPLEX)
-  test_one_copy<PL, std::complex<float>>(n);
-  test_one_copy<PL, std::complex<double>>(n);
-#endif
+  test_copy_stride<PL>(n, 1, 1);
+  test_copy_stride<PL>(n, 1, 2);
+  test_copy_stride<PL>(n, 3, 2);
 }
 
 TEST_CASE("AccelBLAS", "[BLAS]")
