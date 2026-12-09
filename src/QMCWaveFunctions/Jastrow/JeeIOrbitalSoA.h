@@ -122,7 +122,7 @@ class JeeIOrbitalSoA : public WaveFunctionComponent
   /// SIMD-aligned compressed triplet displacements
   gContainer_type Disp_jk_Compressed, Disp_jI_Compressed, Disp_kI_Compressed;
   /// SoA scratch buffer holding (val, grad0..2, hess00/11/22/01/02) from @c FT::evaluateVGL()
-  VectorSoaContainer<valT, 9> mVGL;
+  VectorSoaContainer<valT, FT::NUM_VGL_CHANNELS> mVGL;
 
   /// Maps (iSpecies, eSpecies1, eSpecies2) to index in @c UniqueFunctors (-1 if null or not optimizable)
   Array<int, 3> FuncIndex;
