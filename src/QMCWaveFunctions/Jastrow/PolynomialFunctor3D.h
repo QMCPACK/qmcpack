@@ -50,13 +50,13 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
   std::string iSpecies, eSpecies1, eSpecies2;
   int ResetCount;
   // Order of continuity
-  const int C;
+  static constexpr int C = 3;
   real_type scale;
   bool notOpt;
 
   ///constructor
   PolynomialFunctor3D(const std::string& my_name, real_type ee_cusp = 0.0, real_type eI_cusp = 0.0)
-      : OptimizableFunctorBase(my_name), N_eI(0), N_ee(0), ResetCount(0), C(3), scale(1.0), notOpt(false)
+      : OptimizableFunctorBase(my_name), N_eI(0), N_ee(0), ResetCount(0), scale(1.0), notOpt(false)
   {
     if (std::abs(ee_cusp) > 0.0 || std::abs(eI_cusp) > 0.0)
     {
@@ -320,32 +320,26 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
   inline real_type evaluate(real_type r_12, real_type r_1I, real_type r_2I) const
   {
     constexpr real_type czero(0);
-    constexpr real_type cone(1);
     constexpr real_type chalf(0.5);
 
     const real_type L = chalf * cutoff_radius;
     if (r_1I >= L || r_2I >= L)
       return czero;
     real_type val = czero;
-    real_type r2l(cone);
-    for (int l = 0; l <= N_eI; l++)
+    for (int l = N_eI; l >= 0; --l)
     {
-      real_type r2m(r2l);
-      for (int m = 0; m <= N_eI; m++)
+      real_type val_m = czero;
+      for (int m = N_eI; m >= 0; --m)
       {
-        real_type r2n(r2m);
-        for (int n = 0; n <= N_ee; n++)
-        {
-          val += gamma(l, m, n) * r2n;
-          r2n *= r_12;
-        }
-        r2m *= r_2I;
+        real_type val_n = gamma(l, m, N_ee);
+        for (int n = N_ee - 1; n >= 0; --n)
+          val_n = val_n * r_12 + gamma(l, m, n);
+        val_m = val_m * r_2I + val_n;
       }
-      r2l *= r_1I;
+      val = val * r_1I + val_m;
     }
-    for (int i = 0; i < C; i++)
-      val *= (r_1I - L) * (r_2I - L);
-    return val;
+    const real_type both_minus_L = (r_1I - L) * (r_2I - L);
+    return val * both_minus_L * both_minus_L * both_minus_L;
   }
 
   // assume r_1I < L && r_2I < L, compression and screening is handled outside
@@ -355,7 +349,6 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
                              const real_type* restrict r_2I_array) const
   {
     constexpr real_type czero(0);
-    constexpr real_type cone(1);
     constexpr real_type chalf(0.5);
 
     const real_type L = chalf * cutoff_radius;
@@ -368,26 +361,20 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
       const real_type r_1I = r_1I_array[ptcl];
       const real_type r_2I = r_2I_array[ptcl];
       real_type val        = czero;
-      real_type r2l(cone);
-      for (int l = 0; l <= N_eI; l++)
+      for (int l = N_eI; l >= 0; --l)
       {
-        real_type r2m(r2l);
-        for (int m = 0; m <= N_eI; m++)
+        real_type val_m = czero;
+        for (int m = N_eI; m >= 0; --m)
         {
-          real_type r2n(r2m);
-          for (int n = 0; n <= N_ee; n++)
-          {
-            val += gamma(l, m, n) * r2n;
-            r2n *= r_12;
-          }
-          r2m *= r_2I;
+          real_type val_n = gamma(l, m, N_ee);
+          for (int n = N_ee - 1; n >= 0; --n)
+            val_n = val_n * r_12 + gamma(l, m, n);
+          val_m = val_m * r_2I + val_n;
         }
-        r2l *= r_1I;
+        val = val * r_1I + val_m;
       }
       const real_type both_minus_L = (r_2I - L) * (r_1I - L);
-      for (int i = 0; i < C; i++)
-        val *= both_minus_L;
-      val_tot += val;
+      val_tot += val * both_minus_L * both_minus_L * both_minus_L;
     }
 
     return val_tot;
@@ -573,15 +560,19 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
         val *= both_minus_L;
       }
 
+      const real_type r_12_inv = cone / r_12;
+      const real_type r_1I_inv = cone / r_1I;
+      const real_type r_2I_inv = cone / r_2I;
+
       val_array[ptcl]    = val;
-      grad0_array[ptcl]  = grad0 / r_12;
-      grad1_array[ptcl]  = grad1 / r_1I;
-      grad2_array[ptcl]  = grad2 / r_2I;
+      grad0_array[ptcl]  = grad0 * r_12_inv;
+      grad1_array[ptcl]  = grad1 * r_1I_inv;
+      grad2_array[ptcl]  = grad2 * r_2I_inv;
       hess00_array[ptcl] = hess00;
       hess11_array[ptcl] = hess11;
       hess22_array[ptcl] = hess22;
-      hess01_array[ptcl] = hess01 / (r_12 * r_1I);
-      hess02_array[ptcl] = hess02 / (r_12 * r_2I);
+      hess01_array[ptcl] = hess01 * r_12_inv * r_1I_inv;
+      hess02_array[ptcl] = hess02 * r_12_inv * r_2I_inv;
     }
   }
 
@@ -709,43 +700,32 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
     if (r_1I >= L || r_2I >= L)
       return false;
 
-    constexpr real_type czero(0);
     constexpr real_type cone(1);
-
-    real_type dval_dgamma;
-
-    for (int i = 0; i < dval_Vec.size(); i++)
-      dval_Vec[i] = czero;
 
     const real_type r_2I_minus_L = r_2I - L;
     const real_type r_1I_minus_L = r_1I - L;
     const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
+    const real_type pref         = scale * both_minus_L * both_minus_L * both_minus_L;
 
-    real_type r2l(cone);
-    for (int l = 0; l <= N_eI; l++)
+    int num = 0;
+    real_type r1_m(cone), r2_m(cone);
+    for (int m = 0; m <= N_eI; m++)
     {
-      real_type r2m(cone);
-      for (int m = 0; m <= N_eI; m++)
+      real_type r1_l(r1_m), r2_l(r2_m);
+      for (int l = m; l <= N_eI; l++)
       {
-        int num;
-        if (m > l)
-          num = ((2 * N_eI - l + 3) * l / 2 + m - l) * (N_ee + 1);
-        else
-          num = ((2 * N_eI - m + 3) * m / 2 + l - m) * (N_ee + 1);
-        real_type r2n(cone);
+        const real_type lm_factor = pref * (l == m ? r1_m * r2_m : (r1_l * r2_m + r1_m * r2_l));
+        real_type r2n(lm_factor);
         for (int n = 0; n <= N_ee; n++, num++)
         {
-          dval_dgamma = r2l * r2m * r2n;
-          for (int i = 0; i < C; i++)
-            dval_dgamma *= both_minus_L;
-
-          // Now, pack into vectors
-          dval_Vec[num] += scale * dval_dgamma;
+          dval_Vec[num] = r2n;
           r2n *= r_12;
         }
-        r2m *= r_2I;
+        r1_l *= r_1I;
+        r2_l *= r_2I;
       }
-      r2l *= r_1I;
+      r1_m *= r_1I;
+      r2_m *= r_2I;
     }
     // for (int i=0; i<dval_Vec.size(); i++)
     // 	fprintf (stderr, "dval_Vec[%d] = %12.6e\n", i, dval_Vec[i]);
