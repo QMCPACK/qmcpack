@@ -17,8 +17,6 @@
 #include "Particle/ParticleSetPool.h"
 #include "Particle/VirtualParticleSet.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
-#include "QMCWaveFunctions/SpinorSet.h"
-#include "QMCWaveFunctions/ElectronGas/FreeOrbital.h"
 #include "BsplineFactory/EinsplineSetBuilder.h"
 #include "QMCWaveFunctions/Fermion/DiracDeterminant.h"
 #include "QMCWaveFunctions/Fermion/SlaterDet.h"
@@ -416,6 +414,67 @@ TEST_CASE("TrialWaveFunction::mw_evalGrad for spinors", "[wavefunction]")
       MinimalWaveFunctionPool::make_O2_spinor_J12(test_project.getRuntimeOptions(), comm, particle_pool);
   TrialWaveFunction& psi = wavefunction_pool2.getWaveFunction().value();
 
+  // evaluateWeightedSpinorDerivRatios: ratios must match evaluateSpinorRatios and
+  // the weighted parameter derivatives accumulate into dhpsioverpsi.
+  {
+    elec.update();
+    psi.evaluateLog(elec);
+
+    OptVariables optvars;
+    psi.checkInVariables(optvars);
+    optvars.resetIndex();
+    psi.checkOutVariables(optvars);
+    const size_t num_vars = optvars.size();
+    REQUIRE(num_vars > 0);
+
+    std::vector<PosType> deltaV{{0.1, -0.2, 0.15}, {-0.15, 0.25, -0.1}};
+    const size_t nq = deltaV.size();
+    VirtualParticleSet vp(elec);
+    vp.makeMoves(elec, moved_elec_id, deltaV, true, 0);
+
+    std::pair<WaveFunctionComponent::ValueVector, WaveFunctionComponent::ValueVector> spinor_multiplier;
+    spinor_multiplier.first.resize(nq);
+    spinor_multiplier.second.resize(nq);
+    spinor_multiplier.first[0]  = ValueType(0.8, -0.3);
+    spinor_multiplier.first[1]  = ValueType(-0.4, 0.7);
+    spinor_multiplier.second[0] = ValueType(-0.5, 0.6);
+    spinor_multiplier.second[1] = ValueType(0.9, 0.2);
+
+    std::vector<ValueType> ratios_ref(nq);
+    psi.evaluateSpinorRatios(vp, spinor_multiplier, ratios_ref);
+
+    std::vector<ValueType> ratios(nq);
+    Vector<ValueType> dhpsioverpsi(num_vars, ValueType(0));
+    psi.evaluateWeightedSpinorDerivRatios(vp, spinor_multiplier, optvars, ratios, dhpsioverpsi);
+
+    for (size_t q = 0; q < nq; ++q)
+      CHECK(ratios[q] == ComplexApprox(ratios_ref[q]));
+    // Reference values were generated with this implementation and are guarded as regression values.
+    // Ratios are additionally cross-checked against evaluateSpinorRatios above.
+    REQUIRE(num_vars == 18);
+    const std::vector<ValueType> dhpsioverpsi_ref{
+        ValueType(-0.02334478226879638, -0.01954298302225805),
+        ValueType(-0.1945348859698431, -0.1544445066778334),
+        ValueType(-0.02499331251680869, 0.1962359343187339),
+        ValueType(0.1399695435690378, 0.1709218639883127),
+        ValueType(0.09556597915456191, -0.1777554674709191),
+        ValueType(0.007337458031848464, -0.01541484113603609),
+        ValueType(0, 0),
+        ValueType(0, 0),
+        ValueType(-6.820285216212641e-05, -5.709572128482028e-05),
+        ValueType(0, 0),
+        ValueType(0, 0),
+        ValueType(-0.04471251115623984, -0.02935502361935677),
+        ValueType(-0.2410640776341996, -0.04957737228628416),
+        ValueType(-0.3674422854606037, -0.301382403426787),
+        ValueType(-0.08564999669789987, 0.4673253998118382),
+        ValueType(0.02832574822436779, 0.1718243782494465),
+        ValueType(0.1021116507475083, 0.1478423759721237),
+        ValueType(0.2777483703349981, -0.2538746780194205)};
+    for (size_t v = 0; v < num_vars; ++v)
+      CHECK(dhpsioverpsi[v] == ComplexApprox(dhpsioverpsi_ref[v]));
+  }
+
   // make clones
   ParticleSet elec_clone(elec);
   std::unique_ptr<TrialWaveFunction> psi_clone(psi.makeClone(elec_clone));
@@ -449,98 +508,6 @@ TEST_CASE("TrialWaveFunction::mw_evalGrad for spinors", "[wavefunction]")
 
   std::vector<bool> isAccepted{false, true};
   TrialWaveFunction::mw_accept_rejectMove(psi_ref_list, elec_ref_list, moved_elec_id, isAccepted);
-}
-#endif
-
-#if defined(QMC_COMPLEX)
-TEST_CASE("TrialWaveFunction::evaluateWeightedSpinorDerivRatios", "[wavefunction]")
-{
-  Communicate& comm(*OHMMS::Controller);
-
-  Lattice lattice;
-  lattice.BoxBConds = false;
-  lattice.R.diagonal(20);
-  lattice.LR_dim_cutoff = 15;
-  lattice.reset();
-
-  const SimulationCell simulation_cell(lattice);
-  ParticleSet elec(simulation_cell);
-  elec.setName("e");
-  elec.setSpinor(true);
-  elec.create({2});
-  elec.R[0]  = {0.138, -0.24, 0.216};
-  elec.R[1]  = {-0.216, 0.24, -0.138};
-  elec.spins = {0.2, 0.51};
-
-  SpeciesSet& tspecies       = elec.getSpeciesSet();
-  int upIdx                  = tspecies.addSpecies("u");
-  int chargeIdx              = tspecies.addAttribute("charge");
-  int massIdx                = tspecies.addAttribute("mass");
-  tspecies(chargeIdx, upIdx) = -1;
-  tspecies(massIdx, upIdx)   = 1.0;
-  elec.resetGroups();
-
-  RuntimeOptions runtime_options;
-  TrialWaveFunction psi(runtime_options);
-
-  std::vector<PosType> kup{PosType(1, 1, 1), PosType(2, 2, 2)};
-  std::vector<PosType> kdn{PosType(2, 2, 2), PosType(1, 1, 1)};
-  auto spo_up     = std::make_unique<FreeOrbital>("free_orb_up", kup);
-  auto spo_dn     = std::make_unique<FreeOrbital>("free_orb_dn", kdn);
-  auto spinor_set = std::make_unique<SpinorSet>("free_orb_spinor", std::move(spo_up), std::move(spo_dn));
-  auto dd         = std::make_unique<DiracDeterminant<>>(*spinor_set, 0, 2);
-  psi.addComponent(std::move(dd));
-
-  const char* j2_xml = R"(<tmp>
-  <jastrow name="J2" type="Two-Body" function="Bspline" print="yes" gpu="no">
-    <correlation speciesA="u" speciesB="u" rcut="5" size="5">
-      <coefficients id="uu" type="Array"> 0.02904699284 -0.1004179 -0.1752703883 -0.2232576505 -0.2728029201</coefficients>
-    </correlation>
-  </jastrow>
-  </tmp>)";
-  Libxml2Document doc;
-  REQUIRE(doc.parseFromString(j2_xml));
-  xmlNodePtr jas2 = xmlFirstElementChild(doc.getRoot());
-  RadialJastrowBuilder jastrow(comm, elec);
-  psi.addComponent(jastrow.buildComponent(jas2));
-
-  elec.update();
-  psi.evaluateLog(elec);
-
-  OptVariables optvars;
-  psi.checkInVariables(optvars);
-  optvars.resetIndex();
-  psi.checkOutVariables(optvars);
-  const size_t num_vars = optvars.size();
-  REQUIRE(num_vars == 5);
-
-  const int moved_elec_id = 0;
-  std::vector<PosType> deltaV{{0.1, -0.2, 0.15}, {-0.15, 0.25, -0.1}};
-  const size_t nq = deltaV.size();
-
-  VirtualParticleSet vp(elec);
-  vp.makeMoves(elec, moved_elec_id, deltaV, true, 0);
-
-  std::pair<WaveFunctionComponent::ValueVector, WaveFunctionComponent::ValueVector> spinor_multiplier;
-  spinor_multiplier.first.resize(nq);
-  spinor_multiplier.second.resize(nq);
-  spinor_multiplier.first[0]  = ValueType(0.8, -0.3);
-  spinor_multiplier.first[1]  = ValueType(-0.4, 0.7);
-  spinor_multiplier.second[0] = ValueType(-0.5, 0.6);
-  spinor_multiplier.second[1] = ValueType(0.9, 0.2);
-
-  std::vector<ValueType> ratios(nq);
-  Vector<ValueType> dhpsioverpsi(num_vars, ValueType(0));
-  psi.evaluateWeightedSpinorDerivRatios(vp, spinor_multiplier, optvars, ratios, dhpsioverpsi);
-
-  CHECK(ratios[0] == ComplexApprox(ValueType(-0.5591582499583618, -1.039572472933051)));
-  CHECK(ratios[1] == ComplexApprox(ValueType(0.5169807063322091, 1.152978925353411)));
-
-  CHECK(dhpsioverpsi[0] == ComplexApprox(ValueType(-0.2089382679137262, -0.4326140820324476)));
-  CHECK(dhpsioverpsi[1] == ComplexApprox(ValueType(0.08073475649471588, 0.1793339607766654)));
-  CHECK(dhpsioverpsi[2] == ComplexApprox(ValueType(0.1278724592720324, 0.252664637715784)));
-  CHECK(dhpsioverpsi[3] == ComplexApprox(ValueType(0.0003310521469779164, 0.0006154835399983028)));
-  CHECK(dhpsioverpsi[4] == ComplexApprox(ValueType(0.0, 0.0)));
 }
 #endif
 
