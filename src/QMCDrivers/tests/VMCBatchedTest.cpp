@@ -337,7 +337,10 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
       }
     }
     const ParticleSet::PosType separation = expected[1] - expected[0];
-    CHECK(particles.getDistTableAA(aa_table).getDistances()[1][0] == Approx(std::sqrt(dot(separation, separation))));
+    DistanceTable::DistRow aa_dist(particles.getTotalNum());
+    DistanceTable::DisplRow aa_displ(particles.getTotalNum());
+    particles.getDistTableAA(aa_table).evalRow(particles, 1, aa_dist, aa_displ, 0, 1);
+    CHECK(aa_dist[0] == Approx(std::sqrt(dot(separation, separation))));
   }
 }
 
