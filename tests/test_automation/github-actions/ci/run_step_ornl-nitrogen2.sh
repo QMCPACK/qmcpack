@@ -79,7 +79,7 @@ case "$1" in
           -DPython3_EXECUTABLE=python3.14 \
           -DQMC_MPI=0 \
           -DQMC_GPU=$QMC_GPU \
-          -DQMC_OFFLOAD_MEM_ASSOCIATED=ON \
+          -DQMC_OFFLOAD_MEM_ASSOCIATED=OFF \
           -DQMC_GPU_ARCHS=gfx90a \
           -DQMC_CTEST_NUM_GPUS=2 \
           -DQMC_COMPLEX=$IS_COMPLEX \
