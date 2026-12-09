@@ -392,22 +392,20 @@ void SPOSetT<T>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
 }
 
 template<typename T>
-void SPOSetT<T>::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                           const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                           const OptVariables& optvars,
-                                           ValueVector& psi,
-                                           const ValueVector& psiinv,
-                                           std::vector<ValueType>& ratios,
-                                           Matrix<ValueType>& dratios,
-                                           int FirstIndex,
-                                           int LastIndex)
+void SPOSetT<T>::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                   const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                   const OptVariables& optvars,
+                                                   ValueVector& psi,
+                                                   const ValueVector& psiinv,
+                                                   const std::vector<ValueType>& weights,
+                                                   const std::vector<ValueType>& comp_ratios,
+                                                   Vector<ValueType>& dhpsioverpsi,
+                                                   int FirstIndex,
+                                                   int LastIndex)
 {
-  // Match the fallback in WaveFunctionComponent that evaluates just the ratios
-  evaluateDetSpinorRatios(VP, psi, spinor_multiplier, psiinv, ratios);
-
   if (isOptimizable())
     throw std::logic_error("Bug!! " + getClassName() +
-                           "::evaluateSpinorDerivRatios "
+                           "::evaluateWeightedSpinorDerivRatios "
                            "must be overloaded when the SPOSet is optimizable.");
 }
 

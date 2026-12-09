@@ -246,22 +246,26 @@ public:
                                            int FirstIndex,
                                            int LastIndex);
 
-  /** evaluate determinant ratios and parameter derivatives for virtual moves, specifically for Spinor SPOSets
+  /** accumulate knot-weighted parameter derivatives for virtual moves, specifically for Spinor SPOSets
    * @param VP virtual particle set
-   * @param psi values of the SPO, used as a scratch space if needed
    * @param spinor_multiplier factor to apply to the up and down components independently
-   * @param invrow the row of inverse slater matrix corresponding to the particle moved virtually
-   * @param ratios return determinant ratios
+   * @param optvars active optimizable variables
+   * @param psi values of the SPO, used as a scratch space if needed
+   * @param psiinv the row of inverse slater matrix corresponding to the particle moved virtually
+   * @param weights per-knot effective weights excluding this determinant
+   * @param comp_ratios precomputed spinor ratios for this determinant
+   * @param dhpsioverpsi accumulator for weighted parameter derivatives
    */
-  virtual void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                         const OptVariables& optvars,
-                                         ValueVector& psi,
-                                         const ValueVector& psiinv,
-                                         std::vector<ValueType>& ratios,
-                                         Matrix<ValueType>& dratios,
-                                         int FirstIndex,
-                                         int LastIndex);
+  virtual void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                 const OptVariables& optvars,
+                                                 ValueVector& psi,
+                                                 const ValueVector& psiinv,
+                                                 const std::vector<ValueType>& weights,
+                                                 const std::vector<ValueType>& comp_ratios,
+                                                 Vector<ValueType>& dhpsioverpsi,
+                                                 int FirstIndex,
+                                                 int LastIndex);
 
 
   /** evaluate determinant ratios for virtual moves, e.g., sphere move for nonlocalPP, of multiple walkers
