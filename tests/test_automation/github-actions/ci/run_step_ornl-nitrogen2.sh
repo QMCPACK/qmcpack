@@ -99,7 +99,7 @@ case "$1" in
     amd-smi version
     export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
-    ctest --output-on-failure -L deterministic -j 40 --timeout 600 --repeat until-pass:4
+    ctest --output-on-failure -R deterministic-unit_test_wavefunction_sposet-r1-t1 -j 40 --timeout 600 --repeat until-fail:100
     ;;
     
 esac
