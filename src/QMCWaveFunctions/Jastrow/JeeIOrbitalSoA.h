@@ -72,8 +72,6 @@ class JeeIOrbitalSoA : public WaveFunctionComponent
   Array<FT*, 3> F;
 
   std::map<std::string, std::unique_ptr<FT>> J3Unique;
-  //YYYY
-  std::map<FT*, int> J3UniqueIndex;
   ///optimizable variables extracted from functors
   OptVariables myVars;
 
@@ -98,18 +96,8 @@ class JeeIOrbitalSoA : public WaveFunctionComponent
 
   // Used for evaluating derivatives with respect to the parameters
   Array<std::pair<int, int>, 3> VarOffset;
-  Vector<RealType> dLogPsi;
-  Array<PosType, 2> gradLogPsi;
-  Array<RealType, 2> lapLogPsi;
-
-  // Temporary store for parameter derivatives of functor
-  // The first index is the functor index in J3Unique.  The second is the parameter index w.r.t. to that
-  // functor
-  std::vector<std::vector<RealType>> du_dalpha;
-  std::vector<std::vector<PosType>> dgrad_dalpha;
-  std::vector<std::vector<Tensor<RealType, 3>>> dhess_dalpha;
-
-  void resizeWFOptVectors();
+  Array<int, 3> FuncIndex;
+  std::vector<FT*> UniqueFunctors;
 
   /// compute G and L from internally stored data
   QTFull::RealType computeGL(ParticleSet::ParticleGradient& G, ParticleSet::ParticleLaplacian& L) const

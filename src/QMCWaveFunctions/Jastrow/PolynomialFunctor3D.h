@@ -690,6 +690,155 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
 
   inline real_type evaluate(const real_type r, const real_type rinv) { return 0.0; }
 
+  int getNumGamma() const { return NumGamma; }
+
+  /// Project accumulated raw gamma-space derivatives to independent optimizable parameters via ConstraintMatrix
+  template<typename T>
+  void projectGammaToParams(const T* gamma_in, T* params_out) const
+  {
+    int var = 0;
+    for (int i = 0; i < NumGamma; i++)
+      if (IndepVar[i])
+        params_out[var++] = gamma_in[i];
+    int constraint = 0;
+    for (int i = 0; i < NumGamma; i++)
+    {
+      if (!IndepVar[i])
+      {
+        int indep_var = 0;
+        for (int j = 0; j < NumGamma; j++)
+          if (IndepVar[j])
+            params_out[indep_var++] -= ConstraintMatrix(constraint, j) * gamma_in[i];
+          else if (i != j)
+            assert(std::abs(ConstraintMatrix(constraint, j)) < 1.0e-10);
+        constraint++;
+      }
+    }
+  }
+
+  /// Accumulate weight * du/dgamma directly in raw gamma space (without applying ConstraintMatrix)
+  template<typename T>
+  inline bool accumulateGammaVal(const real_type r_12,
+                                 const real_type r_1I,
+                                 const real_type r_2I,
+                                 const T weight,
+                                 T* restrict gamma_acc) const
+  {
+    const real_type L = 0.5 * cutoff_radius;
+    if (r_1I >= L || r_2I >= L)
+      return false;
+
+    constexpr real_type cone(1);
+    const real_type both_minus_L = (r_2I - L) * (r_1I - L);
+    const T pref                 = weight * (scale * both_minus_L * both_minus_L * both_minus_L);
+
+    int num = 0;
+    real_type r1_m(cone), r2_m(cone);
+    for (int m = 0; m <= N_eI; m++)
+    {
+      real_type r1_l(r1_m), r2_l(r2_m);
+      for (int l = m; l <= N_eI; l++)
+      {
+        const T lm_factor = pref * (l == m ? r1_m * r2_m : (r1_l * r2_m + r1_m * r2_l));
+        real_type r2n(cone);
+        for (int n = 0; n <= N_ee; n++, num++)
+        {
+          gamma_acc[num] += lm_factor * r2n;
+          r2n *= r_12;
+        }
+        r1_l *= r_1I;
+        r2_l *= r_2I;
+      }
+      r1_m *= r_1I;
+      r2_m *= r_2I;
+    }
+    return true;
+  }
+
+  /// Accumulate dlogpsi and contracted kinetic derivative dhpsioverpsi directly in raw gamma space
+  inline bool accumulateGammaValAndKinetic(const real_type r_12,
+                                           const real_type r_1I,
+                                           const real_type r_2I,
+                                           const real_type c_g0,
+                                           const real_type c_g1,
+                                           const real_type c_g2,
+                                           const real_type c_h01,
+                                           const real_type c_h02,
+                                           real_type* restrict dlogpsi_gamma,
+                                           real_type* restrict dhpsioverpsi_gamma) const
+  {
+    const real_type L = 0.5 * cutoff_radius;
+    if (r_1I >= L || r_2I >= L)
+      return false;
+
+    constexpr real_type czero(0);
+    constexpr real_type cone(1);
+    constexpr real_type chalf(0.5);
+    constexpr real_type ctwo(2);
+
+    const real_type r_2I_minus_L = r_2I - L;
+    const real_type r_1I_minus_L = r_1I - L;
+    const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
+
+    real_type r2l(cone), r2l_1(czero), r2l_2(czero), lf(czero);
+    for (int l = 0; l <= N_eI; l++)
+    {
+      real_type r2m(cone), r2m_1(czero), r2m_2(czero), mf(czero);
+      for (int m = 0; m <= N_eI; m++)
+      {
+        int num;
+        if (m > l)
+          num = ((2 * N_eI - l + 3) * l / 2 + m - l) * (N_ee + 1);
+        else
+          num = ((2 * N_eI - m + 3) * m / 2 + l - m) * (N_ee + 1);
+        real_type r2n(cone), r2n_1(czero), r2n_2(czero), nf(czero);
+        for (int n = 0; n <= N_ee; n++, num++)
+        {
+          real_type dval = r2l * r2m * r2n;
+          real_type dg0  = r2l * r2m * r2n_1;
+          real_type dg1  = r2l_1 * r2m * r2n;
+          real_type dg2  = r2l * r2m_1 * r2n;
+          real_type dh00 = r2l * r2m * r2n_2;
+          real_type dh01 = r2l_1 * r2m * r2n_1;
+          real_type dh02 = r2l * r2m_1 * r2n_1;
+          real_type dh11 = r2l_2 * r2m * r2n;
+          real_type dh22 = r2l * r2m_2 * r2n;
+
+          for (int i = 0; i < C; i++)
+          {
+            dh00 = both_minus_L * dh00;
+            dh01 = both_minus_L * dh01 + r_2I_minus_L * dg0;
+            dh02 = both_minus_L * dh02 + r_1I_minus_L * dg0;
+            dh11 = both_minus_L * dh11 + ctwo * r_2I_minus_L * dg1;
+            dh22 = both_minus_L * dh22 + ctwo * r_1I_minus_L * dg2;
+            dg0  = both_minus_L * dg0;
+            dg1  = both_minus_L * dg1 + r_2I_minus_L * dval;
+            dg2  = both_minus_L * dg2 + r_1I_minus_L * dval;
+            dval *= both_minus_L;
+          }
+
+          dlogpsi_gamma[num] -= scale * dval;
+          dhpsioverpsi_gamma[num] += scale *
+              (dg0 * c_g0 + dg1 * c_g1 + dg2 * c_g2 + dh00 + chalf * (dh11 + dh22) + dh01 * c_h01 + dh02 * c_h02);
+
+          nf += cone;
+          r2n_2 = r2n_1 * nf;
+          r2n_1 = r2n * nf;
+          r2n *= r_12;
+        }
+        mf += cone;
+        r2m_2 = r2m_1 * mf;
+        r2m_1 = r2m * mf;
+        r2m *= r_2I;
+      }
+      lf += cone;
+      r2l_2 = r2l_1 * lf;
+      r2l_1 = r2l * lf;
+      r2l *= r_1I;
+    }
+    return true;
+  }
+
   ///calculate derivatives with respect to polynomial parameters
   inline bool evaluateDerivatives(const real_type r_12,
                                   const real_type r_1I,
@@ -727,36 +876,8 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
       r1_m *= r_1I;
       r2_m *= r_2I;
     }
-    // for (int i=0; i<dval_Vec.size(); i++)
-    // 	fprintf (stderr, "dval_Vec[%d] = %12.6e\n", i, dval_Vec[i]);
-    ///////////////////////////////////////////
-    // Now, compensate for constraint matrix //
-    ///////////////////////////////////////////
-    std::fill(d_vals.begin(), d_vals.end(), 0.0);
-    int var = 0;
-    for (int i = 0; i < NumGamma; i++)
-      if (IndepVar[i])
-      {
-        d_vals[var] = dval_Vec[i];
-        var++;
-      }
-    int constraint = 0;
-    for (int i = 0; i < NumGamma; i++)
-    {
-      if (!IndepVar[i])
-      {
-        int indep_var = 0;
-        for (int j = 0; j < NumGamma; j++)
-          if (IndepVar[j])
-          {
-            d_vals[indep_var] -= ConstraintMatrix(constraint, j) * dval_Vec[i];
-            indep_var++;
-          }
-          else if (i != j)
-            assert(std::abs(ConstraintMatrix(constraint, j)) < 1.0e-10);
-        constraint++;
-      }
-    }
+
+    projectGammaToParams(dval_Vec.data(), d_vals.data());
     return true;
   }
 

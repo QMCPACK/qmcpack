@@ -11,6 +11,7 @@
 
 #include "JeeIOrbitalSoA.h"
 #include "Particle/VirtualParticleSet.h"
+#include "type_traits/ConvertToReal.h"
 #include <algorithm>
 #include <iomanip>
 #include <limits>
@@ -29,30 +30,6 @@ JeeIOrbitalSoA<FT>::JeeIOrbitalSoA(const std::string& obj_name, const ParticleSe
   if (my_name_.empty())
     throw std::runtime_error("JeeIOrbitalSoA object name cannot be empty!");
   init(elecs);
-}
-
-template<class FT>
-void JeeIOrbitalSoA<FT>::resizeWFOptVectors()
-{
-  dLogPsi.resize(myVars.size());
-  gradLogPsi.resize(myVars.size(), Nelec);
-  lapLogPsi.resize(myVars.size(), Nelec);
-
-  du_dalpha.resize(J3Unique.size());
-  dgrad_dalpha.resize(J3Unique.size());
-  dhess_dalpha.resize(J3Unique.size());
-
-  int ifunc = 0;
-  for (auto& j3UniquePair : J3Unique)
-  {
-    auto functorPtr           = j3UniquePair.second.get();
-    J3UniqueIndex[functorPtr] = ifunc;
-    const int numParams       = functorPtr->getNumParameters();
-    du_dalpha[ifunc].resize(numParams);
-    dgrad_dalpha[ifunc].resize(numParams);
-    dhess_dalpha[ifunc].resize(numParams);
-    ifunc++;
-  }
 }
 
 template<class FT>
@@ -223,6 +200,16 @@ void JeeIOrbitalSoA<FT>::checkOutVariables(const OptVariables& active)
   }
 
   myVars.getIndex(active);
+  UniqueFunctors.clear();
+  std::map<FT*, int> func_to_idx;
+  for (auto& ftPair : J3Unique)
+  {
+    func_to_idx[ftPair.second.get()] = static_cast<int>(UniqueFunctors.size());
+    UniqueFunctors.push_back(ftPair.second.get());
+  }
+
+  FuncIndex.resize(iGroups, eGroups, eGroups);
+  FuncIndex = -1;
   const size_t NumVars = myVars.size();
   if (NumVars)
   {
@@ -236,6 +223,7 @@ void JeeIOrbitalSoA<FT>::checkOutVariables(const OptVariables& active)
           FT* func_ijk = F(ig, jg, kg);
           if (func_ijk == nullptr || func_ijk->myVars.Index.empty())
             continue;
+          FuncIndex(ig, jg, kg)        = func_to_idx[func_ijk];
           VarOffset(ig, jg, kg).first  = func_ijk->myVars.Index.front() - varoffset;
           VarOffset(ig, jg, kg).second = func_ijk->myVars.Index.size() + VarOffset(ig, jg, kg).first;
         }
@@ -800,8 +788,6 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
                                              Vector<ValueType>& dlogpsi,
                                              Vector<ValueType>& dhpsioverpsi)
 {
-  resizeWFOptVectors();
-
   bool recalculate(false);
   for (int k = 0; k < myVars.size(); ++k)
   {
@@ -815,8 +801,8 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
   {
     constexpr valT czero(0);
     constexpr valT cone(1);
+    constexpr valT chalf(0.5);
     constexpr valT cminus(-1);
-    constexpr valT ctwo(2);
     constexpr valT lapfac = OHMMS_DIM - cone;
 
     const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
@@ -826,9 +812,14 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
 
     build_compact_list(P);
 
-    dLogPsi    = czero;
-    gradLogPsi = PosType();
-    lapLogPsi  = czero;
+    const size_t nfuncs = UniqueFunctors.size();
+    std::vector<std::vector<RealType>> dlogpsi_gamma(nfuncs);
+    std::vector<std::vector<RealType>> dhpsioverpsi_gamma(nfuncs);
+    for (size_t f = 0; f < nfuncs; ++f)
+    {
+      dlogpsi_gamma[f].assign(UniqueFunctors[f]->getNumGamma(), czero);
+      dhpsioverpsi_gamma[f].assign(UniqueFunctors[f]->getNumGamma(), czero);
+    }
 
     for (int jg = 0; jg < eGroups; ++jg)
       for (int jel = P.first(jg); jel < P.last(jg); ++jel)
@@ -837,7 +828,9 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
           continue;
         const auto& eI_dist  = eI_table.getDistRow(jel);
         const auto& eI_displ = eI_table.getDisplRow(jel);
-        bool row_ready       = false;
+        posT G_jel;
+        convertToReal(P.G[jel], G_jel);
+        bool row_ready = false;
         for (int iat = 0; iat < Nion; ++iat)
         {
           const valT r_Ij = eI_dist[iat];
@@ -851,8 +844,14 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
           const int ig        = Ions.GroupID[iat];
           const posT disp_Ij  = cminus * eI_displ[iat];
           const valT r_Ij_inv = cone / r_Ij;
+          const valT c_g1     = (chalf * lapfac + dot(G_jel, disp_Ij)) * r_Ij_inv;
 
           for (int kg = 0; kg < eGroups; ++kg)
+          {
+            const int fidx = FuncIndex(ig, jg, kg);
+            if (fidx < 0)
+              continue;
+            FT& func = *UniqueFunctors[fidx];
             for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
             {
               const int kel = elecs_inside(kg, iat)[kind];
@@ -866,65 +865,40 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
                 const posT disp_jk  = ee_displ[kel];
                 const valT r_jk_inv = cone / r_jk;
 
-                const int first = VarOffset(ig, jg, kg).first;
-                if (first < 0)
-                  continue;
-                const int last = VarOffset(ig, jg, kg).second;
+                posT G_kel;
+                convertToReal(P.G[kel], G_kel);
+                const valT c_g0  = (lapfac + dot(G_kel - G_jel, disp_jk)) * r_jk_inv;
+                const valT c_g2  = (chalf * lapfac + dot(G_kel, disp_Ik)) * r_Ik_inv;
+                const valT c_h01 = -dot(disp_jk, disp_Ij) * r_jk_inv * r_Ij_inv;
+                const valT c_h02 = dot(disp_jk, disp_Ik) * r_jk_inv * r_Ik_inv;
 
-                FT& func = *F(ig, jg, kg);
-                int idx  = J3UniqueIndex[F(ig, jg, kg)];
-                func.evaluateDerivatives(r_jk, r_Ij, r_Ik, du_dalpha[idx], dgrad_dalpha[idx], dhess_dalpha[idx]);
-                std::vector<RealType>& dlog             = du_dalpha[idx];
-                std::vector<PosType>& dgrad             = dgrad_dalpha[idx];
-                std::vector<Tensor<RealType, 3>>& dhess = dhess_dalpha[idx];
-
-                for (int p = first, ip = 0; p < last; p++, ip++)
-                {
-                  RealType& dval          = dlog[ip];
-                  PosType& dg             = dgrad[ip];
-                  Tensor<RealType, 3>& dh = dhess[ip];
-
-                  dg[0] *= r_jk_inv;
-                  dg[1] *= r_Ij_inv;
-                  dg[2] *= r_Ik_inv;
-
-                  PosType gr_ee = dg[0] * disp_jk;
-
-                  gradLogPsi(p, jel) -= dg[1] * disp_Ij - gr_ee;
-                  lapLogPsi(p, jel) -=
-                      (dh(0, 0) + lapfac * dg[0] - ctwo * dh(0, 1) * dot(disp_jk, disp_Ij) * r_jk_inv * r_Ij_inv +
-                       dh(1, 1) + lapfac * dg[1]);
-
-                  gradLogPsi(p, kel) -= dg[2] * disp_Ik + gr_ee;
-                  lapLogPsi(p, kel) -=
-                      (dh(0, 0) + lapfac * dg[0] + ctwo * dh(0, 2) * dot(disp_jk, disp_Ik) * r_jk_inv * r_Ik_inv +
-                       dh(2, 2) + lapfac * dg[2]);
-
-                  dLogPsi[p] -= dval;
-                }
+                func.accumulateGammaValAndKinetic(r_jk, r_Ij, r_Ik, c_g0, c_g1, c_g2, c_h01, c_h02,
+                                                  dlogpsi_gamma[fidx].data(), dhpsioverpsi_gamma[fidx].data());
               }
             }
+          }
         }
       }
 
-    for (int k = 0; k < myVars.size(); ++k)
+    std::vector<RealType> params_dlog, params_dh;
+    for (size_t f = 0; f < nfuncs; ++f)
     {
-      int kk = myVars.where(k);
-      if (kk < 0)
+      FT& func = *UniqueFunctors[f];
+      if (func.myVars.Index.empty())
         continue;
-      dlogpsi[kk]  = (ValueType)dLogPsi[k];
-      RealType sum = 0.0;
-      for (int i = 0; i < Nelec; i++)
+      const int nparams = func.getNumParameters();
+      params_dlog.resize(nparams);
+      params_dh.resize(nparams);
+      func.projectGammaToParams(dlogpsi_gamma[f].data(), params_dlog.data());
+      func.projectGammaToParams(dhpsioverpsi_gamma[f].data(), params_dh.data());
+      for (int ip = 0; ip < nparams; ++ip)
       {
-#if defined(QMC_COMPLEX)
-        sum -= 0.5 * lapLogPsi(k, i);
-        for (int jdim = 0; jdim < OHMMS_DIM; ++jdim)
-          sum -= P.G[i][jdim].real() * gradLogPsi(k, i)[jdim];
-#else
-        sum -= 0.5 * lapLogPsi(k, i) + dot(P.G[i], gradLogPsi(k, i));
-#endif
+        const int kk = func.myVars.where(ip);
+        if (kk < 0)
+          continue;
+        dlogpsi[kk]      = static_cast<ValueType>(params_dlog[ip]);
+        dhpsioverpsi[kk] = static_cast<ValueType>(params_dh[ip]);
       }
-      dhpsioverpsi[kk] = (ValueType)sum;
     }
   }
 }
@@ -944,6 +918,7 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
   if (recalculate)
   {
     constexpr valT czero(0);
+    constexpr valT cminus(-1);
 
     const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
     const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
@@ -952,10 +927,10 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
 
     build_compact_list(P);
 
-    dLogPsi.resize(myVars.size());
-    dLogPsi = czero;
-
-    std::vector<RealType> dlog;
+    const size_t nfuncs = UniqueFunctors.size();
+    std::vector<std::vector<RealType>> dlogpsi_gamma(nfuncs);
+    for (size_t f = 0; f < nfuncs; ++f)
+      dlogpsi_gamma[f].assign(UniqueFunctors[f]->getNumGamma(), czero);
 
     for (int jg = 0; jg < eGroups; ++jg)
       for (int jel = P.first(jg); jel < P.last(jg); ++jel)
@@ -978,12 +953,10 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
 
           for (int kg = 0; kg < eGroups; ++kg)
           {
-            const int first = VarOffset(ig, jg, kg).first;
-            if (first < 0)
+            const int fidx = FuncIndex(ig, jg, kg);
+            if (fidx < 0)
               continue;
-            const int last = VarOffset(ig, jg, kg).second;
-            FT& func       = *F(ig, jg, kg);
-            dlog.resize(func.getNumParameters());
+            FT& func = *UniqueFunctors[fidx];
 
             for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
             {
@@ -992,21 +965,29 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
               {
                 const valT r_Ik = elecs_inside_dist(kg, iat)[kind];
                 const valT r_jk = ee_dist[kel];
-                if (func.evaluateDerivatives(r_jk, r_Ij, r_Ik, dlog))
-                  for (int p = first, ip = 0; p < last; p++, ip++)
-                    dLogPsi[p] -= dlog[ip];
+                func.accumulateGammaVal(r_jk, r_Ij, r_Ik, cminus, dlogpsi_gamma[fidx].data());
               }
             }
           }
         }
       }
 
-    for (int k = 0; k < myVars.size(); ++k)
+    std::vector<RealType> params_dlog;
+    for (size_t f = 0; f < nfuncs; ++f)
     {
-      int kk = myVars.where(k);
-      if (kk < 0)
+      FT& func = *UniqueFunctors[f];
+      if (func.myVars.Index.empty())
         continue;
-      dlogpsi[kk] = (ValueType)dLogPsi[k];
+      const int nparams = func.getNumParameters();
+      params_dlog.resize(nparams);
+      func.projectGammaToParams(dlogpsi_gamma[f].data(), params_dlog.data());
+      for (int ip = 0; ip < nparams; ++ip)
+      {
+        const int kk = func.myVars.where(ip);
+        if (kk < 0)
+          continue;
+        dlogpsi[kk] = static_cast<ValueType>(params_dlog[ip]);
+      }
     }
   }
 }
@@ -1039,8 +1020,10 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
     const auto& vpe_dists = VP.getDistTableAB(ee_Table_ID_).getDistances();
     const auto& vpi_dists = VP.getDistTableAB(ei_Table_ID_).getDistances();
 
-    Vector<ValueType> dLogPsi_vp(myVars.size());
-    dLogPsi_vp = ValueType(0);
+    const size_t nfuncs = UniqueFunctors.size();
+    std::vector<std::vector<ValueType>> dlogpsi_gamma(nfuncs);
+    for (size_t f = 0; f < nfuncs; ++f)
+      dlogpsi_gamma[f].assign(UniqueFunctors[f]->getNumGamma(), ValueType(0));
 
     std::vector<ValueType> w_eff(nVP);
     ValueType w_sum(0);
@@ -1056,7 +1039,6 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
     DistanceTable::DisplRow ref_ee_displs(Nelec);
     bool ref_row_ready = false;
 
-    std::vector<RealType> dlog;
     std::vector<int> active_vp;
     active_vp.reserve(nVP);
 
@@ -1083,13 +1065,10 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
       const int ig = Ions.getGroupID(iat);
       for (int jg = 0; jg < eGroups; ++jg)
       {
-        FT* func_ptr    = F(ig, jg, kg);
-        const int first = VarOffset(ig, jg, kg).first;
-        if (func_ptr == nullptr || first < 0 || elecs_inside(jg, iat).empty())
+        const int fidx = FuncIndex(ig, jg, kg);
+        if (fidx < 0 || elecs_inside(jg, iat).empty())
           continue;
-        FT& func       = *func_ptr;
-        const int last = VarOffset(ig, jg, kg).second;
-        dlog.resize(func.getNumParameters());
+        FT& func = *UniqueFunctors[fidx];
         for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
         {
           const int jel = elecs_inside(jg, iat)[jind];
@@ -1097,30 +1076,32 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
             continue;
           const valT r_Ij = elecs_inside_dist(jg, iat)[jind];
 
-          if (ref_inside && func.evaluateDerivatives(ref_ee_dists[jel], r_Ij, r_Ik_ref, dlog))
-            for (int p = first, ip = 0; p < last; p++, ip++)
-              dLogPsi_vp[p] += w_sum * dlog[ip];
+          if (ref_inside)
+            func.accumulateGammaVal(ref_ee_dists[jel], r_Ij, r_Ik_ref, w_sum, dlogpsi_gamma[fidx].data());
 
           for (int ivp : active_vp)
-          {
-            const valT r_Ik = vpi_dists[ivp][iat];
-            const valT r_jk = vpe_dists[ivp][jel];
-            if (!func.evaluateDerivatives(r_jk, r_Ij, r_Ik, dlog))
-              continue;
-            const ValueType w_ivp = w_eff[ivp];
-            for (int p = first, ip = 0; p < last; p++, ip++)
-              dLogPsi_vp[p] -= w_ivp * dlog[ip];
-          }
+            func.accumulateGammaVal(vpe_dists[ivp][jel], r_Ij, vpi_dists[ivp][iat], -w_eff[ivp],
+                                    dlogpsi_gamma[fidx].data());
         }
       }
     }
 
-    for (int k = 0; k < myVars.size(); ++k)
+    std::vector<ValueType> params_vp;
+    for (size_t f = 0; f < nfuncs; ++f)
     {
-      int kk = myVars.where(k);
-      if (kk < 0)
+      FT& func = *UniqueFunctors[f];
+      if (func.myVars.Index.empty())
         continue;
-      dhpsioverpsi[kk] += dLogPsi_vp[k];
+      const int nparams = func.getNumParameters();
+      params_vp.resize(nparams);
+      func.projectGammaToParams(dlogpsi_gamma[f].data(), params_vp.data());
+      for (int ip = 0; ip < nparams; ++ip)
+      {
+        const int kk = func.myVars.where(ip);
+        if (kk < 0)
+          continue;
+        dhpsioverpsi[kk] += params_vp[ip];
+      }
     }
   }
 }
