@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# ci-debug: disabled, only nitrogen2 MI210-AMDClang-NoMPI-Offload-HIP-Complex-Mixed runs
+echo "Disabled in ci-debug branch"
+exit 1
+
 set -x
 HOST_NAME=$(hostname -s)
 

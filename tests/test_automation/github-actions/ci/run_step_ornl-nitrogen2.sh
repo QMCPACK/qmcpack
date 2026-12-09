@@ -2,6 +2,12 @@
 
 # Executes pipeline steps for the nitrogen2 CI jobs
 
+# ci-debug: only run MI210-AMDClang-NoMPI-Offload-HIP-Complex-Mixed
+if [ "${GH_JOBNAME}" != "MI210-AMDClang-NoMPI-Offload-HIP-Complex-Mixed" ]; then
+  echo "Disabled in ci-debug branch: ${GH_JOBNAME}"
+  exit 1
+fi
+
 set -x
 HOST_NAME=$(hostname -s)
 
