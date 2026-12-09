@@ -1164,8 +1164,6 @@ public:
 
     if (recalculate)
     {
-      constexpr valT czero(0);
-
       const auto& refPS    = VP.getRefPS();
       const auto& ei_dists = refPS.getDistTableAB(ei_Table_ID_).getDistances();
 
@@ -1176,8 +1174,12 @@ public:
       dLogPsi_vp = ValueType(0);
 
       std::vector<ValueType> w_eff(nVP);
+      ValueType w_sum(0);
       for (int ivp = 0; ivp < nVP; ++ivp)
+      {
         w_eff[ivp] = weights[ivp] * comp_ratios[ivp];
+        w_sum += w_eff[ivp];
+      }
 
       const int kel = VP.refPtcl;
       const int kg  = refPS.getGroupID(kel);
@@ -1185,14 +1187,16 @@ public:
       DistanceTable::DisplRow ref_ee_displs(Nelec);
       refPS.getDistTableAA(ee_Table_ID_).evalRow(refPS, kel, ref_ee_dists, ref_ee_displs, 0, Nelec);
 
+      std::vector<RealType> dlog;
       for (int iat = 0; iat < Nion; ++iat)
       {
         const int ig = Ions.getGroupID(iat);
         for (int jg = 0; jg < eGroups; ++jg)
         {
-          FT& func             = *F(ig, jg, kg);
-          const size_t nparams = func.getNumParameters();
-          std::vector<RealType> dlog_ref(nparams), dlog(nparams);
+          FT& func        = *F(ig, jg, kg);
+          const int first = VarOffset(ig, jg, kg).first;
+          const int last  = VarOffset(ig, jg, kg).second;
+          dlog.resize(func.getNumParameters());
           for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
           {
             const int jel = elecs_inside(jg, iat)[jind];
@@ -1202,20 +1206,19 @@ public:
             const valT r_Ik_ref = ei_dists[kel][iat];
             const valT r_jk_ref = ref_ee_dists[jel];
 
-            if (!func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog_ref))
-              std::fill(dlog_ref.begin(), dlog_ref.end(), czero);
+            if (func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog))
+              for (int p = first, ip = 0; p < last; p++, ip++)
+                dLogPsi_vp[p] += w_sum * dlog[ip];
 
             for (int ivp = 0; ivp < nVP; ivp++)
             {
-              const ValueType w_ivp = w_eff[ivp];
-              const valT r_Ik       = vpi_dists[ivp][iat];
-              const valT r_jk       = vpe_dists[ivp][jel];
+              const valT r_Ik = vpi_dists[ivp][iat];
+              const valT r_jk = vpe_dists[ivp][jel];
               if (!func.evaluateDerivatives(r_jk, r_Ij, r_Ik, dlog))
-                std::fill(dlog.begin(), dlog.end(), czero);
-              const int first = VarOffset(ig, jg, kg).first;
-              const int last  = VarOffset(ig, jg, kg).second;
+                continue;
+              const ValueType w_ivp = w_eff[ivp];
               for (int p = first, ip = 0; p < last; p++, ip++)
-                dLogPsi_vp[p] += w_ivp * (dlog_ref[ip] - dlog[ip]);
+                dLogPsi_vp[p] -= w_ivp * dlog[ip];
             }
           }
         }
