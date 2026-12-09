@@ -1054,11 +1054,32 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
     const int kg  = refPS.getGroupID(kel);
     DistanceTable::DistRow ref_ee_dists(Nelec);
     DistanceTable::DisplRow ref_ee_displs(Nelec);
-    refPS.getDistTableAA(ee_Table_ID_).evalRow(refPS, kel, ref_ee_dists, ref_ee_displs, 0, Nelec);
+    bool ref_row_ready = false;
 
     std::vector<RealType> dlog;
+    std::vector<int> active_vp;
+    active_vp.reserve(nVP);
+
     for (int iat = 0; iat < Nion; ++iat)
     {
+      const valT rcut       = Ion_cutoff[iat];
+      const valT r_Ik_ref   = ei_dists[kel][iat];
+      const bool ref_inside = (r_Ik_ref < rcut);
+
+      active_vp.clear();
+      for (int ivp = 0; ivp < nVP; ++ivp)
+        if (vpi_dists[ivp][iat] < rcut)
+          active_vp.push_back(ivp);
+
+      if (!ref_inside && active_vp.empty())
+        continue;
+
+      if (ref_inside && !ref_row_ready)
+      {
+        refPS.getDistTableAA(ee_Table_ID_).evalRow(refPS, kel, ref_ee_dists, ref_ee_displs, 0, Nelec);
+        ref_row_ready = true;
+      }
+
       const int ig = Ions.getGroupID(iat);
       for (int jg = 0; jg < eGroups; ++jg)
       {
@@ -1074,15 +1095,13 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
           const int jel = elecs_inside(jg, iat)[jind];
           if (jel == kel)
             continue;
-          const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
-          const valT r_Ik_ref = ei_dists[kel][iat];
-          const valT r_jk_ref = ref_ee_dists[jel];
+          const valT r_Ij = elecs_inside_dist(jg, iat)[jind];
 
-          if (func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog))
+          if (ref_inside && func.evaluateDerivatives(ref_ee_dists[jel], r_Ij, r_Ik_ref, dlog))
             for (int p = first, ip = 0; p < last; p++, ip++)
               dLogPsi_vp[p] += w_sum * dlog[ip];
 
-          for (int ivp = 0; ivp < nVP; ivp++)
+          for (int ivp : active_vp)
           {
             const valT r_Ik = vpi_dists[ivp][iat];
             const valT r_jk = vpe_dists[ivp][jel];
