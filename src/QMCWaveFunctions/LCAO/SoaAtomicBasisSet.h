@@ -786,6 +786,7 @@ public:
     auto& correctphase = atom_bs_leader.mw_mem_handle_.getResource().correctphase;
     correctphase.resize(nElec * num_centers);
     auto* correctphase_ptr = correctphase.device_data();
+    const double SuperTwist_loc[3] = {SuperTwist[0], SuperTwist[1], SuperTwist[2]};
 
 
     constexpr RealType cone(1);
@@ -805,7 +806,7 @@ public:
 #if defined(QMC_COMPLEX)
           RealType phasearg = 0;
           for (size_t i_dim = 0; i_dim < 3; i_dim++)
-            phasearg += SuperTwist[i_dim] * Tv_list_ptr[i_dim + 3 * (i_e + center_idx * nElec)];
+            phasearg += SuperTwist_loc[i_dim] * Tv_list_ptr[i_dim + 3 * (i_e + center_idx * nElec)];
           RealType s, c;
           qmcplusplus::sincos(-phasearg, &s, &c);
           correctphase_ptr[i_e + i_c * nElec] = ValueType(c, s);
@@ -998,6 +999,7 @@ public:
     auto* r_ptr  = r.device_data();
 
     auto* correctphase_ptr = correctphase.device_data();
+    const double SuperTwist_loc[3] = {SuperTwist[0], SuperTwist[1], SuperTwist[2]};
 
     ///Updated From Distance table in SoaLocalizedBasisSet.cpp
     auto* displ_list_ptr = displ_list.device_data();
@@ -1031,7 +1033,7 @@ public:
       {
         RealType phasearg = 0;
         for (size_t i_dim = 0; i_dim < 3; i_dim++)
-          phasearg += SuperTwist[i_dim] * Tv_list_ptr[i_dim + 3 * (i_e + center_idx * nElec)];
+          phasearg += SuperTwist_loc[i_dim] * Tv_list_ptr[i_dim + 3 * (i_e + center_idx * nElec)];
         RealType s, c;
         qmcplusplus::sincos(-phasearg, &s, &c);
         correctphase_ptr[i_e] = ValueType(c, s);
@@ -1234,7 +1236,7 @@ public:
 
           RealType phasearg = 0;
           for (int dim = 0; dim < 3; dim++)
-            phasearg += SuperTwist[dim] * Tv_list_ptr[dim + 3 * (i_e + center_idx * nElec)];
+            phasearg += SuperTwist_loc[dim] * Tv_list_ptr[dim + 3 * (i_e + center_idx * nElec)];
 
           RealType s, cval;
           qmcplusplus::sincos(-phasearg, &s, &cval);
@@ -1385,6 +1387,7 @@ public:
     auto* r_ptr  = r.device_data();
 
     auto* correctphase_ptr = correctphase.device_data();
+    const double SuperTwist_loc[3] = {SuperTwist[0], SuperTwist[1], SuperTwist[2]};
 
     //Values updated to Device in SoaLocalizedBasisSet.cpp
     auto* Tv_list_ptr    = Tv_list.device_data();
@@ -1405,7 +1408,7 @@ public:
       {
         RealType phasearg = 0;
         for (size_t i_dim = 0; i_dim < 3; i_dim++)
-          phasearg += SuperTwist[i_dim] * Tv_list_ptr[i_dim + 3 * (i_e + center_idx * nElec)];
+          phasearg += SuperTwist_loc[i_dim] * Tv_list_ptr[i_dim + 3 * (i_e + center_idx * nElec)];
         RealType s, c;
         qmcplusplus::sincos(-phasearg, &s, &c);
         correctphase_ptr[i_e] = ValueType(c, s);
