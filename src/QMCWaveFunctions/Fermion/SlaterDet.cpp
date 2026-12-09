@@ -155,11 +155,12 @@ void SlaterDet::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& r
     Dets[i]->evaluateRatiosAlltoOne(P, ratios);
 }
 
-void SlaterDet::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                    const OptVariables& optvars,
-                                    std::vector<ValueType>& ratios,
-                                    Matrix<ValueType>& dratios)
-{ return Dets[getDetID(VP.refPtcl)]->evaluateDerivRatios(VP, optvars, ratios, dratios); }
+void SlaterDet::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                            const OptVariables& optvars,
+                                            const std::vector<ValueType>& weights,
+                                            const std::vector<ValueType>& comp_ratios,
+                                            Vector<ValueType>& dhpsioverpsi)
+{ Dets[getDetID(VP.refPtcl)]->evaluateWeightedDerivRatios(VP, optvars, weights, comp_ratios, dhpsioverpsi); }
 
 void SlaterDet::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
                                           const std::pair<ValueVector, ValueVector>& spinor_multiplier,
