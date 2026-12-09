@@ -98,6 +98,9 @@ case "$1" in
     echo "Running deterministic tests"
     amd-smi version
     export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
+    export AMD_SERIALIZE_KERNEL=3
+    export AMD_SERIALIZE_COPY=3
+    export HSA_ENABLE_SDMA=0
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
     ctest --output-on-failure -R deterministic-unit_test_wavefunction_sposet-r1-t1 -j 40 --timeout 600 --repeat until-fail:100
     ;;
