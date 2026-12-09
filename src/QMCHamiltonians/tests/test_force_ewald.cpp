@@ -21,6 +21,10 @@
 
 #include <stdio.h>
 #include <string>
+#include <vector>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 using std::string;
 
@@ -264,6 +268,65 @@ TEST_CASE("fccz h3", "[hamiltonian]")
   CHECK(force.getForces()[2][2] == Approx(0.000000000));
 
   LRCoulombSingleton::CoulombHandler.reset(nullptr);
+  LRCoulombSingleton::CoulombDerivHandler.reset(nullptr);
+}
+
+// The derivative handler is created lazily and cloned from the shared singleton; concurrent requests from
+// crowd threads must all receive a usable clone and must create the shared handler only once.
+TEST_CASE("LRCoulombSingleton getDerivHandler from concurrent threads", "[hamiltonian]")
+{
+  Lattice lattice;
+  lattice.BoxBConds = true; // periodic
+  lattice.R.diagonal(3.77945227);
+  lattice.LR_dim_cutoff = 40;
+  lattice.reset();
+
+  const SimulationCell simulation_cell(lattice);
+  ParticleSet ions(simulation_cell);
+  ions.setName("ion");
+  ions.create({2});
+  ions.R[0]                     = {0.0, 0.0, 0.0};
+  ions.R[1]                     = {1.6, 1.6, 1.88972614};
+  SpeciesSet& ion_species       = ions.getSpeciesSet();
+  int pIdx                      = ion_species.addSpecies("H");
+  int pChargeIdx                = ion_species.addAttribute("charge");
+  ion_species(pChargeIdx, pIdx) = 1;
+  ions.resetGroups();
+  ions.createSK();
+
+  LRCoulombSingleton::this_lr_type = LRCoulombSingleton::EWALD;
+  LRCoulombSingleton::CoulombDerivHandler.reset(nullptr);
+
+  constexpr int num_threads = 4;
+  std::vector<std::unique_ptr<LRCoulombSingleton::LRHandlerType>> handlers(num_threads);
+  int team_size = 0;
+#pragma omp parallel num_threads(num_threads)
+  {
+#ifdef _OPENMP
+    const int tid = omp_get_thread_num();
+#pragma omp single
+    team_size = omp_get_num_threads();
+#else
+    const int tid = 0;
+    team_size     = 1;
+#endif
+    handlers[tid] = LRCoulombSingleton::getDerivHandler(ions);
+  }
+  CHECK(team_size >= 1);
+  CHECK(LRCoulombSingleton::CoulombDerivHandler != nullptr);
+
+  const TinyVector<OHMMS_PRECISION, OHMMS_DIM> r{0.7, -0.4, 0.9};
+  const auto rmag = static_cast<OHMMS_PRECISION>(std::sqrt(dot(r, r)));
+  const auto ref  = LRCoulombSingleton::CoulombDerivHandler->evaluateSR_dstrain(r, rmag);
+  for (int t = 0; t < team_size; ++t)
+  {
+    REQUIRE(handlers[t] != nullptr);
+    const auto val = handlers[t]->evaluateSR_dstrain(r, rmag);
+    for (int mu = 0; mu < OHMMS_DIM; ++mu)
+      for (int nu = 0; nu < OHMMS_DIM; ++nu)
+        CHECK(val(mu, nu) == ref(mu, nu));
+  }
+
   LRCoulombSingleton::CoulombDerivHandler.reset(nullptr);
 }
 
