@@ -199,6 +199,8 @@ attributes:
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``gpu``                 | boolean      | yes/no               | depend                 | Offload computation to GPU      |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
+  | ``offload_dist_rows``   | integer      | > 0                  | 64                     | AA offload distance row chunk   |
+  +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``forces``              | boolean      | yes/no               | no                     | *Deprecated*                    |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
 
@@ -229,6 +231,12 @@ Additional information:
    ``name``.
 
 -  **gpu**: When not specified, use the ``gpu`` attribute of ``particleset``.
+
+-  **offload_dist_rows**: Number of particle rows of the AA distance
+   table evaluated per chunk during OpenMP offload short-range Ewald
+   summation (used only for periodic AA interactions with ``gpu=yes``).
+   Larger values reduce kernel launch overhead at the cost of more
+   temporary device memory.
 
 .. code-block:: xml
   :caption: QMCPXML element for Coulomb interaction between electrons.
