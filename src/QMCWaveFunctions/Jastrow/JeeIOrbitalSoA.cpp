@@ -932,8 +932,6 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
 template<class FT>
 void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariables& optvars, Vector<ValueType>& dlogpsi)
 {
-  resizeWFOptVectors();
-
   bool recalculate(false);
   for (int k = 0; k < myVars.size(); ++k)
   {
@@ -954,9 +952,10 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
 
     build_compact_list(P);
 
-    dLogPsi    = czero;
-    gradLogPsi = PosType();
-    lapLogPsi  = czero;
+    dLogPsi.resize(myVars.size());
+    dLogPsi = czero;
+
+    std::vector<RealType> dlog;
 
     for (int jg = 0; jg < eGroups; ++jg)
       for (int jel = P.first(jg); jel < P.last(jg); ++jel)
@@ -978,6 +977,14 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
           const int ig = Ions.GroupID[iat];
 
           for (int kg = 0; kg < eGroups; ++kg)
+          {
+            const int first = VarOffset(ig, jg, kg).first;
+            if (first < 0)
+              continue;
+            const int last = VarOffset(ig, jg, kg).second;
+            FT& func       = *F(ig, jg, kg);
+            dlog.resize(func.getNumParameters());
+
             for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
             {
               const int kel = elecs_inside(kg, iat)[kind];
@@ -985,24 +992,12 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
               {
                 const valT r_Ik = elecs_inside_dist(kg, iat)[kind];
                 const valT r_jk = ee_dist[kel];
-
-                const int first = VarOffset(ig, jg, kg).first;
-                if (first < 0)
-                  continue;
-                const int last = VarOffset(ig, jg, kg).second;
-
-                FT& func = *F(ig, jg, kg);
-                int idx  = J3UniqueIndex[F(ig, jg, kg)];
-                func.evaluateDerivatives(r_jk, r_Ij, r_Ik, du_dalpha[idx], dgrad_dalpha[idx], dhess_dalpha[idx]);
-                std::vector<RealType>& dlog = du_dalpha[idx];
-
-                for (int p = first, ip = 0; p < last; p++, ip++)
-                {
-                  RealType& dval = dlog[ip];
-                  dLogPsi[p] -= dval;
-                }
+                if (func.evaluateDerivatives(r_jk, r_Ij, r_Ik, dlog))
+                  for (int p = first, ip = 0; p < last; p++, ip++)
+                    dLogPsi[p] -= dlog[ip];
               }
             }
+          }
         }
       }
 
