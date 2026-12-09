@@ -20,6 +20,7 @@
 #ifndef QMCPLUSPLUS_SINGLEPARTICLEORBITALSETBASE_H
 #define QMCPLUSPLUS_SINGLEPARTICLEORBITALSETBASE_H
 
+#include <array>
 #include "OhmmsPETE/OhmmsArray.h"
 #include "Particle/ParticleSet.h"
 #include "Particle/VirtualParticleSet.h"
@@ -576,6 +577,93 @@ public:
                                      const ParticleSet& source,
                                      int iat_src,
                                      GradVector& gradphi);
+
+
+  /** evaluate the strain derivatives of the values of this single-particle orbital set
+   * for [first,last) particles
+   *
+   * Under the convention that the strained orbital satisfies
+   * \f$ \phi_{\epsilon}(\mathbf{r}') = \phi(\mathbf{r}) \f$,
+   * the explicit strain derivative of the orbital value vanishes,
+   * \f[
+   *   \frac{\partial \phi}{\partial \epsilon_{\mu\nu}} = 0.
+   * \f]
+   *
+   * @param P current ParticleSet
+   * @param first starting index of the particles
+   * @param last ending index of the particles
+   * @param mu first strain index
+   * @param nu second strain index
+   * @param dstrain_phi strain derivative of orbital values
+   *
+   * Note: a term -delta_{mu nu}/2 phi would appear if the orbital normalization were preserved under strain.
+   * QMCPACK does not enforce orbital normalization, so it is deliberately omitted.
+   */
+  virtual void evaluateGradStrain(const ParticleSet& P,
+                                  int first,
+                                  int last,
+                                  const int mu,
+                                  const int nu,
+                                  ValueMatrix& dstrain_phi);
+
+  /** evaluate the strain derivatives of the values, gradients, and laplacians
+   * of this single-particle orbital set for [first,last) particles
+   *
+   * Under the convention that the strained orbital satisfies
+   * \f$ \phi_{\epsilon}(\mathbf{r}') = \phi(\mathbf{r}) \f$,
+   * the explicit orbital value strain derivative vanishes,
+   * while the differential operators transform under strain.  The default
+   * implementation corresponds to
+   * \f[
+   *   \frac{\partial \phi}{\partial \epsilon_{\mu\nu}} = 0,
+   * \f]
+   * \f[
+   *   \frac{\partial}{\partial \epsilon_{\mu\nu}}
+   *   \left(\partial_{\lambda}\phi\right)
+   *   =
+   *   -\delta_{\lambda\mu}\,\partial_{\nu}\phi,
+   * \f]
+   * and
+   * \f[
+   *   \frac{\partial}{\partial \epsilon_{\mu\nu}}
+   *   \left(\nabla^2\phi\right)
+   *   =
+   *   -2\,\partial_{\mu}\partial_{\nu}\phi.
+   * \f]
+   *
+   * @param P current ParticleSet
+   * @param first starting index of the particles
+   * @param last ending index of the particles
+   * @param mu first strain index
+   * @param nu second strain index
+   * @param dstrain_phi strain derivative of orbital values
+   * @param dstrain_gradphi strain derivative of orbital gradients
+   * @param dstrain_laplphi strain derivative of orbital laplacians
+   */
+  virtual void evaluateGradStrain(const ParticleSet& P,
+                                  int first,
+                                  int last,
+                                  const int mu,
+                                  const int nu,
+                                  ValueMatrix& dstrain_phi,
+                                  GradMatrix& dstrain_gradphi,
+                                  ValueMatrix& dstrain_laplphi);
+
+  /// per-component matrices for evaluateGradStrainAll, indexed [mu * OHMMS_DIM + nu]
+  using StrainValueMatrices = std::array<ValueMatrix, OHMMS_DIM * OHMMS_DIM>;
+  using StrainGradMatrices  = std::array<GradMatrix, OHMMS_DIM * OHMMS_DIM>;
+
+  /** all (mu,nu) components of evaluateGradStrain(P, first, last, mu, nu, dphi, dgradphi, dlaplphi) at once.
+   *  Every output matrix must already be sized [last-first][number of orbitals].  The default evaluates the
+   *  orbitals once per particle (evaluateVGH) and fills each component exactly as the single-component default
+   *  does.  An SPOSet that overrides that single-component version must override this one consistently.
+   */
+  virtual void evaluateGradStrainAll(const ParticleSet& P,
+                                     int first,
+                                     int last,
+                                     StrainValueMatrices& dstrain_phi,
+                                     StrainGradMatrices& dstrain_gradphi,
+                                     StrainValueMatrices& dstrain_laplphi);
 
   /** access the k point related to the given orbital */
   virtual PosType get_k(int orb) { return PosType(); }
