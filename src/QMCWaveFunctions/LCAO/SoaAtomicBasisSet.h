@@ -1205,6 +1205,7 @@ public:
     auto* dr_ptr    = dr.device_data();
     auto* r_ptr     = r.device_data();
     auto* phase_ptr = correctphase.device_data();
+    const double SuperTwist_loc[3] = {SuperTwist[0], SuperTwist[1], SuperTwist[2]};
 
     auto* displ_list_ptr    = displ_list.device_data();
     auto* Tv_list_ptr       = Tv_list.device_data();
