@@ -104,7 +104,7 @@ case "$1" in
     export HSA_XNACK=1
     export OFFLOAD_TRACK_ALLOCATION_TRACES=true
     export OFFLOAD_TRACK_NUM_KERNEL_LAUNCH_TRACES=8
-    export LIBOMPTARGET_INFO=-1
+    export LIBOMPTARGET_INFO=16
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
     ctest --output-on-failure -R deterministic-unit_test_wavefunction_sposet-r1-t1 -j 40 --timeout 600 --repeat until-fail:100
     ;;
