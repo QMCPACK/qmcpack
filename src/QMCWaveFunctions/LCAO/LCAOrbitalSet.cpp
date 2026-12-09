@@ -803,16 +803,15 @@ void LCAOrbitalSet::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
 
     for (size_t iw = 0; iw < nw; iw++)
       invRow_deviceptr_list[iw] = invRow_ptr_list[iw];
+    invRow_deviceptr_list.updateTo();
 
-    auto* invRow_deviceptr_list_ptr = invRow_deviceptr_list.data();
+    auto* invRow_deviceptr_list_ptr = invRow_deviceptr_list.device_data();
     auto* phi_vgl_v_ptr             = phi_vgl_v.device_data();
-    auto* rg_buffer_ptr             = rg_buffer.data();
+    auto* rg_buffer_ptr             = rg_buffer.device_data();
     const size_t phi_vgl_stride     = nw * norb_requested;
 
     PRAGMA_OFFLOAD("omp target teams distribute parallel for \
-                  map(always,to: invRow_deviceptr_list_ptr[:nw]) \
-                  is_device_ptr(phi_vgl_v_ptr) \
-                  map(always, from: rg_buffer_ptr[:rg_buffer.size()])")
+                  is_device_ptr(invRow_deviceptr_list_ptr, phi_vgl_v_ptr, rg_buffer_ptr)")
     for (size_t iw = 0; iw < nw; iw++)
     {
       auto* phi_v_ptr  = phi_vgl_v_ptr + iw * norb_requested;
@@ -836,6 +835,7 @@ void LCAOrbitalSet::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
       rg_buffer_ptr[iw + nw * 3] = grad_z / ratio;
     }
 
+    rg_buffer.updateFrom();
     for (size_t iw = 0; iw < nw; iw++)
     {
       ratios[iw] = rg_buffer[0][iw];
