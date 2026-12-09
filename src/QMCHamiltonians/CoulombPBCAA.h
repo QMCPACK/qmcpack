@@ -108,7 +108,7 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
    *  When is_activate == false
    *
    */
-  CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bool use_offload);
+  CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bool use_offload, size_t offload_dist_rows = 64);
 
   ~CoulombPBCAA() override;
 
@@ -215,6 +215,8 @@ private:
 
   /// if true use offload
   const bool use_offload_;
+  /// number of AA distance rows evaluated per chunk in multi-walker offload short-range evaluation
+  const size_t offload_dist_rows_;
   /// AA table ID
   const int d_aa_ID;
   /// Timer for long range
