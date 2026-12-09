@@ -19,6 +19,7 @@
 #define QMCPLUSPLUS_WAVEFUNCTIONCOMPONENT_H
 
 #include <memory>
+#include <array>
 #include "Message/Communicate.h"
 #include "Configuration.h"
 #include "Particle/ParticleSet.h"
@@ -291,6 +292,31 @@ public:
   }
 
 
+  /** Returns strain derivative of WaveFunctionComponent
+   *  Also returns by reference strain derivatives of electron
+   *  gradient and laplacian
+   *  
+   * @param P quantum particle set (electrons)
+   * @param mu index of strain
+   * @param nu index of strain
+   * @param G strain derivative of gradient
+   * @param L strain derivative of Laplacian
+   * @return d/dstrain component of log(psi)
+   *
+   * Strain convention: component (mu,nu) maps every position as r'_nu = r_nu + h r_mu, and the derivative is
+   * d/dh at h = 0 with the functional form of the component held fixed.  log(psi) and the laplacian do not
+   * depend on the orientation (mu,nu) <-> (nu,mu); the gradient does, and follows the SPOSet convention
+   * d(d_lambda f) = -delta_{lambda,mu} d_nu f, so that it combines consistently with
+   * SPOSet::evaluateGradStrain in the kinetic-energy B matrix.
+   *
+   * The default throws: a component that does not implement its strain derivative must not silently
+   * contribute zero to the strain estimator.
+   */
+  virtual ValueType evalStrainGrad(const ParticleSet& P,
+                                   const int mu,
+                                   const int nu,
+                                   ParticleSet::ParticleGradient& G,
+                                   ParticleSet::ParticleLaplacian& L);
   /** evaluate the ratio of the new to old WaveFunctionComponent value and the new gradient
    * @param P the active ParticleSet
    * @param iat the index of a particle
@@ -550,6 +576,42 @@ public:
                                    const OptVariables& optvars,
                                    std::vector<ValueType>& ratios,
                                    Matrix<ValueType>& dratios);
+  /** evaluate ratios and pure strain derivatives of ratios for virtual moves
+   *
+   *  For each virtual move in VP, computes
+   *  \f[
+   *    \mathrm{ratios}[k] = \frac{\Psi(\mathbf R_k')}{\Psi(\mathbf R)}
+   *  \f]
+   *  and
+   *  \f[
+   *    \mathrm{dratios}[k]
+   *    =
+   *    \frac{\partial}{\partial \epsilon_{\mu\nu}}
+   *    \left(
+   *      \frac{\Psi(\mathbf R_k')}{\Psi(\mathbf R)}
+   *    \right),
+   *  \f]
+   *  The strain convention is that of evalStrainGrad; the virtual point is strained like every other position.
+   *  excluding any extra geometry-specific dependence of the virtual point itself on strain.
+   *
+   *  @param VP virtual particle set
+   *  @param mu first strain index
+   *  @param nu second strain index
+   *  @param ratios ratios with the virtual positions VP.R[k] for VP.refPtcl
+   *  @param dratios pure strain derivatives of those ratios
+   */
+  virtual void evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                         const int mu,
+                                         const int nu,
+                                         std::vector<ValueType>& ratios,
+                                         std::vector<ValueType>& dratios);
+
+  /** all (mu,nu) components of evaluateStrainDerivRatios: ratios as there, dratios[mu * OHMMS_DIM + nu].
+   *  ratios and every dratios vector must be sized VP.getTotalNum() by the caller.  The default calls
+   *  evaluateStrainDerivRatios once per component; components override it to share the work. */
+  virtual void evaluateStrainDerivRatiosAll(const VirtualParticleSet& VP,
+                                            std::vector<ValueType>& ratios,
+                                            std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios);
 
   /** evaluate ratios and derivatives to evaluate the SOECP
    * @param VP VirtualParticleSet

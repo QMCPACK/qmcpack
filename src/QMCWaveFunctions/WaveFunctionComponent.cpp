@@ -332,6 +332,38 @@ void WaveFunctionComponent::evaluateDerivRatios(const VirtualParticleSet& VP,
   evaluateRatios(VP, ratios);
 }
 
+WaveFunctionComponent::ValueType WaveFunctionComponent::evalStrainGrad(const ParticleSet& P,
+                                                                       const int mu,
+                                                                       const int nu,
+                                                                       ParticleSet::ParticleGradient& G,
+                                                                       ParticleSet::ParticleLaplacian& L)
+{
+  throw std::logic_error("Bug!! " + getClassName() +
+                         "::evalStrainGrad "
+                         "must be overloaded to use the strain estimator.");
+}
+
+void WaveFunctionComponent::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                                      const int mu,
+                                                      const int nu,
+                                                      std::vector<ValueType>& ratios,
+                                                      std::vector<ValueType>& dratios)
+{
+  throw std::logic_error("Bug!! " + getClassName() +
+                         "::evaluateStrainDerivRatios "
+                         "must be overloaded.");
+}
+
+void WaveFunctionComponent::evaluateStrainDerivRatiosAll(
+    const VirtualParticleSet& VP,
+    std::vector<ValueType>& ratios,
+    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios)
+{
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+      evaluateStrainDerivRatios(VP, mu, nu, ratios, dratios[mu * OHMMS_DIM + nu]);
+}
+
 void WaveFunctionComponent::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
                                                       const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                                       const OptVariables& optvars,
