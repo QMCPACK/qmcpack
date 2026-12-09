@@ -38,7 +38,8 @@ struct VPMultiWalkerMem : public Resource
   std::unique_ptr<Resource> makeClone() const override { return std::make_unique<VPMultiWalkerMem>(*this); }
 };
 
-VirtualParticleSet::VirtualParticleSet(const ParticleSet& p, size_t dt_count_limit) : ParticleSet(p.getSimulationCell())
+VirtualParticleSet::VirtualParticleSet(const ParticleSet& p, size_t dt_count_limit, bool host_distance_tables)
+    : ParticleSet(p.getSimulationCell())
 {
   setName("virtual");
 
@@ -54,7 +55,10 @@ VirtualParticleSet::VirtualParticleSet(const ParticleSet& p, size_t dt_count_lim
   {
     size_t tid = DistTables.size();
     auto& dt   = p.getDistTable(i);
-    DistTables.push_back(createDistanceTable(dt.get_origin(), myName, null_out));
+    if (host_distance_tables)
+      DistTables.push_back(createDistanceTableAB(dt.get_origin(), myName, null_out));
+    else
+      DistTables.push_back(createDistanceTable(dt.get_origin(), myName, null_out));
     if (!(dt.getModes() & DTModes::NEED_VP_FULL_TABLE_ON_HOST))
       DistTables[tid]->setModes(DTModes::MW_EVALUATE_RESULT_NO_TRANSFER_TO_HOST);
     app_debug() << "  ... VirtualParticleSet::VirtualParticleSet Create Table #" << tid << " "

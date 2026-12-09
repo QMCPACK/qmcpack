@@ -193,6 +193,8 @@ protected:
 private:
   ///virtual particle set
   const std::unique_ptr<VirtualParticleSet> vp_;
+  /// virtual-move set for the strain kernels: host distance tables (they read them on the host only), created on first use
+  std::unique_ptr<VirtualParticleSet> strain_vp_;
   ///index of distance table for the ion-el pair
   int myTableIndex;
   ///reference to the electrons

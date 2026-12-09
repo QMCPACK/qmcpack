@@ -225,6 +225,13 @@ public:
     BsplineSet::evaluate_notranspose(P, first, last, logdet, dlogdet, d2logdet);
   }
 
+  /// hybrid orbitals also depend on distance-table data: the position-only spline path of SPLINEBASE is not valid
+  bool evaluateVGLAtPositions(const std::vector<typename SPLINEBASE::PosType>& positions,
+                              ValueMatrix& psi,
+                              GradMatrix& dpsi,
+                              ValueMatrix& d2psi) final
+  { return false; }
+
   template<class ST>
   friend class HybridRepSetReader;
   template<class ST>

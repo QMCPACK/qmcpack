@@ -552,18 +552,57 @@ void NonLocalECPotential::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
                              "VirtualParticleSet. Set algorithm=\"batched\" on the pseudopotential pairpot "
                              "when using the strain estimator.");
 
-  const auto& myTable = P.getDistTableAB(myTableIndex);
-  for (int ig = 0; ig < P.groups(); ++ig) // loop over species
+  // The strain kernels read the virtual-move distance tables only on the host (Jastrow strain ratios); offload
+  // tables would cost two kernel launches per electron-ion pair.  Same table order as vp_.
+  if (!strain_vp_)
+    strain_vp_ = std::make_unique<VirtualParticleSet>(P, vp_->getNumDistTables(), true);
+
+  struct StrainPair
   {
+    int jel;
+    int iat;
+    RealType r;
+    PosType dr;
+    int row;
+  };
+  const int ngroups = psi.numGroups(); // indexed by TWF group (sid), like Bstrain[c]
+  std::vector<std::vector<StrainPair>> pairs(ngroups);
+  std::vector<std::vector<PosType>> positions(ngroups);
+  const auto& myTable = P.getDistTableAB(myTableIndex);
+  for (int ig = 0; ig < P.groups(); ++ig)
+  {
+    const int sid = psi.getTWFGroupIndex(ig);
     for (int jel = P.first(ig); jel < P.last(ig); ++jel)
     {
       const auto& dist  = myTable.getDistRow(jel);
       const auto& displ = myTable.getDisplRow(jel);
       for (int iat = 0; iat < PP.size(); iat++)
         if (PP[iat] != nullptr && dist[iat] < PP[iat]->getRmax())
-          PP[iat]->evaluateOneBodyOpMatrixStrainContributions(P, *vp_, iat, psi, jel, dist[iat], -displ[iat], Bstrain);
+        {
+          pairs[sid].push_back({jel, iat, dist[iat], -displ[iat], static_cast<int>(positions[sid].size())});
+          PP[iat]->appendQuadraturePositions(P, jel, dist[iat], -displ[iat], positions[sid]);
+        }
     }
   }
+  // orbitals at every quadrature point of a group in one call where supported (offload splines)
+  std::vector<ValueMatrix> phi_all(ngroups), lapl_all(ngroups);
+  std::vector<GradMatrix> grad_all(ngroups);
+  std::vector<char> have_all(ngroups, 0);
+  for (int sid = 0; sid < ngroups; ++sid)
+    if (!positions[sid].empty())
+    {
+      const int norbs = psi.numOrbitals(sid);
+      phi_all[sid].resize(positions[sid].size(), norbs);
+      grad_all[sid].resize(positions[sid].size(), norbs);
+      lapl_all[sid].resize(positions[sid].size(), norbs);
+      have_all[sid] =
+          psi.getSPOSet(sid)->evaluateVGLAtPositions(positions[sid], phi_all[sid], grad_all[sid], lapl_all[sid]);
+    }
+  for (int sid = 0; sid < ngroups; ++sid)
+    for (const auto& pr : pairs[sid])
+      PP[pr.iat]->evaluateOneBodyOpMatrixStrainContributions(P, *strain_vp_, pr.iat, psi, pr.jel, pr.r, pr.dr, Bstrain,
+                                                             have_all[sid] ? &phi_all[sid] : nullptr,
+                                                             have_all[sid] ? &grad_all[sid] : nullptr, pr.row);
 }
 
 void NonLocalECPotential::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,

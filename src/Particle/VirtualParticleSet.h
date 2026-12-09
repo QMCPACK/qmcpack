@@ -69,8 +69,9 @@ public:
      * @param p ParticleSet whose virtual moves are handled by this object
      * @param nptcl number of virtual particles
      * @param dt_count_limit distance tables corresepond to [0, dt_count_limit) of the reference particle set are created
+     * @param host_distance_tables create host (non-offload) distance tables regardless of the source particle sets
      */
-  VirtualParticleSet(const ParticleSet& p, size_t dt_count_limit = 0);
+  VirtualParticleSet(const ParticleSet& p, size_t dt_count_limit = 0, bool host_distance_tables = false);
 
   ~VirtualParticleSet();
 

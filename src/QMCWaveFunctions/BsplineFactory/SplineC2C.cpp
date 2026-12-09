@@ -1464,6 +1464,72 @@ void SplineC2C<ST>::evaluate_notranspose(const ParticleSet& P,
   }
 }
 
+template<typename ST>
+bool SplineC2C<ST>::evaluateVGLAtPositions(const std::vector<PosType>& positions,
+                                           ValueMatrix& psi,
+                                           GradMatrix& dpsi,
+                                           ValueMatrix& d2psi)
+{
+  if (!offload_mapper_)
+    return false;
+
+  const int npos = positions.size();
+
+  // chunk the positions into blocks to save temporary memory usage
+  const int block_size = 512;
+
+  // reference vectors refer to the rows of matrices
+  std::vector<ValueVector> multi_psi_v;
+  std::vector<GradVector> multi_dpsi_v;
+  std::vector<ValueVector> multi_d2psi_v;
+  RefVector<ValueVector> psi_v_list;
+  RefVector<GradVector> dpsi_v_list;
+  RefVector<ValueVector> d2psi_v_list;
+
+  multi_psi_v.reserve(block_size);
+  multi_dpsi_v.reserve(block_size);
+  multi_d2psi_v.reserve(block_size);
+  psi_v_list.reserve(block_size);
+  dpsi_v_list.reserve(block_size);
+  d2psi_v_list.reserve(block_size);
+
+  for (int ipos0 = 0; ipos0 < npos; ipos0 += block_size)
+  {
+    const int actual_block_size = std::min(npos - ipos0, block_size);
+    multi_pos_copy.resize(actual_block_size * 6);
+    multi_psi_v.clear();
+    multi_dpsi_v.clear();
+    multi_d2psi_v.clear();
+    psi_v_list.clear();
+    dpsi_v_list.clear();
+    d2psi_v_list.clear();
+
+    for (int ipos = 0; ipos < actual_block_size; ++ipos)
+    {
+      // pack positions
+      const PointType r = positions[ipos0 + ipos];
+      PointType ru(prim_lattice_.toUnit_floor(r));
+      multi_pos_copy[ipos * 6]     = r[0];
+      multi_pos_copy[ipos * 6 + 1] = r[1];
+      multi_pos_copy[ipos * 6 + 2] = r[2];
+      multi_pos_copy[ipos * 6 + 3] = ru[0];
+      multi_pos_copy[ipos * 6 + 4] = ru[1];
+      multi_pos_copy[ipos * 6 + 5] = ru[2];
+
+      multi_psi_v.emplace_back(psi[ipos0 + ipos], psi.cols());
+      multi_dpsi_v.emplace_back(dpsi[ipos0 + ipos], dpsi.cols());
+      multi_d2psi_v.emplace_back(d2psi[ipos0 + ipos], d2psi.cols());
+
+      psi_v_list.push_back(multi_psi_v[ipos]);
+      dpsi_v_list.push_back(multi_dpsi_v[ipos]);
+      d2psi_v_list.push_back(multi_d2psi_v[ipos]);
+    }
+
+    evaluateVGLMultiPos(multi_pos_copy, offload_scratch, results_scratch, psi_v_list, dpsi_v_list, d2psi_v_list);
+  }
+  return true;
+}
+
 template class SplineC2C<float>;
 template class SplineC2C<double>;
 

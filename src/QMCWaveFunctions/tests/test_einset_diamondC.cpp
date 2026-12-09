@@ -143,6 +143,70 @@ void test_einset_diamond_1x1x1(bool use_offload,
   CHECK(std::real(ddpsiV[1](2, 1)) == Approx(0.5237969314));
   CHECK(std::real(ddpsiV[1](2, 2)) == Approx(-2.316497764));
 
+  // evaluateVGLAtVirtualPositions: all virtual positions in one call must equal moving the electron to each
+  // position and calling evaluateVGL.  Without offload the two paths run the same arithmetic, so require equality.
+  {
+    const std::vector<ParticleSet::PosType> deltaV = {{0.1, -0.2, 0.3}, {-0.4, 0.05, 0.2}, {0.25, 0.25, -0.35}};
+    VirtualParticleSet vp(elec_);
+    vp.makeMoves(elec_, 1, deltaV);
+    const int nvp = deltaV.size();
+    SPOSet::ValueMatrix psiVP(nvp, psi_size), d2psiVP(nvp, psi_size);
+    SPOSet::GradMatrix dpsiVP(nvp, psi_size);
+    REQUIRE(spo->evaluateVGLAtVirtualPositions(vp, psiVP, dpsiVP, d2psiVP));
+
+    // evaluateVGLAtPositions (arbitrary positions, offload splines only): same positions as the virtual set
+    std::vector<ParticleSet::PosType> positions;
+    for (const auto& d : deltaV)
+      positions.push_back(elec_.R[1] + d);
+    SPOSet::ValueMatrix psiPos(nvp, psi_size), d2psiPos(nvp, psi_size);
+    SPOSet::GradMatrix dpsiPos(nvp, psi_size);
+    const bool have_pos = spo->evaluateVGLAtPositions(positions, psiPos, dpsiPos, d2psiPos);
+#if defined(QMC_COMPLEX)
+    // only the complex (C2C) offload splines implement the multi-position evaluation; SplineR2R keeps the default
+    CHECK(have_pos == use_offload);
+#else
+    CHECK(!have_pos);
+#endif
+
+    SPOSet::ValueVector psi_ref(psi_size), d2psi_ref(psi_size);
+    SPOSet::GradVector dpsi_ref(psi_size);
+    for (int k = 0; k < nvp; ++k)
+    {
+      elec_.makeMove(1, deltaV[k]);
+      spo->evaluateVGL(elec_, 1, psi_ref, dpsi_ref, d2psi_ref);
+      elec_.rejectMove(1);
+      for (int iorb = 0; iorb < psi_size; ++iorb)
+      {
+        CAPTURE(k, iorb);
+        if (have_pos)
+        {
+          CHECK(std::real(psiPos[k][iorb]) == Approx(std::real(psi_ref[iorb])).epsilon(1e-5).margin(1e-6));
+          CHECK(std::imag(psiPos[k][iorb]) == Approx(std::imag(psi_ref[iorb])).epsilon(1e-5).margin(1e-6));
+          CHECK(std::real(d2psiPos[k][iorb]) == Approx(std::real(d2psi_ref[iorb])).epsilon(1e-5).margin(1e-5));
+          for (int idim = 0; idim < OHMMS_DIM; ++idim)
+            CHECK(std::real(dpsiPos[k][iorb][idim]) ==
+                  Approx(std::real(dpsi_ref[iorb][idim])).epsilon(1e-5).margin(1e-6));
+        }
+        if (use_offload)
+        {
+          CHECK(std::real(psiVP[k][iorb]) == Approx(std::real(psi_ref[iorb])).epsilon(1e-5).margin(1e-6));
+          CHECK(std::imag(psiVP[k][iorb]) == Approx(std::imag(psi_ref[iorb])).epsilon(1e-5).margin(1e-6));
+          CHECK(std::real(d2psiVP[k][iorb]) == Approx(std::real(d2psi_ref[iorb])).epsilon(1e-5).margin(1e-5));
+          for (int idim = 0; idim < OHMMS_DIM; ++idim)
+            CHECK(std::real(dpsiVP[k][iorb][idim]) ==
+                  Approx(std::real(dpsi_ref[iorb][idim])).epsilon(1e-5).margin(1e-6));
+        }
+        else
+        {
+          CHECK(psiVP[k][iorb] == psi_ref[iorb]);
+          CHECK(d2psiVP[k][iorb] == d2psi_ref[iorb]);
+          for (int idim = 0; idim < OHMMS_DIM; ++idim)
+            CHECK(dpsiVP[k][iorb][idim] == dpsi_ref[iorb][idim]);
+        }
+      }
+    }
+  }
+
   SPOSet::HessMatrix hesspsiV(elec_.R.size(), psi_size);
   SPOSet::GGGMatrix d3psiV(elec_.R.size(), psi_size);
   spo->evaluate_notranspose(elec_, 0, elec_.R.size(), psiM, dpsiM, hesspsiV, d3psiV);
