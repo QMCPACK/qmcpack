@@ -84,7 +84,7 @@ class JeeIOrbitalSoA : public WaveFunctionComponent
   Array<std::vector<valT>, 2> elecs_inside_dist;
   Array<std::vector<posT>, 2> elecs_inside_displ;
   /// the ids of ions within the cutoff radius of an electron on which a move is proposed
-  std::vector<int> ions_nearby_old, ions_nearby_new;
+  std::vector<int> ions_nearby_old, ions_nearby_new, ions_nearby_vp;
 
   /// work buffer size
   size_t Nbuffer;

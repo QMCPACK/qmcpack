@@ -108,6 +108,7 @@ void JeeIOrbitalSoA<FT>::init(ParticleSet& p)
   elecs_inside_displ.resize(eGroups, Nion);
   ions_nearby_old.resize(Nion);
   ions_nearby_new.resize(Nion);
+  ions_nearby_vp.resize(Nion);
   Ion_cutoff.resize(Nion, 0.0);
 
   //initialize buffers
@@ -226,13 +227,14 @@ void JeeIOrbitalSoA<FT>::checkOutVariables(const OptVariables& active)
   if (NumVars)
   {
     VarOffset.resize(iGroups, eGroups, eGroups);
+    VarOffset     = std::make_pair(-1, -1);
     int varoffset = myVars.Index[0];
     for (int ig = 0; ig < iGroups; ig++)
       for (int jg = 0; jg < eGroups; jg++)
         for (int kg = 0; kg < eGroups; kg++)
         {
           FT* func_ijk = F(ig, jg, kg);
-          if (func_ijk == nullptr)
+          if (func_ijk == nullptr || func_ijk->myVars.Index.empty())
             continue;
           VarOffset(ig, jg, kg).first  = func_ijk->myVars.Index.front() - varoffset;
           VarOffset(ig, jg, kg).second = func_ijk->myVars.Index.size() + VarOffset(ig, jg, kg).first;
@@ -366,7 +368,7 @@ void JeeIOrbitalSoA<FT>::evaluateRatios(const VirtualParticleSet& VP, std::vecto
     ratios[k] = std::exp(Uat[VP.refPtcl] -
                          computeU(VP.getRefPS(), VP.refPtcl, VP.getRefPS().GroupID[VP.refPtcl],
                                   VP.getDistTableAB(ei_Table_ID_).getDistRow(k),
-                                  VP.getDistTableAB(ee_Table_ID_).getDistRow(k), ions_nearby_old));
+                                  VP.getDistTableAB(ee_Table_ID_).getDistRow(k), ions_nearby_vp));
 }
 
 template<class FT>
@@ -864,11 +866,14 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
                 const posT disp_jk  = ee_displ[kel];
                 const valT r_jk_inv = cone / r_jk;
 
+                const int first = VarOffset(ig, jg, kg).first;
+                if (first < 0)
+                  continue;
+                const int last = VarOffset(ig, jg, kg).second;
+
                 FT& func = *F(ig, jg, kg);
                 int idx  = J3UniqueIndex[F(ig, jg, kg)];
                 func.evaluateDerivatives(r_jk, r_Ij, r_Ik, du_dalpha[idx], dgrad_dalpha[idx], dhess_dalpha[idx]);
-                int first                               = VarOffset(ig, jg, kg).first;
-                int last                                = VarOffset(ig, jg, kg).second;
                 std::vector<RealType>& dlog             = du_dalpha[idx];
                 std::vector<PosType>& dgrad             = dgrad_dalpha[idx];
                 std::vector<Tensor<RealType, 3>>& dhess = dhess_dalpha[idx];
@@ -981,11 +986,14 @@ void JeeIOrbitalSoA<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
                 const valT r_Ik = elecs_inside_dist(kg, iat)[kind];
                 const valT r_jk = ee_dist[kel];
 
+                const int first = VarOffset(ig, jg, kg).first;
+                if (first < 0)
+                  continue;
+                const int last = VarOffset(ig, jg, kg).second;
+
                 FT& func = *F(ig, jg, kg);
                 int idx  = J3UniqueIndex[F(ig, jg, kg)];
                 func.evaluateDerivatives(r_jk, r_Ij, r_Ik, du_dalpha[idx], dgrad_dalpha[idx], dhess_dalpha[idx]);
-                int first                   = VarOffset(ig, jg, kg).first;
-                int last                    = VarOffset(ig, jg, kg).second;
                 std::vector<RealType>& dlog = du_dalpha[idx];
 
                 for (int p = first, ip = 0; p < last; p++, ip++)
@@ -1059,9 +1067,12 @@ void JeeIOrbitalSoA<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
       const int ig = Ions.getGroupID(iat);
       for (int jg = 0; jg < eGroups; ++jg)
       {
-        FT& func        = *F(ig, jg, kg);
+        FT* func_ptr    = F(ig, jg, kg);
         const int first = VarOffset(ig, jg, kg).first;
-        const int last  = VarOffset(ig, jg, kg).second;
+        if (func_ptr == nullptr || first < 0 || elecs_inside(jg, iat).empty())
+          continue;
+        FT& func       = *func_ptr;
+        const int last = VarOffset(ig, jg, kg).second;
         dlog.resize(func.getNumParameters());
         for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
         {
