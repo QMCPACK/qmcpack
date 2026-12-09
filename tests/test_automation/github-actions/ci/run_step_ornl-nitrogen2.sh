@@ -101,7 +101,7 @@ case "$1" in
     export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     export AMD_SERIALIZE_KERNEL=3
     export AMD_SERIALIZE_COPY=3
-    export HSA_ENABLE_SDMA=0
+    # export HSA_ENABLE_SDMA=0  # temporarily disabled: blit-kernel H2D copies of unlocked host pages fault
     export OFFLOAD_TRACK_ALLOCATION_TRACES=true
     export OFFLOAD_TRACK_NUM_KERNEL_LAUNCH_TRACES=8
     export LIBOMPTARGET_INFO=-1
