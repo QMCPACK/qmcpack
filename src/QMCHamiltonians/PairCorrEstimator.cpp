@@ -26,7 +26,7 @@ PairCorrEstimator::PairCorrEstimator(ParticleSet& elns, std::string& sources)
     : Dmax(10.),
       Delta(0.5),
       num_species(2),
-      d_aa_ID_(elns.addTable(elns, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP))
+      d_aa_ID_(elns.addTable(elns, DTModes::ALL_OFF))
 {
   update_mode_.set(COLLECTABLE, 1);
   num_species = elns.groups();
@@ -116,10 +116,12 @@ PairCorrEstimator::Return_t PairCorrEstimator::evaluate(ParticleSet& P)
 {
   BufferType& collectables(P.Collectables);
   const auto& dii(P.getDistTableAA(d_aa_ID_));
+  DistanceTable::DistRow dist(dii.centers());
+  DistanceTable::DisplRow displ(dii.centers());
   for (int iat = 1; iat < dii.centers(); ++iat)
   {
-    const auto& dist = dii.getDistRow(iat);
-    const int ig     = P.GroupID[iat];
+    dii.evalRow(P, iat, dist, displ, 0, iat);
+    const int ig = P.GroupID[iat];
     for (int j = 0; j < iat; ++j)
     {
       const RealType r = dist[j];
