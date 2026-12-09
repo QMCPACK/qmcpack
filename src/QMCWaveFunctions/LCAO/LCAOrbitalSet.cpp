@@ -809,7 +809,7 @@ void LCAOrbitalSet::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
     auto* rg_buffer_ptr             = rg_buffer.data();
     const size_t phi_vgl_stride     = nw * norb_requested;
 
-    PRAGMA_OFFLOAD("omp target teams distribute \
+    PRAGMA_OFFLOAD("omp target teams distribute parallel for \
                   map(always,to: invRow_deviceptr_list_ptr[:nw]) \
                   is_device_ptr(phi_vgl_v_ptr) \
                   map(always, from: rg_buffer_ptr[:rg_buffer.size()])")
@@ -822,7 +822,6 @@ void LCAOrbitalSet::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
       auto* invRow     = invRow_deviceptr_list_ptr[iw];
 
       ValueType ratio(0), grad_x(0), grad_y(0), grad_z(0);
-      PRAGMA_OFFLOAD("omp parallel for reduction(+: ratio, grad_x, grad_y, grad_z)")
       for (size_t iorb = 0; iorb < norb_requested; iorb++)
       {
         ratio += phi_v_ptr[iorb] * invRow[iorb];
