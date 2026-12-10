@@ -377,21 +377,17 @@ void SPOSetT<T>::evaluateDerivativesWF(ParticleSet& P,
 }
 
 template<typename T>
-void SPOSetT<T>::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                     const OptVariables& optvars,
-                                     ValueVector& psi,
-                                     const ValueVector& psiinv,
-                                     std::vector<ValueType>& ratios,
-                                     Matrix<ValueType>& dratios,
-                                     int FirstIndex,
-                                     int LastIndex)
+void SPOSetT<T>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                             const OptVariables& optvars,
+                                             const std::vector<ValueType>& weights,
+                                             const std::vector<ValueType>& comp_ratios,
+                                             Vector<ValueType>& dhpsioverpsi,
+                                             int FirstIndex,
+                                             int LastIndex)
 {
-  // Match the fallback in WaveFunctionComponent that evaluates just the ratios
-  evaluateDetRatios(VP, psi, psiinv, ratios);
-
   if (isOptimizable())
     throw std::logic_error("Bug!! " + getClassName() +
-                           "::evaluateDerivRatios "
+                           "::evaluateWeightedDerivRatios "
                            "must be overloaded when the SPOSet is optimizable.");
 }
 
@@ -522,6 +518,82 @@ void SPOSetT<T>::evaluateGradSourceRow(const ParticleSet& P,
                            "::evaluateGradSourceRow "
                            "must be overloaded when the SPOSet has ion derivatives.");
 }
+
+template<typename T>
+void SPOSetT<T>::evaluateGradStrain(const ParticleSet& P,
+                                    int first,
+                                    int last,
+                                    const int mu,
+                                    const int nu,
+                                    ValueMatrix& dstrain_phi)
+{
+  for (int i = 0; i < last - first; ++i)
+    for (int jorb = 0; jorb < dstrain_phi.cols(); ++jorb)
+      dstrain_phi(i, jorb) = ValueType(0.0);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluateGradStrain(const ParticleSet& P,
+                                    int first,
+                                    int last,
+                                    const int mu,
+                                    const int nu,
+                                    ValueMatrix& dstrain_phi,
+                                    GradMatrix& dstrain_gradphi,
+                                    ValueMatrix& dstrain_laplphi)
+{
+  for (int iat = first, i = 0; iat < last; ++iat, ++i)
+  {
+    ValueVector psi_row(dstrain_phi.cols());
+    GradVector grad_row(dstrain_gradphi.cols());
+    HessVector hess_row(dstrain_laplphi.cols());
+
+    evaluateVGH(P, iat, psi_row, grad_row, hess_row);
+
+    for (int jorb = 0; jorb < dstrain_phi.cols(); ++jorb)
+    {
+      dstrain_phi(i, jorb) = ValueType(0.0);
+
+      dstrain_gradphi(i, jorb)     = GradType();
+      dstrain_gradphi(i, jorb)[mu] = -grad_row[jorb][nu];
+
+      dstrain_laplphi(i, jorb) = ValueType(-2.0) * hess_row[jorb](mu, nu);
+    }
+  }
+}
+
+template<typename T>
+void SPOSetT<T>::evaluateGradStrainAll(const ParticleSet& P,
+                                       int first,
+                                       int last,
+                                       StrainValueMatrices& dstrain_phi,
+                                       StrainGradMatrices& dstrain_gradphi,
+                                       StrainValueMatrices& dstrain_laplphi)
+{
+  const int norbs = dstrain_phi[0].cols();
+  ValueVector psi_row(norbs);
+  GradVector grad_row(norbs);
+  HessVector hess_row(norbs);
+  for (int iat = first, i = 0; iat < last; ++iat, ++i)
+  {
+    evaluateVGH(P, iat, psi_row, grad_row, hess_row);
+    for (int mu = 0; mu < OHMMS_DIM; ++mu)
+      for (int nu = 0; nu < OHMMS_DIM; ++nu)
+      {
+        const int c = mu * OHMMS_DIM + nu;
+        for (int jorb = 0; jorb < norbs; ++jorb)
+        {
+          dstrain_phi[c](i, jorb) = ValueType(0.0);
+
+          dstrain_gradphi[c](i, jorb)     = GradType();
+          dstrain_gradphi[c](i, jorb)[mu] = -grad_row[jorb][nu];
+
+          dstrain_laplphi[c](i, jorb) = ValueType(-2.0) * hess_row[jorb](mu, nu);
+        }
+      }
+  }
+}
+
 
 template<typename T>
 void SPOSetT<T>::evaluate_spin(const ParticleSet& P, int iat, ValueVector& psi, ValueVector& dpsi)

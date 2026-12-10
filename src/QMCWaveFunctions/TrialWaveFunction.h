@@ -352,11 +352,12 @@ public:
                                       const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
                                       const RefVector<std::vector<ValueType>>& ratios_list);
 
-  /** compute both ratios and deriatives of ratio with respect to the optimizables*/
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratio);
+  /** compute ratios and accumulate weighted parameter derivatives into dhpsioverpsi */
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   std::vector<ValueType>& ratios,
+                                   Vector<ValueType>& dhpsioverpsi);
 
   /** compute both ratios and deriatives of ratio with respect to the optimizables
    * Used by SOECP for exact spin integration. spinor_multiplier contains the contribution of the SOECP
