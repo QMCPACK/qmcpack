@@ -22,7 +22,7 @@
 #include "QMCHamiltonians/ForceBase.h"
 #include "LongRange/LRCoulombSingleton.h"
 #include "Particle/DistanceTable.h"
-
+#include "OhmmsPETE/SymTensor.h"
 namespace qmcplusplus
 {
 
@@ -91,6 +91,12 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
    */
   ParticleSet& Ps;
 
+  /// cached ion-ion stress tensor (only used when !is_active) and the state it was computed for
+  SymTensor<RealType, OHMMS_DIM> ion_stress_cache_;
+  ParticleSet::ParticlePos ion_stress_cache_R_;
+  Tensor<RealType, OHMMS_DIM> ion_stress_cache_lattice_;
+  bool ion_stress_cache_valid_ = false;
+
   /** constructor
    *  Sadly there is significant conditional behavior here
    *  the constructor does the operator calculation for the static
@@ -140,6 +146,23 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
                          TrialWaveFunction& psi,
                          ParticleSet::ParticlePos& hf_terms,
                          ParticleSet::ParticlePos& pulay_terms) override;
+
+  /** evaluate the full Coulomb AA stress tensor contribution */
+  SymTensor<RealType, OHMMS_DIM> evaluateStressTensor(ParticleSet& P);
+
+  /** evaluate direct stress derivative component dH/de_{mu,nu} */
+  void evaluateStressDerivs(ParticleSet& P,
+                            const int mu,
+                            const int nu,
+                            TrialWaveFunction& psi,
+                            ValueType& hf_term,
+                            ValueType& pulay_term) override;
+
+  /** all (mu,nu) components at once; the ion-ion tensor is cached while ions and lattice are unchanged */
+  void evaluateStressDerivsTensor(ParticleSet& P,
+                                  TrialWaveFunction& psi,
+                                  Tensor<RealType, OHMMS_DIM>& hf_term,
+                                  Tensor<RealType, OHMMS_DIM>& pulay_term) override;
 
   /**
    *  calls  eval(LR|SR){withForces} and updates eS and eL updates new_value_
