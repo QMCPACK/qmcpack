@@ -370,11 +370,12 @@ SymTensor<CoulombPBCAA::RealType, OHMMS_DIM> CoulombPBCAA::evaluateStressTensor(
   // --- Short-range AA contribution ---
   {
     const auto& d_aa = P.getDistTableAA(d_aa_ID);
-    for (int ipart = 0; ipart < NumCenters; ++ipart)
+    DistanceTable::DistRow rijs(NumCenters);
+    DistanceTable::DisplRow drijs(NumCenters);
+    for (int ipart = 1; ipart < NumCenters; ++ipart)
     {
       SymTensor<RealType, OHMMS_DIM> esum = 0.0;
-      const auto& drijs                   = d_aa.getDisplRow(ipart);
-      const auto& rijs                    = d_aa.getDistRow(ipart);
+      d_aa.evalRow(P, ipart, rijs, drijs, 0, ipart);
       for (int jpart = 0; jpart < ipart; ++jpart)
         esum += P.Z[jpart] * dAA->evaluateSR_dstrain(drijs[jpart], rijs[jpart]);
       stress_aa += P.Z[ipart] * esum;
