@@ -165,8 +165,7 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
     int Zind                   = source_species.findAttribute("atomicnumber");
 
     std::ostream null_out(nullptr);
-    auto ii_dt = createDistanceTableAA(*SourcePtcl, null_out);
-    ii_dt->evaluate(*SourcePtcl);
+    auto ii_dt           = createDistanceTableAA(*SourcePtcl, null_out);
     const auto& ii_table = *ii_dt;
 
     for (int i = 0; i < IonPos.size(); i++)

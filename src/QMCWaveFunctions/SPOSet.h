@@ -237,15 +237,14 @@ public:
                                        std::vector<ValueType>& ratios);
 
 
-  /// Determinant ratios and parameter derivatives of the wavefunction for virtual moves
-  virtual void evaluateDerivRatios(const VirtualParticleSet& VP,
-                                   const OptVariables& optvars,
-                                   ValueVector& psi,
-                                   const ValueVector& psiinv,
-                                   std::vector<ValueType>& ratios,
-                                   Matrix<ValueType>& dratios,
-                                   int FirstIndex,
-                                   int LastIndex);
+  /// Accumulate weighted parameter derivatives of the determinant for virtual moves
+  virtual void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                           const OptVariables& optvars,
+                                           const std::vector<ValueType>& weights,
+                                           const std::vector<ValueType>& comp_ratios,
+                                           Vector<ValueType>& dhpsioverpsi,
+                                           int FirstIndex,
+                                           int LastIndex);
 
   /** evaluate determinant ratios and parameter derivatives for virtual moves, specifically for Spinor SPOSets
    * @param VP virtual particle set

@@ -373,7 +373,7 @@ struct BsplineFunctor : public OptimizableFunctorBase
                            const int nw,
                            REAL* mw_vgl, // [nw][DIM+2]
                            const int n_padded,
-                           const REAL* mw_dist, // [nw][DIM+1][n_padded]
+                           const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
                            REAL* mw_allUat,     // [nw][DIM+2][n_padded]
                            REAL* mw_cur_allu,   // [nw][3][n_padded]
                            Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
