@@ -162,12 +162,16 @@ void SlaterDet::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                             Vector<ValueType>& dhpsioverpsi)
 { Dets[getDetID(VP.refPtcl)]->evaluateWeightedDerivRatios(VP, optvars, weights, comp_ratios, dhpsioverpsi); }
 
-void SlaterDet::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                          const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                          const OptVariables& optvars,
-                                          std::vector<ValueType>& ratios,
-                                          Matrix<ValueType>& dratios)
-{ return Dets[getDetID(VP.refPtcl)]->evaluateSpinorDerivRatios(VP, spinor_multiplier, optvars, ratios, dratios); }
+void SlaterDet::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                  const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                  const OptVariables& optvars,
+                                                  const std::vector<ValueType>& weights,
+                                                  const std::vector<ValueType>& comp_ratios,
+                                                  Vector<ValueType>& dhpsioverpsi)
+{
+  Dets[getDetID(VP.refPtcl)]->evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, weights, comp_ratios,
+                                                                dhpsioverpsi);
+}
 
 SlaterDet::LogValue SlaterDet::evaluateLog(const ParticleSet& P,
                                            ParticleSet::ParticleGradient& G,

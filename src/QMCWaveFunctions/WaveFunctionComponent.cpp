@@ -354,13 +354,15 @@ void WaveFunctionComponent::evaluateWeightedDerivRatios(const VirtualParticleSet
   }
 }
 
-void WaveFunctionComponent::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                                      const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                                      const OptVariables& optvars,
-                                                      std::vector<ValueType>& ratios,
-                                                      Matrix<ValueType>& dratios)
+void WaveFunctionComponent::evaluateWeightedSpinorDerivRatios(
+    const VirtualParticleSet& VP,
+    const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+    const OptVariables& optvars,
+    const std::vector<ValueType>& weights,
+    const std::vector<ValueType>& comp_ratios,
+    Vector<ValueType>& dhpsioverpsi)
 {
-  evaluateDerivRatios(VP, optvars, ratios, dratios);
+  evaluateWeightedDerivRatios(VP, optvars, weights, comp_ratios, dhpsioverpsi);
 }
 
 void WaveFunctionComponent::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const
