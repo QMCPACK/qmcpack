@@ -743,29 +743,22 @@ void SplineC2C<ST>::evaluateVGLMultiPos(const Vector<ST, OffloadPinnedAllocator<
     offload_mapper_->mw_evaluate_vgh(num_pos, pos_copy_ptr + 3, 6, offload_scratch_ptr,
                                      spline_padded_size * SoAFields3D::NUM_FIELDS, spline_padded_size);
 
-    auto* dev_pos_copy_ptr        = const_cast<ST*>(multi_pos.device_data());
-    auto* dev_offload_scratch_ptr = offload_scratch.device_data();
-    auto* dev_results_scratch_ptr = results_scratch.device_data();
-    auto* dev_mKK_ptr             = mKK_offload->device_data();
-    auto* dev_GGt_ptr             = GGt_offload->device_data();
-    auto* dev_prim_lattice_G_ptr  = prim_lattice_G_offload->device_data();
-    auto* dev_myKcart_ptr         = myKcart_offload->device_data();
     PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(NumTeams*num_pos) \
-                    is_device_ptr(dev_pos_copy_ptr, dev_offload_scratch_ptr, dev_results_scratch_ptr, dev_mKK_ptr, dev_GGt_ptr, dev_prim_lattice_G_ptr, dev_myKcart_ptr)")
+                    map(always, from: results_scratch_ptr[0:sposet_padded_size*num_pos*5])")
     for (int iw = 0; iw < num_pos; iw++)
       for (int team_id = 0; team_id < NumTeams; team_id++)
       {
         const size_t first = ChunkSizePerTeam * team_id;
         const size_t last  = omptarget::min(first + ChunkSizePerTeam, spline_padded_size);
 
-        auto* restrict offload_scratch_iw_ptr = dev_offload_scratch_ptr + spline_padded_size * iw * SoAFields3D::NUM_FIELDS;
-        auto* restrict psi_iw_ptr             = dev_results_scratch_ptr + sposet_padded_size * iw * 5;
+        auto* restrict offload_scratch_iw_ptr = offload_scratch_ptr + spline_padded_size * iw * SoAFields3D::NUM_FIELDS;
+        auto* restrict psi_iw_ptr             = results_scratch_ptr + sposet_padded_size * iw * 5;
 
-        const ST G[9]      = {dev_prim_lattice_G_ptr[0], dev_prim_lattice_G_ptr[1], dev_prim_lattice_G_ptr[2],
-                              dev_prim_lattice_G_ptr[3], dev_prim_lattice_G_ptr[4], dev_prim_lattice_G_ptr[5],
-                              dev_prim_lattice_G_ptr[6], dev_prim_lattice_G_ptr[7], dev_prim_lattice_G_ptr[8]};
-        const ST symGGt[6] = {dev_GGt_ptr[0], dev_GGt_ptr[1] + dev_GGt_ptr[3], dev_GGt_ptr[2] + dev_GGt_ptr[6],
-                              dev_GGt_ptr[4], dev_GGt_ptr[5] + dev_GGt_ptr[7], dev_GGt_ptr[8]};
+        const ST G[9]      = {prim_lattice_G_ptr[0], prim_lattice_G_ptr[1], prim_lattice_G_ptr[2],
+                              prim_lattice_G_ptr[3], prim_lattice_G_ptr[4], prim_lattice_G_ptr[5],
+                              prim_lattice_G_ptr[6], prim_lattice_G_ptr[7], prim_lattice_G_ptr[8]};
+        const ST symGGt[6] = {GGt_ptr[0], GGt_ptr[1] + GGt_ptr[3], GGt_ptr[2] + GGt_ptr[6],
+                              GGt_ptr[4], GGt_ptr[5] + GGt_ptr[7], GGt_ptr[8]};
 
         PRAGMA_OFFLOAD("omp parallel for")
         for (int index = 0; index < last - first; index++)
@@ -784,11 +777,10 @@ void SplineC2C<ST>::evaluateVGLMultiPos(const Vector<ST, OffloadPinnedAllocator<
         const size_t last_cplx  = omptarget::min(last / 2, orb_size);
         PRAGMA_OFFLOAD("omp parallel for")
         for (int index = first_cplx; index < last_cplx; index++)
-          C2C::assign_vgl(dev_pos_copy_ptr[iw * 6], dev_pos_copy_ptr[iw * 6 + 1], dev_pos_copy_ptr[iw * 6 + 2], psi_iw_ptr,
-                          sposet_padded_size, dev_mKK_ptr, offload_scratch_iw_ptr, spline_padded_size, G, dev_myKcart_ptr,
+          C2C::assign_vgl(pos_copy_ptr[iw * 6], pos_copy_ptr[iw * 6 + 1], pos_copy_ptr[iw * 6 + 2], psi_iw_ptr,
+                          sposet_padded_size, mKK_ptr, offload_scratch_iw_ptr, spline_padded_size, G, myKcart_ptr,
                           myKcart_padded_size, index);
       }
-    results_scratch.updateFrom();
   }
 
   for (int iw = 0; iw < num_pos; ++iw)
