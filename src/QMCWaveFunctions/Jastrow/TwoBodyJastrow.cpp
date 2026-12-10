@@ -1046,11 +1046,12 @@ typename TwoBodyJastrow<FT>::ValueType TwoBodyJastrow<FT>::evalStrainGrad(const 
   ValueType strain_grad = ValueType(0.0);
 
   const auto& d_ee = P.getDistTableAA(my_table_ID_);
+  DistanceTable::DistRow dist(N);
+  DistanceTable::DisplRow displ(N);
 
   for (int i = 1; i < N; ++i)
   {
-    const auto& dist  = d_ee.getDistRow(i);
-    const auto& displ = d_ee.getDisplRow(i);
+    d_ee.evalRow(P, i, dist, displ, 0, i);
 
     const int igt = P.GroupID[i] * NumGroups;
 
@@ -1111,6 +1112,10 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
   const auto& refPS     = VP.getRefPS();
   const auto& ref_ee_dt = refPS.getDistTableAA(my_table_ID_);
   const auto& vp_ee_dt  = VP.getDistTableAB(my_table_ID_);
+  // distances and displacements (r_j - r_ref) from the reference electron to all electrons
+  DistanceTable::DistRow ref_ee_dists(N);
+  DistanceTable::DisplRow ref_ee_displs(N);
+  ref_ee_dt.evalRow(refPS, refPtcl, ref_ee_dists, ref_ee_displs, 0, N);
 
   const int nvp = VP.getTotalNum();
   ratios.resize(nvp);
@@ -1134,13 +1139,8 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
       continue;
 
     valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
-    const valT r = (j < refPtcl) ? ref_ee_dt.getDistRow(refPtcl)[j] : ref_ee_dt.getDistRow(j)[refPtcl];
-
-    PosType dr;
-    if (j < refPtcl)
-      dr = ref_ee_dt.getDisplRow(refPtcl)[j];
-    else
-      dr = -ref_ee_dt.getDisplRow(j)[refPtcl];
+    const valT r = ref_ee_dists[j];
+    const PosType dr(ref_ee_displs[j]);
 
     const valT uval = func->evaluate(r, dudr, d2udr2, d3udr3);
 
@@ -1195,6 +1195,10 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
   const auto& refPS     = VP.getRefPS();
   const auto& ref_ee_dt = refPS.getDistTableAA(my_table_ID_);
   const auto& vp_ee_dt  = VP.getDistTableAB(my_table_ID_);
+  // distances and displacements (r_j - r_ref) from the reference electron to all electrons
+  DistanceTable::DistRow ref_ee_dists(N);
+  DistanceTable::DisplRow ref_ee_displs(N);
+  ref_ee_dt.evalRow(refPS, refPtcl, ref_ee_dists, ref_ee_displs, 0, N);
 
   const int nvp = VP.getTotalNum();
   ratios.resize(nvp);
@@ -1220,13 +1224,8 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
       continue;
 
     valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
-    const valT r = (j < refPtcl) ? ref_ee_dt.getDistRow(refPtcl)[j] : ref_ee_dt.getDistRow(j)[refPtcl];
-
-    PosType dr;
-    if (j < refPtcl)
-      dr = ref_ee_dt.getDisplRow(refPtcl)[j];
-    else
-      dr = -ref_ee_dt.getDisplRow(j)[refPtcl];
+    const valT r = ref_ee_dists[j];
+    const PosType dr(ref_ee_displs[j]);
 
     const valT uval = func->evaluate(r, dudr, d2udr2, d3udr3);
 

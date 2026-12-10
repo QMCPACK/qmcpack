@@ -1370,6 +1370,10 @@ public:
 
     const auto& ee_ref_table = refPS.getDistTableAA(ee_Table_ID_);
     const auto& ei_ref_table = refPS.getDistTableAB(ei_Table_ID_);
+    // distances and displacements (r_j - r_ref) from the reference electron to all electrons
+    DistanceTable::DistRow ref_ee_dists(Nelec);
+    DistanceTable::DisplRow ref_ee_displs(Nelec);
+    ee_ref_table.evalRow(refPS, refPtcl, ref_ee_dists, ref_ee_displs, 0, Nelec);
 
     const auto& ee_vp_table = VP.getDistTableAB(ee_Table_ID_);
     const auto& ei_vp_table = VP.getDistTableAB(ei_Table_ID_);
@@ -1410,18 +1414,8 @@ public:
           const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
           const valT r_jI_inv = cone / r_jI;
 
-          valT r_jk;
-          posT disp_jk;
-          if (jel < refPtcl)
-          {
-            r_jk    = ee_ref_table.getDistRow(refPtcl)[jel];
-            disp_jk = ee_ref_table.getDisplRow(refPtcl)[jel];
-          }
-          else
-          {
-            r_jk    = ee_ref_table.getDistRow(jel)[refPtcl];
-            disp_jk = -ee_ref_table.getDisplRow(jel)[refPtcl];
-          }
+          const valT r_jk     = ref_ee_dists[jel];
+          const posT disp_jk  = ref_ee_displs[jel];
           const valT r_jk_inv = cone / r_jk;
 
           FT& func = *F(ig, jg, kg);
@@ -1513,9 +1507,9 @@ public:
     constexpr valT ctwo(2);
     constexpr valT lapfac = OHMMS_DIM - cone;
 
-    const auto& ee_table  = P.getDistTableAA(ee_Table_ID_);
-    const auto& ee_dists  = ee_table.getDistances();
-    const auto& ee_displs = ee_table.getDisplacements();
+    const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist_jel(Nelec);
+    DistanceTable::DisplRow ee_displ_jel(Nelec);
 
     build_compact_list(P);
 
@@ -1534,6 +1528,9 @@ public:
           const posT disp_jI  = cminus * elecs_inside_displ(jg, iat)[jind];
           const valT r_jI_inv = cone / r_jI;
 
+          // distances and displacements (r_k - r_j) from electron j to the electrons k < j
+          ee_table.evalRow(P, jel, ee_dist_jel, ee_displ_jel, 0, jel);
+
           for (int kg = 0; kg < eGroups; ++kg)
           {
             for (int kind = 0; kind < elecs_inside(kg, iat).size(); ++kind)
@@ -1546,8 +1543,8 @@ public:
               const posT disp_kI  = cminus * elecs_inside_displ(kg, iat)[kind];
               const valT r_kI_inv = cone / r_kI;
 
-              const valT r_jk     = ee_dists[jel][kel];
-              const posT disp_jk  = ee_displs[jel][kel];
+              const valT r_jk     = ee_dist_jel[kel];
+              const posT disp_jk  = ee_displ_jel[kel];
               const valT r_jk_inv = cone / r_jk;
 
               const posT u_jk = disp_jk * r_jk_inv;

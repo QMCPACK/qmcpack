@@ -6,7 +6,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 /** @file test_jastrow_strain.cpp
- *  @brief Strain derivatives of the Jastrow factors checked against central finite differences.
+ *  @brief Strain derivatives of the Jastrow factors compared with stored reference values.
  *
  *  A homogeneous strain of the (open) system maps every electron and ion position to r'_nu = r_nu + h r_mu
  *  (all other components unchanged).  This is the SPOSet convention, in which the gradient transforms as
@@ -15,9 +15,10 @@
  *  analytic strain derivatives
  *    WaveFunctionComponent::evalStrainGrad             d/dh of log(psi), of grad log(psi) and of laplacian log(psi)
  *    WaveFunctionComponent::evaluateStrainDerivRatios  d/dh of the ratios psi(R with electron moved to q)/psi(R)
- *  are compared with (f(+h) - f(-h)) / (2h) of the same quantities evaluated at the strained configurations
- *  (gradient and laplacian are taken with respect to the strained coordinates).  evaluateStrainDerivRatiosAll must
- *  reproduce the per-component results to rounding (the sums are accumulated in a different loop structure).
+ *  are compared with the values stored in jastrow_strain_reference.h.  Those were obtained once from central finite
+ *  differences, (f(+h) - f(-h)) / (2h), of the same quantities evaluated at the strained configurations (see that
+ *  file for the details); the test itself does no finite differencing.  evaluateStrainDerivRatiosAll must reproduce
+ *  the per-component results to rounding (the sums are accumulated in a different loop structure).
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -29,6 +30,7 @@
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "QMCWaveFunctions/Jastrow/RadialJastrowBuilder.h"
 #include "QMCWaveFunctions/Jastrow/eeI_JastrowBuilder.h"
+#include "jastrow_strain_reference.h"
 
 #include <array>
 #include <memory>
@@ -41,28 +43,18 @@ using ValueType = WaveFunctionComponent::ValueType;
 
 namespace
 {
+// The stored reference values are central finite differences (step 1e-5, double precision), accurate to about 1e-9.
 #if defined(MIXED_PRECISION)
-constexpr double fd_step = 1e-3;
-constexpr double fd_eps  = 1e-3;
-constexpr double fd_mar  = 1e-5;
+constexpr double ref_eps = 1e-3; // the Jastrow factors are evaluated in single precision
+constexpr double ref_mar = 1e-5;
 constexpr double rnd_eps = 1e-5; // all-components vs per-component: rounding level in single precision
 constexpr double rnd_mar = 1e-7;
 #else
-constexpr double fd_step = 1e-5;
-constexpr double fd_eps  = 1e-6;
-constexpr double fd_mar  = 1e-8;
+constexpr double ref_eps = 1e-6;
+constexpr double ref_mar = 1e-8;
 constexpr double rnd_eps = 1e-12; // all-components vs per-component: rounding level in double precision
 constexpr double rnd_mar = 1e-15;
 #endif
-
-/// the quantities of one configuration needed for the finite differences
-struct Snapshot
-{
-  double logpsi;
-  std::vector<std::array<double, OHMMS_DIM>> G;
-  std::vector<double> L;
-  std::vector<double> ratios;
-};
 
 /// small open-boundary test system: 4 electrons (2 up, 2 down) and 2 ions
 struct StrainSystem
@@ -70,8 +62,6 @@ struct StrainSystem
   const SimulationCell simulation_cell;
   ParticleSet ions;
   ParticleSet elec;
-  ParticleSet::ParticlePos R0_elec;
-  ParticleSet::ParticlePos R0_ions;
   std::vector<TinyVector<double, OHMMS_DIM>> deltaV; // virtual moves of electron 1
 
   StrainSystem(const std::string& ion_species) : ions(simulation_cell), elec(simulation_cell)
@@ -101,78 +91,31 @@ struct StrainSystem
     tspecies(chargeIdx, downIdx) = -1;
     elec.resetGroups();
 
-    R0_elec = elec.R;
-    R0_ions = ions.R;
-
     deltaV = {{0.35, -0.2, 0.15}, {-0.5, 0.4, 0.3}, {0.1, 0.6, -0.45}};
-  }
-
-  /// set all positions to r'_nu = r_nu + h r_mu (SPOSet strain convention) from R0 and refresh the distance tables
-  void setStrained(int mu, int nu, double h)
-  {
-    for (size_t i = 0; i < R0_elec.size(); ++i)
-    {
-      elec.R[i] = R0_elec[i];
-      elec.R[i][nu] += h * R0_elec[i][mu];
-    }
-    for (size_t i = 0; i < R0_ions.size(); ++i)
-    {
-      ions.R[i] = R0_ions[i];
-      ions.R[i][nu] += h * R0_ions[i][mu];
-    }
-    ions.update();
-    elec.update();
   }
 };
 
-/** evaluate log(psi), G, L and the virtual-move ratios of electron 1 at the current configuration of sys;
- *  the virtual moves are strained together with the system: moving electron 1 of the strained system by the strained
- *  displacement is the same as straining the virtual point.
- */
-Snapshot evaluateSnapshot(WaveFunctionComponent& wfc,
-                          StrainSystem& sys,
-                          VirtualParticleSet& vp,
-                          int mu,
-                          int nu,
-                          double h)
-{
-  const int nel = sys.elec.getTotalNum();
-  ParticleSet::ParticleGradient G;
-  ParticleSet::ParticleLaplacian L;
-  G.resize(nel);
-  L.resize(nel);
-  G = 0.0;
-  L = 0.0;
-
-  Snapshot s;
-  s.logpsi = std::real(wfc.evaluateLog(sys.elec, G, L));
-  s.G.resize(nel);
-  s.L.resize(nel);
-  for (int i = 0; i < nel; ++i)
-  {
-    for (int d = 0; d < OHMMS_DIM; ++d)
-      s.G[i][d] = std::real(G[i][d]);
-    s.L[i] = std::real(L[i]);
-  }
-
-  std::vector<TinyVector<double, OHMMS_DIM>> dV = sys.deltaV;
-  for (auto& d : dV)
-    d[nu] += h * d[mu];
-  std::vector<ParticleSet::PosType> moves(dV.begin(), dV.end());
-  vp.makeMoves(sys.elec, 1, moves);
-  std::vector<ValueType> ratios(moves.size());
-  wfc.evaluateRatios(vp, ratios);
-  for (const auto& r : ratios)
-    s.ratios.push_back(std::real(r));
-  return s;
-}
-
-/// compare the analytic strain derivatives of wfc with central finite differences, for all (mu,nu)
-void check_strain_derivatives(WaveFunctionComponent& wfc, StrainSystem& sys)
+/// compare the analytic strain derivatives of wfc with the stored reference values, for all (mu,nu)
+void check_strain_derivatives(WaveFunctionComponent& wfc,
+                              StrainSystem& sys,
+                              const jastrow_strain_reference::Reference& ref)
 {
   const int nel = sys.elec.getTotalNum();
   const int nvp = sys.deltaV.size();
   VirtualParticleSet vp(sys.elec);
+
+  // build the state of wfc at the unstrained configuration
+  {
+    ParticleSet::ParticleGradient G;
+    ParticleSet::ParticleLaplacian L;
+    G.resize(nel);
+    L.resize(nel);
+    G = 0.0;
+    L = 0.0;
+    wfc.evaluateLog(sys.elec, G, L);
+  }
+
+  std::vector<ParticleSet::PosType> moves(sys.deltaV.begin(), sys.deltaV.end());
 
   // per-component ratio derivatives, kept to compare with the all-components call
   std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM> dratios_single;
@@ -184,15 +127,6 @@ void check_strain_derivatives(WaveFunctionComponent& wfc, StrainSystem& sys)
       CAPTURE(mu, nu);
       const int comp = mu * OHMMS_DIM + nu;
 
-      sys.setStrained(mu, nu, +fd_step);
-      Snapshot sp = evaluateSnapshot(wfc, sys, vp, mu, nu, +fd_step);
-      sys.setStrained(mu, nu, -fd_step);
-      Snapshot sm = evaluateSnapshot(wfc, sys, vp, mu, nu, -fd_step);
-
-      // unstrained configuration: build the state of wfc, then the analytic derivatives
-      sys.setStrained(mu, nu, 0.0);
-      Snapshot s0 = evaluateSnapshot(wfc, sys, vp, mu, nu, 0.0);
-
       ParticleSet::ParticleGradient dG;
       ParticleSet::ParticleLaplacian dL;
       dG.resize(nel);
@@ -201,50 +135,33 @@ void check_strain_derivatives(WaveFunctionComponent& wfc, StrainSystem& sys)
       dL                      = 0.0;
       const ValueType dlogpsi = wfc.evalStrainGrad(sys.elec, mu, nu, dG, dL);
 
-      const double fd_logpsi = (sp.logpsi - sm.logpsi) / (2 * fd_step);
-      CHECK(std::real(dlogpsi) == Approx(fd_logpsi).epsilon(fd_eps).margin(fd_mar));
+      CHECK(std::real(dlogpsi) == Approx(ref.dlogpsi[comp]).epsilon(ref_eps).margin(ref_mar));
       for (int i = 0; i < nel; ++i)
       {
         CAPTURE(i);
         for (int d = 0; d < OHMMS_DIM; ++d)
         {
           CAPTURE(d);
-          const double fd_G = (sp.G[i][d] - sm.G[i][d]) / (2 * fd_step);
-          CHECK(std::real(dG[i][d]) == Approx(fd_G).epsilon(fd_eps).margin(fd_mar));
+          CHECK(std::real(dG[i][d]) == Approx(ref.dG[comp][i][d]).epsilon(ref_eps).margin(ref_mar));
         }
-        const double fd_L = (sp.L[i] - sm.L[i]) / (2 * fd_step);
-        CHECK(std::real(dL[i]) == Approx(fd_L).epsilon(fd_eps).margin(fd_mar));
+        CHECK(std::real(dL[i]) == Approx(ref.dL[comp][i]).epsilon(ref_eps).margin(ref_mar));
       }
 
       // virtual-move ratios at the unstrained configuration and their strain derivatives
       std::vector<ValueType> moves_ratios(nvp), dratios(nvp);
-      std::vector<ParticleSet::PosType> moves(sys.deltaV.begin(), sys.deltaV.end());
       vp.makeMoves(sys.elec, 1, moves);
       wfc.evaluateStrainDerivRatios(vp, mu, nu, moves_ratios, dratios);
       for (int k = 0; k < nvp; ++k)
       {
         CAPTURE(k);
-        // the ratios agree with the ordinary ratio evaluation
-        CHECK(std::real(moves_ratios[k]) == Approx(s0.ratios[k]).epsilon(fd_eps).margin(fd_mar));
-        const double fd_ratio = (sp.ratios[k] - sm.ratios[k]) / (2 * fd_step);
-        CHECK(std::real(dratios[k]) == Approx(fd_ratio).epsilon(fd_eps).margin(fd_mar));
+        CHECK(std::real(moves_ratios[k]) == Approx(ref.ratios[k]).epsilon(ref_eps).margin(ref_mar));
+        CHECK(std::real(dratios[k]) == Approx(ref.dratios[comp][k]).epsilon(ref_eps).margin(ref_mar));
       }
       dratios_single[comp] = dratios;
       ratios_ref           = moves_ratios;
     }
 
-  // the all-components call reproduces the per-component results exactly
-  sys.setStrained(0, 0, 0.0);
-  {
-    ParticleSet::ParticleGradient G;
-    ParticleSet::ParticleLaplacian L;
-    G.resize(nel);
-    L.resize(nel);
-    G = 0.0;
-    L = 0.0;
-    wfc.evaluateLog(sys.elec, G, L);
-  }
-  std::vector<ParticleSet::PosType> moves(sys.deltaV.begin(), sys.deltaV.end());
+  // the all-components call reproduces the per-component results to rounding
   vp.makeMoves(sys.elec, 1, moves);
   std::vector<ValueType> ratios_all(nvp);
   std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM> dratios_all;
@@ -287,7 +204,7 @@ TEST_CASE("Jastrow strain derivatives J1 bspline", "[wavefunction]")
   REQUIRE(j1);
   sys.elec.update();
 
-  check_strain_derivatives(*j1, sys);
+  check_strain_derivatives(*j1, sys, jastrow_strain_reference::j1_bspline);
 }
 
 TEST_CASE("Jastrow strain derivatives J2 bspline", "[wavefunction]")
@@ -312,7 +229,7 @@ TEST_CASE("Jastrow strain derivatives J2 bspline", "[wavefunction]")
   REQUIRE(j2);
   sys.elec.update();
 
-  check_strain_derivatives(*j2, sys);
+  check_strain_derivatives(*j2, sys, jastrow_strain_reference::j2_bspline);
 }
 
 TEST_CASE("Jastrow strain derivatives J3 polynomial", "[wavefunction]")
@@ -339,6 +256,6 @@ TEST_CASE("Jastrow strain derivatives J3 polynomial", "[wavefunction]")
   REQUIRE(j3);
   sys.elec.update();
 
-  check_strain_derivatives(*j3, sys);
+  check_strain_derivatives(*j3, sys, jastrow_strain_reference::j3_polynomial);
 }
 } // namespace qmcplusplus
