@@ -14,25 +14,9 @@
 #include "OMPTarget/OMPrequires.hpp"
 #include "OMPTarget/OMPTargetMath.hpp"
 #include "MultiBsplineEval_OMPoffload.hpp"
-#include "config.h"
-#include <omp.h>
 
 namespace qmcplusplus
 {
-namespace
-{
-/// translate a host pointer inside a mapped region to its device address. Fall back to the input when unmapped (USM).
-template<typename VT>
-VT* getMappedPtr(VT* host_ptr)
-{
-#if defined(ENABLE_OFFLOAD) && !defined(QMC_OFFLOAD_USM)
-  auto* dev = static_cast<VT*>(omp_get_mapped_ptr(host_ptr, omp_get_default_device()));
-  return dev ? dev : host_ptr;
-#else
-  return host_ptr;
-#endif
-}
-} // namespace
 
 template<typename T>
 MultiBsplineOffloadMapperBase<T>::MultiBsplineOffloadMapperBase(const HostBspline& host_bsplines)
@@ -49,7 +33,6 @@ void MultiBsplineOffloadMapperBase<T>::mw_evaluate_v_impl(int num_pos,
                                                           size_t walker_stride)
 {
   const auto block_offsets = host_bsplines_.getBlockOffsets();
-  VT* const dev_pos_arr = getMappedPtr(pos_arr);
   for (size_t ib = 0; ib < host_bsplines_.getNumBlocks(); ib++)
   {
     const auto& host_block = host_bsplines_.getBlock(ib);
@@ -64,17 +47,16 @@ void MultiBsplineOffloadMapperBase<T>::mw_evaluate_v_impl(int num_pos,
     const auto* spline_ptr   = &host_block;
     const auto* spline_coefs = block_coefs_dev_[ib];
     const auto block_offset  = block_offsets[ib];
-    VT* const dev_out        = getMappedPtr(spline_v);
 
-    PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(NumTeams * num_pos) is_device_ptr(spline_coefs, dev_pos_arr, dev_out)")
+    PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(NumTeams * num_pos) is_device_ptr(spline_coefs)")
     for (int iw = 0; iw < num_pos; iw++)
       for (int team_id = 0; team_id < NumTeams; team_id++)
       {
         const size_t first = ChunkSizePerTeam * team_id;
         const size_t last  = omptarget::min(first + ChunkSizePerTeam, num_splines);
 
-        auto* pos         = dev_pos_arr + pos_stride * iw;
-        auto* spline_v_iw = dev_out + walker_stride * iw;
+        auto* pos         = pos_arr + pos_stride * iw;
+        auto* spline_v_iw = spline_v + walker_stride * iw;
         int ix, iy, iz;
         VT a[4], b[4], c[4];
         spline2::computeLocationAndFractional<T, VT>(spline_ptr, pos[0], pos[1], pos[2], ix, iy, iz, a, b, c);
@@ -97,7 +79,6 @@ void MultiBsplineOffloadMapperBase<T>::mw_evaluate_vgh_impl(int num_pos,
                                                             size_t field_stride)
 {
   const auto block_offsets = host_bsplines_.getBlockOffsets();
-  VT* const dev_pos_arr = getMappedPtr(pos_arr);
   for (size_t ib = 0; ib < host_bsplines_.getNumBlocks(); ib++)
   {
     const auto& host_block = host_bsplines_.getBlock(ib);
@@ -112,17 +93,16 @@ void MultiBsplineOffloadMapperBase<T>::mw_evaluate_vgh_impl(int num_pos,
     const auto* spline_ptr   = &host_block;
     const auto* spline_coefs = block_coefs_dev_[ib];
     const auto block_offset  = block_offsets[ib];
-    VT* const dev_out        = getMappedPtr(spline_vgh);
 
-    PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(NumTeams * num_pos) is_device_ptr(spline_coefs, dev_pos_arr, dev_out)")
+    PRAGMA_OFFLOAD("omp target teams distribute collapse(2) num_teams(NumTeams * num_pos) is_device_ptr(spline_coefs)")
     for (int iw = 0; iw < num_pos; iw++)
       for (int team_id = 0; team_id < NumTeams; team_id++)
       {
         const size_t first = ChunkSizePerTeam * team_id;
         const size_t last  = omptarget::min(first + ChunkSizePerTeam, num_splines);
 
-        auto* spline_vgh_iw = dev_out + walker_stride * iw;
-        auto* pos           = dev_pos_arr + pos_stride * iw;
+        auto* spline_vgh_iw = spline_vgh + walker_stride * iw;
+        auto* pos           = pos_arr + pos_stride * iw;
         int ix, iy, iz;
         VT a[4], b[4], c[4], da[4], db[4], dc[4], d2a[4], d2b[4], d2c[4];
         spline2::computeLocationAndFractional<T, VT>(spline_ptr, pos[0], pos[1], pos[2], ix, iy, iz, a, b, c, da, db,
