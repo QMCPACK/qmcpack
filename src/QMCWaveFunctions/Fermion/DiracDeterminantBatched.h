@@ -119,11 +119,12 @@ public:
                                    const std::vector<ValueType>& comp_ratios,
                                    Vector<ValueType>& dhpsioverpsi) override;
 
-  void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                 const OptVariables& optvars,
-                                 std::vector<ValueType>& ratios,
-                                 Matrix<ValueType>& dratios) override;
+  void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                         const OptVariables& optvars,
+                                         const std::vector<ValueType>& weights,
+                                         const std::vector<ValueType>& comp_ratios,
+                                         Vector<ValueType>& dhpsioverpsi) override;
 
   PsiValue ratioGrad(ParticleSet& P, int iat, Grad& grad_iat) override;
 

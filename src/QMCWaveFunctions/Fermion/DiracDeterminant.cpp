@@ -480,17 +480,19 @@ void DiracDeterminant<PL, VT, FPVT>::evaluateWeightedDerivRatios(const VirtualPa
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-void DiracDeterminant<PL, VT, FPVT>::evaluateSpinorDerivRatios(
+void DiracDeterminant<PL, VT, FPVT>::evaluateWeightedSpinorDerivRatios(
     const VirtualParticleSet& VP,
     const std::pair<ValueVector, ValueVector>& spinor_multiplier,
     const OptVariables& optvars,
-    std::vector<ValueType>& ratios,
-    Matrix<ValueType>& dratios)
+    const std::vector<ValueType>& weights,
+    const std::vector<ValueType>& comp_ratios,
+    Vector<ValueType>& dhpsioverpsi)
 {
   const int WorkingIndex = VP.refPtcl - FirstIndex;
   assert(WorkingIndex >= 0);
   std::copy_n(psiM[WorkingIndex], invRow.size(), invRow.data());
-  phi_.evaluateSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV, invRow, ratios, dratios, FirstIndex, LastIndex);
+  phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV, invRow, weights, comp_ratios,
+                                         dhpsioverpsi, FirstIndex, LastIndex);
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>

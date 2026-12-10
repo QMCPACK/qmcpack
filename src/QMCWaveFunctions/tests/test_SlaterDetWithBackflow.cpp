@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
+#include "CPU/math.hpp"
 #include "OhmmsData/Libxml2Doc.h"
 #include "Particle/ParticleSet.h"
 #include "Particle/ParticleSetPool.h"
@@ -503,14 +504,14 @@ TEST_CASE("SlaterDetWithBackflow built via WaveFunctionFactory XML", "[wavefunct
 
   elec.update();
   const LogValue log_psi = twf->evaluateLog(elec);
-  CHECK(std::isfinite(std::real(log_psi)));
+  CHECK(qmcplusplus::isfinite(std::real(log_psi)));
 
   const int iat = 1;
   const Pos disp(0.1, -0.05, 0.06);
   elec.makeMove(iat, disp);
   Grad g_new(0.0);
   const PsiValue r = twf->calcRatioGrad(elec, iat, g_new);
-  CHECK(std::isfinite(std::abs(r)));
+  CHECK(qmcplusplus::isfinite(std::abs(r)));
   twf->acceptMove(elec, iat);
   elec.acceptMove(iat);
 }

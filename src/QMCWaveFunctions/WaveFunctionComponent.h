@@ -568,17 +568,23 @@ public:
                                            const std::vector<ValueType>& comp_ratios,
                                            Vector<ValueType>& dhpsioverpsi);
 
-  /** evaluate ratios and derivatives to evaluate the SOECP
-   * @param VP VirtualParticleSet
-   * @param spinor_multiplier contribution of SOECP for up/down channels. Gets multiplied into Spinor SPOSet up/down components
-   * @param ratios ratios with new positions VP.R[k] the VP.refPtcl
-   * @param dratios Nq x Num_param matrix. \f$\partial_{\alpha}(\ln \Psi ({\bf R}^{\prime}) - \ln \Psi ({\bf R})) \f$
+  /** accumulate knot-weighted parameter derivatives for SOECP exact spin integration
+   * @param VP VirtualParticleSet containing Nq quadrature points for VP.refPtcl
+   * @param spinor_multiplier contribution of SOECP for up/down channels
+   * @param optvars active optimizable variables
+   * @param weights per-knot effective weights excluding this component:
+   *        \f$ w_q^{\text{other}} = \prod_{j \neq i} r_j(q) \f$
+   * @param comp_ratios precomputed spinor ratios \f$ r_i(q) \f$ for this component (length Nq)
+   * @param dhpsioverpsi accumulator for weighted parameter derivatives
+   *
+   * Default fallback delegates to evaluateWeightedDerivRatios for spin-independent components.
    */
-  virtual void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                         const OptVariables& optvars,
-                                         std::vector<ValueType>& ratios,
-                                         Matrix<ValueType>& dratios);
+  virtual void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                 const OptVariables& optvars,
+                                                 const std::vector<ValueType>& weights,
+                                                 const std::vector<ValueType>& comp_ratios,
+                                                 Vector<ValueType>& dhpsioverpsi);
 
   /** compute the current gradients and spin gradients for the iat-th particle of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
