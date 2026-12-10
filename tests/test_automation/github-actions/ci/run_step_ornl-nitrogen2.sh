@@ -80,6 +80,7 @@ case "$1" in
           -DQMC_MPI=0 \
           -DQMC_GPU=$QMC_GPU \
           -DQMC_OFFLOAD_MEM_ASSOCIATED=ON \
+          -DQMC_DISABLE_HIP_HOST_REGISTER=ON \
           -DQMC_GPU_ARCHS=gfx90a \
           -DQMC_CTEST_NUM_GPUS=2 \
           -DQMC_COMPLEX=$IS_COMPLEX \
@@ -100,6 +101,8 @@ case "$1" in
     amd-smi version
     amd-smi firmware || true
     amd-smi static --driver || true
+    amd-smi static --vbios || true
+    amd-smi static --ifwi || true
     export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     export AMD_SERIALIZE_KERNEL=3
     export AMD_SERIALIZE_COPY=3
