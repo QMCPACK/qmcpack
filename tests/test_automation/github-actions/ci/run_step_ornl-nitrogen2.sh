@@ -98,6 +98,8 @@ case "$1" in
   test)
     echo "Running deterministic tests"
     amd-smi version
+    amd-smi firmware || true
+    amd-smi static --driver || true
     # temporarily disabled: export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     export AMD_SERIALIZE_KERNEL=3
     export AMD_SERIALIZE_COPY=3
