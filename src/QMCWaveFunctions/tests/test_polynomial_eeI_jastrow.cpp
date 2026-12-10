@@ -353,13 +353,14 @@ void test_J3_polynomial3D(const DynamicCoordinateKind kind_selected)
   CHECK(std::real(ratios2[0]) == Approx(1.0357541137));
   CHECK(std::real(ratios2[1]) == Approx(1.0257141422));
 
-  std::fill(ratios2.begin(), ratios2.end(), 0);
-  Matrix<ValueType> dratio(2, num_opt_vars);
-  j3->evaluateDerivRatios(VP, optvars, ratios2, dratio);
+  const std::vector<ValueType> weights2{ValueType(0.7), ValueType(-1.3)};
+  Vector<ValueType> dhpsioverpsi_vp(num_opt_vars);
+  dhpsioverpsi_vp = ValueType(0);
+  j3->evaluateWeightedDerivRatios(VP, optvars, weights2, ratios2, dhpsioverpsi_vp);
 
-  CHECK(std::real(ratios2[0]) == Approx(1.0357541137));
-  CHECK(std::real(ratios2[1]) == Approx(1.0257141422));
-  CHECK(std::real(dratio[0][43]) == Approx(-1.4282569e+03));
+  CHECK(std::real(dhpsioverpsi_vp[0]) == Approx(8.111255420032e+02));
+  CHECK(std::real(dhpsioverpsi_vp[20]) == Approx(9.532669440979e+02));
+  CHECK(std::real(dhpsioverpsi_vp[43]) == Approx(-2.700254730282e+03));
 
   // testing batched interfaces
   ResourceCollection pset_res("test_pset_res");

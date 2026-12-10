@@ -21,6 +21,7 @@
 #include "OhmmsPETE/OhmmsVector.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "CPU/SIMD/aligned_allocator.hpp"
+#include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include "OhmmsSoA/VectorSoaContainer.h"
 #include "DTModes.h"
 
@@ -45,10 +46,6 @@ public:
   using PosType   = QMCTraits::PosType;
   using DistRow   = Vector<RealType, aligned_allocator<RealType>>;
   using DisplRow  = VectorSoaContainer<RealType, DIM>;
-
-private:
-  /// resize based on number of target particles
-  virtual void resize(const size_t num_targets) = 0;
 
 protected:
   /// source particleset
@@ -161,14 +158,16 @@ public:
   }
 
   /** update the distance table by the pair relations from the temporal position.
-   *  Used when a move is accepted in regular mode
-   * @param iat the particle with an accepted move
+   *  Used when a move is accepted in regular mode.
+   *  No-op for DistanceTableAA (which computes rows on the fly).
+   * @param jat the particle with an accepted move
    */
   virtual void update(IndexType jat) = 0;
 
   /** fill partially the distance table by the pair relations from the temporary or old particle position.
-   *  Used in forward mode when a move is reject
-   * @param iat the particle with an accepted move
+   *  Used in forward mode when a move is accepted or rejected.
+   *  No-op for DistanceTableAA.
+   * @param jat the particle with an accepted or rejected move
    * @param from_temp if true, copy from temp. if false, copy from old
    */
   virtual void updatePartial(IndexType jat, bool from_temp)
@@ -179,6 +178,7 @@ public:
 
   /** walker batched version of updatePartial.
    * If not DTModes::NEED_TEMP_DATA_ON_HOST, host data is not up-to-date and host distance table will not be updated.
+   * No-op for DistanceTableAA.
    */
   virtual void mw_updatePartial(const RefVectorWithLeader<DistanceTable>& dt_list,
                                 IndexType jat,
@@ -195,8 +195,8 @@ public:
   virtual void finalizePbyP(const ParticleSet& P) {}
 
   /** walker batched version of finalizePbyP
-   * If not DTModes::NEED_TEMP_DATA_ON_HOST, host distance table data is not updated at all during p-by-p
-   * Thus, a recompute is necessary to update the whole host distance table for consumers like the Coulomb potential.
+   * If not DTModes::NEED_TEMP_DATA_ON_HOST, host distance table data is not updated during p-by-p.
+   * No-op for DistanceTableAA (which computes rows on the fly).
    */
   virtual void mw_finalizePbyP(const RefVectorWithLeader<DistanceTable>& dt_list,
                                const RefVectorWithLeader<ParticleSet>& p_list) const
@@ -210,7 +210,7 @@ public:
    * @param r distance
    * @param dr displacement
    * @param newpos if true, use the data in temp_r_ and temp_dr_ for the proposed move.
-   *        if false, use the data in distance_[iat] and displacements_[iat]
+   *        if false, use the current particle positions (stored table for AB, evaluated on the fly for AA)
    * @return the id of the nearest particle, -1 not found
    */
   virtual int get_first_neighbor(IndexType iat, RealType& r, PosType& dr, bool newpos) const = 0;
@@ -232,26 +232,12 @@ public:
   {}
 };
 
-/** AA type of DistanceTable containing storage. 'source' and 'target' are the same set of particles.*/
+/** AA type of DistanceTable. 'source' and 'target' are the same set of particles.
+ * Full-table distances/displacements are not stored; consumers compute rows on the fly via evalRow().
+ */
 class DistanceTableAA : public DistanceTable
 {
 protected:
-  /** distances_[num_targets_][num_sources_], [i][3][j] = |r_A2[j] - r_A1[i]|
-   *  Note: Derived classes decide if it is a memory view or the actual storage
-   *        For only the lower triangle (j<i) data can be accessed safely.
-   *            There is no bound check to protect j>=i terms as the nature of operator[].
-   *            When the storage of the table is allocated as a single memory segment,
-   *            out-of-bound access is still within the segment and
-   *            thus doesn't trigger an alarm by the address sanitizer.
-   */
-  std::vector<DistRow> distances_;
-
-  /** displacements_[num_targets_][3][num_sources_], [i][3][j] = r_A2[j] - r_A1[i]
-   *  Note: Derived classes decide if it is a memory view or the actual storage
-   *        only the lower triangle (j<i) is defined. See the note of distances_.
-   */
-  std::vector<DisplRow> displacements_;
-
   /// temp_r
   DistRow temp_r_;
 
@@ -266,23 +252,10 @@ protected:
 
 public:
   ///constructor using source and target ParticleSet
-  DistanceTableAA(const ParticleSet& target, DTModes modes) : DistanceTable(target, target.getName(), modes) {}
-
-  /** return full table distances
-   */
-  const std::vector<DistRow>& getDistances() const { return distances_; }
-
-  /** return full table displacements
-   */
-  const std::vector<DisplRow>& getDisplacements() const { return displacements_; }
-
-  /** return a row of distances for a given target particle
-   */
-  const DistRow& getDistRow(int iel) const { return distances_[iel]; }
-
-  /** return a row of displacements for a given target particle
-   */
-  const DisplRow& getDisplRow(int iel) const { return displacements_[iel]; }
+  DistanceTableAA(const ParticleSet& target, DTModes modes) : DistanceTable(target, target.getName(), modes)
+  {
+    num_targets_ = num_sources_;
+  }
 
   /** return the temporary distances when a move is proposed
    */
@@ -300,31 +273,66 @@ public:
    */
   const DisplRow& getOldDispls() const { return old_dr_; }
 
-  virtual size_t get_num_particls_stored() const { return 0; }
+  using OffloadVector = Vector<RealType, OffloadAllocator<RealType>>;
 
-  /// return multi walker temporary pair distance table data pointer
-  [[noreturn]] virtual const RealType* getMultiWalkerTempDataPtr() const
-  {
-    throw std::runtime_error(name_ + " multi walker data pointer for temp not supported");
-  }
+  /** compute multi-walker new and old distances & displacements for moving particle iat into caller-provided buffer
+   * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
+   * @param iat moving particle index
+   * @param mw_new_old_dist_displ caller-owned offload output buffer, resized to at least 2 * nw * (DIM + 1) * num_padded
+   *        with layout [2 (new, old)][nw][DIM + 1][num_padded]
+   */
+  virtual void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                                  IndexType iat,
+                                  OffloadVector& mw_new_old_dist_displ) const = 0;
 
-  virtual const RealType* mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
-                                              const RefVectorWithLeader<ParticleSet>& p_list,
-                                              size_t range_begin,
-                                              size_t range_end) const
+  /** compute multi-walker distances for target particles in [range_begin, range_end) into caller-provided buffer
+   * @param dt_list distance tables across walkers
+   * @param p_list particle sets across walkers
+   * @param range_begin start of target particle range (inclusive)
+   * @param range_end end of target particle range (exclusive)
+   * @param mw_dist caller-owned offload output buffer, resized to at least nw * (range_end - range_begin) * num_padded
+   */
+  virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                                   const RefVectorWithLeader<ParticleSet>& p_list,
+                                   size_t range_begin,
+                                   size_t range_end,
+                                   OffloadVector& mw_dist) const = 0;
+
+  /** compute a row of distances and displacements for particle iat against [first, last)
+   * @param coords particle coordinates
+   * @param iat reference particle index
+   * @param r caller-owned output distances (must have size >= last)
+   * @param dr caller-owned output displacements (must have size >= last)
+   * @param first start of target particle range (inclusive)
+   * @param last end of target particle range (exclusive)
+   *
+   * Thread-safe when each thread supplies its own r and dr buffers.
+   * Displacement convention: dr[j] = r_j - r_iat (minimum image).
+   */
+  virtual void evalRow(const DynamicCoordinates& coords,
+                       IndexType iat,
+                       DistRow& r,
+                       DisplRow& dr,
+                       IndexType first,
+                       IndexType last) const = 0;
+
+  /// convenience overload accepting ParticleSet
+  void evalRow(const ParticleSet& P, IndexType iat, DistRow& r, DisplRow& dr, IndexType first, IndexType last) const
   {
-    return nullptr;
+    evalRow(P.getCoordinates(), iat, r, dr, first, last);
   }
 
   int get_first_neighbor(IndexType iat, RealType& r, PosType& dr, bool newpos) const final
   {
+    const size_t n = origin_.getTotalNum();
     //ensure there are neighbors
-    assert(num_targets_ > 1);
+    assert(n > 1);
     RealType min_dist = std::numeric_limits<RealType>::max();
     int index         = -1;
     if (newpos)
     {
-      for (int jat = 0; jat < num_targets_; ++jat)
+      assert(temp_r_.size() == n);
+      for (int jat = 0; jat < static_cast<int>(n); ++jat)
         if (temp_r_[jat] < min_dist && jat != iat)
         {
           min_dist = temp_r_[jat];
@@ -335,23 +343,17 @@ public:
     }
     else
     {
-      for (int jat = 0; jat < iat; ++jat)
-        if (distances_[iat][jat] < min_dist)
+      DistRow row_r(n);
+      DisplRow row_dr(n);
+      evalRow(origin_.getCoordinates(), iat, row_r, row_dr, 0, static_cast<IndexType>(n));
+      for (int jat = 0; jat < static_cast<int>(n); ++jat)
+        if (row_r[jat] < min_dist && jat != iat)
         {
-          min_dist = distances_[iat][jat];
-          index    = jat;
-        }
-      for (int jat = iat + 1; jat < num_targets_; ++jat)
-        if (distances_[jat][iat] < min_dist)
-        {
-          min_dist = distances_[jat][iat];
+          min_dist = row_r[jat];
           index    = jat;
         }
       assert(index != iat && index >= 0);
-      if (index < iat)
-        dr = displacements_[iat][index];
-      else
-        dr = displacements_[index][iat];
+      dr = row_dr[index];
     }
     r = min_dist;
     return index;
@@ -361,6 +363,10 @@ public:
 /** AB type of DistanceTable containing storage. 'source' and 'target' are different sets of particles. */
 class DistanceTableAB : public DistanceTable
 {
+private:
+  /// resize based on number of target particles
+  virtual void resize(const size_t num_targets) = 0;
+
 protected:
   /** distances_[num_targets_][num_sources_], [i][3][j] = |r_A2[j] - r_A1[i]|
    *  Note: Derived classes decide if it is a memory view or the actual storage

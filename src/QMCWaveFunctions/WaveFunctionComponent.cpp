@@ -332,13 +332,37 @@ void WaveFunctionComponent::evaluateDerivRatios(const VirtualParticleSet& VP,
   evaluateRatios(VP, ratios);
 }
 
-void WaveFunctionComponent::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                                      const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                                      const OptVariables& optvars,
-                                                      std::vector<ValueType>& ratios,
-                                                      Matrix<ValueType>& dratios)
+void WaveFunctionComponent::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                        const OptVariables& optvars,
+                                                        const std::vector<ValueType>& weights,
+                                                        const std::vector<ValueType>& comp_ratios,
+                                                        Vector<ValueType>& dhpsioverpsi)
 {
-  evaluateDerivRatios(VP, optvars, ratios, dratios);
+  const size_t nq       = comp_ratios.size();
+  const size_t num_vars = optvars.size_of_active();
+  assert(weights.size() == nq);
+  std::vector<ValueType> ratios_tmp(nq);
+  Matrix<ValueType> dratios(nq, num_vars);
+  dratios = ValueType(0);
+  evaluateDerivRatios(VP, optvars, ratios_tmp, dratios);
+  for (size_t q = 0; q < nq; ++q)
+  {
+    const ValueType wq  = weights[q] * comp_ratios[q];
+    const ValueType* dq = dratios[q];
+    for (size_t v = 0; v < num_vars; ++v)
+      dhpsioverpsi[v] += wq * dq[v];
+  }
+}
+
+void WaveFunctionComponent::evaluateWeightedSpinorDerivRatios(
+    const VirtualParticleSet& VP,
+    const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+    const OptVariables& optvars,
+    const std::vector<ValueType>& weights,
+    const std::vector<ValueType>& comp_ratios,
+    Vector<ValueType>& dhpsioverpsi)
+{
+  evaluateWeightedDerivRatios(VP, optvars, weights, comp_ratios, dhpsioverpsi);
 }
 
 void WaveFunctionComponent::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const

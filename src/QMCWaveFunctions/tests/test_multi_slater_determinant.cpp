@@ -189,14 +189,16 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
     std::fill(ratios2.begin(), ratios2.end(), 0);
-    Matrix<ValueType> dratio(2, nparam);
-    twf.evaluateDerivRatios(VP, active, ratios2, dratio);
+    std::vector<ValueType> weights2{ValueType(1), ValueType(0)};
+    Vector<ValueType> dhpsioverpsi_vp(nparam);
+    dhpsioverpsi_vp = ValueType(0);
+    twf.evaluateWeightedDerivRatios(VP, active, weights2, ratios2, dhpsioverpsi_vp);
 
     CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-    CHECK(std::real(dratio[0][0]) == Approx(0.248887465));
-    CHECK(std::real(dratio[0][1]) == Approx(0.135021218));
+    CHECK(std::real(dhpsioverpsi_vp[0]) == Approx(-0.8544310407 * 0.248887465));
+    CHECK(std::real(dhpsioverpsi_vp[1]) == Approx(-0.8544310407 * 0.135021218));
   }
 
   //test acceptMove
