@@ -113,43 +113,31 @@ case "$1" in
     export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
 
-    echo "=== Smoke check (verbose, 2 iters) ==="
-    ./repro --verbose --iters 2 || true
-
-    echo "=== Phase A1: hipHostRegister ON, 2 GPUs visible (up to 50 runs x 50 iters) ==="
-    repro_failed=0
-    for i in $(seq 1 50); do
-      if ! ./repro --iters 50; then
-        echo "REPRODUCED FAULT with hipHostRegister ON (2 GPUs) at run ${i}"
-        repro_failed=1
-        break
+    run_ablation() {
+      local label="$1"
+      shift
+      echo "=== ${label} ==="
+      local failed=0
+      for i in $(seq 1 40); do
+        if ! "$@"; then
+          echo "RESULT [${label}]: FAILED (REPRODUCED) at run ${i}"
+          failed=1
+          break
+        fi
+      done
+      if [ "${failed}" -eq 0 ]; then
+        echo "RESULT [${label}]: PASSED 40/40"
       fi
-    done
-    if [ "${repro_failed}" -eq 0 ]; then
-      echo "No fault observed in 50 runs (2 GPUs) with hipHostRegister ON"
-    fi
+    }
 
-    echo "=== Phase A2: hipHostRegister ON, ROCR_VISIBLE_DEVICES=0 (up to 50 runs x 50 iters) ==="
-    repro_failed_1gpu=0
-    for i in $(seq 1 50); do
-      if ! ROCR_VISIBLE_DEVICES=0 ./repro --iters 50; then
-        echo "REPRODUCED FAULT with hipHostRegister ON (1 GPU) at run ${i}"
-        repro_failed_1gpu=1
-        break
-      fi
-    done
-    if [ "${repro_failed_1gpu}" -eq 0 ]; then
-      echo "No fault observed in 50 runs (1 GPU) with hipHostRegister ON"
-    fi
-
-    echo "=== Phase B: hipHostRegister OFF (--no-hip-register, 50 runs x 50 iters) ==="
-    for i in $(seq 1 50); do
-      if ! ./repro --iters 50 --no-hip-register; then
-        echo "UNEXPECTED FAILURE with --no-hip-register at run ${i}"
-        exit 1
-      fi
-    done
-    echo "PASSED 50 runs with --no-hip-register"
+    run_ablation "full --no-associate" ./repro --mode full --no-associate --iters 50
+    run_ablation "case1 (2 slices: hipReg+omp+hipUnreg -> omp overlap)" ./repro --mode case1 --iters 50
+    run_ablation "case2a (2 slices: live same-page hipReg only -> omp)" ./repro --mode case2a --iters 50
+    run_ablation "case2b (2 slices: live same-page hipReg+omp -> omp)" ./repro --mode case2b --iters 50
+    run_ablation "case3 (2 slices: hipReg+hipUnreg only -> omp overlap)" ./repro --mode case3 --iters 50
+    run_ablation "case4 (3 slices: omp small -> hipReg/Unreg mid -> omp large)" ./repro --mode case4 --iters 50
+    run_ablation "full --no-mallopt (mmap arena)" ./repro --mode full --no-mallopt --iters 50
+    run_ablation "full default MAX_ASYNC_COPY_BYTES (64KB)" env -u LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES ./repro --mode full --iters 50
     ;;
     
 esac
