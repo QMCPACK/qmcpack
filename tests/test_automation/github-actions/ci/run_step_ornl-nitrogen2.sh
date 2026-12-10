@@ -110,7 +110,7 @@ case "$1" in
     amd-smi static --driver || true
     amd-smi static --vbios || true
     amd-smi static --ifwi || true
-    export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
+    unset LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
 
     run_ablation() {
@@ -130,14 +130,10 @@ case "$1" in
       fi
     }
 
-    run_ablation "full --no-associate" ./repro --mode full --no-associate --iters 50
-    run_ablation "case1 (2 slices: hipReg+omp+hipUnreg -> omp overlap)" ./repro --mode case1 --iters 50
-    run_ablation "case2a (2 slices: live same-page hipReg only -> omp)" ./repro --mode case2a --iters 50
-    run_ablation "case2b (2 slices: live same-page hipReg+omp -> omp)" ./repro --mode case2b --iters 50
-    run_ablation "case3 (2 slices: hipReg+hipUnreg only -> omp overlap)" ./repro --mode case3 --iters 50
-    run_ablation "case4 (3 slices: omp small -> hipReg/Unreg mid -> omp large)" ./repro --mode case4 --iters 50
-    run_ablation "full --no-mallopt (mmap arena)" ./repro --mode full --no-mallopt --iters 50
-    run_ablation "full default MAX_ASYNC_COPY_BYTES (64KB)" env -u LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES ./repro --mode full --iters 50
+    run_ablation "minimal default env (2 GPUs, hipReg+hipUnreg -> omp)" ./repro --iters 50
+    run_ablation "minimal --defer-unregister (2 GPUs, hipReg only before omp)" ./repro --defer-unregister --iters 50
+    run_ablation "minimal 1 GPU (ROCR_VISIBLE_DEVICES=0, default env)" env ROCR_VISIBLE_DEVICES=0 ./repro --iters 50
+    run_ablation "minimal --no-hip-register (2 GPUs, default env)" ./repro --no-hip-register --iters 50
     ;;
     
 esac
