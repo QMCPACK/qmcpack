@@ -1143,13 +1143,15 @@ public:
     }
   }
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override
   {
-    assert(VP.getTotalNum() == ratios.size());
-    evaluateRatios(VP, ratios);
+    const int nVP = VP.getTotalNum();
+    assert(weights.size() == nVP);
+    assert(comp_ratios.size() == nVP);
 
     bool recalculate(false);
     for (int k = 0; k < myVars.size(); ++k)
@@ -1162,20 +1164,21 @@ public:
 
     if (recalculate)
     {
-      constexpr valT czero(0);
-
       const auto& refPS    = VP.getRefPS();
       const auto& ei_dists = refPS.getDistTableAB(ei_Table_ID_).getDistances();
 
       const auto& vpe_dists = VP.getDistTableAB(ee_Table_ID_).getDistances();
       const auto& vpi_dists = VP.getDistTableAB(ei_Table_ID_).getDistances();
 
-      const int nVP = VP.getTotalNum();
-      std::vector<Vector<RealType>> dLogPsi_vp(nVP);
-      for (auto& dLogPsi : dLogPsi_vp)
+      Vector<ValueType> dLogPsi_vp(myVars.size());
+      dLogPsi_vp = ValueType(0);
+
+      std::vector<ValueType> w_eff(nVP);
+      ValueType w_sum(0);
+      for (int ivp = 0; ivp < nVP; ++ivp)
       {
-        dLogPsi.resize(myVars.size());
-        dLogPsi = czero;
+        w_eff[ivp] = weights[ivp] * comp_ratios[ivp];
+        w_sum += w_eff[ivp];
       }
 
       const int kel = VP.refPtcl;
@@ -1184,14 +1187,16 @@ public:
       DistanceTable::DisplRow ref_ee_displs(Nelec);
       refPS.getDistTableAA(ee_Table_ID_).evalRow(refPS, kel, ref_ee_dists, ref_ee_displs, 0, Nelec);
 
+      std::vector<RealType> dlog;
       for (int iat = 0; iat < Nion; ++iat)
       {
         const int ig = Ions.getGroupID(iat);
         for (int jg = 0; jg < eGroups; ++jg)
         {
-          FT& func             = *F(ig, jg, kg);
-          const size_t nparams = func.getNumParameters();
-          std::vector<RealType> dlog_ref(nparams), dlog(nparams);
+          FT& func        = *F(ig, jg, kg);
+          const int first = VarOffset(ig, jg, kg).first;
+          const int last  = VarOffset(ig, jg, kg).second;
+          dlog.resize(func.getNumParameters());
           for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
           {
             const int jel = elecs_inside(jg, iat)[jind];
@@ -1201,19 +1206,19 @@ public:
             const valT r_Ik_ref = ei_dists[kel][iat];
             const valT r_jk_ref = ref_ee_dists[jel];
 
-            if (!func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog_ref))
-              std::fill(dlog_ref.begin(), dlog_ref.end(), czero);
+            if (func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog))
+              for (int p = first, ip = 0; p < last; p++, ip++)
+                dLogPsi_vp[p] += w_sum * dlog[ip];
 
             for (int ivp = 0; ivp < nVP; ivp++)
             {
               const valT r_Ik = vpi_dists[ivp][iat];
               const valT r_jk = vpe_dists[ivp][jel];
               if (!func.evaluateDerivatives(r_jk, r_Ij, r_Ik, dlog))
-                std::fill(dlog.begin(), dlog.end(), czero);
-              const int first = VarOffset(ig, jg, kg).first;
-              const int last  = VarOffset(ig, jg, kg).second;
+                continue;
+              const ValueType w_ivp = w_eff[ivp];
               for (int p = first, ip = 0; p < last; p++, ip++)
-                dLogPsi_vp[ivp][p] -= dlog[ip] - dlog_ref[ip];
+                dLogPsi_vp[p] -= w_ivp * dlog[ip];
             }
           }
         }
@@ -1224,8 +1229,7 @@ public:
         int kk = myVars.where(k);
         if (kk < 0)
           continue;
-        for (int ivp = 0; ivp < nVP; ivp++)
-          dratios[ivp][kk] = (ValueType)dLogPsi_vp[ivp][k];
+        dhpsioverpsi[kk] += dLogPsi_vp[k];
       }
     }
   }

@@ -984,12 +984,15 @@ void TwoBodyJastrow<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
 }
 
 template<typename FT>
-void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                             const OptVariables& optvars,
-                                             std::vector<ValueType>& ratios,
-                                             Matrix<ValueType>& dratios)
+void TwoBodyJastrow<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                     const OptVariables& optvars,
+                                                     const std::vector<ValueType>& weights,
+                                                     const std::vector<ValueType>& comp_ratios,
+                                                     Vector<ValueType>& dhpsioverpsi)
 {
-  evaluateRatios(VP, ratios);
+  const size_t nt = VP.getTotalNum();
+  assert(weights.size() == nt);
+  assert(comp_ratios.size() == nt);
   if (myVars.size() == 0)
     return;
 
@@ -1025,11 +1028,16 @@ void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
       }
     }
     const size_t NumVars = myVars.size();
-    std::vector<RealType> derivs_ref(NumVars);
     std::vector<RealType> derivs(NumVars);
     const auto& d_table = VP.getDistTableAB(my_table_ID_);
     const size_t n      = d_table.sources();
-    const size_t nt     = VP.getTotalNum();
+    std::vector<ValueType> w_eff(nt);
+    ValueType w_sum(0);
+    for (size_t j = 0; j < nt; ++j)
+    {
+      w_eff[j] = weights[j] * comp_ratios[j];
+      w_sum += w_eff[j];
+    }
     DistanceTable::DistRow ref_dists(n);
     DistanceTable::DisplRow ref_displs(n);
     VP.getRefPS().getDistTableAA(my_table_ID_).evalRow(VP.getRefPS(), VP.refPtcl, ref_dists, ref_displs, 0, n);
@@ -1042,14 +1050,17 @@ void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
         continue;
       const auto dist_ref = ref_dists[i];
       //first calculate the old derivatives VP.refPtcl.
-      std::fill(derivs_ref.begin(), derivs_ref.end(), 0.0);
-      F[ptype]->evaluateDerivatives(dist_ref, derivs_ref);
+      std::fill(derivs.begin(), derivs.end(), 0.0);
+      F[ptype]->evaluateDerivatives(dist_ref, derivs);
+      for (int ip = 0, p = F[ptype]->myVars.Index.front(); ip < F[ptype]->myVars.Index.size(); ++ip, ++p)
+        dhpsioverpsi[p] += w_sum * derivs[ip];
       for (size_t j = 0; j < nt; ++j)
       {
+        const ValueType wj = w_eff[j];
         std::fill(derivs.begin(), derivs.end(), 0.0);
         F[ptype]->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
         for (int ip = 0, p = F[ptype]->myVars.Index.front(); ip < F[ptype]->myVars.Index.size(); ++ip, ++p)
-          dratios[j][p] += derivs_ref[ip] - derivs[ip];
+          dhpsioverpsi[p] -= wj * derivs[ip];
       }
     }
   }

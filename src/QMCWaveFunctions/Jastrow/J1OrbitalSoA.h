@@ -559,12 +559,16 @@ public:
 
   /**@} */
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override
   {
-    evaluateRatios(VP, ratios);
+    const size_t nt = VP.getTotalNum();
+    assert(weights.size() == nt);
+    assert(comp_ratios.size() == nt);
+
     bool recalculate(false);
     std::vector<bool> rcsingles(myVars.size(), false);
     for (int k = 0; k < myVars.size(); ++k)
@@ -580,11 +584,17 @@ public:
     {
       const size_t NumVars = myVars.size();
       const auto& d_table  = VP.getDistTableAB(myTableID);
-      std::vector<RealType> derivs_ref(NumVars);
       std::vector<RealType> derivs(NumVars);
 
       const size_t ns = d_table.sources();
-      const size_t nt = VP.getTotalNum();
+
+      std::vector<ValueType> w_eff(nt);
+      ValueType w_sum(0);
+      for (size_t j = 0; j < nt; ++j)
+      {
+        w_eff[j] = weights[j] * comp_ratios[j];
+        w_sum += w_eff[j];
+      }
 
       const auto& dist_ref = VP.getRefPS().getDistTableAB(myTableID).getDistRow(VP.refPtcl);
 
@@ -601,17 +611,19 @@ public:
             recalcFunc = true;
         if (recalcFunc)
         {
-          //first calculate the old derivatives VP.refPctl.
-          std::fill(derivs_ref.begin(), derivs_ref.end(), 0);
-          func->evaluateDerivatives(dist_ref[i], derivs_ref);
+          //first calculate the old derivatives VP.refPtcl.
+          std::fill(derivs.begin(), derivs.end(), 0);
+          func->evaluateDerivatives(dist_ref[i], derivs);
+          for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
+            dhpsioverpsi[p] += w_sum * derivs[ip];
           for (size_t j = 0; j < nt; ++j)
           {
+            const ValueType wj = w_eff[j];
             std::fill(derivs.begin(), derivs.end(), 0);
-            //first calculate the new derivatives
-            func->evaluateDerivatives(VP.getDistTableAB(myTableID).getDistRow(j)[i], derivs);
-            //compute the new derivatives - old derivatives
+            //calculate the new derivatives
+            func->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
             for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
-              dratios[j][p] += derivs_ref[ip] - derivs[ip];
+              dhpsioverpsi[p] -= wj * derivs[ip];
           }
         }
       }
