@@ -1,9 +1,16 @@
-// Minimal reproducer (no GPU kernels) for intermittent GPU memory access faults
-// when mixing hipHostRegister/hipHostUnregister with OpenMP target offload
-// H2D/D2H transfers (hsa_amd_memory_lock/unlock on the KFD SVM API path) on
-// buffers sharing the glibc [heap] VMA.
+// Minimal reproducer v3 (no GPU kernels) for intermittent GPU memory access
+// faults when mixing hipHostRegister/hipHostUnregister with OpenMP target
+// offload H2D/D2H transfers (hsa_amd_memory_lock/unlock on the KFD SVM API
+// path).
 //
-// See README.md for build and run instructions.
+// Uses explicit sub-slices of a single 16 MiB [heap] arena so that:
+//   - coefs_small (2.65 MiB, unpinned),
+//   - hipHostRegister'd + OpenMP-transferred buffers (b0..b5) and a
+//     hipHostRegister-only buffer (b6),
+//   - a LIVE hipHostRegister'd neighbor sharing the exact first 4 KB page of
+//     coefs_large, and
+//   - coefs_large (5.30 MiB, unpinned, at offset +0x201c20 from coefs_small)
+// are guaranteed to overlap in the same [heap] VMA with no brk() shrinking.
 
 #include <hip/hip_runtime_api.h>
 #include <omp.h>
@@ -29,34 +36,20 @@
 
 namespace {
 
-void* alloc_aligned_heap(size_t bytes, size_t alignment = 64) {
-  void* ptr = nullptr;
-  if (posix_memalign(&ptr, alignment, bytes) != 0 || ptr == nullptr) {
-    std::fprintf(stderr, "posix_memalign(%zu, %zu) failed\n", alignment, bytes);
-    std::abort();
-  }
-  // Fault in every 4 KB host page so the backing memory is populated.
-  auto* p = static_cast<unsigned char*>(ptr);
-  for (size_t off = 0; off < bytes; off += 4096)
-    p[off] = static_cast<unsigned char>((off >> 12) & 0xff);
-  if (bytes > 0)
-    p[bytes - 1] = 0x5a;
-  return ptr;
-}
-
-struct PinnedOffloadBuf {
+struct SliceBuf {
   unsigned char* host_ptr = nullptr;
   void* dev_ptr = nullptr;
   size_t bytes = 0;
   bool hip_registered = false;
   bool omp_associated = false;
+  bool omp_mapped = false;
   int omp_dev = 0;
 
-  void allocate(size_t nbytes, int dev, bool use_hip_register,
-                bool use_omp_associate) {
+  void attach(unsigned char* ptr, size_t nbytes, int dev, bool use_hip_register,
+              bool use_omp_associate) {
+    host_ptr = ptr;
     bytes = nbytes;
     omp_dev = dev;
-    host_ptr = static_cast<unsigned char*>(alloc_aligned_heap(bytes));
 
     if (use_hip_register) {
       HIP_CHECK(hipHostRegister(host_ptr, bytes, hipHostRegisterDefault));
@@ -76,6 +69,7 @@ struct PinnedOffloadBuf {
       unsigned char* p = host_ptr;
       size_t n = bytes;
 #pragma omp target enter data map(alloc : p[0 : n])
+      omp_mapped = true;
     }
   }
 
@@ -91,7 +85,7 @@ struct PinnedOffloadBuf {
 #pragma omp target update from(p[0 : n])
   }
 
-  void release() {
+  void detach() {
     if (!host_ptr)
       return;
     if (omp_associated) {
@@ -104,16 +98,16 @@ struct PinnedOffloadBuf {
       HIP_CHECK(hipFree(dev_ptr));
       dev_ptr = nullptr;
       omp_associated = false;
-    } else {
+    } else if (omp_mapped) {
       unsigned char* p = host_ptr;
       size_t n = bytes;
 #pragma omp target exit data map(delete : p[0 : n])
+      omp_mapped = false;
     }
     if (hip_registered) {
       HIP_CHECK(hipHostUnregister(host_ptr));
       hip_registered = false;
     }
-    std::free(host_ptr);
     host_ptr = nullptr;
   }
 };
@@ -148,10 +142,6 @@ int main(int argc, char** argv) {
     }
   }
 
-  // Keep multi-MB allocations inside the glibc [heap] (brk) VMA and prevent
-  // glibc from shrinking brk() on free() (which would invoke Linux MMU
-  // notifiers and tear down surviving KFD SVM ranges).
-  // Note: glibc caps M_MMAP_THRESHOLD at 32 MiB on 64-bit Linux.
   mallopt(M_MMAP_THRESHOLD, 32 * 1024 * 1024);
   mallopt(M_TRIM_THRESHOLD, -1);
 
@@ -171,117 +161,116 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  // Pre-expand [heap] and place a permanent top-of-heap anchor so all
-  // subsequent allocations reuse pages inside the same [heap] VMA without brk
-  // shrinking.
-  void* heap_warmup = alloc_aligned_heap(16 * 1024 * 1024);
-  void* top_anchor = alloc_aligned_heap(4096);
-  std::free(heap_warmup);
+  constexpr size_t kArenaBytes = 16 * 1024 * 1024;
+  void* raw_arena = nullptr;
+  if (posix_memalign(&raw_arena, 4096, kArenaBytes) != 0 || !raw_arena) {
+    std::fprintf(stderr, "posix_memalign(%zu) failed\n", kArenaBytes);
+    return 1;
+  }
+  auto* arena = static_cast<unsigned char*>(raw_arena);
+  for (size_t off = 0; off < kArenaBytes; off += 4096)
+    arena[off] = static_cast<unsigned char>((off >> 12) & 0xff);
 
-  // Sizes matching the QMCPACK test_wavefunction_sposet transfer pattern.
-  constexpr size_t kSmallCoefsBytes = 2780896; // ~2.65 MiB
-  constexpr size_t kLargeCoefsBytes = 5561792; // ~5.30 MiB
-  const std::vector<size_t> kPinnedSizes = {
-      36, 96, 57800, 71400, 192192, 384384, 384384, 71400, 57800};
-  // Tiny buffers kept live & hipHostRegister'd while coefs_large is copied
-  // (exact sizes observed in QMCPACK right before the faulting coefs copy).
-  const std::vector<size_t> kLiveSmallSizes = {8, 8, 36, 36, 20, 96};
+  constexpr size_t kSmallCoefsBytes = 2780896; // ~2.65 MiB (0x2a6ee0)
+  constexpr size_t kLargeCoefsBytes = 5561792; // ~5.30 MiB (0x54dd80)
+
+  struct Spec {
+    size_t offset;
+    size_t size;
+  };
+  // Strictly disjoint slices inside [base + 0x980, base + 0x2a7860),
+  // explicitly covering base + 0x202000 (first page of coefs_large) and
+  // base + 0x218000 (+0x15a60 into coefs_large).
+  const std::vector<Spec> kOmpPinnedSpecs = {
+      {0x001000, 57800},
+      {0x020000, 384384},
+      {0x090000, 384384},
+      {0x100000, 192192},
+      {0x201800, 71400}, // overlaps coefs_large start page (0x202000)
+      {0x215000, 71400}, // overlaps coefs_large +0x15a60 page (0x218000)
+  };
+  constexpr size_t kHipOnlyOffset = 0x230000;
+  constexpr size_t kHipOnlyBytes = 256 * 1024;
+
+  const std::vector<Spec> kLiveSmallSpecs = {
+      {0x100, 8},  {0x180, 8},  {0x200, 36},
+      {0x280, 36}, {0x300, 20}, {0x202000, 96}, // shares page with coefs_large!
+  };
 
   for (int iter = 0; iter < num_iters; ++iter) {
-    if (verbose)
-      std::printf("Iteration %d/%d\n", iter + 1, num_iters);
+    unsigned char* base = arena + static_cast<size_t>(iter % 16) * 4096;
+    unsigned char* coefs_small = base + 0x980;
+    unsigned char* coefs_large = base + 0x2025a0; // +0x201c20 from coefs_small
 
-    // 1. Allocate an unpinned ~2.65 MiB buffer in [heap], transfer H2D via
-    //    OpenMP offload (AMDKFD_IOC_SVM CLR_FLAGS COHERENT), then free it
-    //    without shrinking brk().
-    size_t lead_bytes = 64 * 1024 + (iter % 7) * 4096 + 0x580;
-    void* lead_spacer = alloc_aligned_heap(lead_bytes);
-    auto* coefs_small =
-        static_cast<unsigned char*>(alloc_aligned_heap(kSmallCoefsBytes));
     if (verbose) {
-      std::printf("  [coefs_small] host=[%p, %p) size=%zu\n",
+      std::printf("Iteration %d/%d (base=%p)\n", iter + 1, num_iters,
+                  static_cast<void*>(base));
+      std::printf("  [coefs_small]   [%p, %p)\n",
                   static_cast<void*>(coefs_small),
-                  static_cast<void*>(coefs_small + kSmallCoefsBytes),
-                  kSmallCoefsBytes);
+                  static_cast<void*>(coefs_small + kSmallCoefsBytes));
+      std::printf("  [b4 overlap]    [%p, %p)\n",
+                  static_cast<void*>(base + 0x201800),
+                  static_cast<void*>(base + 0x201800 + 71400));
+      std::printf("  [live_neighbor] [%p, %p)\n",
+                  static_cast<void*>(base + 0x202000),
+                  static_cast<void*>(base + 0x202000 + 96));
+      std::printf("  [coefs_large]   [%p, %p)\n",
+                  static_cast<void*>(coefs_large),
+                  static_cast<void*>(coefs_large + kLargeCoefsBytes));
+      std::fflush(stdout);
     }
+
+    // 1. Unpinned coefs_small H2D via OpenMP offload (CLR_FLAGS COHERENT).
 #pragma omp target enter data map(alloc : coefs_small[0 : kSmallCoefsBytes])
 #pragma omp target update to(coefs_small[0 : kSmallCoefsBytes])
 #pragma omp target exit data map(delete : coefs_small[0 : kSmallCoefsBytes])
-    std::free(coefs_small);
 
-    // 2. Carve hipHostRegister'd + OpenMP-transferred buffers right inside the
-    //    freed coefs_small [heap] range (splitting the surviving KFD SVM range
-    //    with SET_FLAGS COHERENT from hipHostRegister vs CLR_FLAGS COHERENT
-    //    from libomptarget's hsa_amd_memory_lock).
-    std::vector<PinnedOffloadBuf> bufs(kPinnedSizes.size());
-    for (size_t i = 0; i < kPinnedSizes.size(); ++i) {
-      bufs[i].allocate(kPinnedSizes[i], omp_dev, use_hip_register,
-                       use_omp_associate);
+    // 2. hipHostRegister (SET_FLAGS COHERENT) + OpenMP H2D/D2H (CLR_FLAGS
+    //    COHERENT) on overlapping sub-ranges inside coefs_small, including the
+    //    exact pages coefs_large will use.
+    std::vector<SliceBuf> bufs(kOmpPinnedSpecs.size());
+    for (size_t i = 0; i < kOmpPinnedSpecs.size(); ++i) {
+      bufs[i].attach(base + kOmpPinnedSpecs[i].offset, kOmpPinnedSpecs[i].size,
+                     omp_dev, use_hip_register, use_omp_associate);
       bufs[i].update_to();
       bufs[i].update_from();
     }
-    if (verbose && !bufs.empty()) {
-      std::printf("  [bufs[0..%zu]] first=%p last=%p\n", bufs.size() - 1,
-                  static_cast<void*>(bufs.front().host_ptr),
-                  static_cast<void*>(bufs.back().host_ptr));
-    }
 
-    // Also include a HIP-only registered heap buffer (no OpenMP transfer)
-    // inside the same [heap] range.
-    void* hip_only = alloc_aligned_heap(256 * 1024);
+    unsigned char* hip_only = base + kHipOnlyOffset;
     if (use_hip_register)
-      HIP_CHECK(hipHostRegister(hip_only, 256 * 1024, hipHostRegisterDefault));
+      HIP_CHECK(hipHostRegister(hip_only, kHipOnlyBytes, hipHostRegisterDefault));
 
-    for (size_t i = 0; i < bufs.size(); ++i) {
-      bufs[i].update_to();
-      bufs[i].update_from();
-    }
-
-    // Free a stagger spacer before allocating coefs_large so coefs_large lands
-    // at a non-zero offset overlapping the split SVM ranges (like +0x201c20 in
-    // QMCPACK).
-    void* mid_spacer = alloc_aligned_heap(2 * 1024 * 1024 + 0x1c00);
-
-    // Keep several tiny hipHostRegister'd buffers LIVE while coefs_large is
-    // allocated, mapped, and copied (matching QMCPACK's live map table).
-    std::vector<PinnedOffloadBuf> live_small(kLiveSmallSizes.size());
-    for (size_t i = 0; i < kLiveSmallSizes.size(); ++i) {
-      live_small[i].allocate(kLiveSmallSizes[i], omp_dev, use_hip_register,
-                             use_omp_associate);
+    for (auto& b : bufs) {
+      b.update_to();
+      b.update_from();
     }
 
     if (use_hip_register)
       HIP_CHECK(hipHostUnregister(hip_only));
-    std::free(hip_only);
     for (auto& b : bufs)
-      b.release();
-    std::free(lead_spacer);
+      b.detach();
 
-    // 3. Allocate unpinned ~5.3 MiB coefs_large overlapping the surviving
-    //    [heap] SVM ranges, map it, update the live small hipHostRegister'd
-    //    buffers, and then transfer coefs_large H2D.
-    auto* coefs_large =
-        static_cast<unsigned char*>(alloc_aligned_heap(kLargeCoefsBytes));
-    if (verbose) {
-      std::printf("  [coefs_large] host=[%p, %p) size=%zu\n",
-                  static_cast<void*>(coefs_large),
-                  static_cast<void*>(coefs_large + kLargeCoefsBytes),
-                  kLargeCoefsBytes);
-      std::fflush(stdout);
+    // 3. Keep tiny hipHostRegister'd buffers LIVE — including one on the exact
+    //    same 4 KB page (base + 0x202000) as coefs_large (base + 0x2025a0) —
+    //    then map & update coefs_large H2D across all previously split ranges.
+    std::vector<SliceBuf> live_small(kLiveSmallSpecs.size());
+    for (size_t i = 0; i < kLiveSmallSpecs.size(); ++i) {
+      live_small[i].attach(base + kLiveSmallSpecs[i].offset,
+                           kLiveSmallSpecs[i].size, omp_dev, use_hip_register,
+                           use_omp_associate);
     }
+
 #pragma omp target enter data map(alloc : coefs_large[0 : kLargeCoefsBytes])
     for (auto& s : live_small)
       s.update_to();
 #pragma omp target update to(coefs_large[0 : kLargeCoefsBytes])
 #pragma omp target exit data map(delete : coefs_large[0 : kLargeCoefsBytes])
-    std::free(coefs_large);
 
     for (auto& s : live_small)
-      s.release();
-    std::free(mid_spacer);
+      s.detach();
   }
 
-  std::free(top_anchor);
+  std::free(raw_arena);
   std::printf("PASSED (%d iterations)\n", num_iters);
   return 0;
 }
