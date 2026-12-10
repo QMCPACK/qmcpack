@@ -73,31 +73,38 @@ case "$1" in
     whoami
     groups
     amdgpu-arch
-
-    cmake -GNinja \
-          -DCMAKE_CXX_COMPILER=amdclang++ \
-          -DPython3_EXECUTABLE=python3.14 \
-          -DQMC_MPI=0 \
-          -DQMC_GPU=$QMC_GPU \
-          -DQMC_OFFLOAD_MEM_ASSOCIATED=ON \
-          -DQMC_DISABLE_HIP_HOST_REGISTER=ON \
-          -DQMC_GPU_ARCHS=gfx90a \
-          -DQMC_CTEST_NUM_GPUS=2 \
-          -DQMC_COMPLEX=$IS_COMPLEX \
-          -DQMC_MIXED_PRECISION=$IS_MIXED_PRECISION \
-          -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-          -DQMC_DATA=$QMC_DATA_DIR \
-          ${GITHUB_WORKSPACE}
-          
+    echo "CI debug: skipping full QMCPACK configure to run standalone reproducer"
     ;;
   
   build)
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
-    ninja
+    ROCM_ROOT=$(hipconfig -R 2>/dev/null || true)
+    if [ -z "${ROCM_ROOT}" ] || [ ! -d "${ROCM_ROOT}" ]; then
+      if [ -d /opt/rocm/core-10.2 ]; then
+        ROCM_ROOT=/opt/rocm/core-10.2
+      else
+        ROCM_ROOT=/opt/rocm
+      fi
+    fi
+    OMP_LIB_FLAGS=""
+    if [ -d "${ROCM_ROOT}/lib/llvm/lib/x86_64-unknown-linux-gnu" ]; then
+      OMP_LIB_FLAGS="-L${ROCM_ROOT}/lib/llvm/lib/x86_64-unknown-linux-gnu -Wl,-rpath,${ROCM_ROOT}/lib/llvm/lib/x86_64-unknown-linux-gnu"
+    elif [ -d "${ROCM_ROOT}/lib/llvm/lib" ]; then
+      OMP_LIB_FLAGS="-L${ROCM_ROOT}/lib/llvm/lib -Wl,-rpath,${ROCM_ROOT}/lib/llvm/lib"
+    fi
+    amdclang++ -O2 -g -std=c++17 \
+      -fopenmp --offload-arch=gfx90a \
+      -D__HIP_PLATFORM_AMD__ \
+      -I"${ROCM_ROOT}/include" \
+      -L"${ROCM_ROOT}/lib" -Wl,-rpath,"${ROCM_ROOT}/lib" \
+      ${OMP_LIB_FLAGS} \
+      "${GITHUB_WORKSPACE}/tests/test_automation/github-actions/ci/repro_hip_omp/repro.cpp" \
+      -lamdhip64 -o repro || exit 1
+    ldd ./repro || true
     ;;
    
   test)
-    echo "Running deterministic tests"
+    echo "Running standalone HIP+OpenMP reproducer"
     amd-smi version
     amd-smi firmware || true
     amd-smi static --driver || true
@@ -105,7 +112,31 @@ case "$1" in
     amd-smi static --ifwi || true
     export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
-    ctest --output-on-failure -R deterministic-unit_test_wavefunction_sposet-r1-t1 -j 40 --timeout 600 --repeat until-fail:100
+
+    echo "=== Smoke check (verbose, 2 iters) ==="
+    ./repro --verbose --iters 2 || true
+
+    echo "=== Phase A: hipHostRegister ON (up to 100 runs x 200 iters) ==="
+    repro_failed=0
+    for i in $(seq 1 100); do
+      if ! ./repro --iters 200; then
+        echo "REPRODUCED FAULT with hipHostRegister ON at run ${i}"
+        repro_failed=1
+        break
+      fi
+    done
+    if [ "${repro_failed}" -eq 0 ]; then
+      echo "No fault observed in 100 runs with hipHostRegister ON"
+    fi
+
+    echo "=== Phase B: hipHostRegister OFF (--no-hip-register, 100 runs x 200 iters) ==="
+    for i in $(seq 1 100); do
+      if ! ./repro --iters 200 --no-hip-register; then
+        echo "UNEXPECTED FAILURE with --no-hip-register at run ${i}"
+        exit 1
+      fi
+    done
+    echo "PASSED 100 runs with --no-hip-register"
     ;;
     
 esac
