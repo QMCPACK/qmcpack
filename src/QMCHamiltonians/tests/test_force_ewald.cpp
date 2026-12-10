@@ -18,13 +18,11 @@
 #include "QMCHamiltonians/ForceChiesaPBCAA.h"
 #include "QMCHamiltonians/ForceCeperley.h"
 #include "LongRange/EwaldHandler3D.h"
+#include "Concurrency/OpenMP.h"
 
 #include <stdio.h>
 #include <string>
 #include <vector>
-#ifdef _OPENMP
-#include <omp.h>
-#endif
 
 using std::string;
 
@@ -302,14 +300,9 @@ TEST_CASE("LRCoulombSingleton getDerivHandler from concurrent threads", "[hamilt
   int team_size = 0;
 #pragma omp parallel num_threads(num_threads)
   {
-#ifdef _OPENMP
     const int tid = omp_get_thread_num();
 #pragma omp single
     team_size = omp_get_num_threads();
-#else
-    const int tid = 0;
-    team_size     = 1;
-#endif
     handlers[tid] = LRCoulombSingleton::getDerivHandler(ions);
   }
   CHECK(team_size >= 1);
