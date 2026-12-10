@@ -118,23 +118,10 @@ struct PinnedOffloadBuf {
   }
 };
 
-void unpinned_omp_h2d_cycle(size_t bytes, bool verbose, const char* tag) {
-  auto* p = static_cast<unsigned char*>(alloc_aligned_heap(bytes));
-  if (verbose) {
-    std::printf("  [%s] host=[%p, %p) size=%zu\n", tag,
-                static_cast<void*>(p), static_cast<void*>(p + bytes), bytes);
-    std::fflush(stdout);
-  }
-#pragma omp target enter data map(alloc : p[0 : bytes])
-#pragma omp target update to(p[0 : bytes])
-#pragma omp target exit data map(delete : p[0 : bytes])
-  std::free(p);
-}
-
 } // namespace
 
 int main(int argc, char** argv) {
-  int num_iters = 200;
+  int num_iters = 50;
   bool use_hip_register = true;
   bool use_omp_associate = true;
   bool verbose = false;
@@ -161,10 +148,12 @@ int main(int argc, char** argv) {
     }
   }
 
-  // Keep multi-MB allocations in the glibc [heap] (brk) VMA rather than
-  // separate anonymous mmap() regions, matching glibc's dynamic mmap threshold
-  // growth observed in long-running processes.
-  mallopt(M_MMAP_THRESHOLD, 64 * 1024 * 1024);
+  // Keep multi-MB allocations inside the glibc [heap] (brk) VMA and prevent
+  // glibc from shrinking brk() on free() (which would invoke Linux MMU
+  // notifiers and tear down surviving KFD SVM ranges).
+  // Note: glibc caps M_MMAP_THRESHOLD at 32 MiB on 64-bit Linux.
+  mallopt(M_MMAP_THRESHOLD, 32 * 1024 * 1024);
+  mallopt(M_TRIM_THRESHOLD, -1);
 
   int hip_devs = 0;
   HIP_CHECK(hipGetDeviceCount(&hip_devs));
@@ -182,23 +171,48 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  // Pre-expand [heap] and place a permanent top-of-heap anchor so all
+  // subsequent allocations reuse pages inside the same [heap] VMA without brk
+  // shrinking.
+  void* heap_warmup = alloc_aligned_heap(16 * 1024 * 1024);
+  void* top_anchor = alloc_aligned_heap(4096);
+  std::free(heap_warmup);
+
   // Sizes matching the QMCPACK test_wavefunction_sposet transfer pattern.
   constexpr size_t kSmallCoefsBytes = 2780896; // ~2.65 MiB
   constexpr size_t kLargeCoefsBytes = 5561792; // ~5.30 MiB
   const std::vector<size_t> kPinnedSizes = {
       36, 96, 57800, 71400, 192192, 384384, 384384, 71400, 57800};
+  // Tiny buffers kept live & hipHostRegister'd while coefs_large is copied
+  // (exact sizes observed in QMCPACK right before the faulting coefs copy).
+  const std::vector<size_t> kLiveSmallSizes = {8, 8, 36, 36, 20, 96};
 
   for (int iter = 0; iter < num_iters; ++iter) {
     if (verbose)
       std::printf("Iteration %d/%d\n", iter + 1, num_iters);
 
-    // 1. Unpinned ~2.65 MiB heap buffer transferred via OpenMP offload, then
-    //    freed back to glibc [heap].
-    unpinned_omp_h2d_cycle(kSmallCoefsBytes, verbose, "coefs_small");
+    // 1. Allocate an unpinned ~2.65 MiB buffer in [heap], transfer H2D via
+    //    OpenMP offload (AMDKFD_IOC_SVM CLR_FLAGS COHERENT), then free it
+    //    without shrinking brk().
+    size_t lead_bytes = 64 * 1024 + (iter % 7) * 4096 + 0x580;
+    void* lead_spacer = alloc_aligned_heap(lead_bytes);
+    auto* coefs_small =
+        static_cast<unsigned char*>(alloc_aligned_heap(kSmallCoefsBytes));
+    if (verbose) {
+      std::printf("  [coefs_small] host=[%p, %p) size=%zu\n",
+                  static_cast<void*>(coefs_small),
+                  static_cast<void*>(coefs_small + kSmallCoefsBytes),
+                  kSmallCoefsBytes);
+    }
+#pragma omp target enter data map(alloc : coefs_small[0 : kSmallCoefsBytes])
+#pragma omp target update to(coefs_small[0 : kSmallCoefsBytes])
+#pragma omp target exit data map(delete : coefs_small[0 : kSmallCoefsBytes])
+    std::free(coefs_small);
 
-    // 2. Allocate smaller/medium buffers from the same [heap] VMA, pin via
-    //    hipHostRegister, transfer via OpenMP offload (which calls
-    //    hsa_amd_memory_lock/unlock on the same pages), then unregister & free.
+    // 2. Carve hipHostRegister'd + OpenMP-transferred buffers right inside the
+    //    freed coefs_small [heap] range (splitting the surviving KFD SVM range
+    //    with SET_FLAGS COHERENT from hipHostRegister vs CLR_FLAGS COHERENT
+    //    from libomptarget's hsa_amd_memory_lock).
     std::vector<PinnedOffloadBuf> bufs(kPinnedSizes.size());
     for (size_t i = 0; i < kPinnedSizes.size(); ++i) {
       bufs[i].allocate(kPinnedSizes[i], omp_dev, use_hip_register,
@@ -206,31 +220,68 @@ int main(int argc, char** argv) {
       bufs[i].update_to();
       bufs[i].update_from();
     }
+    if (verbose && !bufs.empty()) {
+      std::printf("  [bufs[0..%zu]] first=%p last=%p\n", bufs.size() - 1,
+                  static_cast<void*>(bufs.front().host_ptr),
+                  static_cast<void*>(bufs.back().host_ptr));
+    }
 
     // Also include a HIP-only registered heap buffer (no OpenMP transfer)
-    // sharing the same [heap] VMA.
+    // inside the same [heap] range.
     void* hip_only = alloc_aligned_heap(256 * 1024);
     if (use_hip_register)
       HIP_CHECK(hipHostRegister(hip_only, 256 * 1024, hipHostRegisterDefault));
 
-    // Repeat H2D/D2H updates while hipHostRegister entries are live.
     for (size_t i = 0; i < bufs.size(); ++i) {
       bufs[i].update_to();
       bufs[i].update_from();
     }
 
+    // Free a stagger spacer before allocating coefs_large so coefs_large lands
+    // at a non-zero offset overlapping the split SVM ranges (like +0x201c20 in
+    // QMCPACK).
+    void* mid_spacer = alloc_aligned_heap(2 * 1024 * 1024 + 0x1c00);
+
+    // Keep several tiny hipHostRegister'd buffers LIVE while coefs_large is
+    // allocated, mapped, and copied (matching QMCPACK's live map table).
+    std::vector<PinnedOffloadBuf> live_small(kLiveSmallSizes.size());
+    for (size_t i = 0; i < kLiveSmallSizes.size(); ++i) {
+      live_small[i].allocate(kLiveSmallSizes[i], omp_dev, use_hip_register,
+                             use_omp_associate);
+    }
+
     if (use_hip_register)
       HIP_CHECK(hipHostUnregister(hip_only));
     std::free(hip_only);
-
     for (auto& b : bufs)
       b.release();
+    std::free(lead_spacer);
 
-    // 3. Unpinned ~5.3 MiB heap buffer reusing freed [heap] pages, transferred
-    //    H2D via OpenMP offload (hsa_amd_memory_lock -> asyncMemCopy -> unlock).
-    unpinned_omp_h2d_cycle(kLargeCoefsBytes, verbose, "coefs_large");
+    // 3. Allocate unpinned ~5.3 MiB coefs_large overlapping the surviving
+    //    [heap] SVM ranges, map it, update the live small hipHostRegister'd
+    //    buffers, and then transfer coefs_large H2D.
+    auto* coefs_large =
+        static_cast<unsigned char*>(alloc_aligned_heap(kLargeCoefsBytes));
+    if (verbose) {
+      std::printf("  [coefs_large] host=[%p, %p) size=%zu\n",
+                  static_cast<void*>(coefs_large),
+                  static_cast<void*>(coefs_large + kLargeCoefsBytes),
+                  kLargeCoefsBytes);
+      std::fflush(stdout);
+    }
+#pragma omp target enter data map(alloc : coefs_large[0 : kLargeCoefsBytes])
+    for (auto& s : live_small)
+      s.update_to();
+#pragma omp target update to(coefs_large[0 : kLargeCoefsBytes])
+#pragma omp target exit data map(delete : coefs_large[0 : kLargeCoefsBytes])
+    std::free(coefs_large);
+
+    for (auto& s : live_small)
+      s.release();
+    std::free(mid_spacer);
   }
 
+  std::free(top_anchor);
   std::printf("PASSED (%d iterations)\n", num_iters);
   return 0;
 }

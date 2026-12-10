@@ -116,27 +116,40 @@ case "$1" in
     echo "=== Smoke check (verbose, 2 iters) ==="
     ./repro --verbose --iters 2 || true
 
-    echo "=== Phase A: hipHostRegister ON (up to 100 runs x 200 iters) ==="
+    echo "=== Phase A1: hipHostRegister ON, 2 GPUs visible (up to 50 runs x 50 iters) ==="
     repro_failed=0
-    for i in $(seq 1 100); do
-      if ! ./repro --iters 200; then
-        echo "REPRODUCED FAULT with hipHostRegister ON at run ${i}"
+    for i in $(seq 1 50); do
+      if ! ./repro --iters 50; then
+        echo "REPRODUCED FAULT with hipHostRegister ON (2 GPUs) at run ${i}"
         repro_failed=1
         break
       fi
     done
     if [ "${repro_failed}" -eq 0 ]; then
-      echo "No fault observed in 100 runs with hipHostRegister ON"
+      echo "No fault observed in 50 runs (2 GPUs) with hipHostRegister ON"
     fi
 
-    echo "=== Phase B: hipHostRegister OFF (--no-hip-register, 100 runs x 200 iters) ==="
-    for i in $(seq 1 100); do
-      if ! ./repro --iters 200 --no-hip-register; then
+    echo "=== Phase A2: hipHostRegister ON, ROCR_VISIBLE_DEVICES=0 (up to 50 runs x 50 iters) ==="
+    repro_failed_1gpu=0
+    for i in $(seq 1 50); do
+      if ! ROCR_VISIBLE_DEVICES=0 ./repro --iters 50; then
+        echo "REPRODUCED FAULT with hipHostRegister ON (1 GPU) at run ${i}"
+        repro_failed_1gpu=1
+        break
+      fi
+    done
+    if [ "${repro_failed_1gpu}" -eq 0 ]; then
+      echo "No fault observed in 50 runs (1 GPU) with hipHostRegister ON"
+    fi
+
+    echo "=== Phase B: hipHostRegister OFF (--no-hip-register, 50 runs x 50 iters) ==="
+    for i in $(seq 1 50); do
+      if ! ./repro --iters 50 --no-hip-register; then
         echo "UNEXPECTED FAILURE with --no-hip-register at run ${i}"
         exit 1
       fi
     done
-    echo "PASSED 100 runs with --no-hip-register"
+    echo "PASSED 50 runs with --no-hip-register"
     ;;
     
 esac
