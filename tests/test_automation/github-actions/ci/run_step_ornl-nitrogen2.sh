@@ -98,7 +98,7 @@ case "$1" in
   test)
     echo "Running deterministic tests"
     amd-smi version
-    export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
+    # temporarily disabled: export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
     export AMD_SERIALIZE_KERNEL=3
     export AMD_SERIALIZE_COPY=3
     # export HSA_ENABLE_SDMA=0  # temporarily disabled: blit-kernel H2D copies of unlocked host pages fault
