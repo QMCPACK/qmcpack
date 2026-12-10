@@ -1077,13 +1077,12 @@ void MultiSlaterDetTableMethod::evaluateDerivativesMSD(Vector<ValueType>& dlogps
   }
 }
 
-void MultiSlaterDetTableMethod::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                                    const OptVariables& optvars,
-                                                    std::vector<ValueType>& ratios,
-                                                    Matrix<ValueType>& dratios)
+void MultiSlaterDetTableMethod::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                            const OptVariables& optvars,
+                                                            const std::vector<ValueType>& weights,
+                                                            const std::vector<ValueType>& comp_ratios,
+                                                            Vector<ValueType>& dhpsioverpsi)
 {
-  const unsigned det_id = getDetID(VP.refPtcl);
-
   bool recalculate(false);
   if (CI_Optimizable)
     for (int k = 0; k < myVars->size(); ++k)
@@ -1094,37 +1093,37 @@ void MultiSlaterDetTableMethod::evaluateDerivRatios(const VirtualParticleSet& VP
       recalculate = true;
     }
 
+  if (!recalculate)
+    return;
+
+  const size_t nq = comp_ratios.size();
+  assert(weights.size() == nq);
+  assert(VP.getTotalNum() == nq);
+
+  const unsigned det_id = getDetID(VP.refPtcl);
+
   // calculate derivatives based on the reference electron position
   Vector<ValueType> dlogpsi_ref, dlogpsi_vp;
-  if (recalculate)
-    evaluateDerivativesMSD(dlogpsi_ref);
+  evaluateDerivativesMSD(dlogpsi_ref);
 
-  for (size_t iat = 0; iat < VP.getTotalNum(); ++iat)
+  const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
+
+  for (size_t iat = 0; iat < nq; ++iat)
   {
+    const ValueType wq = weights[iat] * comp_ratios[iat];
+
     Dets[det_id]->evaluateDetsForPtclMove(VP, iat, VP.refPtcl);
-    const OffloadVector<ValueType>& detValues0 = Dets[det_id]->getNewRatiosToRefDet();
 
-    // calculate VP ratios
     PsiValue psiNew = computeRatio_NewMultiDet_to_NewRefDet(det_id);
-    ratios[iat]     = Dets[det_id]->getRefDetRatio();
-    if (ratios[iat] != ValueType(0))
-      ratios[iat] *= psiNew / psi_ratio_to_ref_det_;
+    evaluateDerivativesMSD(dlogpsi_vp, std::make_pair(det_id, psiNew));
+    assert(dlogpsi_vp.size() == nparams);
 
-    // calculate VP ratios derivatives
-    if (recalculate)
+    for (int i = 0; i < nparams; i++)
     {
-      evaluateDerivativesMSD(dlogpsi_vp, std::make_pair(det_id, psiNew));
-
-      const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
-      assert(dlogpsi_vp.size() == nparams);
-
-      for (int i = 0; i < nparams; i++)
-      {
-        int kk = myVars->where(i);
-        if (kk < 0)
-          continue;
-        dratios[iat][kk] = dlogpsi_vp[i] - dlogpsi_ref[i];
-      }
+      int kk = myVars->where(i);
+      if (kk < 0)
+        continue;
+      dhpsioverpsi[kk] += wq * (dlogpsi_vp[i] - dlogpsi_ref[i]);
     }
   }
 }

@@ -390,9 +390,10 @@ public:
     constexpr valT czero(0);
     constexpr valT cone(1);
 
-    const auto& ee_table  = P.getDistTableAA(ee_Table_ID_);
-    const auto& ee_dists  = ee_table.getDistances();
-    const auto& ee_displs = ee_table.getDisplacements();
+    const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
+    const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     TinyVector<valT, 3> u3grad;
     Tensor<valT, 3> u3hess;
@@ -403,15 +404,26 @@ public:
 
     build_compact_list(P);
 
-    for (int iat = 0; iat < Nion; ++iat)
-    {
-      const int ig = Ions.GroupID[iat];
-      for (int jg = 0; jg < eGroups; ++jg)
-        for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
+    for (int jg = 0; jg < eGroups; ++jg)
+      for (int jel = P.first(jg); jel < P.last(jg); ++jel)
+      {
+        if (jel == 0)
+          continue;
+        const auto& eI_dist  = eI_table.getDistRow(jel);
+        const auto& eI_displ = eI_table.getDisplRow(jel);
+        bool row_ready       = false;
+        for (int iat = 0; iat < Nion; ++iat)
         {
-          const int jel       = elecs_inside(jg, iat)[jind];
-          const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
-          const posT disp_Ij  = elecs_inside_displ(jg, iat)[jind];
+          const valT r_Ij = eI_dist[iat];
+          if (r_Ij >= Ion_cutoff[iat])
+            continue;
+          if (!row_ready)
+          {
+            ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
+            row_ready = true;
+          }
+          const int ig        = Ions.GroupID[iat];
+          const posT disp_Ij  = eI_displ[iat];
           const valT r_Ij_inv = cone / r_Ij;
 
           for (int kg = 0; kg < eGroups; ++kg)
@@ -424,8 +436,8 @@ public:
                 const posT disp_Ik  = elecs_inside_displ(kg, iat)[kind];
                 const valT r_Ik_inv = cone / r_Ik;
 
-                const valT r_jk     = ee_dists[jel][kel];
-                const posT disp_jk  = ee_displs[jel][kel];
+                const valT r_jk     = ee_dist[kel];
+                const posT disp_jk  = ee_displ[kel];
                 const valT r_jk_inv = cone / r_jk;
 
                 const FT& feeI(*F(ig, jg, kg));
@@ -450,7 +462,7 @@ public:
               }
             }
         }
-    }
+      }
   }
 
   PsiValue ratio(ParticleSet& P, int iat) override
@@ -618,14 +630,16 @@ public:
   {
     const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
     const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     build_compact_list(P);
 
     for (int jel = 0; jel < Nelec; ++jel)
     {
-      computeU3(P, jel, eI_table.getDistRow(jel), eI_table.getDisplRow(jel), ee_table.getDistRow(jel),
-                ee_table.getDisplRow(jel), Uat[jel], dUat_temp, d2Uat[jel], newUk, newdUk, newd2Uk, ions_nearby_new,
-                true);
+      ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
+      computeU3(P, jel, eI_table.getDistRow(jel), eI_table.getDisplRow(jel), ee_dist, ee_displ, Uat[jel], dUat_temp,
+                d2Uat[jel], newUk, newdUk, newd2Uk, ions_nearby_new, true);
       dUat(jel) = dUat_temp;
 // add the contribution from the upper triangle
 #pragma omp simd
@@ -935,9 +949,10 @@ public:
       constexpr valT ctwo(2);
       constexpr valT lapfac = OHMMS_DIM - cone;
 
-      const auto& ee_table  = P.getDistTableAA(ee_Table_ID_);
-      const auto& ee_dists  = ee_table.getDistances();
-      const auto& ee_displs = ee_table.getDisplacements();
+      const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
+      const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+      DistanceTable::DistRow ee_dist(Nelec);
+      DistanceTable::DisplRow ee_displ(Nelec);
 
       build_compact_list(P);
 
@@ -945,15 +960,26 @@ public:
       gradLogPsi = PosType();
       lapLogPsi  = czero;
 
-      for (int iat = 0; iat < Nion; ++iat)
-      {
-        const int ig = Ions.GroupID[iat];
-        for (int jg = 0; jg < eGroups; ++jg)
-          for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
+      for (int jg = 0; jg < eGroups; ++jg)
+        for (int jel = P.first(jg); jel < P.last(jg); ++jel)
+        {
+          if (jel == 0)
+            continue;
+          const auto& eI_dist  = eI_table.getDistRow(jel);
+          const auto& eI_displ = eI_table.getDisplRow(jel);
+          bool row_ready       = false;
+          for (int iat = 0; iat < Nion; ++iat)
           {
-            const int jel       = elecs_inside(jg, iat)[jind];
-            const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
-            const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
+            const valT r_Ij = eI_dist[iat];
+            if (r_Ij >= Ion_cutoff[iat])
+              continue;
+            if (!row_ready)
+            {
+              ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
+              row_ready = true;
+            }
+            const int ig        = Ions.GroupID[iat];
+            const posT disp_Ij  = cminus * eI_displ[iat];
             const valT r_Ij_inv = cone / r_Ij;
 
             for (int kg = 0; kg < eGroups; ++kg)
@@ -966,8 +992,8 @@ public:
                   const posT disp_Ik  = cminus * elecs_inside_displ(kg, iat)[kind];
                   const valT r_Ik_inv = cone / r_Ik;
 
-                  const valT r_jk     = ee_dists[jel][kel];
-                  const posT disp_jk  = ee_displs[jel][kel];
+                  const valT r_jk     = ee_dist[kel];
+                  const posT disp_jk  = ee_displ[kel];
                   const valT r_jk_inv = cone / r_jk;
 
                   FT& func = *F(ig, jg, kg);
@@ -1006,7 +1032,7 @@ public:
                 }
               }
           }
-      }
+        }
 
       for (int k = 0; k < myVars.size(); ++k)
       {
@@ -1051,9 +1077,10 @@ public:
       constexpr valT ctwo(2);
       constexpr valT lapfac = OHMMS_DIM - cone;
 
-      const auto& ee_table  = P.getDistTableAA(ee_Table_ID_);
-      const auto& ee_dists  = ee_table.getDistances();
-      const auto& ee_displs = ee_table.getDisplacements();
+      const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
+      const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+      DistanceTable::DistRow ee_dist(Nelec);
+      DistanceTable::DisplRow ee_displ(Nelec);
 
       build_compact_list(P);
 
@@ -1061,16 +1088,24 @@ public:
       gradLogPsi = PosType();
       lapLogPsi  = czero;
 
-      for (int iat = 0; iat < Nion; ++iat)
-      {
-        const int ig = Ions.GroupID[iat];
-        for (int jg = 0; jg < eGroups; ++jg)
-          for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
+      for (int jg = 0; jg < eGroups; ++jg)
+        for (int jel = P.first(jg); jel < P.last(jg); ++jel)
+        {
+          if (jel == 0)
+            continue;
+          const auto& eI_dist = eI_table.getDistRow(jel);
+          bool row_ready      = false;
+          for (int iat = 0; iat < Nion; ++iat)
           {
-            const int jel       = elecs_inside(jg, iat)[jind];
-            const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
-            const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
-            const valT r_Ij_inv = cone / r_Ij;
+            const valT r_Ij = eI_dist[iat];
+            if (r_Ij >= Ion_cutoff[iat])
+              continue;
+            if (!row_ready)
+            {
+              ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
+              row_ready = true;
+            }
+            const int ig = Ions.GroupID[iat];
 
             for (int kg = 0; kg < eGroups; ++kg)
               for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -1078,13 +1113,8 @@ public:
                 const int kel = elecs_inside(kg, iat)[kind];
                 if (kel < jel)
                 {
-                  const valT r_Ik     = elecs_inside_dist(kg, iat)[kind];
-                  const posT disp_Ik  = cminus * elecs_inside_displ(kg, iat)[kind];
-                  const valT r_Ik_inv = cone / r_Ik;
-
-                  const valT r_jk     = ee_dists[jel][kel];
-                  const posT disp_jk  = ee_displs[jel][kel];
-                  const valT r_jk_inv = cone / r_jk;
+                  const valT r_Ik = elecs_inside_dist(kg, iat)[kind];
+                  const valT r_jk = ee_dist[kel];
 
                   FT& func = *F(ig, jg, kg);
                   int idx  = J3UniqueIndex[F(ig, jg, kg)];
@@ -1101,7 +1131,7 @@ public:
                 }
               }
           }
-      }
+        }
 
       for (int k = 0; k < myVars.size(); ++k)
       {
@@ -1113,13 +1143,15 @@ public:
     }
   }
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override
   {
-    assert(VP.getTotalNum() == ratios.size());
-    evaluateRatios(VP, ratios);
+    const int nVP = VP.getTotalNum();
+    assert(weights.size() == nVP);
+    assert(comp_ratios.size() == nVP);
 
     bool recalculate(false);
     for (int k = 0; k < myVars.size(); ++k)
@@ -1132,34 +1164,39 @@ public:
 
     if (recalculate)
     {
-      constexpr valT czero(0);
-
       const auto& refPS    = VP.getRefPS();
-      const auto& ee_dists = refPS.getDistTableAA(ee_Table_ID_).getDistances();
       const auto& ei_dists = refPS.getDistTableAB(ei_Table_ID_).getDistances();
 
       const auto& vpe_dists = VP.getDistTableAB(ee_Table_ID_).getDistances();
       const auto& vpi_dists = VP.getDistTableAB(ei_Table_ID_).getDistances();
 
-      const int nVP = VP.getTotalNum();
-      std::vector<Vector<RealType>> dLogPsi_vp(nVP);
-      for (auto& dLogPsi : dLogPsi_vp)
+      Vector<ValueType> dLogPsi_vp(myVars.size());
+      dLogPsi_vp = ValueType(0);
+
+      std::vector<ValueType> w_eff(nVP);
+      ValueType w_sum(0);
+      for (int ivp = 0; ivp < nVP; ++ivp)
       {
-        dLogPsi.resize(myVars.size());
-        dLogPsi = czero;
+        w_eff[ivp] = weights[ivp] * comp_ratios[ivp];
+        w_sum += w_eff[ivp];
       }
 
       const int kel = VP.refPtcl;
       const int kg  = refPS.getGroupID(kel);
+      DistanceTable::DistRow ref_ee_dists(Nelec);
+      DistanceTable::DisplRow ref_ee_displs(Nelec);
+      refPS.getDistTableAA(ee_Table_ID_).evalRow(refPS, kel, ref_ee_dists, ref_ee_displs, 0, Nelec);
 
+      std::vector<RealType> dlog;
       for (int iat = 0; iat < Nion; ++iat)
       {
         const int ig = Ions.getGroupID(iat);
         for (int jg = 0; jg < eGroups; ++jg)
         {
-          FT& func             = *F(ig, jg, kg);
-          const size_t nparams = func.getNumParameters();
-          std::vector<RealType> dlog_ref(nparams), dlog(nparams);
+          FT& func        = *F(ig, jg, kg);
+          const int first = VarOffset(ig, jg, kg).first;
+          const int last  = VarOffset(ig, jg, kg).second;
+          dlog.resize(func.getNumParameters());
           for (int jind = 0; jind < elecs_inside(jg, iat).size(); jind++)
           {
             const int jel = elecs_inside(jg, iat)[jind];
@@ -1167,21 +1204,21 @@ public:
               continue;
             const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
             const valT r_Ik_ref = ei_dists[kel][iat];
-            const valT r_jk_ref = jel < kel ? ee_dists[kel][jel] : ee_dists[jel][kel];
+            const valT r_jk_ref = ref_ee_dists[jel];
 
-            if (!func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog_ref))
-              std::fill(dlog_ref.begin(), dlog_ref.end(), czero);
+            if (func.evaluateDerivatives(r_jk_ref, r_Ij, r_Ik_ref, dlog))
+              for (int p = first, ip = 0; p < last; p++, ip++)
+                dLogPsi_vp[p] += w_sum * dlog[ip];
 
             for (int ivp = 0; ivp < nVP; ivp++)
             {
               const valT r_Ik = vpi_dists[ivp][iat];
               const valT r_jk = vpe_dists[ivp][jel];
               if (!func.evaluateDerivatives(r_jk, r_Ij, r_Ik, dlog))
-                std::fill(dlog.begin(), dlog.end(), czero);
-              const int first = VarOffset(ig, jg, kg).first;
-              const int last  = VarOffset(ig, jg, kg).second;
+                continue;
+              const ValueType w_ivp = w_eff[ivp];
               for (int p = first, ip = 0; p < last; p++, ip++)
-                dLogPsi_vp[ivp][p] -= dlog[ip] - dlog_ref[ip];
+                dLogPsi_vp[p] -= w_ivp * dlog[ip];
             }
           }
         }
@@ -1192,8 +1229,7 @@ public:
         int kk = myVars.where(k);
         if (kk < 0)
           continue;
-        for (int ivp = 0; ivp < nVP; ivp++)
-          dratios[ivp][kk] = (ValueType)dLogPsi_vp[ivp][k];
+        dhpsioverpsi[kk] += dLogPsi_vp[k];
       }
     }
   }
@@ -1206,9 +1242,9 @@ public:
     constexpr valT ctwo(2);
     constexpr valT lapfac = OHMMS_DIM - cone;
 
-    const auto& ee_table  = P.getDistTableAA(ee_Table_ID_);
-    const auto& ee_dists  = ee_table.getDistances();
-    const auto& ee_displs = ee_table.getDisplacements();
+    const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     TinyVector<RealType, 3> u3grad;
     Tensor<RealType, 3> u3hess;
@@ -1223,6 +1259,7 @@ public:
         const valT r_Ij     = elecs_inside_dist(jg, iat)[jind];
         const posT disp_Ij  = cminus * elecs_inside_displ(jg, iat)[jind];
         const valT r_Ij_inv = cone / r_Ij;
+        ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
         for (int kg = 0; kg < eGroups; ++kg)
           for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -1235,8 +1272,8 @@ public:
               const posT disp_Ik  = cminus * elecs_inside_displ(kg, iat)[kind];
               const valT r_Ik_inv = cone / r_Ik;
 
-              const valT r_jk     = ee_dists[jel][kel];
-              const posT disp_jk  = ee_displs[jel][kel];
+              const valT r_jk     = ee_dist[kel];
+              const posT disp_jk  = ee_displ[kel];
               const valT r_jk_inv = cone / r_jk;
               feeI.evaluate(r_jk, r_Ij, r_Ik, u3grad, u3hess);
               ion_deriv += u3grad[1] * disp_Ij * r_Ij_inv + u3grad[2] * disp_Ik * r_Ik_inv;
@@ -1258,9 +1295,9 @@ public:
     constexpr valT ctwo(2);
     constexpr valT lapfac = OHMMS_DIM - cone;
 
-    const auto& ee_table  = P.getDistTableAA(ee_Table_ID_);
-    const auto& ee_dists  = ee_table.getDistances();
-    const auto& ee_displs = ee_table.getDisplacements();
+    const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+    DistanceTable::DistRow ee_dist(Nelec);
+    DistanceTable::DisplRow ee_displ(Nelec);
 
     ParticleSet::ParticleGradient G;
     ParticleSet::ParticleLaplacian L;
@@ -1289,6 +1326,7 @@ public:
         const posT disp_Ij      = cminus * elecs_inside_displ(jg, iat)[jind];
         const valT r_Ij_inv     = cone / r_Ij;
         const posT disp_Ij_unit = disp_Ij * r_Ij_inv;
+        ee_table.evalRow(P, jel, ee_dist, ee_displ, 0, jel);
 
         for (int kg = 0; kg < eGroups; ++kg)
           for (int kind = 0; kind < elecs_inside(kg, iat).size(); kind++)
@@ -1302,8 +1340,8 @@ public:
               const valT r_Ik_inv     = cone / r_Ik;
               const posT disp_Ik_unit = disp_Ik * r_Ik_inv;
 
-              const valT r_jk         = ee_dists[jel][kel];
-              const posT disp_jk      = ee_displs[jel][kel];
+              const valT r_jk         = ee_dist[kel];
+              const posT disp_jk      = ee_displ[kel];
               const valT r_jk_inv     = cone / r_jk;
               const posT disp_jk_unit = disp_jk * r_jk_inv;
 

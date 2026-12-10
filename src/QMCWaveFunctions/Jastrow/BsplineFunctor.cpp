@@ -211,7 +211,7 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
                                         const int nw,
                                         REAL* mw_vgl, // [nw][DIM+2]
                                         const int n_padded,
-                                        const REAL* mw_dist, // [nw][DIM+1][n_padded]
+                                        const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
                                         REAL* mw_allUat,     // [nw][DIM+2][n_padded]
                                         REAL* mw_cur_allu,   // [nw][3][n_padded]
                                         Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
@@ -258,7 +258,7 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
 
   PRAGMA_OFFLOAD("omp target teams distribute map(always, to: transfer_buffer_ptr[:transfer_buffer.size()]) \
                     map(to: grp_ids[:n_src]) \
-                    map(to: mw_dist[:dist_stride*nw]) \
+                    map(to: mw_dist[:2 * dist_stride * nw]) \
                     map(to: mw_vgl[:(DIM+2)*nw]) \
                     map(always, from: mw_allUat[:nw * n_padded * (DIM + 2)])")
   for (int iw = 0; iw < nw_accepted; iw++)
@@ -275,7 +275,7 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
     const REAL* dipl_y_new = dist_new + n_padded * 2;
     const REAL* dipl_z_new = dist_new + n_padded * 3;
 
-    const REAL* dist_old   = mw_dist + ip * dist_stride + dist_stride * nw;
+    const REAL* dist_old   = mw_dist + (ip + nw) * dist_stride;
     const REAL* dipl_x_old = dist_old + n_padded;
     const REAL* dipl_y_old = dist_old + n_padded * 2;
     const REAL* dipl_z_old = dist_old + n_padded * 3;

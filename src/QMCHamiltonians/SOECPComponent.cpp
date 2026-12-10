@@ -397,10 +397,17 @@ SOECPComponent::RealType SOECPComponent::evaluateValueAndDerivatives(ParticleSet
   //Now we need to obtain dlogpsi and dlogpsi_vp
   if (vp)
   {
-    // Compute ratios with VP
+    // Compute projector weights in wvec_ (with unit ratios), then weighted derivatives with VP
+    std::fill(psiratio_.begin(), psiratio_.end(), ValueType(1));
+    calculateProjector(r, dr, sold);
     VirtualParticleSet& vp_set(*vp);
     vp_set.makeMovesWithSpin(W, iel, deltaV_, deltaS_, true, iat);
-    Psi.evaluateDerivRatios(vp_set, optvars, psiratio_, dratio_);
+    Psi.evaluateWeightedDerivRatios(vp_set, optvars, wvec_, psiratio_, dhpsioverpsi);
+
+    ComplexType pairpot(0);
+    for (int iq = 0; iq < total_knots_; iq++)
+      pairpot += wvec_[iq] * psiratio_[iq];
+    return std::real(pairpot);
   }
   else
     for (int iq = 0; iq < total_knots_; iq++)
@@ -445,19 +452,12 @@ SOECPComponent::RealType SOECPComponent::evaluateValueAndDerivativesExactSpinInt
 #ifndef QMC_COMPLEX
   throw std::runtime_error("SOECPComponent::evaluateValueAndDerivatives should not be called in real build\n");
 #else
-  const size_t num_vars = optvars.size_of_active();
-  dratio_.resize(total_knots_, num_vars);
-  dlogpsi_vp_.resize(dlogpsi.size());
-
   RealType sold = W.spins[iel];
   for (int j = 0; j < nknot_; j++)
     deltaV_[j] = r * rrotsgrid_m_[j] - dr;
   vp.makeMoves(W, iel, deltaV_, true, iat);
   setupExactSpinProjector(r, dr, sold);
-  Psi.evaluateSpinorDerivRatios(vp, spinor_multiplier_, optvars, psiratio_, dratio_);
-
-  BLAS::gemv('N', num_vars, total_knots_, 1.0, dratio_.data(), num_vars, psiratio_.data(), 1, 1.0, dhpsioverpsi.data(),
-             1);
+  Psi.evaluateWeightedSpinorDerivRatios(vp, spinor_multiplier_, optvars, psiratio_, dhpsioverpsi);
 
   ComplexType pairpot;
   for (size_t iq = 0; iq < nknot_; iq++)

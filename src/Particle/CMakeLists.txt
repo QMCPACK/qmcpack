@@ -26,7 +26,6 @@ set(PARTICLE
     WalkerConfigurations.cpp
     SpeciesSet.cpp
     SampleStack.cpp
-    createDistanceTableAA.cpp
     createDistanceTableAB.cpp
     HDFWalkerInputManager.cpp
     Lattice/CrystalLattice.cpp
@@ -52,7 +51,7 @@ target_include_directories(qmcparticle PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(qmcparticle PRIVATE platform_cpu_LA)
 target_link_libraries(qmcparticle PUBLIC qmcnumerics qmcutil platform_runtime)
 set(PARTICLE_OMPTARGET_SRCS
-    createDistanceTableAAOMPTarget.cpp
+    createDistanceTableAA.cpp
     createDistanceTableABOMPTarget.cpp)
 
 add_library(qmcparticle_omptarget OBJECT ${PARTICLE_OMPTARGET_SRCS})

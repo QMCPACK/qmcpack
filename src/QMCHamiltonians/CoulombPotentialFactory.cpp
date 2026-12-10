@@ -116,11 +116,15 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
   {
     std::string forces("no");
     std::string use_gpu;
+    int offload_dist_rows = 64;
     OhmmsAttributeSet aaAttrib;
     aaAttrib.add(forces, "forces");
     aaAttrib.add(use_gpu, "gpu", CPUOMPTargetSelector::candidate_values);
+    aaAttrib.add(offload_dist_rows, "offload_dist_rows");
     aaAttrib.put(cur);
     const bool doForces = (forces == "yes") || (forces == "true");
+    if (offload_dist_rows <= 0)
+      throw UniformCommunicateError("CoulombPBCAA offload_dist_rows must be positive.");
 
     if (!applyPBC && ptclA->getTotalNum() == 1)
     {
@@ -144,11 +148,14 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
 
       const bool use_offload = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
       if (use_offload)
-        app_summary() << "    Running OpenMP offload code path." << std::endl;
+        app_summary() << "    Running OpenMP offload code path (offload_dist_rows = " << offload_dist_rows << ")."
+                      << std::endl;
       if (use_offload && ptclA->getCoordinates().getKind() != DynamicCoordinateKind::DC_POS_OFFLOAD)
         throw std::runtime_error("Requested OpenMP offload in CoulombPBCAA but the particle set has gpu=no.");
 
-      targetH->addOperator(std::make_unique<CoulombPBCAA>(*ptclA, quantum, doForces, use_offload), title, physical);
+      targetH->addOperator(std::make_unique<CoulombPBCAA>(*ptclA, quantum, doForces, use_offload,
+                                                          static_cast<size_t>(offload_dist_rows)),
+                           title, physical);
     }
     else
     {
