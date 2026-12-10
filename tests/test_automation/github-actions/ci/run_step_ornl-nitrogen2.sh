@@ -109,7 +109,7 @@ case "$1" in
     export LIBOMPTARGET_INFO=-1
     export LIBOMP_USE_HIDDEN_HELPER_TASK=0
     cd ${GITHUB_WORKSPACE}/../qmcpack-build
-    ctest --output-on-failure -R deterministic-unit_test_wavefunction_sposet-r1-t1 -j 40 --timeout 600 --repeat until-fail:100
+    ctest --output-on-failure -R deterministic-unit_test_wavefunction_sposet-r1-t1 -j 1 --timeout 600 --repeat until-fail:100
     ;;
     
 esac
