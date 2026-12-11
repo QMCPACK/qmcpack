@@ -200,10 +200,7 @@ public:
   //   APP_ABORT("WaveFunctionComponent::evaluateHessian is not implemented");
   // }
 
-  virtual void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all)
-  {
-    APP_ABORT("WaveFunctionComponent::evaluateHessian is not implemented in " + getClassName() + " class.");
-  }
+  virtual void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all);
 
   /** Prepare internal data for updating WFC correspond to a particle group
    * It should be called before moving particles of a given group.
@@ -224,11 +221,7 @@ public:
    * @param iat particle index
    * @return the gradient of the iat-th particle
    */
-  virtual GradType evalGrad(ParticleSet& P, int iat)
-  {
-    APP_ABORT("WaveFunctionComponent::evalGradient is not implemented in " + getClassName() + " class.");
-    return GradType();
-  }
+  virtual GradType evalGrad(ParticleSet& P, int iat);
 
 
   /** return the current spin gradient for the iat-th particle
@@ -613,7 +606,7 @@ public:
    * @param dhpsioverpsi accumulator for
    *        \f$ \sum_q w_q^{\text{other}} r_i(q) \partial_\alpha(\ln Z_i({\bf R}_q) - \ln Z_i({\bf R})) \f$
    *
-   * Default implementation is a no-op (zero derivative contribution).
+   * Throws std::runtime_error if not overridden by a derived class.
    */
   virtual void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                            const OptVariables& optvars,
