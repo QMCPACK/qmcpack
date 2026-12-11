@@ -373,12 +373,12 @@ class PhysicalSystem(DevBase):
         return len(self.structure.elem)
 
     @property
-    def ion_labels(self) -> set[str | tuple[np.uint64, np.uint64, np.uint64]]:
+    def ion_labels(self) -> set[str | tuple[int, int, int]]:
         return set(self.structure.elem)
     @property
     def Zeff(
         self,
-        ) -> dict[str | tuple[np.uint64, np.uint64, np.uint64], int] | obj:
+        ) -> dict[str | tuple[int, int, int], int] | obj:
         if self.valency is not None:
             return self.valency
 

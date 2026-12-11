@@ -26,7 +26,7 @@ def float_diff(
     v2   : float,
     atol : float = def_atol,
     rtol : float = def_rtol,
-    ) -> bool | np.bool_:
+    ) -> bool:
     return np.abs(v1-v2)>atol+rtol*np.abs(v2)
 #end def float_diff
 
@@ -39,7 +39,7 @@ def value_diff(
     rtol         : float = def_rtol,
     *,
     int_as_float : bool  = False,
-    ) -> bool | np.bool_:
+    ) -> bool:
     diff = False
     v1_bool  = isinstance(v1,(bool,np.bool_))
     v2_bool  = isinstance(v2,(bool,np.bool_))
@@ -210,7 +210,7 @@ def text_diff(
     int_as_float : bool  = False,
     full         : bool  = False,
     by_line      : bool  = False,
-    ) -> bool | np.bool_ | tuple[bool | np.bool_, dict, dict]:
+    ) -> bool | tuple[bool, dict, dict]:
     t1 = t1.replace(',',' , ')
     t2 = t2.replace(',',' , ')
     tokens1 = read_text_tokens(t1)

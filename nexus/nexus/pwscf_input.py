@@ -365,7 +365,7 @@ class Element(PwscfInputBase):
     def add(self, **variables: object) -> None:
         self.update(**variables)
     #end def add
-    def read(self, lines: list[float | str | obj | list[float]]) -> None:
+    def read(self, lines: list[str]) -> None:
         raise NotImplementedError
     #end def read
     def write(self, parent: PwscfInput) -> str:
@@ -390,7 +390,7 @@ class Section(Element):
     #end def assign
 
 
-    def read(self, lines: list[float | str | obj | list[float]]) -> None:
+    def read(self, lines: list[str]) -> None:
         for l in lines:
             # exclude comments
             cloc = l.find('!')
@@ -602,7 +602,7 @@ class Card(Element):
         #end if
     #end def get_specifier
 
-    def read(self, lines: list[float | str | obj | list[float]]) -> None:
+    def read(self, lines: list[str]) -> None:
         self.get_specifier(lines[0])
         self.read_text(lines[1:])
     #end def read
@@ -612,7 +612,7 @@ class Card(Element):
         c += self.write_text()+'\n'
         return c
     #end def write
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         raise NotImplementedError
     #end def read_text
     def write_text(self) -> str | None:
@@ -854,7 +854,7 @@ def check_section_classes(
 class atomic_species(Card):
     name = 'atomic_species'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         atoms = []
         masses   = obj()
         pseudopotentials = obj()
@@ -882,7 +882,7 @@ class atomic_species(Card):
 class atomic_positions(Card):
     name = 'atomic_positions'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         npos = len(lines)
         dim = 3
         atoms = []
@@ -980,7 +980,7 @@ class atomic_positions(Card):
 class atomic_forces(Card):
     name = 'atomic_forces'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         npos = len(lines)
         dim = 3
         atoms = []
@@ -1012,7 +1012,7 @@ class atomic_forces(Card):
 class k_points(Card):
     name = 'k_points'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         if self.specifier in {'tpiba','crystal','tpiba_b','crystal_b',''}:
             self.nkpoints = int(lines[0])
             a = array_from_lines(lines[1:])
@@ -1116,7 +1116,7 @@ class k_points(Card):
 class cell_parameters(Card):
     name = 'cell_parameters'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         self.vectors = array_from_lines(lines)
     #end def read_text
 
@@ -1172,7 +1172,7 @@ class cell_parameters(Card):
 class climbing_images(Card):
     name = 'climbing_images'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         self.images = array_from_lines(lines)
     #end def read_text
 
@@ -1191,7 +1191,7 @@ class climbing_images(Card):
 class constraints(Card):
     name = 'constraints'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         tokens = lines[0].split()
         self.ncontraints = int(tokens[0])
         if len(tokens)>1:
@@ -1225,7 +1225,7 @@ class constraints(Card):
 class collective_vars(Card):
     name = 'collective_vars'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         tokens = lines[0].split()
         self.ncontraints = int(tokens[0])
         if len(tokens)>1:
@@ -1259,7 +1259,7 @@ class collective_vars(Card):
 class occupations(Card):
     name = 'occupations'
 
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         self.occupations = array_from_lines(lines)
     #end def read_text
 
@@ -1274,7 +1274,7 @@ class hubbard(Card):
     available_specifiers = ('atomic', 'ortho-atomic', 'norm-atomic', 'wf', 'pseudo')
     default_specifier = 'atomic'
     system = None
-    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
+    def read_text(self, lines: list[str]) -> None:
         contents = ''
         self.hubbard = {}
         for line in lines:
@@ -1447,7 +1447,7 @@ class PwscfInput(SimulationInput):
     element_types.update(**card_types)
 
     required_elements = ('control','system','electrons','atomic_species','atomic_positions','k_points')
-    def __init__(self, *elements: object) -> None:
+    def __init__(self, *elements: Element) -> None:
         elements = list(elements)
         if len(elements)==1 and os.path.exists(elements[0]):
             self.read(elements[0])

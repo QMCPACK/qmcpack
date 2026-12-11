@@ -750,9 +750,9 @@ class OutcarData(DevBase):
     def read(
         self,
         *,
-        ilast : bool | np.bool_ = False,
-        elast : bool | np.bool_ = False,
-        all   : bool            = True,
+        ilast : bool = False,
+        elast : bool = False,
+        all   : bool = True,
         ) -> None:
         ilast |= all
         elast |= all

@@ -118,7 +118,7 @@ def read_eshdf_nofk_data(
     from numpy import array,pi,dot,sqrt,zeros
     from numpy.linalg import inv
     from nexus.unit_converter import convert
-    def h5int(i: object) -> np.int64:
+    def h5int(i: object) -> int:
         return array(i,dtype=int)[0]
     #end def h5int
 

@@ -33,12 +33,6 @@ from . import numpy_extensions as npe
 from pathlib import Path
 
 
-type Same = Callable[
-    [np.bool_ | int | float, np.bool_ | int | float],
-    bool | np.bool_,
-    ]
-
-
 # support functions for keyword files
 
 def remove_comment(sval: str) -> str:
@@ -147,14 +141,14 @@ def write_string(v: str) -> str:
 
 
 def equality(
-    a : np.bool_ | int | float,
-    b : np.bool_ | int | float,
-    ) -> bool | np.bool_:
+    a : bool | int | float,
+    b : bool | int | float,
+    ) -> bool:
     return a==b
 #end def equality
 
 
-def render_bool(v: np.bool_) -> str:
+def render_bool(v: bool) -> str:
     if v:
         return 'T'
     else:
@@ -164,7 +158,9 @@ def render_bool(v: np.bool_) -> str:
 
 def write_array(
     arr        : np.ndarray,
-    same       : Same      = equality,
+    same       : Callable[
+        [bool | int | float, bool | int | float], bool,
+        ] = equality,
     render     : type[str] = str,
     max_repeat : int       = 3,
     ) -> str:

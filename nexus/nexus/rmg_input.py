@@ -12,10 +12,7 @@ from . import numpy_extensions as npe
 
 from pathlib import Path
 
-type ValT     = bool | int | float | str | obj | dict | list | tuple | np.ndarray
-type BasicVal  = (
-    bool | int | float | str | np.bool_ | np.bytes_ | list | tuple | np.ndarray
-    )
+type ValT = bool | int | float | str | obj | dict | list | tuple | np.ndarray
 
 
 class RmgInputSettings(DevBase):
@@ -3175,7 +3172,10 @@ class RmgKeyword(DevBase):
         return write_functions[self.key_type](value)
     #end def write
 
-    def assign(self, value: BasicVal) -> ValT:
+    def assign(
+        self,
+        value : bool | int | float | str | bytes | list | tuple | np.ndarray,
+        ) -> ValT:
         if not isinstance(value,self.value_type):
             msg = (
                 f'cannot assign RMG keyword "{self.key_name}".\n'

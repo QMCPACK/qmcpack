@@ -1417,7 +1417,7 @@ class StructuredGrid(Grid):
     #end def flat_points_shape
 
     @property
-    def periodic(self) -> np.bool_:
+    def periodic(self) -> bool:
         return (self.bconds==self.bcond_types.periodic).all()
     #end def periodic
 
@@ -3583,7 +3583,7 @@ class StructuredGridFunction(GridFunction):
     #end def flat_values_shape
 
     @property
-    def periodic(self) -> np.bool_:
+    def periodic(self) -> bool:
         return self.grid.periodic
     #end def periodic
 

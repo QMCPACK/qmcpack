@@ -2071,9 +2071,9 @@ def mean_smooth(
 
 def median_smooth(
     x         : np.ndarray,
-    m         : int | None            = None,
+    m         : int | None = None,
     *,
-    post_mean : bool | int | np.bool_ = False,
+    post_mean : bool       = False,
     ) -> np.ndarray | None:
     """Smooth a sequence with local medians, optionally followed by means.
 
@@ -2203,10 +2203,10 @@ poly_smooth_ = poly_smooth
 
 def local_median_smooth(
     x_list      : list[np.ndarray],
-    m           : int | None            = None,
+    m           : int | None = None,
     *,
-    poly_smooth : bool | int | np.bool_ = True,
-    post_mean   : bool | np.bool_       = False,
+    poly_smooth : bool       = True,
+    post_mean   : bool       = False,
     ) -> np.ndarray | None:
     """Smooth a sequence of sample sets through leave-one-out local medians.
 

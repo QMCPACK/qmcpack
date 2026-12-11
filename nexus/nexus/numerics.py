@@ -1729,7 +1729,7 @@ def convex_hull(
     points    : np.ndarray,
     dimension : int | None   = None,
     tol       : float | None = None,
-    ) -> list[np.int32]:
+    ) -> list[int]:
     from scipy.spatial import Delaunay
     if dimension is None:
         npts,dimension = points.shape

@@ -581,7 +581,7 @@ class MaskFilter(DevBase):
         #end if
         self.mask = mask==False
     #end def set
-    def __call__(self, T: np.ndarray) -> np.bool_:
+    def __call__(self, T: np.ndarray) -> bool:
         return (T[self.mask]==0).all()
     #end def __call__
 #end class MaskFilter
@@ -590,17 +590,17 @@ mask_filter = MaskFilter()
 def optimal_tilematrix(
     axes   : np.ndarray | Structure,
     volfac : int,
-    dn     : int                                     = 1,
-    tol    : float                                   = 1e-3,
-    filter : Callable[[np.ndarray], bool | np.bool_] = trivial_filter,
+    dn     : int                                   = 1,
+    tol    : float                                 = 1e-3,
+    filter : Callable[[np.ndarray], bool]          = trivial_filter,
     mask   : (
         list[bool | int]
         | tuple[bool | int, ...]
         | np.ndarray
         | None
         ) = None,
-    nc     : int                                     = 5,
-    Tref   : list[list[float]] | np.ndarray | None   = None,
+    nc     : int                                   = 5,
+    Tref   : list[list[float]] | np.ndarray | None = None,
     ) -> tuple[np.ndarray, float]:
     if mask is not None:
         mask_filter.update(mask)
@@ -5522,7 +5522,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def at_Gpoint(self) -> bool | np.bool_:
+    def at_Gpoint(self) -> bool:
         kpu = self.kpoints_unit()
         kg = np.array([0,0,0])
         return len(kpu)==1 and norm(kg-kpu[0])<1e-6
@@ -5698,7 +5698,7 @@ class Structure(Sobj):
         self,
         dims : tuple[int, int, int] = (0,1,2),
         dtol : float                = 1e-6,
-        ) -> list[np.int32]:
+        ) -> list[int]:
         dim_eff = len(dims)
         natoms,dim = self.pos.shape
         bdims = np.array(dim*[False])

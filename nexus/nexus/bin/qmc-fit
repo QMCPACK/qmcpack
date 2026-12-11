@@ -268,9 +268,9 @@ def qmcfit(
 # Reads scalar.dat files and extracts energy series
 def process_scalar_files(
     scalar_files    : list[str],
-    equils          : np.int64 | None      = None,
-    reblock_factors : int | np.int_ | None = None,
-    series_start    : int | None           = None,
+    equils          : int | np.ndarray | None = None,
+    reblock_factors : int | np.ndarray | None = None,
+    series_start    : int | None              = None,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str]]:
     if len(scalar_files)==0:
         msg = 'must provide at least one scalar file'
@@ -407,7 +407,7 @@ def process_scalar_files(
 
 
 
-def stat_strings(mean: np.float64, error: np.float64) -> tuple[str, str]:
+def stat_strings(mean: float, error: float) -> tuple[str, str]:
     d = int(max(2,1-np.floor(np.log(error)/np.log(10.))))
     fmt = '{0:16.'+str(d)+'f}'
     mstr = fmt.format(mean).strip()

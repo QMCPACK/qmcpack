@@ -75,8 +75,6 @@ import nexus.numpy_extensions as npe
 
 import numpy as np
 
-type Num = int | float | np.integer | np.floating
-
 
 # matplotlib imports
 matplotlib_import_success = False
@@ -95,7 +93,7 @@ except (ImportError,RuntimeError):
 def first(d: obj) -> np.ndarray:
     return d[min(d.keys())]
 
-def sigfig_round(some_float: Num, nsigfig: int) -> Num:
+def sigfig_round(some_float: int | float, nsigfig: int) -> int | float:
     if nsigfig >= 1 and nsigfig == int(nsigfig):
         return round(some_float, nsigfig - int(np.floor(np.log10(abs(some_float))))-1)
     else:
@@ -245,7 +243,7 @@ class DatAnalyzer(QBase):
 
     def __init__(
         self,
-        filepath : np.str_,
+        filepath : str,
         index    : int,
         type     : str = 'unknown',
         units    : str = 'Ha',
@@ -268,7 +266,7 @@ class DatAnalyzer(QBase):
     #end def __init__
 
 
-    def extract_info(self, filepath: np.str_) -> None:
+    def extract_info(self, filepath: str) -> None:
         series = None
         path,filename = os.path.split(filepath)
         tokens = filename.split('.')
@@ -292,7 +290,7 @@ class DatAnalyzer(QBase):
     #end def extract_info
 
 
-    def get_equilibration(self) -> np.int64:
+    def get_equilibration(self) -> int:
         eq = self.options.equilibration
         if eq=='auto':
             if 'LocalEnergy' in self.data:
@@ -322,7 +320,7 @@ class DatAnalyzer(QBase):
     #end def get_equilibration
 
 
-    def load_data(self, filepath: np.str_) -> None:
+    def load_data(self, filepath: str) -> None:
         self.data.clear()
         self.extract_info(filepath)
         lt = np.loadtxt(filepath)
@@ -507,7 +505,7 @@ class DatAnalyzer(QBase):
     def accumulate(
         self,
         other  : DatAnalyzer,
-        weight : Num,
+        weight : float,
         ) -> None:
         self.info.weight += weight
         for q,v in other.data.items():
@@ -738,7 +736,12 @@ class DatAnalyzer(QBase):
         style    : str,
         prefix   : str,
         shift    : int,
-        ) -> tuple[tuple[Num, Num], tuple[Num, Num], np.ndarray, np.ndarray]:
+        ) -> tuple[
+            tuple[int, int],
+            tuple[float, float],
+            np.ndarray,
+            np.ndarray,
+            ]:
         self.check_matplotlib_import()
         if not quantity in self.data:
             msg = 'quantity '+quantity+f' is not present in the data for {self.info.filepath}'

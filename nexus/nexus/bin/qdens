@@ -84,8 +84,9 @@ from nexus.unit_converter import convert
 import h5py
 import numpy as np
 
-type Num        = int | float | np.integer | np.floating
-type H5Val      = Num | list[Num] | tuple[Num, ...] | np.ndarray
+type H5Val      = (
+    int | float | list[int | float] | tuple[int | float, ...] | np.ndarray
+    )
 type TypesArg   = type | tuple[type, ...]
 type DensityArg = list[float] | np.ndarray | None
 
