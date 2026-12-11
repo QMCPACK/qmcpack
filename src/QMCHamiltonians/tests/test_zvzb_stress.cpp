@@ -328,7 +328,11 @@ inline void check_matrix_element(const std::vector<SPOSet::ValueMatrix>& mats,
   // the tolerance is 10x that.
   tol = std::max(tol, 5e-3);
 #endif
+#if defined(QMC_COMPLEX)
   CHECK(mats[group](row, col) == ComplexApprox(ref).epsilon(tol));
+#else
+  CHECK(mats[group](row, col) == Approx(ref).epsilon(tol));
+#endif
 }
 
 /** Print contractions in a copy/paste-friendly form while gathering reference values. */
@@ -365,6 +369,7 @@ inline void print_stress_contractions(const std::string& label, int mu, int nu, 
 //    differences of Tr(Minv*B) on strained copies of the system, with and without Jastrow: all kinetic
 //    components, and for the NLPP the diagonals and 0.5*(dO/de_i_j+dO/de_j_i), as in 2.).
 //
+#if defined(QMC_COMPLEX)
 TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
 {
   Communicate& c(*OHMMS::Controller);
@@ -896,6 +901,142 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
  *
  *  Set ZVZB_PRINT_GOLDEN=1 in the environment to print the tensors at full precision.
  */
+#endif // QMC_COMPLEX
+
+#if !defined(QMC_COMPLEX)
+namespace
+{
+/** Reference values of the real build, which reads the orbitals of the Gamma point (tests/solids/diamondC_1x1x1_pp_strained_gamma).
+ *  At Gamma every band is real up to a phase; a real build keeps the real part of the stored coefficients, which is
+ *  the orbital times the cosine of that phase (a constant, so the determinant is unchanged).
+ *  One entry per strain component (mu,nu); the matrix elements are those of kin_elements/nlpp_elements.
+ *  The kinetic and nonlocal contractions were checked against central finite differences of Tr(Minv*B)
+ *  on strained copies of the system (all components of the kinetic part, diagonals and 0.5*(d_mn+d_nm) of
+ *  the nonlocal part), and the kinetic part against an independent plane-wave evaluation.
+ */
+struct RealStressReference
+{
+  int mu, nu;
+  double tr_Minv_Bkin, dBkin_minus_XdM, tr_Minv_Bnlpp, dBnlpp_minus_XdM;
+  double dB_kin[6];
+  double dB_nlpp[6];
+};
+// {group, row, column}
+constexpr int kin_elements[6][3]  = {{0, 0, 0}, {0, 0, 1}, {0, 3, 3}, {1, 0, 0}, {1, 1, 3}, {1, 3, 1}};
+constexpr int nlpp_elements[6][3] = {{0, 0, 0}, {0, 0, 1}, {0, 2, 1}, {1, 0, 0}, {1, 1, 1}, {1, 2, 1}};
+// clang-format off
+const RealStressReference noj_references[6] = {
+    {0, 0, 9.255072579, -4.178992318, 0.00284559389, -0.0214943488, {-0.3944350994, 3.713083604, -0.713285183, -0.2224805331, 1.355828989, 1.377372472}, {-0.01139847642, -4.120845254e-05, -9.415958613e-05, -0.001150500225, -2.850414294e-05, -3.198112594e-05}},
+    {0, 1, 9.255072579, 0.6706497045, 0.00284559389, 0.02401926087, {0.1843618706, -1.596455764, 1.162618779, -0.169977837, 0.1782100044, 1.990423233}, {-0.01525791523, 0.002729779884, -0.0008346775613, -0.005064015424, 0.002774893937, -0.0008038326762}},
+    {1, 0, 9.255072579, 0.6706497045, 0.00284559389, -0.02285563771, {0.1843618706, -1.596455764, 1.162618779, -0.169977837, 0.1782100044, 1.990423233}, {-0.01522695237, -0.002074886729, 0.001593170322, -0.005004156921, -0.00202977188, 0.0016240155}},
+    {1, 1, 9.255072579, 0.7809157562, 0.00284559389, 0.01914907993, {-0.4857324491, -0.1807565108, -1.510937609, -0.4194528953, -0.6916325527, -0.08065145219}, {-0.01978243669, -6.845614083e-05, -1.576975211e-05, -0.01831150034, -1.526324902e-05, -9.210779597e-05}},
+    {2, 2, 9.255072579, -15.1120686, 0.00284559389, -0.05755979815, {-0.32009361, 3.611309265, -2.749747309, -0.4171933806, -2.618324021, -1.034810509}, {-0.00526544893, -2.905946154e-05, -2.87950665e-05, -0.0169843612, -9.495665074e-05, -1.463549173e-05}},
+    {1, 2, 9.255072579, -3.35494091, 0.00284559389, -0.02339792876, {-0.2194229868, 0.9175256371, 0.8807375057, -0.008667091123, 1.236022901, -2.061925577}, {0.01049091591, 0.00206841744, -0.001595981728, -0.01780595697, 0.002031921617, -0.001594875762}}};
+const RealStressReference j_references[6] = {
+    {0, 0, 10.19918362, -4.816214851, 0.003458005213, -0.02092653665, {-0.9334825888, 4.464137662, -1.176500157, -0.171868941, 1.52903845, 1.49916687}, {-0.0123399912, -0.0005317251802, -0.001153256105, -0.001136527973, -0.0002150160425, -0.0004052117616}},
+    {0, 1, 10.19918362, -0.9224504614, 0.003458005213, 0.02304548096, {-0.7953263585, 0.1433174984, 1.789513012, -0.6852965541, 0.3793094445, 1.794546629}, {-0.01639316356, 0.002248362298, -0.000643133475, -0.004899120616, 0.002507284906, -4.910058169e-05}},
+    {1, 0, 10.19918362, -0.9224504614, 0.003458005213, -0.02299633117, {-0.7953263585, 0.1433174984, 1.789513012, -0.6852965541, 0.3793094445, 1.794546629}, {-0.0163668742, -0.002932692357, 0.001498804803, -0.004920608397, -0.001668642726, 0.002108506534}},
+    {1, 1, 10.19918362, 0.01774673226, 0.003458005213, 0.01242409498, {-0.9237524692, 0.9313484695, -0.2656133732, -0.1941499626, -0.4527880118, 0.233691278}, {-0.02142395847, -0.001026163609, -0.000127913389, -0.01829197158, -5.554867184e-05, -0.001526942559}},
+    {2, 2, 10.19918362, -12.66221134, 0.003458005213, -0.06459989023, {0.3105729183, 2.515895578, -3.04028301, -0.4414618579, -2.813158969, -0.312185301}, {-0.006047397896, -0.0003824285484, -0.000241847123, -0.01758906049, -0.00113683366, -4.823049728e-05}},
+    {1, 2, 10.19918362, -2.755261616, 0.003458005213, -0.03027476094, {0.7820925511, -0.59863593, 1.073616783, -0.7214432937, 1.509621264, -2.161821549}, {0.01110281813, 0.002875701421, -0.00118309766, -0.01819253257, 0.00176131017, -0.001086330195}}};
+// clang-format on
+} // namespace
+
+TEST_CASE("ZVZB stress matrix real orbitals", "[hamiltonian]")
+{
+  Communicate& c(*OHMMS::Controller);
+
+  // Force a fresh Ewald breakup for this test's lattice; crucial if not first test.
+  LRCoulombSingleton::CoulombHandler      = nullptr;
+  LRCoulombSingleton::CoulombDerivHandler = nullptr;
+  LRCoulombSingleton::this_lr_type        = LRCoulombSingleton::EWALD;
+
+  Lattice lattice;
+  lattice.BoxBConds[0]  = 1;
+  lattice.BoxBConds[1]  = 1;
+  lattice.BoxBConds[2]  = 1;
+  lattice.R             = {3.37653431, 3.37653431, -0.00674632, -0.00674632, 3.37653431,
+                           3.37653431, 3.36304166, 0.00674632,  3.36304166};
+  lattice.LR_dim_cutoff = 30;
+  lattice.reset();
+
+  const SimulationCell simulation_cell(lattice);
+
+  const char* hamiltonian_xml = "<hamiltonian name=\"h0\" pbc=\"yes\" type=\"generic\" target=\"e\"> \
+         <pairpot type=\"coulomb\" name=\"ElecElec\" source=\"e\" target=\"e\"/> \
+         <pairpot type=\"coulomb\" name=\"IonIon\" source=\"ion0\" target=\"ion0\"/> \
+         <pairpot name=\"PseudoPot\" type=\"pseudo\" source=\"ion0\" wavefunction=\"psi0\" format=\"xml\" algorithm=\"batched\"> \
+           <pseudo elementType=\"C\" href=\"C.ccECP.xml\"/> \
+         </pairpot> \
+       </hamiltonian>";
+
+  constexpr int KINETIC     = 0;
+  constexpr int NONLOCALECP = 2;
+
+#if defined(MIXED_PRECISION)
+  // Largest deviation from double precision observed in mixed precision (Clang): 1.3e-3 relative for entries
+  // larger than 1e-2, and 7e-8 absolute for the smallest ones; the tolerances are 10x that or more.
+  constexpr double ref_eps = 1.5e-2;
+  constexpr double ref_mar = 1e-5;
+#else
+  constexpr double ref_eps = 1e-7;
+  constexpr double ref_mar = 1e-12;
+#endif
+
+  auto run = [&](const char* label, const char* wfj_xml, const RealStressReference* refs, int nrefs) {
+    auto ions_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    auto elec_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    create_C_pbc_strained_particlesets(*elec_ptr, *ions_ptr);
+    auto sys = build_stress_test_system(std::move(ions_ptr), std::move(elec_ptr), wfj_xml, hamiltonian_xml, c);
+
+    TWFFastDerivWrapper twf;
+    sys.psi().initializeTWFFastDerivWrapper(sys.elec(), twf);
+
+    for (int iref = 0; iref < nrefs; ++iref)
+    {
+      const RealStressReference& ref = refs[iref];
+      CAPTURE(label, ref.mu, ref.nu);
+      auto mats = extract_stress_matrices(sys.elec(), sys.psi(), sys.ham(), twf, ref.mu, ref.nu, KINETIC, NONLOCALECP);
+      auto con  = compute_stress_contractions(twf, mats);
+
+      if (std::getenv("ZVZB_PRINT_REAL_REFS"))
+      {
+        std::printf("REALREF %s %d %d %.10g %.10g %.10g %.10g", label, ref.mu, ref.nu,
+                    double(std::real(con.tr_Minv_Bkin)), double(std::real(con.dBkin_minus_XdM)),
+                    double(std::real(con.tr_Minv_Bnlpp)), double(std::real(con.dBnlpp_minus_XdM)));
+        for (const auto& e : kin_elements)
+          std::printf(" %.10g", double(std::real(mats.dB_kin[e[0]](e[1], e[2]))));
+        for (const auto& e : nlpp_elements)
+          std::printf(" %.10g", double(std::real(mats.dB_nlpp[e[0]](e[1], e[2]))));
+        std::printf("\n");
+      }
+
+      // the orbital values do not change under strain
+      CHECK(std::abs(std::real(con.tr_Minv_dM)) < 1e-12);
+      CHECK(std::real(con.tr_Minv_Bkin) == Approx(ref.tr_Minv_Bkin).epsilon(ref_eps).margin(ref_mar));
+      CHECK(std::real(con.dBkin_minus_XdM) == Approx(ref.dBkin_minus_XdM).epsilon(ref_eps).margin(ref_mar));
+      CHECK(std::real(con.tr_Minv_Bnlpp) == Approx(ref.tr_Minv_Bnlpp).epsilon(ref_eps).margin(ref_mar));
+      CHECK(std::real(con.dBnlpp_minus_XdM) == Approx(ref.dBnlpp_minus_XdM).epsilon(ref_eps).margin(ref_mar));
+      for (int ie = 0; ie < 6; ++ie)
+      {
+        CAPTURE(ie);
+        const auto& ek = kin_elements[ie];
+        const auto& en = nlpp_elements[ie];
+        CHECK(mats.dB_kin[ek[0]](ek[1], ek[2]) == Approx(ref.dB_kin[ie]).epsilon(ref_eps).margin(ref_mar));
+        CHECK(mats.dB_nlpp[en[0]](en[1], en[2]) == Approx(ref.dB_nlpp[ie]).epsilon(ref_eps).margin(ref_mar));
+      }
+    }
+  };
+
+  SECTION("no jastrow") { run("noj", "qmc_strained.noj.wfj.xml", noj_references, 6); }
+
+  SECTION("jastrow") { run("j", "qmc_strained.wfj.xml", j_references, 6); }
+
+  LRCoulombSingleton::CoulombHandler      = nullptr;
+  LRCoulombSingleton::CoulombDerivHandler = nullptr;
+}
+#endif // !QMC_COMPLEX
+
 namespace
 {
 using StrainTensor = Tensor<QMCTraits::RealType, OHMMS_DIM>;
@@ -975,26 +1116,50 @@ TEST_CASE("ZVZB evaluateStrainDerivsFast golden", "[hamiltonian]")
   SECTION("no jastrow")
   {
     run("noj", "qmc_strained.noj.wfj.xml", dE, dwf);
+#if defined(QMC_COMPLEX)
     const double ref_dE[3][3] = {{-3.021069136089523e+00, 1.984960092209166e+00, -2.091976845293548e+00},
                                  {1.967388904285605e+00, 4.801905945584493e+00, -2.753713811086225e-01},
                                  {-2.068050230765973e+00, -2.364230927900584e-01, -1.010797403095626e+00}};
+#else
+    const double ref_dE[3][3] = {{2.413933291467310e+00, 2.221764789621266e+00, 4.034577375302513e-01},
+                                 {2.174889891033444e+00, 1.015246340204610e+01, -3.414689686052658e+00},
+                                 {3.652568205592722e-01, -3.415044354561085e+00, -1.123159732605098e+01}};
+#endif
     check_golden_tensor(dE, ref_dE);
+#if defined(QMC_COMPLEX)
     const double ref_dwf[3][3] = {{0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00},
                                   {0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00},
                                   {0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00}};
+#else
+    const double ref_dwf[3][3] = {{0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00},
+                                  {0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00},
+                                  {0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00}};
+#endif
     check_golden_tensor(dwf, ref_dwf);
   }
 
   SECTION("jastrow")
   {
     run("j", "qmc_strained.wfj.xml", dE, dwf);
+#if defined(QMC_COMPLEX)
     const double ref_dE[3][3] = {{-1.694894692769152e+00, 1.544229151284188e+00, -1.148496821429860e+00},
                                  {1.524431896344237e+00, 5.537044299211512e+00, 3.523559864720479e-01},
                                  {-1.127698514331352e+00, 3.903028495728612e-01, 6.676741965958266e-02}};
+#else
+    const double ref_dE[3][3] = {{1.777278571131280e+00, 6.276908438317629e-01, 2.591261691645880e+00},
+                                 {5.816490317004767e-01, 9.382569393191165e+00, -2.821887223865285e+00},
+                                 {2.557986885756533e+00, -2.818696736174229e+00, -8.788780161182785e+00}};
+#endif
     check_golden_tensor(dE, ref_dE);
+#if defined(QMC_COMPLEX)
     const double ref_dwf[3][3] = {{2.642843696261481e-01, -9.838911567157524e-02, -1.281068934476943e-01},
                                   {-9.838911567157524e-02, 4.073741049260642e-01, 1.536207454699982e-01},
                                   {-1.281068934476943e-01, 1.536207454699982e-01, 5.936627122807223e-01}};
+#else
+    const double ref_dwf[3][3] = {{2.642843696261481e-01, -9.838911567157524e-02, -1.281068934476943e-01},
+                                  {-9.838911567157524e-02, 4.073741049260642e-01, 1.536207454699982e-01},
+                                  {-1.281068934476943e-01, 1.536207454699982e-01, 5.936627122807223e-01}};
+#endif
     check_golden_tensor(dwf, ref_dwf);
   }
 

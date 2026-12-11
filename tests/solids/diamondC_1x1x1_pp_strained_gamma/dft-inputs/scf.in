@@ -1,0 +1,42 @@
+&CONTROL
+   calculation     = 'scf'
+   outdir          = 'pwscf_output'
+   prefix          = 'pwscf'
+   pseudo_dir      = './'
+   tstress         = .true.
+   verbosity       = 'high'
+/
+
+&SYSTEM
+   ecutrho         = 400
+   ecutwfc         = 100
+   ibrav           = 0
+   input_dft       = 'pbe'
+   nat             = 2
+   nbnd            = 8
+   nspin           = 1
+   ntyp            = 1
+   tot_charge      = 0
+/
+
+&ELECTRONS
+   conv_thr        = 1e-10
+/
+
+
+ATOMIC_SPECIES 
+   C  12.011 C.ccECP.upf
+
+ATOMIC_POSITIONS bohr
+   C        0.00000000       0.00000000       0.00000000 
+   C        1.68320741       1.68995374       1.68320741 
+
+K_POINTS automatic
+   1 1 1  0 0 0 
+
+CELL_PARAMETERS bohr
+         3.37653431       3.37653431      -0.00674632 
+        -0.00674632       3.37653431       3.37653431 
+         3.36304166       0.00674632       3.36304166 
+
+
