@@ -984,12 +984,15 @@ void TwoBodyJastrow<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
 }
 
 template<typename FT>
-void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                             const OptVariables& optvars,
-                                             std::vector<ValueType>& ratios,
-                                             Matrix<ValueType>& dratios)
+void TwoBodyJastrow<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                     const OptVariables& optvars,
+                                                     const std::vector<ValueType>& weights,
+                                                     const std::vector<ValueType>& comp_ratios,
+                                                     Vector<ValueType>& dhpsioverpsi)
 {
-  evaluateRatios(VP, ratios);
+  const size_t nt = VP.getTotalNum();
+  assert(weights.size() == nt);
+  assert(comp_ratios.size() == nt);
   if (myVars.size() == 0)
     return;
 
@@ -1025,11 +1028,16 @@ void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
       }
     }
     const size_t NumVars = myVars.size();
-    std::vector<RealType> derivs_ref(NumVars);
     std::vector<RealType> derivs(NumVars);
     const auto& d_table = VP.getDistTableAB(my_table_ID_);
     const size_t n      = d_table.sources();
-    const size_t nt     = VP.getTotalNum();
+    std::vector<ValueType> w_eff(nt);
+    ValueType w_sum(0);
+    for (size_t j = 0; j < nt; ++j)
+    {
+      w_eff[j] = weights[j] * comp_ratios[j];
+      w_sum += w_eff[j];
+    }
     DistanceTable::DistRow ref_dists(n);
     DistanceTable::DisplRow ref_displs(n);
     VP.getRefPS().getDistTableAA(my_table_ID_).evalRow(VP.getRefPS(), VP.refPtcl, ref_dists, ref_displs, 0, n);
@@ -1042,16 +1050,258 @@ void TwoBodyJastrow<FT>::evaluateDerivRatios(const VirtualParticleSet& VP,
         continue;
       const auto dist_ref = ref_dists[i];
       //first calculate the old derivatives VP.refPtcl.
-      std::fill(derivs_ref.begin(), derivs_ref.end(), 0.0);
-      F[ptype]->evaluateDerivatives(dist_ref, derivs_ref);
+      std::fill(derivs.begin(), derivs.end(), 0.0);
+      F[ptype]->evaluateDerivatives(dist_ref, derivs);
+      for (int ip = 0, p = F[ptype]->myVars.Index.front(); ip < F[ptype]->myVars.Index.size(); ++ip, ++p)
+        dhpsioverpsi[p] += w_sum * derivs[ip];
       for (size_t j = 0; j < nt; ++j)
       {
+        const ValueType wj = w_eff[j];
         std::fill(derivs.begin(), derivs.end(), 0.0);
         F[ptype]->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
         for (int ip = 0, p = F[ptype]->myVars.Index.front(); ip < F[ptype]->myVars.Index.size(); ++ip, ++p)
-          dratios[j][p] += derivs_ref[ip] - derivs[ip];
+          dhpsioverpsi[p] -= wj * derivs[ip];
       }
     }
+  }
+}
+
+
+template<typename FT>
+typename TwoBodyJastrow<FT>::ValueType TwoBodyJastrow<FT>::evalStrainGrad(const ParticleSet& P,
+                                                                          const int mu,
+                                                                          const int nu,
+                                                                          ParticleSet::ParticleGradient& G,
+                                                                          ParticleSet::ParticleLaplacian& L)
+{
+  ValueType strain_grad = ValueType(0.0);
+
+  const auto& d_ee = P.getDistTableAA(my_table_ID_);
+  DistanceTable::DistRow dist(N);
+  DistanceTable::DisplRow displ(N);
+
+  for (int i = 1; i < N; ++i)
+  {
+    d_ee.evalRow(P, i, dist, displ, 0, i);
+
+    const int igt = P.GroupID[i] * NumGroups;
+
+    for (int j = 0; j < i; ++j)
+    {
+      FT* func = F[igt + P.GroupID[j]];
+      if (func == nullptr)
+        continue;
+
+
+      // Need third derivative too. If available, use 4-argument evaluate:
+      valT uval(0.0), dudr(0.0), d2udr2(0.0), d3udr3(0.0);
+      uval = func->evaluate(dist[j], dudr, d2udr2, d3udr3);
+
+      const posT& dr   = displ[j];
+      const valT r     = dist[j];
+      const valT rinv  = 1.0 / r;
+      const valT rinv2 = rinv * rinv;
+
+
+      strain_grad -= ValueType(dr[mu] * dr[nu] * dudr / r);
+      // ----- strain derivative of gradient -----
+      const valT A = dudr * rinv;          // u'(r)/r
+      const valT B = d2udr2 - dudr * rinv; // u''(r) - u'(r)/r
+
+      GradType pair_contrib;
+      for (int lambda = 0; lambda < OHMMS_DIM; ++lambda)
+      {
+        pair_contrib[lambda] = (lambda == nu ? A * dr[mu] : valT(0.0)) + B * dr[lambda] * dr[mu] * dr[nu] * rinv2;
+      }
+
+      G[i] += pair_contrib;
+      G[j] -= pair_contrib;
+
+      // ----- strain derivative of laplacian -----
+      const valT lapl_deriv_radial = d3udr3 + lapfac * (d2udr2 * rinv - dudr * rinv2);
+
+      const valT pair_lapl_strain = dr[mu] * dr[nu] * rinv * lapl_deriv_radial;
+
+      // same sign contribution to both particles
+      L[i] -= pair_lapl_strain;
+      L[j] -= pair_lapl_strain;
+    }
+  }
+  return strain_grad;
+}
+
+template<typename FT>
+void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                                   const int mu,
+                                                   const int nu,
+                                                   std::vector<ValueType>& ratios,
+                                                   std::vector<ValueType>& dratios)
+{
+  const int refPtcl  = VP.refPtcl;
+  const int refGroup = VP.getRefPS().GroupID[refPtcl];
+
+  const auto& refPS     = VP.getRefPS();
+  const auto& ref_ee_dt = refPS.getDistTableAA(my_table_ID_);
+  const auto& vp_ee_dt  = VP.getDistTableAB(my_table_ID_);
+  // distances and displacements (r_j - r_ref) from the reference electron to all electrons
+  DistanceTable::DistRow ref_ee_dists(N);
+  DistanceTable::DisplRow ref_ee_displs(N);
+  ref_ee_dt.evalRow(refPS, refPtcl, ref_ee_dists, ref_ee_displs, 0, N);
+
+  const int nvp = VP.getTotalNum();
+  ratios.resize(nvp);
+  dratios.resize(nvp);
+
+  // -----------------------------------------
+  // 1. Compute reference scalar contribution and reference strain derivative
+  // -----------------------------------------
+  ValueType S_ref  = ValueType(0.0);
+  ValueType dS_ref = ValueType(0.0);
+
+  const int igt_ref = refGroup * NumGroups;
+
+  for (int j = 0; j < N; ++j)
+  {
+    if (j == refPtcl)
+      continue;
+
+    FT* func = F[igt_ref + refPS.GroupID[j]];
+    if (func == nullptr)
+      continue;
+
+    valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
+    const valT r = ref_ee_dists[j];
+    const PosType dr(ref_ee_displs[j]);
+
+    const valT uval = func->evaluate(r, dudr, d2udr2, d3udr3);
+
+    S_ref -= ValueType(uval);
+    dS_ref -= ValueType(dr[mu] * dr[nu] * dudr / r);
+  }
+
+  // -----------------------------------------
+  // 2. Loop over virtual points
+  // -----------------------------------------
+  for (int k = 0; k < nvp; ++k)
+  {
+    ValueType S_q  = ValueType(0.0);
+    ValueType dS_q = ValueType(0.0);
+
+    const auto& dist  = vp_ee_dt.getDistRow(k);
+    const auto& displ = vp_ee_dt.getDisplRow(k);
+
+    for (int j = 0; j < N; ++j)
+    {
+      if (j == refPtcl)
+        continue;
+
+      FT* func = F[igt_ref + refPS.GroupID[j]];
+      if (func == nullptr)
+        continue;
+
+      valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
+      const valT r      = dist[j];
+      const PosType& dr = displ[j];
+
+      const valT uval = func->evaluate(r, dudr, d2udr2, d3udr3);
+
+      S_q -= ValueType(uval);
+      dS_q -= ValueType(dr[mu] * dr[nu] * dudr / r);
+    }
+
+    ratios[k]  = std::exp(S_q - S_ref);
+    dratios[k] = ratios[k] * (dS_q - dS_ref);
+  }
+}
+
+template<typename FT>
+void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
+    const VirtualParticleSet& VP,
+    std::vector<ValueType>& ratios,
+    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios)
+{
+  const int refPtcl  = VP.refPtcl;
+  const int refGroup = VP.getRefPS().GroupID[refPtcl];
+
+  const auto& refPS     = VP.getRefPS();
+  const auto& ref_ee_dt = refPS.getDistTableAA(my_table_ID_);
+  const auto& vp_ee_dt  = VP.getDistTableAB(my_table_ID_);
+  // distances and displacements (r_j - r_ref) from the reference electron to all electrons
+  DistanceTable::DistRow ref_ee_dists(N);
+  DistanceTable::DisplRow ref_ee_displs(N);
+  ref_ee_dt.evalRow(refPS, refPtcl, ref_ee_dists, ref_ee_displs, 0, N);
+
+  const int nvp = VP.getTotalNum();
+  ratios.resize(nvp);
+  for (auto& d : dratios)
+    d.resize(nvp);
+
+  // -----------------------------------------
+  // 1. Compute reference scalar contribution and reference strain derivative
+  // -----------------------------------------
+  ValueType S_ref = ValueType(0.0);
+  std::array<ValueType, OHMMS_DIM * OHMMS_DIM> dS_ref;
+  dS_ref.fill(ValueType(0.0));
+
+  const int igt_ref = refGroup * NumGroups;
+
+  for (int j = 0; j < N; ++j)
+  {
+    if (j == refPtcl)
+      continue;
+
+    FT* func = F[igt_ref + refPS.GroupID[j]];
+    if (func == nullptr)
+      continue;
+
+    valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
+    const valT r = ref_ee_dists[j];
+    const PosType dr(ref_ee_displs[j]);
+
+    const valT uval = func->evaluate(r, dudr, d2udr2, d3udr3);
+
+    S_ref -= ValueType(uval);
+    for (int mu = 0; mu < OHMMS_DIM; ++mu)
+      for (int nu = 0; nu < OHMMS_DIM; ++nu)
+        dS_ref[mu * OHMMS_DIM + nu] -= ValueType(dr[mu] * dr[nu] * dudr / r);
+  }
+
+  // -----------------------------------------
+  // 2. Loop over virtual points
+  // -----------------------------------------
+  for (int k = 0; k < nvp; ++k)
+  {
+    ValueType S_q = ValueType(0.0);
+    std::array<ValueType, OHMMS_DIM * OHMMS_DIM> dS_q;
+    dS_q.fill(ValueType(0.0));
+
+    const auto& dist  = vp_ee_dt.getDistRow(k);
+    const auto& displ = vp_ee_dt.getDisplRow(k);
+
+    for (int j = 0; j < N; ++j)
+    {
+      if (j == refPtcl)
+        continue;
+
+      FT* func = F[igt_ref + refPS.GroupID[j]];
+      if (func == nullptr)
+        continue;
+
+      valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
+      const valT r      = dist[j];
+      const PosType& dr = displ[j];
+
+      const valT uval = func->evaluate(r, dudr, d2udr2, d3udr3);
+
+      S_q -= ValueType(uval);
+      for (int mu = 0; mu < OHMMS_DIM; ++mu)
+        for (int nu = 0; nu < OHMMS_DIM; ++nu)
+          dS_q[mu * OHMMS_DIM + nu] -= ValueType(dr[mu] * dr[nu] * dudr / r);
+    }
+
+    ratios[k] = std::exp(S_q - S_ref);
+    for (int c = 0; c < OHMMS_DIM * OHMMS_DIM; ++c)
+      dratios[c][k] = ratios[k] * (dS_q[c] - dS_ref[c]);
   }
 }
 
