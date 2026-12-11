@@ -713,7 +713,7 @@ class Job(NexusCore):
         *,
         limited_env : bool = False,
         clear_env   : bool = False,
-        **env       : int | str | None,
+        **env       : int | str,
         ) -> None:
         machine = self.get_machine()
         if isinstance(machine,Supercomputer):
@@ -741,8 +741,8 @@ class Job(NexusCore):
 
     def get_time(self) -> obj:
         time = obj(
-            days = self.days,
-            hours = self.hours,
+            days    = self.days,
+            hours   = self.hours,
             minutes = self.minutes,
             seconds = self.seconds
             )
@@ -1209,7 +1209,7 @@ class Machine(NexusCore):
     allowed_user_info = frozenset({'account','local_directory','app_directory','app_directories'})
     def incorporate_user_info(
         self,
-        infoin : Mapping[str, object],
+        infoin : dict[dict,obj], obj,
         ) -> None:
         info = obj(**infoin)
         vars = set(info.keys())
@@ -1502,7 +1502,10 @@ class Workstation(Machine):
 
 # test needed
 class InteractiveCluster(Workstation):
-    def __init__(self, *args: object, **kwargs: object) -> None:
+    def __init__(self, 
+                 *args    : Supercomputer | str | int | float, 
+                 **kwargs : str | int | float, 
+                 ) -> None:
         if len(args)==0 or not isinstance(args[0],Supercomputer):
             self.init_from_args(*args,**kwargs)
         else:

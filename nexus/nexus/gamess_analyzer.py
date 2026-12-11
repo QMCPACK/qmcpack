@@ -75,7 +75,7 @@ class GamessAnalyzer(SimulationAnalyzer):
         *,
         analyze        : bool        = False,
         exit           : bool        = False,
-        **outfilenames : object,
+        **outfilenames : str,
         ) -> None:
         self.info = obj(
             exit   = exit,

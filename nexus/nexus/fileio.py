@@ -723,7 +723,7 @@ class XsfFile(StandardFile):
         self,
         name  : str,
         vec   : np.ndarray,
-        index : str = '',
+        index : int | str = '',
         ) -> str:
         c = f' {name.upper()} {index}\n'
         for v in vec:
@@ -903,8 +903,8 @@ class XsfFile(StandardFile):
         corner    : np.ndarray | None = None,
         grid      : GridArg           = None,
         *,
-        centered  : bool | int        = False,
-        add_ghost : bool | int        = False,
+        centered  : bool              = False,
+        add_ghost : bool              = False,
         ) -> None:
         if corner is None:
             corner = np.zeros((3,),dtype=float)
@@ -1476,7 +1476,7 @@ class ChgcarFile(StandardFile):
 
 
 
-def read_poscar_chgcar(host: StandardFile, text: str) -> None:
+def read_poscar_chgcar(host: PoscarFile | ChgcarFile, text: str) -> None:
     is_poscar = isinstance(host,PoscarFile)
     is_chgcar = isinstance(host,ChgcarFile)
     if not is_poscar and not is_chgcar:

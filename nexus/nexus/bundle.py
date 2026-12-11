@@ -50,7 +50,7 @@ class SimulationBundle(Simulation):
 
     is_bundle = True
 
-    def __init__(self, *sims: list[int], **kwargs: str) -> None:
+    def __init__(self, *sims: list[Simulation], **kwargs: str) -> None:
         if len(sims)==1 and isinstance(sims[0],list):
             sims = sims[0]
         #end if
@@ -378,6 +378,6 @@ class SimulationBundle(Simulation):
 
 
 
-def bundle(*sims: list[int], **kwargs: str) -> SimulationBundle | None:
+def bundle(*sims: list[Simulation], **kwargs: str) -> SimulationBundle | None:
     return SimulationBundle(*sims,**kwargs)
 #end def bundle

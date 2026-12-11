@@ -117,7 +117,7 @@ def _read_gamess_pseudopotential(filepath: str) -> obj:
 #end def _read_gamess_pseudopotential
 
 def _read_gamess_pseudopotentials(
-    pseudo_files : Iterable[str | Path],
+    pseudo_files : list[str],
     ) -> obj:
     pseudos = obj()
     for filepath in pseudo_files:
@@ -129,7 +129,9 @@ def _read_gamess_pseudopotentials(
 
 
 class GIarray(GIbase):
-    def __init__(self, d: dict) -> None:
+    def __init__(self, 
+                 d: dict[int | float | tuple | list | np.ndarray]
+                 ) -> None:
         for n,v in d.items():
             if not isinstance(n,int):
                 msg = (
@@ -397,7 +399,7 @@ class CardGroup(Group):
     #end def writeval
 
 
-    def write(self, name: str | None) -> str:
+    def write(self, name: str) -> str:
         text = f' ${name}\n'
         contents = ''
         for n in range(len(self)):
@@ -823,7 +825,7 @@ class GamessInput(SimulationInput,GIbase):
     all_groups = frozenset(group_order)
 
     key_groups  = frozenset({'contrl','system','guess','scf','mcscf','dft',
-                       'gugdia','drt','cidrt','det','basis'})
+                             'gugdia','drt','cidrt','det','basis'})
 
     card_groups = frozenset()
     #card_groups = set(['ecp','data','mcp','gcilst','points','stone','efrag',
@@ -1031,7 +1033,7 @@ class GamessInput(SimulationInput,GIbase):
     #end def read_text
 
 
-    def process_line(self, ls: str) -> tuple[str, bool | str]:
+    def process_line(self, ls: str) -> tuple[str, bool]:
         ended = True
         if ls.endswith('$END'):
             text = ls.replace('$END','')

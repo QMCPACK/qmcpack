@@ -345,7 +345,7 @@ class NexusCore(DevBase):
     #end def mem_usage
     def nxs_print(
         self,
-        *texts   : object,
+        *texts   : str,
         n        : int  = 0,
         progress : bool = False,
         ) -> None:

@@ -26,11 +26,8 @@ from . import numpy_extensions as npe
 # Referenced in MomentumDistribution.backfold()
 from .debug import ci
 
-type Num      = int | float | np.int64 | np.float64
-type Vec      = list[float] | tuple[float, ...] | np.ndarray
-type VecArg   = Vec | None
-type Rmax     = Num | list[Num] | dict[str, Num] | obj | None
-type InterpKw = dict[str, object] | obj | None
+type Vec  = list[float] | tuple[float, ...] | np.ndarray
+type Rmax = int | float | list[int | float] | dict[str, int | float] | obj | None
 
 
 def get_path(
@@ -647,7 +644,7 @@ class ObservableWithComponents(Observable):
 
 def read_eshdf_nofk_data(
     filename : str | Path,
-    Ef       : Num,
+    Ef       : int | float,
     ) -> obj:
     def h5int(i: list[int] | tuple[int, ...] | np.ndarray) -> int:
         return np.array(i,dtype=int)[0]
@@ -896,9 +893,9 @@ class MomentumDistribution(ObservableWithComponents):
     def plot_plane_contours(
         self,
         quantity     : str | None      = None,
-        origin       : VecArg          = None,
-        a1           : VecArg          = None,
-        a2           : VecArg          = None,
+        origin       : Vec | None      = None,
+        a1           : Vec | None      = None,
+        a2           : Vec | None      = None,
         a1_range     : tuple[int, int] = (0,1),
         a2_range     : tuple[int, int] = (0,1),
         grid_spacing : float           = 0.3,
@@ -940,12 +937,12 @@ class MomentumDistribution(ObservableWithComponents):
 
     def plot_radial_raw(
         self,
-        quants : str        = 'all',
-        kmax   : Num | None = None,
-        fmt    : str        = 'b.',
+        quants : str                = 'all',
+        kmax   : int | float | None = None,
+        fmt    : str                = 'b.',
         *,
-        fig    : bool       = True,
-        show   : bool       = True,
+        fig    : bool               = True,
+        show   : bool               = True,
         ) -> None:
         import matplotlib.pyplot as plt
         data = self.get_raw_data()
@@ -986,14 +983,14 @@ class MomentumDistribution(ObservableWithComponents):
 
     def plot_directional_raw(
         self,
-        kdir    : Vec,
-        quants  : str        = 'all',
-        kmax    : Num | None = None,
-        fmt     : str        = 'b.',
+        kdir    : list[float] | tuple[float, ...] | np.ndarray,
+        quants  : str                = 'all',
+        kmax    : int | float | None = None,
+        fmt     : str                = 'b.',
         *,
-        fig     : bool       = True,
-        show    : bool       = True,
-        reflect : bool       = False,
+        fig     : bool               = True,
+        show    : bool               = True,
+        reflect : bool               = False,
         ) -> None:
         import matplotlib.pyplot as plt
         data = self.get_raw_data()
@@ -1087,11 +1084,11 @@ class MomentumDistributionDFT(MomentumDistribution):
     def read_eshdf(
         self,
         filepath : str | Path,
-        E_fermi  : Num | None        = None,
-        savefile : str | Path | None = None,
+        E_fermi  : int | float | None = None,
+        savefile : str | Path | None  = None,
         *,
-        unfold   : bool              = False,
-        grid     : bool              = True,
+        unfold   : bool               = False,
+        grid     : bool               = True,
         ) -> None:
 
         save = False
@@ -1360,15 +1357,15 @@ class Density(ObservableWithComponents):
 
     def radial_density(
         self,
-        component     : str | None                       = None,
-        dr            : float                            = 0.01,
-        ntheta        : int                              = 100,
-        rmax          : Rmax                             = None,
+        component     : str | None                     = None,
+        dr            : float                          = 0.01,
+        ntheta        : int                            = 100,
+        rmax          : Rmax                           = None,
         *,
-        single        : bool                             = False,
-        interp_kwargs : InterpKw                         = None,
-        comps_return  : bool                             = False,
-        species       : list[int | str | np.str_] | None = None,
+        single        : bool                           = False,
+        interp_kwargs : dict[str, object] | obj | None = None,
+        comps_return  : bool                           = False,
+        species       : list[int | str] | None         = None,
         ) -> obj:
 
         vlog('Computing radial density',time=True)
@@ -1473,7 +1470,7 @@ class Density(ObservableWithComponents):
         rdfs         : obj | None = None,
         *,
         comps_return : bool       = False,
-        **kwargs     : list[np.float64 | np.str_],
+        **kwargs     : list[float | str],
         ) -> obj:
         component = kwargs.get('component',None)
         if rdfs is None:

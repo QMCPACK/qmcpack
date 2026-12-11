@@ -255,7 +255,7 @@ class HDFgroup(DevBase):
         #self.sum(*names)
     #end def normalize
 
-    def sum(self, *names: object) -> None:
+    def sum(self, *names: str) -> None:
         for name in names:
             if name in self and isinstance(self[name],np.ndarray) and name=='value':
                 s = self[name].mean(0).sum()

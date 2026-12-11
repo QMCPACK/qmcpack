@@ -234,7 +234,7 @@ class dotdict(dict):
         return self[item]
     __setattr__ = dict.__setitem__
     __delattr__ = dict.__delitem__
-    def copy(self) -> dotdict | obj: return self.__class__(self)
+    def copy(self) -> dotdict: return self.__class__(self)
     def __deepcopy__(self, memo: dict) -> dotdict:
         result = self.__class__.__new__(self.__class__)
         memo[id(self)] = result
@@ -369,7 +369,7 @@ class obj:
     def __getitem__(self, key: object) -> object:       return self.__dict__[key]
     def __setitem__(self, key: object, value: object) -> None:
         self.__dict__[key] = value
-    def __delitem__(self, key: int | str | tuple[str, str, str]) -> None:
+    def __delitem__(self, key: object) -> None:
         del self.__dict__[key]
     def __eq__(self, other: object) -> bool:          return self.__dict__==other
     def __iter__(self) -> Iterator[object]:
@@ -445,7 +445,7 @@ class DevBase:
 
 
 
-def to_obj(d: dict) -> obj:
+def to_obj(d: object) -> obj:
     o = obj()
     for k,v in d.items():
         if hasattr(v,'__dict__'):
