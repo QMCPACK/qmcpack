@@ -10,7 +10,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 
-
+#include "config.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "ProjectData.h"
 #include "Utilities/qmc_common.h"
@@ -183,6 +183,11 @@ TEST_CASE("ProjectData::TestIsComplex", "[ohmmsapp]")
   REQUIRE(proj.isComplex());
 #else
   REQUIRE(!proj.isComplex());
+#endif
+#ifdef MIXED_PRECISION
+  REQUIRE(proj.getRuntimeOptions().is_mixed_precision);
+#else
+  REQUIRE(!proj.getRuntimeOptions().is_mixed_precision);
 #endif
 }
 
