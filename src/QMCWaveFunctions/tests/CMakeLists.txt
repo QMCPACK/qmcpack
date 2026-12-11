@@ -131,16 +131,20 @@ set(JASTROW_SRC
     test_J1Spin.cpp
     test_J2_bspline.cpp
     test_J2_derivatives.cpp
+    test_jastrow_strain.cpp
     test_2d_jastrow.cpp)
 
 set(DETERMINANT_SRC
+    test_BackflowTransformation.cpp
     test_DiracDeterminant.cpp
     test_DiracDeterminantBatched.cpp
+    test_DiracDeterminantWithBackflow.cpp
     test_multi_dirac_determinant.cpp
     test_DiracMatrix.cpp
     test_ci_configuration.cpp
     test_multi_slater_determinant.cpp
     test_SlaterDet.cpp
+    test_SlaterDetWithBackflow.cpp
     test_slater_det_builder.cpp)
 
 add_library(sposets_for_testing FakeSPO.cpp ConstantSPOSet.cpp)

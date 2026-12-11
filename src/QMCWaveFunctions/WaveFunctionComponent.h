@@ -19,14 +19,11 @@
 #define QMCPLUSPLUS_WAVEFUNCTIONCOMPONENT_H
 
 #include <memory>
-#include "Message/Communicate.h"
+#include <array>
 #include "Configuration.h"
 #include "Particle/ParticleSet.h"
-#include "Particle/VirtualParticleSet.h"
-#include "OhmmsData/RecordProperty.h"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 #include "OptimizableObject.h"
-#include "Particle/MCWalkerConfiguration.h"
 #include "type_traits/template_types.hpp"
 #include "TWFGrads.hpp"
 
@@ -37,6 +34,7 @@ namespace qmcplusplus
 {
 ///forward declaration
 class WaveFunctionComponent;
+class VirtualParticleSet;
 class ResourceCollection;
 class TWFFastDerivWrapper;
 /**@defgroup WaveFunctionComponent group
@@ -199,10 +197,7 @@ public:
   //   APP_ABORT("WaveFunctionComponent::evaluateHessian is not implemented");
   // }
 
-  virtual void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all)
-  {
-    APP_ABORT("WaveFunctionComponent::evaluateHessian is not implemented in " + getClassName() + " class.");
-  }
+  virtual void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all);
 
   /** Prepare internal data for updating WFC correspond to a particle group
    * It should be called before moving particles of a given group.
@@ -223,11 +218,7 @@ public:
    * @param iat particle index
    * @return the gradient of the iat-th particle
    */
-  virtual GradType evalGrad(ParticleSet& P, int iat)
-  {
-    APP_ABORT("WaveFunctionComponent::evalGradient is not implemented in " + getClassName() + " class.");
-    return GradType();
-  }
+  virtual GradType evalGrad(ParticleSet& P, int iat);
 
 
   /** return the current spin gradient for the iat-th particle
@@ -291,6 +282,31 @@ public:
   }
 
 
+  /** Returns strain derivative of WaveFunctionComponent
+   *  Also returns by reference strain derivatives of electron
+   *  gradient and laplacian
+   *  
+   * @param P quantum particle set (electrons)
+   * @param mu index of strain
+   * @param nu index of strain
+   * @param G strain derivative of gradient
+   * @param L strain derivative of Laplacian
+   * @return d/dstrain component of log(psi)
+   *
+   * Strain convention: component (mu,nu) maps every position as r'_nu = r_nu + h r_mu, and the derivative is
+   * d/dh at h = 0 with the functional form of the component held fixed.  log(psi) and the laplacian do not
+   * depend on the orientation (mu,nu) <-> (nu,mu); the gradient does, and follows the SPOSet convention
+   * d(d_lambda f) = -delta_{lambda,mu} d_nu f, so that it combines consistently with
+   * SPOSet::evaluateGradStrain in the kinetic-energy B matrix.
+   *
+   * The default throws: a component that does not implement its strain derivative must not silently
+   * contribute zero to the strain estimator.
+   */
+  virtual ValueType evalStrainGrad(const ParticleSet& P,
+                                   const int mu,
+                                   const int nu,
+                                   ParticleSet::ParticleGradient& G,
+                                   ParticleSet::ParticleLaplacian& L);
   /** evaluate the ratio of the new to old WaveFunctionComponent value and the new gradient
    * @param P the active ParticleSet
    * @param iat the index of a particle
@@ -541,15 +557,42 @@ public:
                                        const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
                                        std::vector<std::vector<ValueType>>& ratios) const;
 
-  /** evaluate ratios to evaluate the non-local PP
-   * @param VP VirtualParticleSet
-   * @param ratios ratios with new positions VP.R[k] the VP.refPtcl
-   * @param dratios Nq x Num_param matrix. \f$\partial_{\alpha}(\ln \Psi ({\bf R}^{\prime}) - \ln \Psi ({\bf R})) \f$
+  /** evaluate ratios and pure strain derivatives of ratios for virtual moves
+   *
+   *  For each virtual move in VP, computes
+   *  \f[
+   *    \mathrm{ratios}[k] = \frac{\Psi(\mathbf R_k')}{\Psi(\mathbf R)}
+   *  \f]
+   *  and
+   *  \f[
+   *    \mathrm{dratios}[k]
+   *    =
+   *    \frac{\partial}{\partial \epsilon_{\mu\nu}}
+   *    \left(
+   *      \frac{\Psi(\mathbf R_k')}{\Psi(\mathbf R)}
+   *    \right),
+   *  \f]
+   *  The strain convention is that of evalStrainGrad; the virtual point is strained like every other position.
+   *  excluding any extra geometry-specific dependence of the virtual point itself on strain.
+   *
+   *  @param VP virtual particle set
+   *  @param mu first strain index
+   *  @param nu second strain index
+   *  @param ratios ratios with the virtual positions VP.R[k] for VP.refPtcl
+   *  @param dratios pure strain derivatives of those ratios
    */
-  virtual void evaluateDerivRatios(const VirtualParticleSet& VP,
-                                   const OptVariables& optvars,
-                                   std::vector<ValueType>& ratios,
-                                   Matrix<ValueType>& dratios);
+  virtual void evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                         const int mu,
+                                         const int nu,
+                                         std::vector<ValueType>& ratios,
+                                         std::vector<ValueType>& dratios);
+
+  /** all (mu,nu) components of evaluateStrainDerivRatios: ratios as there, dratios[mu * OHMMS_DIM + nu].
+   *  ratios and every dratios vector must be sized VP.getTotalNum() by the caller.  The default calls
+   *  evaluateStrainDerivRatios once per component; components override it to share the work. */
+  virtual void evaluateStrainDerivRatiosAll(const VirtualParticleSet& VP,
+                                            std::vector<ValueType>& ratios,
+                                            std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios);
 
   /** evaluate weighted parameter derivative contributions for non-local PP quadrature
    * @param VP VirtualParticleSet containing Nq quadrature points for VP.refPtcl
@@ -560,7 +603,7 @@ public:
    * @param dhpsioverpsi accumulator for
    *        \f$ \sum_q w_q^{\text{other}} r_i(q) \partial_\alpha(\ln Z_i({\bf R}_q) - \ln Z_i({\bf R})) \f$
    *
-   * Default fallback delegates to evaluateDerivRatios and contracts with weights[q] * comp_ratios[q].
+   * Throws std::runtime_error if not overridden by a derived class.
    */
   virtual void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                            const OptVariables& optvars,
@@ -568,17 +611,23 @@ public:
                                            const std::vector<ValueType>& comp_ratios,
                                            Vector<ValueType>& dhpsioverpsi);
 
-  /** evaluate ratios and derivatives to evaluate the SOECP
-   * @param VP VirtualParticleSet
-   * @param spinor_multiplier contribution of SOECP for up/down channels. Gets multiplied into Spinor SPOSet up/down components
-   * @param ratios ratios with new positions VP.R[k] the VP.refPtcl
-   * @param dratios Nq x Num_param matrix. \f$\partial_{\alpha}(\ln \Psi ({\bf R}^{\prime}) - \ln \Psi ({\bf R})) \f$
+  /** accumulate knot-weighted parameter derivatives for SOECP exact spin integration
+   * @param VP VirtualParticleSet containing Nq quadrature points for VP.refPtcl
+   * @param spinor_multiplier contribution of SOECP for up/down channels
+   * @param optvars active optimizable variables
+   * @param weights per-knot effective weights excluding this component:
+   *        \f$ w_q^{\text{other}} = \prod_{j \neq i} r_j(q) \f$
+   * @param comp_ratios precomputed spinor ratios \f$ r_i(q) \f$ for this component (length Nq)
+   * @param dhpsioverpsi accumulator for weighted parameter derivatives
+   *
+   * Default fallback delegates to evaluateWeightedDerivRatios for spin-independent components.
    */
-  virtual void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                         const OptVariables& optvars,
-                                         std::vector<ValueType>& ratios,
-                                         Matrix<ValueType>& dratios);
+  virtual void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                 const OptVariables& optvars,
+                                                 const std::vector<ValueType>& weights,
+                                                 const std::vector<ValueType>& comp_ratios,
+                                                 Vector<ValueType>& dhpsioverpsi);
 
   /** compute the current gradients and spin gradients for the iat-th particle of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch

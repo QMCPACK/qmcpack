@@ -359,15 +359,15 @@ public:
                                    std::vector<ValueType>& ratios,
                                    Vector<ValueType>& dhpsioverpsi);
 
-  /** compute both ratios and deriatives of ratio with respect to the optimizables
+  /** compute spinor ratios and accumulate weighted parameter derivatives into dhpsioverpsi.
    * Used by SOECP for exact spin integration. spinor_multiplier contains the contribution of the SOECP
-   * for the up/down components that needs to be multiplied by up/down components of spinor orbital. 
+   * for the up/down components that needs to be multiplied by up/down components of spinor orbital.
    */
-  void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                 const OptVariables& optvars,
-                                 std::vector<ValueType>& ratios,
-                                 Matrix<ValueType>& dratio);
+  void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                         const OptVariables& optvars,
+                                         std::vector<ValueType>& ratios,
+                                         Vector<ValueType>& dhpsioverpsi);
 
   void printGL(ParticleSet::ParticleGradient& G, ParticleSet::ParticleLaplacian& L, std::string tag = "GL");
 
