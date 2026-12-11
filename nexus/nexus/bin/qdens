@@ -84,19 +84,13 @@ from nexus.unit_converter import convert
 import h5py
 import numpy as np
 
-type H5Val      = (
-    int | float | list[int | float] | tuple[int | float, ...] | np.ndarray
-    )
-type TypesArg   = type | tuple[type, ...]
-type DensityArg = list[float] | np.ndarray | None
-
-def h5_int(val: H5Val) -> int:
+def h5_int(val: int | float | np.ndarray) -> int:
     return int(np.array(val))
 #end def h5_int
-def h5_float(val: H5Val) -> float:
+def h5_float(val: int | float | np.ndarray) -> float:
     return float(np.array(val))
 #end def h5_float
-def h5_array(val: H5Val) -> np.ndarray:
+def h5_array(val: int | float | np.ndarray) -> np.ndarray:
     return np.array(val)
 #end def h5_array
 
@@ -242,8 +236,8 @@ class SingleDensity(QDBase):
         self,
         filepath       : str | Path | None = None,
         format         : str | None        = None,
-        mean           : DensityArg        = None,
-        error          : DensityArg        = None,
+        mean           : np.ndarray | None = None,
+        error          : np.ndarray | None = None,
         data           : np.ndarray | None = None,
         grid           : np.ndarray | None = None,
         structure      : Structure | None  = None,
@@ -318,7 +312,7 @@ class SingleDensity(QDBase):
         name       : str,
         value      : object,
         stypes     : str,
-        types      : TypesArg,
+        types      : type | tuple[type, ...],
         allow_none : bool = True,
         ) -> None:
         if allow_none and value is None:

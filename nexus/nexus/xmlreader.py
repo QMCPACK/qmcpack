@@ -74,7 +74,7 @@ def parse_string(
 
 def find_pair(
     s     : str,
-    pairs : list[str] | tuple[str, str],
+    pairs : tuple[str, str],
     start : int        = 0,
     end   : int | None = None,
     ) -> tuple[int, int]:

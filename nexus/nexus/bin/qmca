@@ -736,12 +736,7 @@ class DatAnalyzer(QBase):
         style    : str,
         prefix   : str,
         shift    : int,
-        ) -> tuple[
-            tuple[int, int],
-            tuple[float, float],
-            np.ndarray,
-            np.ndarray,
-            ]:
+        ) -> tuple[tuple[int,int], tuple[float,float], np.ndarray, np.ndarray]:
         self.check_matplotlib_import()
         if not quantity in self.data:
             msg = 'quantity '+quantity+f' is not present in the data for {self.info.filepath}'

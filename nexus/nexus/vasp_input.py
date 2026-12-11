@@ -263,7 +263,7 @@ def assign_string(v: str) -> str:
 
 
 def assign_int_array(
-    a : list[int | float] | tuple[int | float, ...] | np.ndarray,
+    a : list[int | float] | np.ndarray,
     ) -> np.ndarray:
     if isinstance(a,(tuple,list,np.ndarray)):
         array = np.asarray(a,dtype=object)
@@ -522,7 +522,7 @@ class VFile(Vobj):
 
     def read_text(
         self,
-        text     : str | list[str],
+        text     : str,
         filepath : str = '',
         ) -> None:
         raise NotImplementedError
@@ -766,7 +766,7 @@ class VKeywordFile(VFile):
         self,
         block_name : str,
         field      : str,
-        schema     : Mapping[str, str] | str,
+        schema     : dict[str, str] | obj | str,
         ) -> str | tuple[str, str] | None:
         if schema=='keywords':
             if field not in self.keywords:
@@ -1072,7 +1072,7 @@ class VFormattedFile(VFile):
 
     def join(
         self,
-        lines      : list[str] | tuple[str, ...],
+        lines      : list[str],
         first_line : int,
         last_line  : int,
         ) -> str:

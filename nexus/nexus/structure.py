@@ -139,21 +139,9 @@ from . import numpy_extensions as npe
 if TYPE_CHECKING:
     from cif2cell.uctools import CellData
 
-type ElemT         = (
-    list[int | str | list[int | float]]
-    | np.ndarray
-    | tuple[str, str]
-    | None
-    )
-type ElemT2        = (
-    list[int | str | list[int | float]]
-    | np.ndarray
-    | tuple[str, str]
-    )
 type IdentifiersT  = (
     int | str | Elements | Structure | np.ndarray
     | list[int | str | Elements] | tuple[int | str | Elements, ...]
-    | list[Coord] | tuple[Coord, ...]
     )
 type RmgLatticeRet = (
     str
@@ -169,13 +157,6 @@ type ReadCifRet    = (
     Structure
     | tuple[np.ndarray, list[str], np.ndarray, str]
     | None
-    )
-type ReduceTileRet = (
-    tuple[bool | float | np.ndarray, str | np.ndarray | Elements]
-    )
-type NeighborsRet  = obj | list | tuple[obj | list, list]
-type Kpoints   = (
-    list[list[float]] | tuple[tuple[float, ...], ...] | np.ndarray | None
     )
 type CifCell = CellData
 type TilingArg = (
@@ -365,7 +346,7 @@ def kmesh(
 
 def reduce_tilematrix(
     tiling : np.ndarray | tuple[int, int, int],
-    ) -> ReduceTileRet:
+    ) -> tuple[bool | float | np.ndarray, str | np.ndarray]:
     tiling = np.array(tiling)
     t = np.array(tiling,dtype=int)
     if np.abs(tiling-t).sum()>1e-6:
@@ -1005,13 +986,13 @@ class Structure(Sobj):
         *,
         axes              : str | np.ndarray | None           = None,
         scale             : float                             = 1.,
-        elem              : ElemT                             = None,
+        elem              : list[str] | np.ndarray            = None,
         pos               : np.ndarray | None                 = None,
         elem_pos          : str | None                        = None,
         mag               : np.ndarray | None                 = None,
         vel               : np.ndarray | None                 = None,
         center            : np.ndarray | None                 = None,
-        kpoints           : Kpoints                           = None,
+        kpoints           : np.ndarray | None                 = None,
         kweights          : np.ndarray | None                 = None,
         kgrid             : tuple[int, int, int] | None       = None,
         kshift            : tuple[float, float, float]        = None,
@@ -1198,7 +1179,7 @@ class Structure(Sobj):
     #end def bconds
 
 
-    def set_elem(self, elem: ElemT2) -> None:
+    def set_elem(self, elem: list[str] | np.ndarray) -> None:
         self.elem = np.array(elem,dtype=object)
     #end def set_elem
 
@@ -3124,7 +3105,7 @@ class Structure(Sobj):
         self,
         *,
         symbol : bool = False,
-        ) -> set | tuple[bool | set[str], Elements | set[str]]:
+        ) -> set[str] | tuple[set[str], set[str]]:
         if not symbol:
             return set(self.elem)
         else:
@@ -3144,7 +3125,7 @@ class Structure(Sobj):
         self,
         *,
         symbol : bool = False,
-        ) -> list | tuple[list, list]:
+        ) -> list[str] | tuple[list[str], list[str]]:
         speclab_set    = set()
         species_labels = []
         if not symbol:
@@ -3783,8 +3764,8 @@ class Structure(Sobj):
     # find the centroid of a set of points/atoms in min image convention
     def min_image_centroid(
         self,
-        points  : list[list[float]] | np.ndarray | None           = None,
-        indices : list[int] | tuple[int, ...] | np.ndarray | None = None,
+        points  : np.ndarray | None             = None,
+        indices : list[int] | np.ndarray | None = None,
         ) -> np.ndarray:
         if indices is not None:
             points = self.pos[indices]
@@ -3808,8 +3789,8 @@ class Structure(Sobj):
     # find min image centroids of multiple sets of points/atoms
     def min_image_centroids(
         self,
-        points  : list[list[list[float]]] | np.ndarray | None = None,
-        indices : list[list[int]] | np.ndarray | None         = None,
+        points  : list[np.ndarray]             | None = None,
+        indices : list[list[int]] | np.ndarray | None = None,
         ) -> np.ndarray:
         cents = []
         if points is not None:
@@ -3830,11 +3811,11 @@ class Structure(Sobj):
 
     def min_image_vectors(
         self,
-        points  : np.ndarray | tuple[float, float, float] | None = None,
-        points2 : np.ndarray | None                              = None,
-        axes    : np.ndarray | None                              = None,
+        points  : np.ndarray | None = None,
+        points2 : np.ndarray | None = None,
+        axes    : np.ndarray | None = None,
         *,
-        pairs   : bool                                           = True,
+        pairs   : bool              = True,
         ) -> np.ndarray:
         if points is None:
             points = self.pos
@@ -3974,7 +3955,7 @@ class Structure(Sobj):
     def min_image_norms(
         self,
         points : np.ndarray,
-        norms  : float | list[float] | tuple[float, ...] | np.ndarray,
+        norms  : float | list[float] | np.ndarray,
         ) -> np.ndarray | list[np.ndarray]:
         if isinstance(norms,int) or isinstance(norms,float):
             norms = [norms]
@@ -3996,15 +3977,10 @@ class Structure(Sobj):
     # get all neighbors according to contacting voronoi polyhedra in PBC
     def voronoi_neighbors(
         self,
-        indices          : (
-            list[int]
-            | tuple[int, ...]
-            | np.ndarray
-            | None
-            ) = None,
+        indices          : list[int] | np.ndarray | None = None,
         *,
-        restrict         : bool = False,
-        distance_ordered : bool = True,
+        restrict         : bool                          = False,
+        distance_ordered : bool                          = True,
         ) -> obj:
         if indices is None:
             indices = np.arange(len(self.pos))
@@ -4063,8 +4039,8 @@ class Structure(Sobj):
 
     def voronoi_vectors(
         self,
-        indices  : list[int] | tuple[int, ...] | np.ndarray | None = None,
-        restrict : bool                                            = False,
+        indices  : list[int] | np.ndarray | None = None,
+        restrict : bool                          = False,
         ) -> obj:
         ni = self.voronoi_neighbors(indices,restrict=restrict)
         vt = self.vector_table()
@@ -4077,9 +4053,9 @@ class Structure(Sobj):
 
     def voronoi_distances(
         self,
-        indices  : list[int] | tuple[int, ...] | np.ndarray | None = None,
+        indices  : list[int] | np.ndarray | None = None,
         *,
-        restrict : bool                                            = False,
+        restrict : bool                          = False,
         ) -> obj:
         vv = self.voronoi_vectors(indices,restrict=restrict)
         vd = obj()
@@ -4091,8 +4067,8 @@ class Structure(Sobj):
 
     def voronoi_radii(
         self,
-        indices  : list[int] | tuple[int, ...] | np.ndarray | None = None,
-        restrict : bool                                            = False,
+        indices  : list[int] | np.ndarray | None = None,
+        restrict : bool                          = False,
         ) -> obj:
         vd = self.voronoi_distances(indices,restrict=restrict)
         vr = obj()
@@ -4130,7 +4106,7 @@ class Structure(Sobj):
         voronoi    : bool              = False,
         distances  : bool              = False,
         **spec_max : int,
-        ) -> NeighborsRet:
+        ) ->  obj | list | tuple[obj | list, list]:
         if indices is None:
             indices = np.arange(len(self.pos))
         #end if
@@ -4273,7 +4249,7 @@ class Structure(Sobj):
     def cell_image(
         self,
         p      : list[list[float]] | np.ndarray,
-        center : Coord | None = None,
+        center : np.ndarray | None = None,
         ) -> np.ndarray:
         pos = np.array(p,dtype=float)
         if center is None:
@@ -4295,7 +4271,7 @@ class Structure(Sobj):
     def center_distances(
         self,
         points : list[list[float]] | np.ndarray,
-        center : Coord | None = None,
+        center : np.ndarray | None = None,
         ) -> np.ndarray:
         if center is None:
             c = self.center.copy()
@@ -4313,7 +4289,7 @@ class Structure(Sobj):
     # test needed
     def recenter(
         self,
-        center : np.ndarray | tuple[float, float, float] | None = None,
+        center : np.ndarray | None = None,
         ) -> None:
         """Center atoms around a new provided center of the unit cell, or if a new
         center is not provided then use the (0.5 0.5 0.5) point of the unit cell.
@@ -4329,11 +4305,11 @@ class Structure(Sobj):
     # test needed
     def recenter_k(
         self,
-        kpoints           : np.ndarray | None           = None,
-        kaxes             : np.ndarray | None           = None,
-        kcenter           : tuple[int, int, int] | None = None,
+        kpoints           : np.ndarray | None = None,
+        kaxes             : np.ndarray | None = None,
+        kcenter           : np.ndarray | None = None,
         *,
-        remove_duplicates : bool                        = False,
+        remove_duplicates : bool              = False,
         ) -> np.ndarray | None:
         """Center k-points around the provided center of k-space.
 
@@ -4400,7 +4376,7 @@ class Structure(Sobj):
     # test needed
     def recorner(
         self,
-        center : Coord | None = None,
+        center : np.ndarray | None = None,
         ) -> None:
         """Center atoms around the origin of the cell.
 
@@ -4428,7 +4404,7 @@ class Structure(Sobj):
         self,
         pos      : np.ndarray,
         axes     : list[list[float]] | np.ndarray | None = None,
-        center   : Coord | None                          = None,
+        center   : np.ndarray | None                     = None,
         tol      : float                                 = 1e-8,
         *,
         separate : bool                                  = False,
@@ -4488,8 +4464,8 @@ class Structure(Sobj):
     #end def inside
 
     def tile(self, *td: object, **kwargs: object) -> Structure:
-        in_place           = kwargs.pop('in_place',False)
-        check              = kwargs.pop('check',False)
+        in_place = kwargs.pop('in_place',False)
+        check    = kwargs.pop('check',False)
 
         dim = self.dim
         if len(td)==1:
@@ -4799,7 +4775,7 @@ class Structure(Sobj):
     #end def kfold
 
 
-    def get_smallest(self) -> Structure | None:
+    def get_smallest(self) -> Structure:
         if self.has_folded():
             return self.folded_structure
         else:
@@ -5072,9 +5048,9 @@ class Structure(Sobj):
 
     def add_symmetrized_kmesh(
         self,
-        kgrid    : tuple[int, int, int] | None = None,
-        kshift   : tuple[int, int, int]        = (0,0,0),
-        kspacing : float | None                = None,
+        kgrid    : tuple[int, int, int] | None       = None,
+        kshift   : np.ndarray | tuple[int, int, int] = (0,0,0),
+        kspacing : float | None                      = None,
         ) -> None:
         import spglib
         # find kgrid from kspacing, if requested
@@ -5146,7 +5122,7 @@ class Structure(Sobj):
     def kpoints_qmcpack(
         self,
         kpoints : np.ndarray | None = None,
-        ) -> np.ndarray | None:
+        ) -> np.ndarray:
         if kpoints is None:
             kpoints = self.kpoints.copy()
         #end if
@@ -5240,13 +5216,9 @@ class Structure(Sobj):
         self,
         points  : np.ndarray,
         axes    : np.ndarray,
-        weights : list[float] | tuple[float, ...] | np.ndarray | None = None,
-        tol     : float                                               = 1e-10,
-        ) -> tuple[
-            np.ndarray,
-            np.ndarray | list[float] | tuple[float, ...] | None,
-            obj,
-            ]:
+        weights : np.ndarray | None = None,
+        tol     : float             = 1e-10,
+        ) -> tuple[np.ndarray, np.ndarray | None, obj]:
         # use an O(N) cell table instead of an O(N^2) neighbor table
         pmap = obj()
         points = np.array(points)
@@ -5381,14 +5353,9 @@ class Structure(Sobj):
     # test needed
     def select_twist(
         self,
-        selector : (
-            str
-            | list[float]
-            | np.ndarray
-            | tuple[float, ...]
-            ) = 'smallest',
-        tol      : float = 1e-6,
-        ) -> int | None:
+        selector : str | list[float] | np.ndarray = 'smallest',
+        tol      : float                          = 1e-6,
+        ) -> int:
         index = None
         invalid_selector = False
         if isinstance(selector,str):
@@ -5523,7 +5490,7 @@ class Structure(Sobj):
 
     def pos_unit(
         self,
-        pos : list[list[float]] | np.ndarray | None = None,
+        pos : np.ndarray | None = None,
         ) -> np.ndarray:
         if pos is None:
             pos = self.pos
@@ -5922,8 +5889,8 @@ class Structure(Sobj):
     #   see equation 7 in PRB 78 125106 (2008)
     def madelung(
         self,
-        axes : list[list[float]] | np.ndarray | None = None,
-        tol  : float                                 = 1e-10,
+        axes : np.ndarray | None = None,
+        tol  : float            = 1e-10,
         ) -> float:
         from scipy.special import erfc
         if self.dim!=3:
@@ -6580,7 +6547,7 @@ class Structure(Sobj):
 
     def plot2d_points(
         self,
-        points   : list[list[float]] | np.ndarray,
+        points   : np.ndarray,
         ix       : int = 0,
         iy       : int = 1,
         *args    : object,
@@ -6855,18 +6822,13 @@ class Structure(Sobj):
 
     def check_point_group_operations(
         self,
-        rotations : (
-            list[list[float]]
-            | np.ndarray
-            | list[np.ndarray]
-            | None
-            ) = None,
-        tol       : float = 1e-5,
-        dtol      : float = 1e-5,
-        ncheck    : int   = 1,
-        *,
-        unit      : bool  = False,
-        exit      : bool  = False,
+        rotations : np.ndarray | list[np.ndarray] | None = None,
+        tol       : float                                = 1e-5,
+        dtol      : float                                = 1e-5,
+        ncheck    : int                                  = 1,
+        *,                                               
+        unit      : bool                                 = False,
+        exit      : bool                                 = False,
         ) -> bool:
         msg = "Checking point group operations is not implemented, it requires implementing a 'point' parameter!"
         raise NotImplementedError(msg)
@@ -7160,6 +7122,7 @@ def _getseekpath(
     cell = (axes,unit_pos,atomic_num)
     return get_explicit_k_path(cell)
 #end def _getseekpath
+
 def get_conventional_cell(
     structure       : Structure,
     symprec         : float                          = 1E-5,
@@ -7297,14 +7260,14 @@ def get_structure_with_bands(
 # test needed
 def get_band_tiling(
     *,
-    structure      : Structure | None                   = None,
-    check_standard : bool                               = True,
-    use_ktol       : bool                               = True,
-    kpoints_label  : list[str] | tuple[str, ...] | None = None,
-    kpoints_rel    : list[list[float]] | None           = None,
-    max_volfac     : int                                = 20,
-    min_volfac     : int | None                         = 0,
-    target_volfac  : int | None                         = None,
+    structure      : Structure | None  = None,
+    check_standard : bool              = True,
+    use_ktol       : bool              = True,
+    kpoints_label  : list[str] | None  = None,
+    kpoints_rel    : np.ndarray | None = None,
+    max_volfac     : int               = 20,
+    min_volfac     : int | None        = 0,
+    target_volfac  : int | None        = None,
     ) -> obj | None:
     def cube_deviation(axes: np.ndarray) -> float:
         a = axes
@@ -7560,7 +7523,7 @@ def get_band_tiling(
     def find_shift(
         final_mat : list[list[float]] | np.ndarray,
         structure : Structure,
-        kpt0      : Coord,
+        kpt0      : np.ndarray,
         ) -> None:
         return None
     #end def find_cubic_mat
@@ -7576,6 +7539,7 @@ def get_band_tiling(
     o.det   = det(final_mat)
     return o
 #end def get_band_tiling
+
 def get_seekpath_full(
     *,
     structure    : Structure | None               = None,
@@ -7621,7 +7585,7 @@ skp = obj(
 
 
 def interpolate_structures(
-    struct1   : Structure | list[Structure] | tuple[Structure, ...],
+    struct1   : Structure | list[Structure],
     struct2   : Structure | None = None,
     *,
     images    : int | None       = None,
@@ -7716,7 +7680,7 @@ def interpolate_structures(
 # test needed
 def structure_animation(
     filepath   : str | Path,
-    structures : Iterable[Structure],
+    structures : list[Structure],
     tiling     : TilingArg | None = None,
     ) -> None:
     path,file = os.path.split(filepath)
@@ -7734,7 +7698,6 @@ def structure_animation(
     #end for
     with open(filepath, 'w') as f:
         f.write(anim)
-
 #end def structure_animation
 
 
@@ -8217,35 +8180,30 @@ class Crystal(Structure):
     def __init__(
         self,
         *,
-        lattice       : str | None = None,
-        cell          : str | None = None,
-        centering     : str | None = None,
-        constants     : float | tuple[float, float] | None = None,
-        atoms         : str | tuple[str, str] | None = None,
-        basis         : list[list[float]] | None = None,
-        basis_vectors : str | None = None,
-        tiling        : TilingArg | None = None,
-        cscale        : (
-            list[float]
-            | tuple[float, ...]
-            | np.ndarray
-            | None
-            ) = None,
+        lattice       : str | None                                  = None,
+        cell          : str | None                                  = None,
+        centering     : str | None                                  = None,
+        constants     : float | tuple[float, float] | None          = None,
+        atoms         : str | tuple[str, str] | None                = None,
+        basis         : list[list[float]] | np.ndarray | None       = None,
+        basis_vectors : str | None                                  = None,
+        tiling        : TilingArg | None                            = None,
+        cscale        : list[float] | np.ndarray | None             = None,
         axes          : str | list[list[float]] | np.ndarray | None = None,
-        units         : str | None = None,
-        angular_units : str = 'degrees',
-        kpoints       : Kpoints = None,
-        kgrid         : list[int] | tuple[int, int, int] | None = None,
-        mag           : list[float] | None = None,
-        frozen        : list[list[bool]] | np.ndarray | None = None,
-        kshift        : tuple[int, int, int] = (0,0,0),
-        permute       : list[str] | tuple[str, ...] | None = None,
-        operations    : obj | list[str] | tuple[str, ...] | None = None,
-        elem          : ElemT = None,
-        pos           : list[float | list[float]] | np.ndarray | None = None,
-        use_prim      : bool | str | None = None,
-        add_kpath     : bool = False,
-        symm_kgrid    : bool = False,
+        units         : str | None                                  = None,
+        angular_units : str                                         = 'degrees',
+        kpoints       : np.ndarray | None                           = None,
+        kgrid         : list[int] | tuple[int, int, int] | None     = None,
+        mag           : list[float] | np.ndarray | None             = None,
+        frozen        : np.ndarray | None                           = None,
+        kshift        : tuple[float, float, float]                  = (0,0,0),
+        permute       : str : list[str] | None                      = None,
+        operations    : obj | list[str] | None                      = None,
+        elem          : list[str] | np.ndarray                      = None,
+        pos           : np.ndarray | None                           = None,
+        use_prim      : bool | str | None                           = None,
+        add_kpath     : bool                                        = False,
+        symm_kgrid    : bool                                        = False,
         ) -> None:
 
         if lattice is None and cell is None and atoms is None and units is None:
@@ -8605,29 +8563,20 @@ class Jellium(Structure):
     prefactors = obj({1:2*pi,2:4*pi,3:4./3*pi})
     def __init__(
         self,
-        charge            : float | None                            = None,
-        background_charge : float | None                            = None,
-        cell              : list[list[float]] | np.ndarray | None   = None,
-        volume            : float | None                            = None,
-        density           : float | None                            = None,
-        rs                : float | None                            = None,
-        dim               : int                                     = 3,
-        axes              : list[list[float]] | np.ndarray | None   = None,
-        kpoints           : Kpoints                                 = None,
-        kweights          : (
-            list[float]
-            | tuple[float, ...]
-            | np.ndarray
-            | None
-            ) = None,
-        kgrid             : list[int] | tuple[int, int, int] | None = None,
-        kshift            : (
-            np.ndarray
-            | tuple[float, float, float]
-            | None
-            ) = None,
-        units             : str | None                              = None,
-        tiling            : TilingArg | None                        = None,
+        charge            : float | None                          = None,
+        background_charge : float | None                          = None,
+        cell              : list[list[float]] | np.ndarray | None = None,
+        volume            : float | None                          = None,
+        density           : float | None                          = None,
+        rs                : float | None                          = None,
+        dim               : int                                   = 3,
+        axes              : list[list[float]] | np.ndarray | None = None,
+        kpoints           : np.ndarray | None                     = None,
+        kweights          : np.ndarray | None                     = None,
+        kgrid             : tuple[int, int, int] | None           = None,
+        kshift            : tuple[float, float, float] | None     = None,
+        units             : str | None                            = None,
+        tiling            : TilingArg | None                      = None,
         ) -> None:
         del tiling
         if rs is not None:
@@ -8755,9 +8704,9 @@ def generate_atom_structure(
     Lbox        : float | None                          = None,
     skew        : int                                   = 0,
     axes        : list[list[float]] | np.ndarray | None = None,
-    kgrid       : list[int] | tuple[int, int, int]      = (1,1,1),
-    kshift      : tuple[int, int, int]                  = (0,0,0),
-    bconds      : list[str] | tuple[str, str, str]      = tuple('nnn'),
+    kgrid       : tuple[int, int, int]                  = (1,1,1),
+    kshift      : tuple[float, float, float]            = (0,0,0),
+    bconds      : str | tuple[str, str, str]            = tuple('nnn'),
     struct_type : type[Structure]                       = Structure,
     ) -> Structure:
     """Create a structure with a single atom in the center of a unit cell.
@@ -8801,15 +8750,15 @@ def generate_atom_structure(
 
 def generate_dimer_structure(
     *,
-    dimer       : list[str] | tuple[str, str] | None    = None,
+    dimer       : tuple[str, str] | None                = None,
     units       : str                                   = 'A',
     separation  : float | None                          = None,
     Lbox        : float | None                          = None,
     skew        : int                                   = 0,
     axes        : list[list[float]] | np.ndarray | None = None,
-    kgrid       : list[int] | tuple[int, int, int]      = (1,1,1),
-    kshift      : tuple[int, int, int]                  = (0,0,0),
-    bconds      : list[str] | tuple[str, str, str]      = tuple('nnn'),
+    kgrid       : tuple[int, int, int]                  = (1,1,1),
+    kshift      : tuple[float, float, float]            = (0,0,0),
+    bconds      : str | tuple[str, str, str]            = tuple('nnn'),
     struct_type : type[Structure]                       = Structure,
     axis        : str                                   = 'x',
     ) -> Structure:
@@ -8874,15 +8823,15 @@ def generate_dimer_structure(
 
 def generate_trimer_structure(
     *,
-    trimer        : list[str] | None                      = None,
+    trimer        : tuple[str, str, str] | None           = None,
     units         : str                                   = 'A',
-    separation    : list[float] | None                    = None,
+    separation    : tuple[float, float] | None            = None,
     angle         : float | None                          = None,
     Lbox          : float | None                          = None,
     skew          : int                                   = 0,
     axes          : list[list[float]] | np.ndarray | None = None,
-    kgrid         : list[int] | tuple[int, int, int]      = (1,1,1),
-    kshift        : tuple[int, int, int]                  = (0,0,0),
+    kgrid         : tuple[int, int, int]                  = (1,1,1),
+    kshift        : tuple[float, float, float]            = (0,0,0),
     struct_type   : type[Structure]                       = Structure,
     axis          : str                                   = 'x',
     axis2         : str                                   = 'y',
@@ -9018,47 +8967,42 @@ def generate_jellium_structure(*args: object, **kwargs: object) -> Jellium:
 
 def generate_crystal_structure(
     *,
-    lattice       : str | None = None,
-    cell          : str | None = None,
-    centering     : str | None = None,
-    constants     : float | tuple[float, float] | None = None,
-    atoms         : str | tuple[str, str] | None = None,
-    basis         : list[list[float]] | None = None,
-    basis_vectors : str | None = None,
-    tiling        : TilingArg | None = None,
-    cscale        : list[float] | tuple[float, ...] | np.ndarray | None = None,
+    lattice       : str | None                                  = None,
+    cell          : str | None                                  = None,
+    centering     : str | None                                  = None,
+    constants     : float | tuple[float, float] | None          = None,
+    atoms         : str | tuple[str, str] | None                = None,
+    basis         : list[list[float]] | np.ndarray | None       = None,
+    basis_vectors : str | None                                  = None,
+    tiling        : TilingArg | None                            = None,
+    cscale        : list[float] |  np.ndarray | None            = None,
     axes          : str | list[list[float]] | np.ndarray | None = None,
-    units         : str | None = None,
-    angular_units : str = 'degrees',
-    mag           : list[float] | None = None,
-    kpoints       : np.ndarray | None = None,
-    kweights      : list[float] | tuple[float, ...] | np.ndarray | None = None,
-    kgrid         : tuple[int, int, int] | None = None,
-    kshift        : tuple[float, float, float] = (0,0,0),
-    permute       : list[str] | tuple[str, ...] | None = None,
-    operations    : obj | list[str] | tuple[str, ...] | None = None,
-    struct_type   : type[Crystal] = Crystal,
-    elem          : (
-        list[int | str]
-        | np.ndarray
-        | tuple[str, str]
-        | None
-        ) = None,
-    pos           : list[list[float]] | np.ndarray | None = None,
-    frozen        : list[list[bool]] | np.ndarray | None = None,
-    posu          : list[list[float]] | None = None,
-    elem_pos      : str | None = None,
-    folded_elem   : list[str] | None = None,
-    folded_pos    : list[list[float]] | None = None,
-    folded_units  : str | None = None,
-    use_prim      : bool | None = None,
-    add_kpath     : bool = False,
-    symm_kgrid    : bool = False,
+    units         : str | None                                  = None,
+    angular_units : str                                         = 'degrees',
+    mag           : np.ndarray | None                           = None,
+    kpoints       : np.ndarray | None                           = None,
+    kweights      : np.ndarray | None                           = None,
+    kgrid         : tuple[int, int, int] | None                 = None,
+    kshift        : tuple[float, float, float]                  = (0,0,0),
+    permute       : str | tuple[str, str, str] | None           = None,
+    operations    : obj | list[str] | None                      = None,
+    struct_type   : type[Crystal]                               = Crystal,
+    elem          : list[str] | np.ndarray | None               = None,
+    pos           : np.ndarray | None                           = None,
+    frozen        : np.ndarray | None                           = None,
+    posu          : np.ndarray | None                           = None,
+    elem_pos      : str | None                                  = None,
+    folded_elem   : list[str], np.ndarray | None                = None,
+    folded_pos    : np.ndarray | None                           = None,
+    folded_units  : str | None                                  = None,
+    use_prim      : bool | None                                 = None,
+    add_kpath     : bool                                        = False,
+    symm_kgrid    : bool                                        = False,
     # legacy inputs
-    structure     : str | Structure | None = None,
-    shape         : str | None = None,
-    element       : str | tuple[str, str] | None = None,
-    scale         : float = None,
+    structure     : str | Structure | None                      = None,
+    shape         : str | None                                  = None,
+    element       : str | tuple[str, str] | None                = None,
+    scale         : float                                       = None,
     ) -> Structure:
     """Generate a crystal structure.
 
@@ -9204,14 +9148,14 @@ def generate_defect_structure(
     *,
     defect      : str,
     structure   : str,
-    shape       : str | None                              = None,
-    element     : str | tuple[str, str] | None            = None,
-    tiling      : TilingArg | None                        = None,
-    scale       : float                                   = 1.,
-    kgrid       : list[int] | tuple[int, int, int] | None = None,
-    kshift      : tuple[int, int, int]                    = (0,0,0),
-    units       : str | None                              = None,
-    struct_type : type[DefectStructure]                   = DefectStructure,
+    shape       : str | None                   = None,
+    element     : str | tuple[str, str] | None = None,
+    tiling      : TilingArg | None             = None,
+    scale       : float                        = 1.,
+    kgrid       : tuple[int, int, int] | None  = None,
+    kshift      : tuple[float, float, float]   = (0,0,0),
+    units       : str | None                   = None,
+    struct_type : type[DefectStructure]        = DefectStructure,
     ) -> DefectStructure:
     if structure in defects:
         dstruct = defects[structure]
@@ -9248,8 +9192,8 @@ def generate_defect_structure(
 def read_structure(
     filepath : str | Path,
     *,
-    elem     : list[str] | None = None,
-    format   : str | None       = None,
+    elem     : list[str] | np.ndarray | None = None,
+    format   : str | None                    = None,
     ) -> Structure:
     s = generate_structure('empty')
     s.read(filepath,elem=elem,format=format)

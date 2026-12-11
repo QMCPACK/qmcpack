@@ -304,7 +304,7 @@ def print_diff(
 
 
 # check for value equality and if different, print the difference
-def check_value_eq(v1: set[Path], v2: set[Path], **kwargs: object) -> bool:
+def check_value_eq(v1: object, v2: object, **kwargs: object) -> bool:
     verbose = kwargs.pop('verbose',False)
     same = value_eq(v1,v2,**kwargs)
     if not same and (verbose or global_data['verbose']):
@@ -398,7 +398,7 @@ def check_final_state() -> None:
 
 
 
-def execute(command: str) -> tuple[str, str, int] | None:
+def execute(command: str) -> tuple[str, str, int]:
     from .execute import execute as nexus_execute
     import os
     # for python exe's, restrict pythonpath to this nexus repo
