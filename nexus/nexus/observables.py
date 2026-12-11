@@ -27,7 +27,7 @@ from . import numpy_extensions as npe
 from .debug import ci
 
 type Vec  = list[float] | tuple[float, ...] | np.ndarray
-type Rmax = int | float | list[int | float] | dict[str, int | float] | obj | None
+type Rmax = float | list[float] | dict[str, float] | obj | None
 
 
 def get_path(
@@ -644,7 +644,7 @@ class ObservableWithComponents(Observable):
 
 def read_eshdf_nofk_data(
     filename : str | Path,
-    Ef       : int | float,
+    Ef       : float,
     ) -> obj:
     def h5int(i: list[int] | tuple[int, ...] | np.ndarray) -> int:
         return np.array(i,dtype=int)[0]
@@ -937,12 +937,12 @@ class MomentumDistribution(ObservableWithComponents):
 
     def plot_radial_raw(
         self,
-        quants : str                = 'all',
-        kmax   : int | float | None = None,
-        fmt    : str                = 'b.',
+        quants : str          = 'all',
+        kmax   : float | None = None,
+        fmt    : str          = 'b.',
         *,
-        fig    : bool               = True,
-        show   : bool               = True,
+        fig    : bool         = True,
+        show   : bool         = True,
         ) -> None:
         import matplotlib.pyplot as plt
         data = self.get_raw_data()
@@ -984,13 +984,13 @@ class MomentumDistribution(ObservableWithComponents):
     def plot_directional_raw(
         self,
         kdir    : list[float] | tuple[float, ...] | np.ndarray,
-        quants  : str                = 'all',
-        kmax    : int | float | None = None,
-        fmt     : str                = 'b.',
+        quants  : str          = 'all',
+        kmax    : float | None = None,
+        fmt     : str          = 'b.',
         *,
-        fig     : bool               = True,
-        show    : bool               = True,
-        reflect : bool               = False,
+        fig     : bool         = True,
+        show    : bool         = True,
+        reflect : bool         = False,
         ) -> None:
         import matplotlib.pyplot as plt
         data = self.get_raw_data()
@@ -1084,11 +1084,11 @@ class MomentumDistributionDFT(MomentumDistribution):
     def read_eshdf(
         self,
         filepath : str | Path,
-        E_fermi  : int | float | None = None,
-        savefile : str | Path | None  = None,
+        E_fermi  : float | None      = None,
+        savefile : str | Path | None = None,
         *,
-        unfold   : bool               = False,
-        grid     : bool               = True,
+        unfold   : bool              = False,
+        grid     : bool              = True,
         ) -> None:
 
         save = False

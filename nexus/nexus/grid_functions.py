@@ -96,71 +96,16 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
-type ShapeT        = (
-    np.ndarray
-    | tuple[int | np.int64, int | np.int64, int | np.int64]
-    | tuple[int | np.int64, int | np.int64]
-    | tuple[int]
+type AxesArg = (
+    list[list[float]] | tuple[tuple[float, ...], ...] | np.ndarray
     )
-type ShapeT2       = tuple[int, int, int] | tuple[int, int] | tuple[int] | None
-type CellsT        = (
-    list[int]
-    | np.ndarray
-    | tuple[int, int, int]
-    | tuple[int, int]
-    | tuple[int]
-    | None
-    )
-type CellsT2       = list[int] | tuple[int, int, int] | tuple[int, int] | None
-type SpheroidGrRet = (
-    np.ndarray
-    | tuple[int | str | np.ndarray, int | str | np.ndarray | None]
-    )
-type CellsT3       = list[int] | tuple[int, int] | tuple[int] | None
-type ShiftT        = (
-    np.ndarray
-    | tuple[float, float, float]
-    | tuple[float, float]
-    )
-type FullPointsRet = (
-    tuple[int | np.int64, int | np.int64]
-    | tuple[np.int64, np.int64, int]
-    | tuple[np.int64, np.int64, np.int64, int]
-    )
-type OriginT       = (
-    list[int | np.ndarray]
-    | np.ndarray
-    | tuple[int, int, int]
-    | tuple[int, int]
-    | tuple[int]
-    )
-
-type EndpointArg = list[bool] | np.ndarray | None
-type AxesArg     = (
-    list[list[Num]]
-    | tuple[tuple[Num, ...], ...]
+type ArrayArg = (
+    list[int | float]
+    | list[list[int | float]]
+    | tuple[int | float, ...]
+    | tuple[tuple[int | float, ...], ...]
     | np.ndarray
     )
-type GridFuncArg = bool | ParallelotopeGrid | np.ndarray
-type GridPoints  = list[np.ndarray | tuple[int]] | np.ndarray
-type FlatShape   = tuple[int | np.int64, int | np.int64]
-
-type Num               = int | float
-type NumList           = list[Num] | list[list[Num]]
-type NumTuple          = tuple[Num, ...] | tuple[tuple[Num, ...], ...]
-type ArrayArg          = NumList | NumTuple | np.ndarray
-type BcondsArg         = str | list[str] | tuple[str, ...] | np.ndarray
-type DtypeArg          = type | str | np.dtype | None
-type ShapeArg          = list[int] | tuple[int, ...] | np.ndarray | None
-type SpheroidPointsRet = (
-    np.ndarray
-    | tuple[np.ndarray, ShapeArg]
-    )
-type GridFile          = str | StandardFile
-type LayerRet          = tuple[np.ndarray, np.float64, np.float64]
-type Coord             = list[Num] | tuple[Num, ...] | np.ndarray
-type IndexRows         = list[list[int]] | np.ndarray
-type PlotPair          = tuple[Figure | None, Axes | None]
 
 
 
@@ -360,9 +305,9 @@ def cartesian_to_spherical(
 
 
 def unit_grid_points(
-    shape    : ShapeT,
-    centered : bool        = False,
-    endpoint : EndpointArg = None,
+    shape    : list[int] | tuple[int, ...] | np.ndarray,
+    centered : bool                           = False,
+    endpoint : list[bool] | np.ndarray | None = None,
     ) -> np.ndarray:
     """
     Generation of uniform grids in N dimensions.
@@ -411,15 +356,15 @@ def unit_grid_points(
 
 
 def parallelotope_grid_points(
-    axes         : list[list[int]] | np.ndarray,
-    shape        : ShapeT2                          = None,
-    cells        : CellsT                           = None,
-    dr           : np.ndarray | tuple[float] | None = None,
-    centered     : bool                             = False,
-    endpoint     : EndpointArg                      = None,
-    return_shape : bool                             = False,
-    return_axes  : bool                             = False,
-    ) -> GridPoints:
+    axes         : AxesArg,
+    shape        : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+    cells        : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+    dr           : list[float] | tuple[float, ...] | np.ndarray | None = None,
+    centered     : bool                                                = False,
+    endpoint     : list[bool] | np.ndarray | None                      = None,
+    return_shape : bool                                                = False,
+    return_axes  : bool                                                = False,
+    ) -> np.ndarray | list[np.ndarray | list[int] | tuple[int, ...]]:
     """
     Generation of uniform grids within parallelotope volumes.
 
@@ -508,13 +453,16 @@ def parallelotope_grid_points(
 
 
 def spheroid_grid_points(
-    axes         : list[list[int]] | np.ndarray,
-    shape        : ShapeArg          = None,
-    cells        : CellsT2           = None,
-    centered     : bool              = False,
-    endpoint     : np.ndarray | None = None,
-    return_shape : bool              = False,
-    ) -> SpheroidPointsRet:
+    axes         : AxesArg,
+    shape        : list[int] | tuple[int, ...] | np.ndarray | None = None,
+    cells        : list[int] | tuple[int, ...] | np.ndarray | None = None,
+    centered     : bool                                            = False,
+    endpoint     : list[bool] | np.ndarray | None                  = None,
+    return_shape : bool                                            = False,
+    ) -> (
+        np.ndarray
+        | tuple[np.ndarray, list[int] | tuple[int, ...] | np.ndarray]
+        ):
     """
     Generation of uniform grids within spheroidal volumes.
 
@@ -591,12 +539,15 @@ def spheroid_grid_points(
 
 def spheroid_surface_grid_points(
     axes         : AxesArg,
-    shape        : ShapeArg          = None,
-    cells        : CellsT3           = None,
-    centered     : bool              = False,
-    endpoint     : np.ndarray | None = None,
-    return_shape : bool              = False,
-    ) -> SpheroidPointsRet:
+    shape        : list[int] | tuple[int, ...] | np.ndarray | None = None,
+    cells        : list[int] | tuple[int, ...] | np.ndarray | None = None,
+    centered     : bool                                            = False,
+    endpoint     : list[bool] | np.ndarray | None                  = None,
+    return_shape : bool                                            = False,
+    ) -> (
+        np.ndarray
+        | tuple[np.ndarray, list[int] | tuple[int, ...] | np.ndarray]
+        ):
     """
     Generation of uniform grids over the surfaces of spheroidal volumes.
 
@@ -728,7 +679,7 @@ class PlotHandler(DevBase):
         ax1 : str        = 'x',
         ax2 : str        = 'y',
         ax3 : str        = 'z',
-        ) -> PlotPair:
+        ) -> tuple[Figure | None, Axes | None]:
         """
         Setup a matplotlib style plot.
 
@@ -869,7 +820,7 @@ class GBase(PlotHandler):
 
     def read(
         self,
-        filepath : GridFile,
+        filepath : str | StandardFile,
         format   : str | None = None,
         check    : bool       = True,
         ) -> None:
@@ -1013,7 +964,7 @@ class GBase(PlotHandler):
     # test needed
     def ensure_array(
         self,
-        dtype       : DtypeArg = None,
+        dtype       : type | str | np.dtype | None = None,
         **arrays_in : ArrayArg,
         ) -> obj:
         arrays = obj()
@@ -1086,7 +1037,7 @@ class Grid(GBase):
     #end def r
 
     @property
-    def npoints(self) -> np.int64:
+    def npoints(self) -> int:
         return self.points.shape[0]
     #end def npoints
 
@@ -1101,9 +1052,9 @@ class Grid(GBase):
 
     def initialize_local(
         self,
-        points : ArrayArg | None = None,
-        dtype  : DtypeArg        = None,
-        copy   : bool            = True,
+        points : ArrayArg | None              = None,
+        dtype  : type | str | np.dtype | None = None,
+        copy   : bool                         = True,
         ) -> None:
         """
         (`Internal API`) Sets `points` and `dtype` attributes.
@@ -1129,8 +1080,8 @@ class Grid(GBase):
     def set_points(
         self,
         points : ArrayArg,
-        dtype  : DtypeArg = None,
-        copy   : bool     = True,
+        dtype  : type | str | np.dtype | None = None,
+        copy   : bool                         = True,
         ) -> None:
         """
         (`Internal API`) Set the grid points, checking for type validity.
@@ -1189,7 +1140,10 @@ class Grid(GBase):
     #end def copy
 
 
-    def translate(self, shift: ShiftT) -> None:
+    def translate(
+        self,
+        shift : list[float] | tuple[float, ...] | np.ndarray,
+        ) -> None:
         """
         (`External API`)  Translate all points in the grid by a vector.
 
@@ -1431,7 +1385,7 @@ class StructuredGrid(Grid):
     #end def grid_shape
 
     @property
-    def cell_grid_shape(self) -> tuple:
+    def cell_grid_shape(self) -> tuple[int, ...]:
         shape = np.array(self.shape,dtype=int)
         if not self.centered:
             shape -= np.array(self.has_endpoints(),dtype=int)
@@ -1440,24 +1394,24 @@ class StructuredGrid(Grid):
     #end def cell_grid_shape
 
     @property
-    def ncells(self) -> np.int64:
+    def ncells(self) -> int:
         return np.prod(self.cell_grid_shape)
     #end def ncells
 
     @property
-    def npoints(self) -> np.int64:
+    def npoints(self) -> int:
         return np.prod(self.shape)
     #end def npoints
 
     @property
-    def flat_points_shape(self) -> FlatShape:
+    def flat_points_shape(self) -> tuple[int, int]:
         space_dim = self.r.shape[-1]
         npoints = np.prod(self.shape)
         return (npoints,space_dim)
     #end def flat_points_shape
 
     @property
-    def full_points_shape(self) -> FullPointsRet:
+    def full_points_shape(self) -> tuple[int, ...]:
         space_dim = self.r.shape[-1]
         return self.shape+(space_dim,)
     #end def flat_points_shape
@@ -1512,7 +1466,10 @@ class StructuredGrid(Grid):
         self.shape = tuple(shape)
     #end def set_shape
 
-    def set_bconds(self, bconds: BcondsArg) -> None:
+    def set_bconds(
+        self,
+        bconds : str | list[str] | tuple[str, ...] | np.ndarray,
+        ) -> None:
         """
         (`Internal API`) Sets the `bconds` attribute in a protected way.
         """
@@ -1533,8 +1490,8 @@ class StructuredGrid(Grid):
 
     def has_endpoints(
         self,
-        bconds   : BcondsArg | None = None,
-        grid_dim : int | None       = None,
+        bconds   : str | list[str] | tuple[str, ...] | np.ndarray | None = None,
+        grid_dim : int | None                                            = None,
         ) -> bool | np.ndarray:
         """
         (`Internal API`) Determine whether a grid should have endpoints at its
@@ -1608,7 +1565,10 @@ class StructuredGrid(Grid):
 
 
     # test needed
-    def flat_indices(self, full_indices: IndexRows) -> np.ndarray:
+    def flat_indices(
+        self,
+        full_indices : list[list[int]] | np.ndarray,
+        ) -> np.ndarray:
         if not isinstance(full_indices,np.ndarray):
             full_indices = np.array(full_indices,dtype=int)
         #end if
@@ -2005,7 +1965,7 @@ class StructuredGrid(Grid):
         raise NotImplementedError
     #end def unit_metric_bare
 
-    def volume(self) -> float | np.float64 | None:
+    def volume(self) -> float | None:
         """
         (`External API`)  Compute the volume of the space bounding the grid.
 
@@ -2073,8 +2033,8 @@ class StructuredGridWithAxes(StructuredGrid):
         )
     def initialize_local(
         self,
-        axes     : AxesArg | None = None,
-        origin   : Coord | None   = None,
+        axes     : AxesArg | None                                      = None,
+        origin   : list[float] | tuple[float, ...] | np.ndarray | None = None,
         **kwargs : object,
         ) -> None:
         """
@@ -2108,7 +2068,10 @@ class StructuredGridWithAxes(StructuredGrid):
     #end def set_axes
 
 
-    def set_origin(self, origin: OriginT) -> None:
+    def set_origin(
+        self,
+        origin : list[float] | tuple[float, ...] | np.ndarray,
+        ) -> None:
         """
         (`Internal API`) Sets the `origin` attribute in a protected way.
         """
@@ -2126,7 +2089,10 @@ class StructuredGridWithAxes(StructuredGrid):
     #end def set_origin
 
 
-    def translate(self, shift: ShiftT) -> None:
+    def translate(
+        self,
+        shift : list[float] | tuple[float, ...] | np.ndarray,
+        ) -> None:
         """
         (`External API`)  Translate all points in the grid by a vector.
 
@@ -2178,7 +2144,7 @@ class StructuredGridWithAxes(StructuredGrid):
     #end def local_validity_checks
 
 
-    def axes_volume(self) -> np.float64:
+    def axes_volume(self) -> float:
         """
         (`Internal API`) Compute the volume enclosed by the axes.
 
@@ -2362,13 +2328,13 @@ class ParallelotopeGrid(StructuredGridWithAxes):
 
     def initialize_local(
         self,
-        axes     : AxesArg | None      = None,
-        shape    : ShapeArg            = None,
-        cells    : CellsT              = None,
-        dr       : tuple[float] | None = None,
-        corner   : Coord | None        = None,
-        center   : Coord | None        = None,
-        centered : bool                = False,
+        axes     : AxesArg | None                                      = None,
+        shape    : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+        cells    : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+        dr       : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        corner   : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        center   : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        centered : bool                                                = False,
         **kwargs : object,
         ) -> None:
         """
@@ -2503,7 +2469,7 @@ class ParallelotopeGrid(StructuredGridWithAxes):
     #end def unit_metric_bare
 
 
-    def volume(self) -> np.float64:
+    def volume(self) -> float:
         """
         (`External API`)  Compute the volume of the parallelotope bounding the
         grid.
@@ -2661,11 +2627,11 @@ class SpheroidGrid(StructuredGridWithAxes):
     #end def center
     def initialize_local(
         self,
-        axes     : AxesArg | None = None,
-        shape    : ShapeArg       = None,
-        cells    : ShapeArg       = None,
-        center   : Coord | None   = None,
-        centered : bool           = False,
+        axes     : AxesArg | None                                      = None,
+        shape    : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+        cells    : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+        center   : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        centered : bool                                                = False,
         **kwargs : object,
         ) -> None:
         """
@@ -2828,7 +2794,7 @@ class SpheroidGrid(StructuredGridWithAxes):
     #end def unit_metric_bare
 
 
-    def radius(self) -> np.float64:
+    def radius(self) -> float:
         """
         (`External API`) Return the radius of the spheroid, if isotropic.
         """
@@ -2839,7 +2805,7 @@ class SpheroidGrid(StructuredGridWithAxes):
     #end def radius
 
 
-    def volume(self) -> np.float64 | None:
+    def volume(self) -> float | None:
         """
         (`External API`) Compute the volume of the spheroid bounding the grid.
 
@@ -3033,11 +2999,11 @@ class SpheroidSurfaceGrid(StructuredGridWithAxes):
     #end def center
     def initialize_local(
         self,
-        axes     : AxesArg | None = None,
-        shape    : ShapeArg       = None,
-        cells    : ShapeArg       = None,
-        center   : Coord | None   = None,
-        centered : bool           = False,
+        axes     : AxesArg | None                                      = None,
+        shape    : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+        cells    : list[int] | tuple[int, ...] | np.ndarray | None     = None,
+        center   : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        centered : bool                                                = False,
         **kwargs : object,
         ) -> None:
         """
@@ -3200,7 +3166,7 @@ class SpheroidSurfaceGrid(StructuredGridWithAxes):
     #end def unit_metric_bare
 
 
-    def radius(self) -> np.float64:
+    def radius(self) -> float:
         """
         (`External API`) Return the radius of the spheroid, if isotropic.
         """
@@ -3211,7 +3177,7 @@ class SpheroidSurfaceGrid(StructuredGridWithAxes):
     #end def radius
 
 
-    def volume(self) -> np.float64:
+    def volume(self) -> float:
         """
         (`External API`) Compute the area of the spheroid surface containing the
         grid (isotropic only).
@@ -3363,7 +3329,7 @@ class GridFunction(GBase):
     #end def space_dim
 
     @property
-    def npoints(self) -> np.int64:
+    def npoints(self) -> int:
         return self.grid.npoints
     #end def npoints
 
@@ -3373,7 +3339,7 @@ class GridFunction(GBase):
     #end def value_dim
 
     @property
-    def nvalues(self) -> np.int64:
+    def nvalues(self) -> int:
         return np.prod(self.value_shape)
     #end def nvalues
 
@@ -3393,14 +3359,14 @@ class GridFunction(GBase):
 
     def initialize_local(
         self,
-        grid        : StructuredGridWithAxes | None = None,
-        values      : ArrayArg | None               = None,
-        copy        : bool | None                   = None,
-        copy_grid   : bool                          = True,
-        copy_values : bool                          = True,
-        dtype       : DtypeArg                      = None,
-        grid_dtype  : DtypeArg                      = None,
-        value_shape : ShapeArg                      = None,
+        grid        : StructuredGridWithAxes | None                   = None,
+        values      : ArrayArg | None                                 = None,
+        copy        : bool | None                                     = None,
+        copy_grid   : bool                                            = True,
+        copy_values : bool                                            = True,
+        dtype       : type | str | np.dtype | None                    = None,
+        grid_dtype  : type | str | np.dtype | None                    = None,
+        value_shape : list[int] | tuple[int, ...] | np.ndarray | None = None,
         **kwargs    : object,
         ) -> None:
         """
@@ -3592,22 +3558,22 @@ class StructuredGridFunction(GridFunction):
     #end def grid_shape
 
     @property
-    def cell_grid_shape(self) -> tuple:
+    def cell_grid_shape(self) -> tuple[int, ...]:
         return self.grid.cell_grid_shape
     #end def cell_grid_shape
 
     @property
-    def ncells(self) -> np.int64:
+    def ncells(self) -> int:
         return self.grid.ncells
     #end def ncells
 
     @property
-    def flat_points_shape(self) -> FlatShape:
+    def flat_points_shape(self) -> tuple[int, int]:
         return self.grid.flat_points_shape
     #end def flat_points_shape
 
     @property
-    def full_points_shape(self) -> FullPointsRet:
+    def full_points_shape(self) -> tuple[int, ...]:
         return self.grid.full_points_shape
     #end def full_points_shape
 
@@ -3776,9 +3742,9 @@ class StructuredGridFunction(GridFunction):
 
     def plot_unit_isosurface(
         self,
-        level    : Num | None = None,
-        fig      : bool       = True,
-        show     : bool       = True,
+        level    : float | None = None,
+        fig      : bool         = True,
+        show     : bool         = True,
         **kwargs : object,
         ) -> None:
         """
@@ -3999,9 +3965,9 @@ class StructuredGridFunctionWithAxes(StructuredGridFunction):
 
     def plot_isosurface(
         self,
-        level    : Num | None = None,
-        fig      : bool       = True,
-        show     : bool       = True,
+        level    : float | None = None,
+        fig      : bool         = True,
+        show     : bool         = True,
         **kwargs : object,
         ) -> None:
         """
@@ -4211,7 +4177,7 @@ class ParallelotopeGridFunction(StructuredGridFunctionWithAxes):
         def xlayers(
             xpoints : np.ndarray,
             tol     : float,
-            ) -> LayerRet:
+            ) -> tuple[np.ndarray, float, float]:
             xmin = xpoints.min()
             xmax = xpoints.max()
             nbins = np.uint64(np.round(np.ceil((xmax-xmin+tol)/tol)))
@@ -4256,7 +4222,7 @@ class ParallelotopeGridFunction(StructuredGridFunctionWithAxes):
         def index_by_layer(
             xpoints : np.ndarray,
             tol     : float,
-            ) -> LayerRet:
+            ) -> tuple[np.ndarray, float, float]:
             xlayer,xmin,xmax = xlayers(xpoints,tol)
             dxlayer = xlayer[1:]-xlayer[:-1]
             dxmin   = dxlayer.min()
@@ -4501,7 +4467,7 @@ class SpheroidSurfaceGridFunction(StructuredGridFunctionWithAxes):
 # test needed
 def parallelotope_grid_function(
     loc      : str = 'parallelotope_grid_function',
-    **kwargs : GridFuncArg,
+    **kwargs : object,
     ) -> ParallelotopeGridFunction:
     if 'points' not in kwargs:
         gf = ParallelotopeGridFunction(**kwargs)
@@ -4526,8 +4492,8 @@ def parallelotope_grid_function(
 def grid_function(
     type     : str = 'parallelotope',
     loc      : str = 'grid_function',
-    **kwargs : GridFuncArg,
-    ) -> ParallelotopeGridFunction:
+    **kwargs : object,
+    ) -> StructuredGridFunctionWithAxes:
     filepath = kwargs.pop('filepath',None)
     if filepath is not None:
         return read_grid_function(filepath,loc=loc)
@@ -4574,7 +4540,7 @@ gf_file_type_map = obj(
     xsf = ParallelotopeGridFunction,
     )
 def read_grid_function(
-    filepath : GridFile,
+    filepath : str | StandardFile,
     format   : str | None = None,
     loc      : str        = 'read_grid_function',
     ) -> ParallelotopeGridFunction:
@@ -4593,7 +4559,7 @@ g_file_type_map = obj(
     xsf = ParallelotopeGrid,
     )
 def read_grid(
-    filepath : GridFile,
+    filepath : str | StandardFile,
     format   : str | None = None,
     loc      : str        = 'read_grid',
     ) -> ParallelotopeGrid:
@@ -4607,10 +4573,10 @@ def read_grid(
 #end def read_grid
 
 def process_file_format(
-    filepath : GridFile,
+    filepath : str | StandardFile,
     format   : str | None,
     loc      : str,
-    ) -> tuple[GridFile, str]:
+    ) -> tuple[str | StandardFile, str]:
     if isinstance(filepath,StandardFile):
         format = filepath.sftype
     elif not isinstance(filepath,str):

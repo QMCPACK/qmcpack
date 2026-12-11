@@ -27,13 +27,6 @@ from .developer import DevBase, obj, warn, NexusError
 from .periodic_table import Elements
 from .structure import Structure, generate_structure, read_structure
 
-type FoldCheck     = bool | tuple[bool | str, str | Elements]
-type ConsistentRet = bool | tuple[bool | int | str, bool | int | str | Elements]
-type Num           = int | float | np.int64 | np.float64
-type IonLabel      = str | tuple[np.uint64, np.uint64, np.uint64]
-type ZeffMap       = dict[IonLabel, int] | obj
-
-
 class PhysicalSystem(DevBase):
 
     ghost_aliases = ("Xx",)
@@ -41,7 +34,7 @@ class PhysicalSystem(DevBase):
     def __init__(
         self,
         structure  : Structure | None  = None,
-        net_charge : int | float       = 0,
+        net_charge : float             = 0,
         net_spin   : int | float | str = 0,
         **valency  : bool | int | float | str,
         ) -> None:
@@ -122,7 +115,7 @@ class PhysicalSystem(DevBase):
         *,
         exit    : bool = True,
         message : bool = False,
-        ) -> FoldCheck:
+        ) -> bool | tuple[bool, str]:
         msg = ''
         sys_folded    = self.folded_system is not None
         struct_folded = self.structure.folded_structure is not None
@@ -157,7 +150,7 @@ class PhysicalSystem(DevBase):
         *,
         exit    : bool  = True,
         message : bool  = False,
-        ) -> ConsistentRet:
+        ) -> bool | tuple[bool, str]:
         fs,fm = self.check_folded_system(exit=False,message=True)
         cs,cm = self.structure.check_consistent(tol,exit=False,message=True)
         msg = ''
@@ -312,7 +305,7 @@ class PhysicalSystem(DevBase):
 
 
     # test needed
-    def large_Zeff_elem(self, Zmin: Num) -> list[str]:
+    def large_Zeff_elem(self, Zmin: float) -> list[str]:
         elem = []
         for atom,Zeff in self.valency.items():
             if Zeff>Zmin:
@@ -383,7 +376,9 @@ class PhysicalSystem(DevBase):
     def ion_labels(self) -> set[str | tuple[np.uint64, np.uint64, np.uint64]]:
         return set(self.structure.elem)
     @property
-    def Zeff(self) -> ZeffMap:
+    def Zeff(
+        self,
+        ) -> dict[str | tuple[np.uint64, np.uint64, np.uint64], int] | obj:
         if self.valency is not None:
             return self.valency
 

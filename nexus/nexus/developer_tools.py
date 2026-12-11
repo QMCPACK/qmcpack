@@ -24,9 +24,6 @@ class Unset:
 unset = Unset()
 
 
-type DictCmp = Callable[[dict, dict], bool]
-
-
 # attempt to regain python 2 sorting
 # code below is from https://stackoverflow.com/questions/26575183/how-can-i-get-2-x-like-sorting-behaviour-in-python-3-x
 #===========================
@@ -34,13 +31,15 @@ type DictCmp = Callable[[dict, dict], bool]
 # decorator for type to function mapping special cases
 def per_type_cmp(
     type_ : type[dict],
-    ) -> Callable[[DictCmp], DictCmp]:
+    ) -> Callable[[Callable[[dict, dict], bool]], Callable[[dict, dict], bool]]:
     try:
         mapping = per_type_cmp.mapping
     except AttributeError:
         mapping = per_type_cmp.mapping = {}
     #end try
-    def decorator(cmpfunc: DictCmp) -> DictCmp:
+    def decorator(
+        cmpfunc : Callable[[dict, dict], bool],
+        ) -> Callable[[dict, dict], bool]:
         mapping[type_] = cmpfunc
         return cmpfunc
     #end def decorator

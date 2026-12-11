@@ -29,20 +29,17 @@ import os
 import pickle
 import sys
 import textwrap
-from collections.abc import Collection
 from enum import Flag, auto
 from os import PathLike
 from pathlib import Path
 from pickle import UnpicklingError
-from typing import Literal, TypeAlias
+from typing import Literal
 
 from .basisset import BasisSets
 from .developer import DevBase, nxs_print, obj
 from .memory import resident
 from .nexus_version import nexus_version
 from .utilities import path_string
-
-StrPath: TypeAlias = str
 
 class ShowStatusMode(Flag):
     """Flags for controlling the output of a status report.
@@ -141,19 +138,19 @@ class NexusConfig:
     See :meth:`~.project_manager.ProjectManager.run_project`.
     """
 
-    timeout: int
+    timeout: float
     """Number of seconds to wait for output and error files after a job exits the queue before marking the simulation as failed.
 
     See :meth:`~.simulation.Simulation.check_status`.
     """
 
-    runs: StrPath
+    runs: str
     """Name of the directory that Nexus runs should be placed in.
 
     See :meth:`~.simulation.Simulation.set_directories`.
     """
 
-    results: StrPath
+    results: str
     """Name of the directory that results from Nexus runs should be copied to.
 
     If not set (empty string), results will not be stored outside of the runs directory.
@@ -161,16 +158,16 @@ class NexusConfig:
     See :meth:`~.simulation.Simulation.set_directories`.
     """
 
-    local_directory: StrPath
+    local_directory: str
     """Directory that Nexus will create files relative to.
 
     See :meth:`~.simulation.Simulation.set_directories`.
     """
 
-    remote_directory: StrPath
+    remote_directory: str
     """Unknown purpose."""
 
-    file_locations: list[StrPath]
+    file_locations: list[str]
     """List of paths to directories that Nexus will look in for files.
 
     See :meth:`~.simulation.Simulation.send_files`.
@@ -238,7 +235,7 @@ class NexusConfig:
     :func:`~.project_manager.workflow_manager`.
     """
 
-    basis_dir: StrPath | None
+    basis_dir: str | None
     """Directory that basis sets are stored in.
 
     See :attr:`~.basissets`.
@@ -250,7 +247,7 @@ class NexusConfig:
     See :func:`~.gamess_input.generate_any_gamess_input`.
     """
 
-    pseudo_dir: StrPath | None
+    pseudo_dir: str | None
     """Directory that pseudopotentials are stored in.
 
     See :attr:`~.pseudoset.PseudoSet.pseudo_files`,

@@ -551,7 +551,7 @@ class SemilocalPP(Pseudopotential):
         self,
         r    : np.ndarray | None,
         rmin : float,
-        ) -> tuple[np.ndarray | None, np.ndarray | None]:
+        ) -> tuple[np.ndarray, np.ndarray | None] | tuple[None, None]:
         if r is None and self.numeric and not self.interpolatable:
             r = self.r
         #end if
@@ -568,7 +568,7 @@ class SemilocalPP(Pseudopotential):
     #  local, nonlocal, and L2 are all represented by separate component objects
     def evaluate_comp(
         self,
-        r     : np.ndarray,
+        r     : np.ndarray | None,
         l     : str,
         vcomp : obj | np.ndarray,
         rpow  : int   = 0,
@@ -600,7 +600,7 @@ class SemilocalPP(Pseudopotential):
         rmin : float             = 0,
         *,
         rret : bool              = False,
-        ) -> np.ndarray:
+        ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         l = self.local
         if not self.has_component(l):
             msg = (
@@ -632,7 +632,7 @@ class SemilocalPP(Pseudopotential):
         rmin : float             = 0,
         *,
         rret : bool              = False,
-        ) -> np.ndarray:
+        ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         if l==self.local:
             msg = (
                 'called evaluate_nonlocal requesting local potential\n'
@@ -675,7 +675,7 @@ class SemilocalPP(Pseudopotential):
         rmin : float             = 0,
         *,
         rret : bool              = False,
-        ) -> int | tuple[tuple, int | None] | None:
+        ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         l = 'L2'
         if not self.has_component(l):
             msg = (
@@ -700,7 +700,7 @@ class SemilocalPP(Pseudopotential):
         *,
         rret     : bool              = False,
         optional : bool              = False,
-        ) -> int | tuple[int | tuple, int | None] | None:
+        ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         vcomp = self.get_component(l)
         if vcomp is not None:
             return self.evaluate_comp(r,l,vcomp,rpow,rmin,rret)
@@ -732,7 +732,7 @@ class SemilocalPP(Pseudopotential):
         rret       : bool              = False,
         with_local : bool              = True,
         with_L2    : bool              = True,
-        ) -> np.ndarray | tuple[np.ndarray | None, np.ndarray | None]:
+        ) -> np.ndarray | tuple[np.ndarray | None, np.ndarray]:
         if l not in self.l_channels:
             msg = (
                 'evaluate_channel must be called with a valid angular momentum label\n'
@@ -791,7 +791,7 @@ class SemilocalPP(Pseudopotential):
         *,
         with_local : bool       = True,
         with_L2    : bool       = True,
-        ) -> tuple[np.ndarray, np.ndarray | None]:
+        ) -> tuple[np.ndarray, np.ndarray]:
         if self.numeric and not self.interpolatable:
             r = None
         else:
@@ -2030,7 +2030,7 @@ class GaussianPP(SemilocalPP):
         self,
         r     : np.ndarray | None,
         l     : str,
-        vcomp : obj | np.ndarray,
+        vcomp : obj,
         ) -> np.ndarray:
         r = np.array(r)
         v = np.zeros(r.shape)
@@ -2768,7 +2768,7 @@ class QmcpackPP(SemilocalPP):
         self,
         r     : np.ndarray | None,
         l     : str,
-        vcomp : obj | np.ndarray,
+        vcomp : np.ndarray,
         ) -> np.ndarray:
         if r is not None:
             if len(r)==len(self.r) and abs( (r[1:]-self.r[1:])/self.r[1:] ).max()<1e-6:
@@ -2887,7 +2887,7 @@ class CasinoPP(SemilocalPP):
         self,
         r     : np.ndarray | None,
         l     : str,
-        vcomp : obj | np.ndarray,
+        vcomp : np.ndarray,
         ) -> np.ndarray:
         if r is not None:
             if len(r)==len(self.r) and abs( (r[1:]-self.r[1:])/self.r[1:] ).max()<1e-6:

@@ -232,7 +232,7 @@ class Elements(ElementData, Enum):
         value          : str | Elements,
         *,
         return_element : bool = False,
-        ) -> bool | tuple:
+        ) -> bool | tuple[bool, str | Elements]:
         """Robust method that will try to match a wide array of element
         identifier formats, including all that are handled by the parent
         call signature ``Elements(value)``.

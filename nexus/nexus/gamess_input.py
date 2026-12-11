@@ -36,7 +36,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import os
-from collections.abc import Iterable
 from copy import deepcopy
 from types import MappingProxyType
 import numpy as np
@@ -129,9 +128,10 @@ def _read_gamess_pseudopotentials(
 
 
 class GIarray(GIbase):
-    def __init__(self, 
-                 d: dict[int | float | tuple | list | np.ndarray]
-                 ) -> None:
+    def __init__(
+        self,
+        d : dict[int, int | float | tuple | list | np.ndarray],
+        ) -> None:
         for n,v in d.items():
             if not isinstance(n,int):
                 msg = (

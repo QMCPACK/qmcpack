@@ -50,7 +50,11 @@ class SimulationBundle(Simulation):
 
     is_bundle = True
 
-    def __init__(self, *sims: list[Simulation], **kwargs: str) -> None:
+    def __init__(
+        self,
+        *sims    : Simulation | list[Simulation],
+        **kwargs : object,
+        ) -> None:
         if len(sims)==1 and isinstance(sims[0],list):
             sims = sims[0]
         #end if
@@ -366,7 +370,7 @@ class SimulationBundle(Simulation):
     #end def analyze
 
 
-    def get_output_files(self) -> list:
+    def get_output_files(self) -> list[str]:
         return list()
     #end def get_output_files
 
@@ -378,6 +382,9 @@ class SimulationBundle(Simulation):
 
 
 
-def bundle(*sims: list[Simulation], **kwargs: str) -> SimulationBundle | None:
+def bundle(
+    *sims    : Simulation | list[Simulation],
+    **kwargs : object,
+    ) -> SimulationBundle:
     return SimulationBundle(*sims,**kwargs)
 #end def bundle

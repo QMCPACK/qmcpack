@@ -499,7 +499,7 @@ class DynamicWorkflowManager(NexusCore):
     #end def add_new_dyn_procs
 
 
-    def poll(self, sleep: int | None = None) -> None:
+    def poll(self, sleep: float | None = None) -> None:
         if sleep is None:
             sleep = nexus_config.sleep
 

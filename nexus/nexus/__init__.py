@@ -74,10 +74,6 @@ from .qmcpack import loop,linear,cslinear,vmc,dmc
 from .qmcpack import generate_jastrows,generate_jastrow,generate_jastrow1,generate_jastrow2,generate_jastrow3,generate_opt,generate_opts
 from .qmcpack import generate_cusp_correction
 
-type KwargsT = bool | int | float | str | Path | list[str]
-
-
-
 #set the machine if known, otherwise user will provide
 hostmachine = Machine.get_hostname()
 if Machine.exists(hostmachine):
@@ -555,7 +551,7 @@ class Settings(NexusCore):
 
     @staticmethod
     def kw_set(
-        vars   : Collection[str],
+        vars   : frozenset[str],
         source : dict[str, object] | obj | None = None,
         ) -> obj:
         kw = obj()
@@ -582,7 +578,10 @@ class Settings(NexusCore):
 
 
     # sets up Nexus core class behavior and passes information to broader class structure
-    def __call__(self, **kwargs: KwargsT) -> None:
+    def __call__(
+        self,
+        **kwargs : bool | int | float | str | Path | list[str],
+        ) -> None:
         kwargs = obj(**kwargs)
         # Ensure no pathlib.Path objects are stored
         core_path_vars = (

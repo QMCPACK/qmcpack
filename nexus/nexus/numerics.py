@@ -94,26 +94,30 @@ from .developer import obj
 from .unit_converter import convert
 from .periodic_table import Elements
 
-type FitFunc     = Callable[[np.ndarray, np.ndarray], int | float | np.ndarray]
 type CostFunc    = Callable[
-    [np.ndarray, np.ndarray, np.ndarray, FitFunc],
-    int | float,
+    [
+        np.ndarray,
+        np.ndarray,
+        np.ndarray,
+        Callable[[np.ndarray, np.ndarray], float | np.ndarray],
+        ],
+    float,
     ]
 type JackFunc    = Callable[
     ...,
     np.ndarray | list[float | np.ndarray] | tuple[float | np.ndarray, ...],
     ]
 type AuxSpec     = (
-    Callable[..., int | float | np.ndarray]
-    | tuple[Callable[..., int | float | np.ndarray]]
-    | tuple[Callable[..., int | float | np.ndarray], list[object] | None]
+    Callable[..., float | np.ndarray]
+    | tuple[Callable[..., float | np.ndarray]]
+    | tuple[Callable[..., float | np.ndarray], list[object] | None]
     | tuple[
-        Callable[..., int | float | np.ndarray],
+        Callable[..., float | np.ndarray],
         list[object] | None,
         dict[str, object] | None,
         ]
     | tuple[
-        Callable[..., int | float | np.ndarray],
+        Callable[..., float | np.ndarray],
         list[object] | None,
         dict[str, object] | None,
         int | str | None,
@@ -126,19 +130,19 @@ def least_squares(
     p         : np.ndarray,
     x         : np.ndarray,
     y         : np.ndarray,
-    f         : Callable[[np.ndarray, np.ndarray], int | float | np.ndarray],
+    f         : Callable[[np.ndarray, np.ndarray], float | np.ndarray],
     ) -> float:  return ((f(p,x)-y)**2).sum()
 def absmin(
     p         : np.ndarray,
     x         : np.ndarray,
     y         : np.ndarray,
-    f         : Callable[[np.ndarray, np.ndarray], int | float | np.ndarray],
+    f         : Callable[[np.ndarray, np.ndarray], float | np.ndarray],
     ) -> float:   return np.abs(f(p,x)-y).sum()
 def madmin(
     p         : np.ndarray,
     x         : np.ndarray,
     y         : np.ndarray,
-    f         : Callable[[np.ndarray, np.ndarray], int | float | np.ndarray],
+    f         : Callable[[np.ndarray, np.ndarray], float | np.ndarray],
     ) -> float:   return np.abs(f(p,x)-y).max()
 
 cost_functions = obj(
@@ -151,7 +155,7 @@ cost_functions = obj(
 def curve_fit(
     x         : np.ndarray,
     y         : np.ndarray,
-    f         : Callable[[np.ndarray, np.ndarray], int | float | np.ndarray],
+    f         : Callable[[np.ndarray, np.ndarray], float | np.ndarray],
     p0        : np.ndarray,
     cost      : str | CostFunc = 'least_squares',
     optimizer : str            = 'fmin',
@@ -763,7 +767,7 @@ def eos_fit(
                 num_variables = len(inspect.getargspec(auxfunc).args)
                 if num_variables > 1:
                     # Assume that the second variable is volume for the pressure fits
-                    def auxfunc_p(p: np.ndarray) -> int | float | np.ndarray:
+                    def auxfunc_p(p: np.ndarray) -> float | np.ndarray:
                         return auxfunc(p, eq_vol)
                 else:
                     auxfunc_p = auxfunc
@@ -923,7 +927,7 @@ def jackknife_aux(
     kwargs   : dict[str, object] | None = None,
     position : int | str | None         = None,
     capture  : obj | None               = None,
-    ) -> tuple[int | float | np.ndarray, int | float | np.ndarray]:
+    ) -> tuple[float, float] | tuple[np.ndarray, np.ndarray]:
     # unpack the argument list if compressed
     if not inspect.isfunction(auxfunc):
         if len(auxfunc)==1:
@@ -1050,7 +1054,7 @@ def check_jackknife_inputs(
 #See ?ndgrid for details.
 #"""
 def ndgrid(
-    *args    : list[int | float] | np.ndarray,
+    *args    : list[int | float] | tuple[int | float, ...] | np.ndarray,
     **kwargs : object,
     ) -> list[np.ndarray] | np.ndarray:
     """n-dimensional gridding like Matlab's NDGRID
@@ -1600,7 +1604,7 @@ def simple_surface(
 def func_fit(
     x                : np.ndarray,
     y                : np.ndarray,
-    fitting_function : FitFunc,
+    fitting_function : Callable[[np.ndarray, np.ndarray], float | np.ndarray],
     p0               : np.ndarray,
     cost             : CostFunc = least_squares,
     ) -> np.ndarray:
@@ -1771,14 +1775,14 @@ def convex_hull(
 
 def layers_1d(
     xpoints     : np.ndarray,
-    tol         : int | float,
-    xmin        : int | float | None = None,
-    xmax        : int | float | None = None,
+    tol         : float,
+    xmin        : float | None = None,
+    xmax        : float | None = None,
     *,
-    merge       : bool               = True,
-    periodic    : bool               = False,
-    full_return : bool               = False,
-    ) -> obj | tuple[obj, int | float, int | float]:
+    merge       : bool         = True,
+    periodic    : bool         = False,
+    full_return : bool         = False,
+    ) -> obj | tuple[obj, float, float]:
 
     # Update inputs to be consistent with periodic merge, if requested
     if merge and periodic:
@@ -1864,10 +1868,10 @@ def layers_1d(
 
 def layer_means_1d(
     xpoints     : np.ndarray,
-    tol         : int | float,
+    tol         : float,
     *,
     full_return : bool = False,
-    ) -> np.ndarray | tuple[np.ndarray, int | float, int | float]:
+    ) -> np.ndarray | tuple[np.ndarray, float, float]:
     # Get layer data
     layers,xmin,xmax = layers_1d(xpoints,tol,full_return=True)
 
@@ -1891,12 +1895,12 @@ def layer_means_1d(
 
 def index_by_layer_1d(
     xpoints     : np.ndarray,
-    tol         : int | float,
+    tol         : float,
     *,
     uniform     : bool = True,
     check       : bool = True,
     full_return : bool = False,
-    ) -> np.ndarray | tuple[np.ndarray, int | float, int | float]:
+    ) -> np.ndarray | tuple[np.ndarray, float, float]:
     # Get layer means
     xlayer,xmin,xmax = layer_means_1d(xpoints,tol,full_return=True)
 

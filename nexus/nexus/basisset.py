@@ -12,22 +12,9 @@ from types import MappingProxyType
 import numpy as np
 from .periodic_table import Elements
 
-type PrimSel  = int | list[int] | tuple[int, ...] | np.ndarray
-type Channels = list[str] | tuple[str, ...] | set[str]
-type Num      = int | float | np.int64 | np.float64
-type Occ      = dict[str, list[Num]] | obj | None
-type KeepMap  = dict[str, int] | obj
 from .developer import DevBase, obj, nxs_print, NexusError
 from .fileio import TextFile
 from .utilities import path_string, to_str
-
-type ProcessGauRet = (
-    list[str]
-    | tuple[bool | list[str] | np.ndarray | None, list[str] | Elements | None]
-    | None
-    )
-
-
 
 # container class for available basis set files
 class BasisSets(DevBase):
@@ -234,7 +221,7 @@ def process_gaussian_text(
     pp               : bool = True,
     basis            : bool = True,
     preserve_spacing : bool = False,
-    ) -> ProcessGauRet:
+    ) -> list[str] | tuple[list[str] | None, list[str] | None] | None:
     if format=='gamess' or format=='gaussian' or format=='atomscf':
         rawlines = text.splitlines()
         sections = []
@@ -488,8 +475,8 @@ class GaussianBasisSet(DevBase):
 
     def write_text(
         self,
-        format : str | None = None,
-        occ    : Occ        = None,
+        format : str | None                          = None,
+        occ    : dict[str, list[float]] | obj | None = None,
         ) -> str:
         text = ''
         format = format.lower()
@@ -734,9 +721,9 @@ class GaussianBasisSet(DevBase):
     # test needed
     def remove_prims(
         self,
-        comp         : str | None     = None,
-        keep         : KeepMap | None = None,
-        **lselectors : PrimSel,
+        comp         : str | None                  = None,
+        keep         : dict[str, int] | obj | None = None,
+        **lselectors : int | float | list[int] | tuple[int, ...] | np.ndarray,
         ) -> None:
         lbasis = self.lbasis()
         if comp is not None:
@@ -876,7 +863,10 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_channels(self, llist: Channels) -> None:
+    def remove_channels(
+        self,
+        llist : list[str] | tuple[str, ...] | set[str],
+        ) -> None:
         lbasis = self.lbasis()
         for l in llist:
             if l in lbasis:

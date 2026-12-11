@@ -46,7 +46,6 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import ClassVar, TYPE_CHECKING
@@ -65,10 +64,6 @@ import importlib.machinery
 
 if TYPE_CHECKING:
     from .simulation import Simulation
-
-type SplitNodesRet = tuple[str | Job | obj, str | Job | obj]
-type Num           = int | float | np.int64 | np.float64
-
 
 def our_load_source(modname: str, filename: str) -> ModuleType:
     """" Replacement for the deprecated imp.load_source function"""
@@ -957,7 +952,7 @@ class Job(NexusCore):
     #end def serial_clone
 
 
-    def split_nodes(self, n: int) -> SplitNodesRet:
+    def split_nodes(self, n: int) -> tuple[Job, Job]:
         run_options = self.run_options
         if not isinstance(n,int):
             msg = (
@@ -1502,10 +1497,11 @@ class Workstation(Machine):
 
 # test needed
 class InteractiveCluster(Workstation):
-    def __init__(self, 
-                 *args    : Supercomputer | str | int | float, 
-                 **kwargs : str | int | float, 
-                 ) -> None:
+    def __init__(
+        self,
+        *args    : Supercomputer | str | int | float,
+        **kwargs : str | int | float,
+        ) -> None:
         if len(args)==0 or not isinstance(args[0],Supercomputer):
             self.init_from_args(*args,**kwargs)
         else:
@@ -1518,13 +1514,13 @@ class InteractiveCluster(Workstation):
 
     def init_from_args(
         self,
-        name                : str        = 'icluster',
-        nodes               : int | None = None,
-        procs_per_node      : int | None = None,
-        cores_per_proc      : int | None = None,
-        process_granularity : int | None = None,
-        ram_per_node        : Num | None = None,
-        app_launcher        : str | None = None,
+        name                : str          = 'icluster',
+        nodes               : int | None   = None,
+        procs_per_node      : int | None   = None,
+        cores_per_proc      : int | None   = None,
+        process_granularity : int | None   = None,
+        ram_per_node        : float | None = None,
+        app_launcher        : str | None   = None,
         ) -> None:
         self.name           = name
         self.nodes          = nodes
@@ -1612,16 +1608,16 @@ class Supercomputer(Machine):
         )
     def __init__(
         self,
-        nodes          : int | None = None,
-        procs_per_node : int | None = None,
-        cores_per_proc : int | None = None,
-        ram_per_node   : int | None = None,
-        queue_size     : int        = 0,
-        app_launcher   : str | None = None,
-        sub_launcher   : str | None = None,
-        queue_querier  : str | None = None,
-        job_remover    : str | None = None,
-        name           : str | None = None,
+        nodes          : int | None   = None,
+        procs_per_node : int | None   = None,
+        cores_per_proc : int | None   = None,
+        ram_per_node   : float | None = None,
+        queue_size     : int          = 0,
+        app_launcher   : str | None   = None,
+        sub_launcher   : str | None   = None,
+        queue_querier  : str | None   = None,
+        job_remover    : str | None   = None,
+        name           : str | None   = None,
         ) -> None:
         if name is None:
             if self.name is not None:

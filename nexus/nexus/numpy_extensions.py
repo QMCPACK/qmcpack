@@ -4,7 +4,7 @@ import numpy as np
 
 def reshape_inplace(
     arr        : np.ndarray,
-    *new_shape : int | list[int] | tuple[int, ...],
+    *new_shape : int | list[int] | tuple[int, ...] | np.ndarray,
     ) -> None:
     if len(new_shape) == 1 and hasattr(new_shape[0], "__iter__"):
         new_shape = new_shape[0]

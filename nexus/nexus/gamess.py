@@ -107,7 +107,7 @@ class Gamess(Simulation):
     #end def check_result
 
 
-    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         input    = self.input
         analyzer = self.load_analyzer_image()
@@ -271,7 +271,7 @@ class Gamess(Simulation):
     #end def check_sim_status
 
 
-    def get_output_files(self) -> list:
+    def get_output_files(self) -> list[str]:
         output_files = []
         return output_files
     #end def get_output_files

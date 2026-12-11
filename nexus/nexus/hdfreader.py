@@ -142,7 +142,7 @@ class HDFgroup(DevBase):
     #end def read_arrays
 
 
-    def get_keys(self) -> list:
+    def get_keys(self) -> list[str]:
         if '_groups' in self:
             keys = list(self._groups.keys())
         else:
@@ -240,7 +240,7 @@ class HDFgroup(DevBase):
     #end def accumulate
 
 
-    def normalize(self, normalization: int, *names: str) -> None:
+    def normalize(self, normalization: float, *names: str) -> None:
         for name in names:
             if name in self and isinstance(self[name],np.ndarray):
                 self[name] /= normalization

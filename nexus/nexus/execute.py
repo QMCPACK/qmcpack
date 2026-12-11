@@ -25,7 +25,7 @@ def execute(
     *,
     verbose : bool = False,
     skip    : bool = False,
-    ) -> tuple:
+    ) -> tuple[str, str, int]:
     out,err = '',''
     returncode = 0
     if skip:
