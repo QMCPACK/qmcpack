@@ -324,9 +324,9 @@ inline void check_matrix_element(const std::vector<SPOSet::ValueMatrix>& mats,
   REQUIRE(col < mats[group].cols());
 #if defined(MIXED_PRECISION)
   // Mixed precision evaluates the orbital derivatives in single precision. The largest relative
-  // deviation from the double precision reference observed was 4.1e-4 (GCC and Clang); the
-  // tolerance is 10x that.
-  tol = std::max(tol, 4e-3);
+  // deviation from the double precision reference observed was 4.3e-4 (Clang, 100 Ry orbitals);
+  // the tolerance is 10x that.
+  tol = std::max(tol, 5e-3);
 #endif
   CHECK(mats[group](row, col) == ComplexApprox(ref).epsilon(tol));
 }
@@ -359,6 +359,11 @@ inline void print_stress_contractions(const std::string& label, int mu, int nu, 
 //    entries from all the dB matrices at e_0_0, e_1_1, e_2_2, e_0_1, e_1_0, e_1_2.  If
 //    there's a breaking change that is not caught by this unit test, then they deserve a medal for
 //    breaking the code in such a heroically subtle way.
+//5.) The orbitals were later regenerated at a 100 Ry plane-wave cutoff to reduce the size of the test
+//    data (inputs in tests/solids/diamondC_1x1x1_pp_strained_cplx/dft-inputs), and every reference
+//    value below was regenerated.  The values marked as validated were re-checked against central finite
+//    differences of Tr(Minv*B) on strained copies of the system, with and without Jastrow: all kinetic
+//    components, and for the NLPP the diagonals and 0.5*(dO/de_i_j+dO/de_j_i), as in 2.).
 //
 TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
 {
@@ -412,36 +417,36 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("no-jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(7.858499059));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-6.321344104e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(9.582610198));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(2.325095135e-07));
 
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
 
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-8.78582608)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(-5.938670978e-07));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-9.622713764)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(5.891797733e-07));
 
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001490944851));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-7.949896997e-10));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001444537418));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(7.442252043e-10));
 
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(-0.01264947503)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(1.369739239e-09));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(-0.01277533097)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-1.358461135e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.6825570039, 0.9940778847));
-      check_matrix_element(mats.dB_kin, 0, 0, 1, QMCTraits::ValueType(-0.02674419388, -0.4466225522));
-      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(-1.041067764, -2.403566657));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.902611381, -0.8270689024));
+      check_matrix_element(mats.dB_kin, 0, 0, 1, QMCTraits::ValueType(0.2493350691, 0.5328391268));
+      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(-0.6062799583, -2.715379842));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.4551743677, 0.6629172209));
-      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(1.302426378, 3.00697872));
-      check_matrix_element(mats.dB_kin, 1, 3, 1, QMCTraits::ValueType(0.06385873173, 1.066432947));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.6200548907, -0.5681603203));
+      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(0.7686021382, 3.442381262));
+      check_matrix_element(mats.dB_kin, 1, 3, 1, QMCTraits::ValueType(-0.4605636705, -0.9842433998));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.006776717005, 0.009869628217));
-      check_matrix_element(mats.dB_nlpp, 0, 0, 1, QMCTraits::ValueType(0.0003691487078, 0.006164753842));
-      check_matrix_element(mats.dB_nlpp, 0, 2, 1, QMCTraits::ValueType(-0.001013086731, -0.01691845143));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.008824318729, -0.008085784059));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 1, QMCTraits::ValueType(-0.002619674367, -0.005598347113));
+      check_matrix_element(mats.dB_nlpp, 0, 2, 1, QMCTraits::ValueType(0.007192091471, 0.01536978677));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.0006181845969, 0.0009003256482));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 1, QMCTraits::ValueType(0.0002146511614, 0.003584657354));
-      check_matrix_element(mats.dB_nlpp, 1, 2, 1, QMCTraits::ValueType(-0.0002569342475, -0.004290777602));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.0008006919642, -0.0007336795601));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 1, QMCTraits::ValueType(-0.001522630021, -0.003253920229));
+      check_matrix_element(mats.dB_nlpp, 1, 2, 1, QMCTraits::ValueType(0.001822868339, 0.003895542418));
     }
 
     SECTION("mu=0 nu=1")
@@ -453,36 +458,36 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("no-jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(7.858499059));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-6.321344104e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(9.582610198));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(2.325095135e-07));
 
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
 
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.8103845785)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.07494008e-07));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.4382414464)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.35442556e-07));
 
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001490944851));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-7.949896997e-10));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001444537418));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(7.442252043e-10));
 
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.01999140106)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(1.437201169e-09));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.01962282158)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-1.506630948e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.01569453196, 0.02285745942));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.7485492757, -1.816014684));
-      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-1.014580338, -2.461418074));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.02666378685, -0.02443223062));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.4920479096, 1.770385252));
+      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.7202640176, 2.59150548));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.1810250001, 0.2636452665));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.2672963804, 0.6484731646));
-      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.7079872393, 1.634566521));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.2365710679, -0.2167717111));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.2189248534, -0.7876902499));
+      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.4110250026, 1.840880658));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.009098676496, 0.01325133606));
-      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(-0.001760505665, -0.004271066924));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.002268208503, 0.003303424697));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.01185468861, -0.01086253282));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(-0.001215671199, 0.004373977471));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.002954409398, -0.002707145729));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.002993404912, 0.004359602709));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.001773512318, -0.004302621674));
-      check_matrix_element(mats.dB_nlpp, 1, 2, 0, QMCTraits::ValueType(0.009329166367, -0.01358702184));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.003901213613, -0.003574708828));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.001224380961, 0.004405315086));
+      check_matrix_element(mats.dB_nlpp, 1, 2, 0, QMCTraits::ValueType(-0.01215519749, 0.01113789157));
     }
 
     SECTION("mu=1 nu=0")
@@ -494,32 +499,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("no-jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(7.858499059));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-6.321344104e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(9.582610198));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(2.325095135e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.8103845785)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.07494008e-07));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001490944851));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-7.949896997e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.001824137201)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(1.483571418e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.4382414464)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.35442556e-07));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001444537418));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(7.442252043e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.002051633658)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-1.613101894e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.01569453196, 0.02285745942));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.7485492757, -1.816014684));
-      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-1.014580338, -2.461418074));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.02666378685, -0.02443223062));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.4920479096, 1.770385252));
+      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.7202640176, 2.59150548));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.1810250001, 0.2636452665));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.2672963804, 0.6484731646));
-      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.7079872393, 1.634566521));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.2365710679, -0.2167717111));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.2189248534, -0.7876902499));
+      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.4110250026, 1.840880658));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.009042032798, 0.01316884));
-      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(0.00188846374, 0.004581499089));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.002289004268, 0.003333711683));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.0117786722, -0.01079287856));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(0.001305097146, -0.004695731354));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.002981730649, -0.002732180441));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.002877869225, 0.004191336173));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.001875456511, 0.00454994294));
-      check_matrix_element(mats.dB_nlpp, 1, 2, 0, QMCTraits::ValueType(0.009308370602, -0.01355673485));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.003746947833, -0.003433354219));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.001296386975, -0.004664392268));
+      check_matrix_element(mats.dB_nlpp, 1, 2, 0, QMCTraits::ValueType(-0.01212787624, 0.01111285685));
     }
 
     SECTION("mu=1 nu=1")
@@ -531,32 +536,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("no-jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(7.858499059));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-6.321344104e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(9.582610198));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(2.325095135e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-3.148339991)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(4.373013349e-07));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001490944851));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-7.949896997e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.01314733922)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(8.027728474e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-4.563098803)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.57568477e-07));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001444537418));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(7.442252043e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.01260618299)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-6.585129169e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.6720004152, 0.9787031405));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(1.20640289, 2.926788426));
-      check_matrix_element(mats.dB_kin, 0, 3, 1, QMCTraits::ValueType(-0.09344256437, -1.560477419));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.8835292314, -0.8095838735));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(0.985161216, -3.544603917));
+      check_matrix_element(mats.dB_kin, 0, 3, 1, QMCTraits::ValueType(0.6635776741, 1.418093045));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.4217772863, 0.6142774822));
-      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(0.7723622621, 1.783192419));
-      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.4369013228, 1.059942496));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.5781517613, -0.5297645067));
+      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(0.4609702477, 2.064573176));
+      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.4468814303, -1.607876596));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.01181444185, 0.01720658375));
-      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(-0.001205988092, -0.02013990378));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.0001288676075, 0.0001876831184));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.01538589618, -0.01409820272));
+      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(0.008561390804, 0.01829602866));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.0001613784102, -0.0001478721426));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.01093048106, 0.01591918095));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.01423423033, -0.01304292336));
       //check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.00004590211803,-0.0007665468298));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(-0.001131254978, -0.01889184998));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(0.008030721927, 0.01716197356));
     }
 
     SECTION("mu=2 nu=2")
@@ -568,32 +573,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("no-jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(7.858499059));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-6.321344104e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(9.582610198));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(2.325095135e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-3.782832047)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(1.420834583e-06));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001490944851));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-7.949896997e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.03088931028)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(7.338550546e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-4.97940783)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(-1.311767273e-06));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001444537418));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(7.442252043e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.03057935932)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-7.723740502e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.260132384, 0.3788574735));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(0.7797416834, 1.891688907));
-      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(0.5585887391, 1.289642519));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.3306425952, -0.3029701569));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(0.5984195921, -2.153109862));
+      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(0.2790030942, 1.249586759));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.4499063373, 0.6552446291));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.7835566901, 1.900944286));
-      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.4198713272, 1.018626959));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.5958416956, -0.5459738846));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.5717274438, -2.057071643));
+      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.2992321409, -1.076635384));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.003090290622, 0.004500707285));
-      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(0.00001267080187, 0.000211600992));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.005044154367, 0.007346319362));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.004021472338, -0.003684902831));
+      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(-9.069404736e-05, -0.0001938167036));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.00656705801, -0.006017440666));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.01013278366, 0.01475741241));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.00005500297419, 0.0001334397645));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 0, QMCTraits::ValueType(-0.0003713928989, 0.0005408975638));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.01319676474, -0.01209228649));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(3.831203437e-05, -0.0001378463593));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 0, QMCTraits::ValueType(0.0004791640118, -0.0004390612896));
     }
 
     SECTION("mu=1 nu=2")
@@ -605,32 +610,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("no-jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(7.858499059));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-6.321344104e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(9.582610198));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(2.325095135e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.4687736725));
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(7.056942694e-07));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001490944851));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-7.949896997e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.0008575785036));
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(2.415482123e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-0.2399736792));
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(-2.853167993e-07));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001444537418));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(7.442252043e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.0009531449857));
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-2.290493257e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.4851849574, 0.7066247985));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.2616531644, -0.6347825416));
-      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.6271180859, -1.52141705));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.6618176271, -0.6064278143));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.2507683455, 0.902262889));
+      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.4540593025, 1.633702557));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.1272257768, -0.1852921516));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(-0.8793126001, -2.133252535));
-      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(-0.7396943358, -1.707770324));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.1672589417, 0.1532600971));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(-0.6252853899, 2.249772898));
+      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(-0.4268845559, -1.911911676));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.006952532632, -0.01012568647));
-      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(-0.0001145367581, -0.001912752384));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.001252325673, 0.00182389029));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.009056859215, 0.008298862761));
+      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(0.0008153331442, 0.001742399574));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.001634944764, -0.001498111184));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.0105828161, 0.01541284069));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.0006564847109, 0.00159266181));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(-0.0001919644248, -0.003205787505));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.01377369236, -0.01262092913));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.0004623351059, -0.001663478829));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(0.001360066468, 0.002906516367));
     }
   }
 
@@ -655,36 +660,36 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(8.719162572));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-5.564999444e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(10.42917775));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(1.731995898e-07));
 
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
 
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-7.450585969)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(-3.719495888e-07));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-8.298944359)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(3.090702524e-07));
 
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001809233814));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-8.42520724e-10));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001761573861));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(8.035477791e-10));
 
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(-0.01024410877)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(1.451906273e-09));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(-0.01037029268)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-1.462084453e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-1.1131516, 1.621196991));
-      check_matrix_element(mats.dB_kin, 0, 0, 1, QMCTraits::ValueType(-0.03536047762, -0.5905136148));
-      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(-1.187512102, -2.741670228));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(1.464555813, -1.341982445));
+      check_matrix_element(mats.dB_kin, 0, 0, 1, QMCTraits::ValueType(0.3109402008, 0.6644917453));
+      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(-0.6884469483, -3.083385719));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.4168586782, 0.6071141512));
-      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(0.9450524569, 2.181891191));
-      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.5909010987, 1.433552921));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.5702766066, -0.522548139));
+      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(0.5719725711, 2.561725447));
+      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.4244058421, -1.527009563));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.007178744636, 0.01045514229));
-      check_matrix_element(mats.dB_nlpp, 0, 0, 1, QMCTraits::ValueType(0.0004379270061, 0.00731334549));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 3, QMCTraits::ValueType(-0.0006604937337, -0.001524915822));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.009346962224, -0.008564685901));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 1, QMCTraits::ValueType(-0.003108394019, -0.0066427603));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 3, QMCTraits::ValueType(-0.0003658211803, -0.001638423691));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.0005989787039, 0.0008723541389));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 1, QMCTraits::ValueType(0.0002396718897, 0.004002501136));
-      check_matrix_element(mats.dB_nlpp, 1, 2, 1, QMCTraits::ValueType(-0.0002372876735, -0.003962681659));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.0007755748947, -0.0007106646119));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 1, QMCTraits::ValueType(-0.00170068073, -0.003634421661));
+      check_matrix_element(mats.dB_nlpp, 1, 2, 1, QMCTraits::ValueType(0.001683708709, 0.00359815273));
     }
 
     SECTION("mu=0 nu=1")
@@ -696,36 +701,36 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(8.719162572));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-5.564999444e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(10.42917775));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(1.731995898e-07));
 
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
 
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.3736770645)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.973051695e-07));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-0.004583115652)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(1.130216755e-07));
 
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001809233814));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-8.42520724e-10));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001761573861));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(8.035477791e-10));
 
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.02208895135)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(1.645831167e-09));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.02171644267)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-1.715430791e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.7809267515, 1.137343666));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.3498672528, -0.8487939119));
-      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-1.114544483, -2.703935646));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(1.024397681, -0.9386626681));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.2095462359, 0.7539460042));
+      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.7906601536, 2.844790342));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.5857263646, 0.85305339));
-      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(-0.5987918831, -1.382461574));
-      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.6348175762, 1.465635959));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.764490396, -0.70050781));
+      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(-0.3250263389, -1.45571362));
+      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.3703738071, 1.658813881));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.009536936875, 0.01388961959));
-      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(-0.002197484248, -0.005331196895));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 3, QMCTraits::ValueType(-0.0005109609361, -0.001179681768));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.01242371434, -0.01138393506));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(-0.001521475526, 0.005474259529));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 3, QMCTraits::ValueType(-0.0002789698784, -0.001249437934));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.002790984444, 0.004064796985));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.001823902354, -0.004424870211));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 3, QMCTraits::ValueType(-0.0006946489118, -0.001603771634));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.003634615022, -0.003330422754));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.001261525023, 0.004538959174));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 3, QMCTraits::ValueType(-0.0003800651464, -0.001702218944));
     }
 
     SECTION("mu=1 nu=0")
@@ -737,32 +742,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(8.719162572));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-5.564999444e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(10.42917775));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(1.731995898e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.3736770645)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(2.973051695e-07));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001809233814));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-8.42520724e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.001691248473)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(1.331060512e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-0.004583115652)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(1.130216756e-07));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001761573861));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(8.035477791e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.001919187728)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-1.549996814e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.7809267515, 1.137343666));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.3498672528, -0.8487939119));
-      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-1.114544483, -2.703935646));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(1.024397681, -0.9386626681));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.2095462359, 0.7539460042));
+      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.7906601536, 2.844790342));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.5857263646, 0.85305339));
-      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(-0.5987918831, -1.382461574));
-      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.6348175762, 1.465635959));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.764490396, -0.70050781));
+      check_matrix_element(mats.dB_kin, 1, 1, 3, QMCTraits::ValueType(-0.3250263389, -1.45571362));
+      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(0.3703738071, 1.658813881));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.009541067677, 0.01389563569));
-      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(0.001881721245, 0.004565141483));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.001840217081, 0.002680096878));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.01242934295, -0.01138909264));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 2, QMCTraits::ValueType(0.001297388096, -0.004667994235));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.002397594972, -0.002196932864));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.002843020935, 0.004140583059));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.001935059921, 0.004694543544));
-      check_matrix_element(mats.dB_nlpp, 1, 2, 0, QMCTraits::ValueType(0.008243098272, -0.01200526951));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.003704564566, -0.00339451808));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.001340109855, -0.004821706907));
+      check_matrix_element(mats.dB_nlpp, 1, 2, 0, QMCTraits::ValueType(-0.01073945023, 0.009840632472));
     }
 
     SECTION("mu=1 nu=1")
@@ -774,32 +779,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(8.719162572));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-5.564999444e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(10.42917775));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(1.731995898e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-2.393652996)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(4.513888246e-07));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001809233814));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-8.42520724e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.01019220967)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(7.881749281e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-3.825029018)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(1.195704834e-07));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001761573861));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(8.035477791e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.00967475077)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-6.506899663e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-1.00694976, 1.466524247));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(1.422618585, 3.451337571));
-      check_matrix_element(mats.dB_kin, 0, 3, 1, QMCTraits::ValueType(0.02927694199, 0.4889274797));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(1.321918339, -1.211282843));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(1.139047824, -4.098286963));
+      check_matrix_element(mats.dB_kin, 0, 3, 1, QMCTraits::ValueType(-0.2069013003, -0.4421551333));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.2356651279, 0.3432232464));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.154309589, 0.37436214));
-      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.8117272976, 1.969287385));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.3347168351, -0.3067034214));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.06772408181, -0.2436708041));
+      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.7168125002, -2.579086894));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.01251318688, 0.01822423781));
-      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(-0.001402115332, -0.02341521143));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.00005833201142, 0.00008495489067));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.01629479862, -0.0149310363));
+      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(0.009956126565, 0.02127663406));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(7.100164174e-05, -6.505929153e-05));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.01074102498, 0.01564325662));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.00004533200108, -0.0001099775102));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(-0.00100278741, -0.01674645409));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.01398712487, -0.01281649892));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-3.130614299e-05, 0.0001126392909));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(0.007118175809, 0.01521182603));
     }
 
     SECTION("mu=2 nu=2")
@@ -811,32 +816,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(8.719162572));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-5.564999444e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(10.42917775));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(1.731995898e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-2.723835118)); //validated against finite difference
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(1.309284634e-06));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001809233814));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-8.42520724e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.03844405173)); //validated against finite difference
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(8.460240796e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(-3.909345805)); //validated against finite difference
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(-1.23092449e-06));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001761573861));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(8.035477791e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.03808215706)); //validated against finite difference
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-9.001162699e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.2273138207, -0.3310604434));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(0.5738918478, 1.392287821));
-      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(0.2621335725, 0.6052012386));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.3033746778, 0.2779842401));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(0.4533582312, -1.631179995));
+      check_matrix_element(mats.dB_kin, 0, 3, 3, QMCTraits::ValueType(0.1130816615, 0.5064651801));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.5611580446, 0.8172719429));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(1.025830683, 2.488712048));
-      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.2538848112, 0.6159360987));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.746711508, -0.6842168398));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(0.7415092093, -2.667945364));
+      check_matrix_element(mats.dB_kin, 1, 3, 2, QMCTraits::ValueType(0.1826362363, -0.6571240537));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.003462536555, 0.005042847223));
-      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(0.000008297464266, 0.000138566606));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.003958471461, 0.005765127996));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.004505894673, -0.004128782358));
+      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(-5.982864479e-05, -0.0001278561155));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.005152945578, -0.004721679656));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.01030887635, 0.01501387425));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.0006555517895, -0.0015903985));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 0, QMCTraits::ValueType(-0.0003900410488, 0.0005680567787));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.0134250846, -0.01230149756));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(-0.0004642503896, 0.001670370098));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 0, QMCTraits::ValueType(0.0005037552235, -0.0004615943827));
     }
 
     SECTION("mu=1 nu=2")
@@ -848,32 +853,32 @@ TEST_CASE("ZVZB stress matrix", "[hamiltonian]")
       auto contractions = compute_stress_contractions(twf, mats);
       print_stress_contractions("jastrow", mu, nu, contractions);
 
-      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(8.719162572));
-      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(-5.564999444e-07));
+      CHECK(std::real(contractions.tr_Minv_Bkin) == Approx(10.42917775));
+      CHECK(std::imag(contractions.tr_Minv_Bkin) == Approx(1.731995898e-07));
       CHECK(std::abs(std::real(contractions.tr_Minv_dM)) < 1e-12);
       CHECK(std::abs(std::imag(contractions.tr_Minv_dM)) < 1e-12);
-      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(1.091801783));
-      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(7.273143206e-07));
-      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001809233814));
-      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(-8.42520724e-10));
-      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.004683633961));
-      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(3.088295823e-09));
+      CHECK(std::real(contractions.dBkin_minus_XdM) == Approx(0.3839702406));
+      CHECK(std::imag(contractions.dBkin_minus_XdM) == Approx(-3.708006826e-07));
+      CHECK(std::real(contractions.tr_Minv_Bnlpp) == Approx(-0.001761573861));
+      CHECK(std::imag(contractions.tr_Minv_Bnlpp) == Approx(8.035477791e-10));
+      CHECK(std::real(contractions.dBnlpp_minus_XdM) == Approx(0.004736592771));
+      CHECK(std::imag(contractions.dBnlpp_minus_XdM) == Approx(-3.154213668e-09));
 
-      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(0.2751884822, -0.4007850418));
-      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.6858009681, -1.663784444));
-      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.5209571364, -1.26386575));
+      check_matrix_element(mats.dB_kin, 0, 0, 0, QMCTraits::ValueType(-0.3263574069, 0.2990438003));
+      check_matrix_element(mats.dB_kin, 0, 0, 2, QMCTraits::ValueType(-0.5492265439, 1.976113625));
+      check_matrix_element(mats.dB_kin, 0, 3, 2, QMCTraits::ValueType(-0.3771821556, 1.35709906));
 
-      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(-0.375043865, 0.5462146402));
-      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(-0.8805968333, -2.13636815));
-      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(-0.7771258513, -1.794190389));
+      check_matrix_element(mats.dB_kin, 1, 0, 0, QMCTraits::ValueType(0.4844007129, -0.443860168));
+      check_matrix_element(mats.dB_kin, 1, 1, 2, QMCTraits::ValueType(-0.6258248612, 2.251713907));
+      check_matrix_element(mats.dB_kin, 1, 3, 3, QMCTraits::ValueType(-0.4476199336, -2.00478037));
 
-      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(0.007322662166, -0.01066474407));
-      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(-0.0001353221575, -0.002259866654));
-      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(-0.001011151348, 0.001472643398));
+      check_matrix_element(mats.dB_nlpp, 0, 0, 0, QMCTraits::ValueType(-0.009538754172, 0.008740426447));
+      check_matrix_element(mats.dB_nlpp, 0, 1, 1, QMCTraits::ValueType(0.0009640501631, 0.002060213712));
+      check_matrix_element(mats.dB_nlpp, 0, 3, 0, QMCTraits::ValueType(0.001319127542, -0.001208725664));
 
-      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(-0.01066586367, 0.01553379138));
-      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.0005832389392, 0.001414964231));
-      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(-0.0001693070321, -0.002827411262));
+      check_matrix_element(mats.dB_nlpp, 1, 0, 0, QMCTraits::ValueType(0.01389067817, -0.01272812397));
+      check_matrix_element(mats.dB_nlpp, 1, 1, 2, QMCTraits::ValueType(0.000411015557, -0.001478831407));
+      check_matrix_element(mats.dB_nlpp, 1, 3, 1, QMCTraits::ValueType(0.001199289487, 0.002562929538));
     }
   }
 
@@ -911,8 +916,8 @@ void check_golden_tensor(const StrainTensor& t, const double (&ref)[OHMMS_DIM][O
     {
       CAPTURE(mu, nu);
 #if defined(MIXED_PRECISION)
-      // Largest deviation observed in mixed precision: 2.9e-4 relative, 3.7e-4 absolute (GCC and
-      // Clang); tolerances are 10x that.
+      // Largest deviation observed in mixed precision (Clang, 100 Ry orbitals): 3.5e-4 absolute, and
+      // 1.9e-4 relative for elements larger than 0.1; the tolerances are 10x that or more.
       CHECK(t(mu, nu) == Approx(ref[mu][nu]).epsilon(4e-3).margin(4e-3));
 #else
       CHECK(t(mu, nu) == Approx(ref[mu][nu]).epsilon(1e-9).margin(1e-11));
@@ -970,9 +975,9 @@ TEST_CASE("ZVZB evaluateStrainDerivsFast golden", "[hamiltonian]")
   SECTION("no jastrow")
   {
     run("noj", "qmc_strained.noj.wfj.xml", dE, dwf);
-    const double ref_dE[3][3] = {{-2.184055596141620e+00, 2.357471803795551e+00, -2.224281027517164e+00},
-                                 {2.339304539932425e+00, 6.217205913809284e+00, 4.332804040738412e-01},
-                                 {-2.200195441909782e+00, 4.728968389802033e-01, 1.860883307219452e-01}};
+    const double ref_dE[3][3] = {{-3.021069136089523e+00, 1.984960092209166e+00, -2.091976845293548e+00},
+                                 {1.967388904285605e+00, 4.801905945584493e+00, -2.753713811086225e-01},
+                                 {-2.068050230765973e+00, -2.364230927900584e-01, -1.010797403095626e+00}};
     check_golden_tensor(dE, ref_dE);
     const double ref_dwf[3][3] = {{0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00},
                                   {0.000000000000000e+00, 0.000000000000000e+00, 0.000000000000000e+00},
@@ -983,9 +988,9 @@ TEST_CASE("ZVZB evaluateStrainDerivsFast golden", "[hamiltonian]")
   SECTION("jastrow")
   {
     run("j", "qmc_strained.wfj.xml", dE, dwf);
-    const double ref_dE[3][3] = {{-8.464101193496658e-01, 1.922861840117845e+00, -1.267227800518165e+00},
-                                 {1.902464137244468e+00, 6.968937779732432e+00, 1.060134569616366e+00},
-                                 {-1.246311265952533e+00, 1.098713561949017e+00, 1.252640001455437e+00}};
+    const double ref_dE[3][3] = {{-1.694894692769152e+00, 1.544229151284188e+00, -1.148496821429860e+00},
+                                 {1.524431896344237e+00, 5.537044299211512e+00, 3.523559864720479e-01},
+                                 {-1.127698514331352e+00, 3.903028495728612e-01, 6.676741965958266e-02}};
     check_golden_tensor(dE, ref_dE);
     const double ref_dwf[3][3] = {{2.642843696261481e-01, -9.838911567157524e-02, -1.281068934476943e-01},
                                   {-9.838911567157524e-02, 4.073741049260642e-01, 1.536207454699982e-01},
