@@ -31,6 +31,13 @@ if(NOT MIXED_PRECISION)
     CHECK_SCRIPT check_opt.py
     CHECK_ARGS -s 1 -p det_qmc-bf-opt -r ./qmc-ref/ref_det_qmc-bf-opt${OFEXT}.s001.opt.xml)
 
+  simple_run_and_check(
+    BASE_NAME deterministic-bccH_2x2x2_ae-sd_bf_jas-optbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
+    INPUT_FILE det_qmc-bf-optbatch.in.xml
+    CHECK_SCRIPT check_opt.py
+    CHECK_ARGS -s 1 -p det_qmc-bf-optbatch -r ./qmc-ref/ref_det_qmc-bf-optbatch${OFEXT}.s001.opt.xml)
+
   list(APPEND SHORT_BCCH_SCALARS "totenergy" "-6.60791746 0.0163198")
   list(APPEND SHORT_BCCH_SCALARS "kinetic" "11.38644428 0.0049810")
   list(APPEND SHORT_BCCH_SCALARS "potential" "-17.99436173 0.017268")
