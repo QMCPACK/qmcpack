@@ -28,6 +28,7 @@
 
 #include "QMCWaveFunctions/Fermion/SlaterDet.h"
 #include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetAdjoint.h"
 #include "QMCWaveFunctions/Fermion/BackflowBuilder.h"
 #include "QMCWaveFunctions/Fermion/SlaterDetWithBackflow.h"
 #include "QMCWaveFunctions/Fermion/DiracDeterminant.h"
@@ -208,7 +209,7 @@ std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::buildComponent(xmlNodeP
         spoAttrib.add(spoNames[1], "spo_dn");
       }
       spoAttrib.add(fastAlg, "Fast", {"", "yes", "no"}, TagStatus::DELETED);
-      spoAttrib.add(msd_algorithm, "algorithm", {"precomputed_table_method", "table_method"});
+      spoAttrib.add(msd_algorithm, "algorithm", {"precomputed_table_method", "table_method", "adjoint"});
       spoAttrib.put(element);
 
       //new format
@@ -227,25 +228,29 @@ std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::buildComponent(xmlNodeP
         spo_clones.emplace_back(spo_tmp->makeClone());
       }
 
-      app_summary() << "    Using table method for multideterminant evaluation" << std::endl
-                    << "    See B. K. Clark et al. J. Chem. Phys. 135 244105 (2011) https://doi.org/10.1063/1.3665391"
-                    << std::endl;
       if (BFTrans)
         throw UniformCommunicateError("Backflow is not supported by Multi-Slater determinants using the table method!");
 
-      if (msd_algorithm == "precomputed_table_method")
-        app_summary() << "    Using precomputing for faster evaluation" << std::endl;
+      if (msd_algorithm == "adjoint")
+      {
+        app_summary() << "    Using adjoint/cofactor method (CPU-only, precomputed) for multideterminant evaluation"
+                      << std::endl
+                      << "    See C. Filippi, R. Assaraf, and S. Moroni, J. Chem. Phys. 144, 194105 (2016)"
+                      << std::endl;
+      }
       else
-        app_summary() << "    Not using precomputing for faster evaluation" << std::endl;
+      {
+        app_summary() << "    Using table method for multideterminant evaluation" << std::endl
+                      << "    See B. K. Clark et al. J. Chem. Phys. 135 244105 (2011) https://doi.org/10.1063/1.3665391"
+                      << std::endl;
+        if (msd_algorithm == "precomputed_table_method")
+          app_summary() << "    Using precomputing for faster evaluation" << std::endl;
+        else
+          app_summary() << "    Not using precomputing for faster evaluation" << std::endl;
+      }
 
-      auto msd_fast = createMSDFast(element, targetPtcl, std::move(spo_clones), targetPtcl.isSpinor(),
-                                    msd_algorithm == "precomputed_table_method");
-
-      // The primary purpose of this function is to create all the optimizable orbital rotation parameters.
-      // But if orbital rotation parameters were supplied by the user it will also apply a unitary transformation
-      // and then remove the orbital rotation parameters
-      msd_fast->buildOptVariables();
-      built_singledet_or_multidets = std::move(msd_fast);
+      built_singledet_or_multidets =
+          createMSDFast(element, targetPtcl, std::move(spo_clones), targetPtcl.isSpinor(), msd_algorithm);
     }
   });
 
@@ -493,12 +498,12 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
   return adet;
 }
 
-std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
+std::unique_ptr<WaveFunctionComponent> SlaterDetBuilder::createMSDFast(
     xmlNodePtr cur,
     ParticleSet& target_ptcl,
     std::vector<std::unique_ptr<SPOSet>>&& spo_clones,
     const bool spinor,
-    const bool use_precompute) const
+    const std::string& msd_algorithm) const
 {
   const size_t nGroups = targetPtcl.groups();
 
@@ -509,34 +514,23 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
   auto C_ptr = std::make_unique<std::vector<ValueType>>();
   auto& C(*C_ptr);
 
-  auto myVars_ptr = std::make_unique<OptVariables>();
-  auto& myVars(*myVars_ptr);
-
-  bool Optimizable    = false;
-  bool CI_Optimizable = false;
-
-  bool optimizeCI;
-
+  bool optimizeCI = false;
   std::vector<std::vector<ci_configuration>> uniqueConfgs(nGroups);
   std::vector<std::string> CItags;
 
-  //Check id multideterminants are in HDF5
-
-  xmlNodePtr curTemp = cur, DetListNode = nullptr;
-  curTemp = curTemp->children;
-  while (curTemp != NULL) //check the basis set
+  // Check if multideterminants are in HDF5
+  xmlNodePtr curTemp = cur->children, DetListNode = nullptr;
+  while (curTemp != nullptr)
   {
-    std::string cname(getNodeName(curTemp));
-    if (cname == "detlist")
+    if (std::string(getNodeName(curTemp)) == "detlist")
       DetListNode = curTemp;
     curTemp = curTemp->next;
   }
 
   std::unique_ptr<CSFData> csf_data_ptr;
-
   {
     std::vector<int> nptcls(nGroups);
-    for (int grp = 0; grp < nGroups; grp++)
+    for (size_t grp = 0; grp < nGroups; grp++)
       nptcls[grp] = targetPtcl.groupsize(grp);
 
     std::string HDF5Path(getXMLAttributeValue(DetListNode, "href"));
@@ -556,13 +550,13 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
   app_log() << "max CI coeff at det number " << refdet_id << " with value " << std::abs(C[refdet_id]) << std::endl;
 
   assert(nGroups == spo_clones.size());
-  std::vector<std::unique_ptr<MultiDiracDeterminant>> dets;
-  for (int grp = 0; grp < nGroups; grp++)
+  std::vector<std::vector<ci_configuration2>> config_lists(nGroups);
+  for (size_t grp = 0; grp < nGroups; grp++)
   {
     const auto nptcl_group = targetPtcl.groupsize(grp);
-    // convert ci_configuration to ci_configuration2
-    std::vector<ci_configuration2> list(uniqueConfgs[grp].size());
-    for (int i = 0; i < list.size(); i++)
+    auto& list             = config_lists[grp];
+    list.resize(uniqueConfgs[grp].size());
+    for (size_t i = 0; i < list.size(); i++)
     {
       std::ostringstream err_msg;
       if (const auto orb_space_size = uniqueConfgs[grp][i].occup.size();
@@ -574,7 +568,7 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
       {
         list[i].occup.resize(nptcl_group);
         int cnt = 0;
-        for (int k = 0; k < orb_space_size; k++)
+        for (size_t k = 0; k < orb_space_size; k++)
           if (uniqueConfgs[grp][i].occup[k])
             list[i].occup[cnt++] = k;
         if (cnt != nptcl_group)
@@ -585,13 +579,12 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
         throw UniformCommunicateError("SlaterDetBuilder::createMSDFast Issues found in the particle group " +
                                       std::to_string(grp) + " :\n" + msg);
     }
-
-    dets.emplace_back(std::make_unique<MultiDiracDeterminant>(std::move(spo_clones[grp]), spinor, targetPtcl.first(grp),
-                                                              nptcl_group));
-
-    // reorder unique determinants for a given spin based on the selected reference determinant
-    dets[grp]->createDetData(C2nodes[grp][refdet_id], list, C2nodes[grp], C2nodes_sorted[grp]);
   }
+
+  auto myVars_ptr     = std::make_unique<OptVariables>();
+  auto& myVars(*myVars_ptr);
+  bool Optimizable    = false;
+  bool CI_Optimizable = false;
 
   if (csf_data_ptr && csf_data_ptr->coeffs.size() == 1)
     optimizeCI = false;
@@ -628,9 +621,9 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
   }
 
   bool any_optimizable = false;
-  for (int grp = 0; grp < nGroups; grp++)
+  for (size_t grp = 0; grp < nGroups; grp++)
   {
-    if (dets[grp]->isOptimizable() == true)
+    if (spo_clones[grp]->isOptimizable() == true)
     {
       any_optimizable = true;
       break;
@@ -638,15 +631,15 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
   }
   if (any_optimizable)
   {
-    for (int grp = 0; grp < nGroups; grp++)
+    for (size_t grp = 0; grp < nGroups; grp++)
     {
-      if (dets[grp]->isOptimizable() != true)
+      if (spo_clones[grp]->isOptimizable() != true)
         APP_ABORT("Optimizing the SPOSet of only only species is not supported!\n");
     }
     if (csf_data_ptr)
       APP_ABORT("Currently, Using CSF is not available with MSJ Orbital Optimization!\n");
 
-    for (int grp = 0; grp < nGroups; grp++)
+    for (size_t grp = 0; grp < nGroups; grp++)
       for (int i = 0; i < targetPtcl.groupsize(grp); i++)
       {
         if (uniqueConfgs[grp][0].occup[i] != true)
@@ -659,10 +652,44 @@ std::unique_ptr<MultiSlaterDetTableMethod> SlaterDetBuilder::createMSDFast(
     Optimizable = true;
   }
 
-  auto msd_fast = std::make_unique<MultiSlaterDetTableMethod>(targetPtcl, std::move(dets), use_precompute);
+  if (msd_algorithm == "adjoint")
+  {
+    std::vector<std::unique_ptr<MultiDiracDeterminantAdjoint>> dets;
+    dets.reserve(nGroups);
+    for (size_t grp = 0; grp < nGroups; grp++)
+    {
+      dets.emplace_back(std::make_unique<MultiDiracDeterminantAdjoint>(std::move(spo_clones[grp]), spinor,
+                                                                       targetPtcl.first(grp),
+                                                                       targetPtcl.groupsize(grp)));
+      dets[grp]->createDetData(C2nodes[grp][refdet_id], config_lists[grp], C2nodes[grp], C2nodes_sorted[grp]);
+    }
+
+    auto msd_adjoint = std::make_unique<MultiSlaterDetAdjoint>(target_ptcl, std::move(dets));
+    msd_adjoint->initialize(std::move(C2nodes_sorted_ptr), std::move(C_ptr), std::move(myVars_ptr),
+                            std::move(csf_data_ptr), Optimizable, CI_Optimizable);
+    msd_adjoint->buildOptVariables();
+    return msd_adjoint;
+  }
+
+  std::vector<std::unique_ptr<MultiDiracDeterminant>> dets;
+  dets.reserve(nGroups);
+  for (size_t grp = 0; grp < nGroups; grp++)
+  {
+    dets.emplace_back(std::make_unique<MultiDiracDeterminant>(std::move(spo_clones[grp]), spinor, targetPtcl.first(grp),
+                                                              targetPtcl.groupsize(grp)));
+    // reorder unique determinants for a given spin based on the selected reference determinant
+    dets[grp]->createDetData(C2nodes[grp][refdet_id], config_lists[grp], C2nodes[grp], C2nodes_sorted[grp]);
+  }
+
+  const bool use_precompute = (msd_algorithm == "precomputed_table_method");
+  auto msd_fast             = std::make_unique<MultiSlaterDetTableMethod>(targetPtcl, std::move(dets), use_precompute);
   msd_fast->initialize(std::move(C2nodes_sorted_ptr), std::move(C_ptr), std::move(myVars_ptr), std::move(csf_data_ptr),
                        Optimizable, CI_Optimizable);
 
+  // The primary purpose of this function is to create all the optimizable orbital rotation parameters.
+  // But if orbital rotation parameters were supplied by the user it will also apply a unitary transformation
+  // and then remove the orbital rotation parameters
+  msd_fast->buildOptVariables();
   return msd_fast;
 }
 

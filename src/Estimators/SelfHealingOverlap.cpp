@@ -10,7 +10,7 @@
 
 #include "SelfHealingOverlap.h"
 #include "TrialWaveFunction.h"
-#include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetBase.h"
 #include "QMCWaveFunctions/Fermion/SlaterDet.h"
 
 #include <iostream>
@@ -34,8 +34,8 @@ SelfHealingOverlap::SelfHealingOverlap(SelfHealingOverlapInput&& inp_, const Tri
   size_t nparams;
   if (nmsd == 1 && nsd == 0)
   { // multi-slater-det wavefunction
-    wf_type                              = msd_wf;
-    const MultiSlaterDetTableMethod& msd = msd_refvec[0];
+    wf_type                      = msd_wf;
+    const MultiSlaterDetBase& msd = msd_refvec[0];
     if (!use_param_deriv)
       nparams = msd.getLinearExpansionCoefs().size();
     else
@@ -115,8 +115,8 @@ void SelfHealingOverlap::accumulate(const RefVector<MCPWalker>& walkers,
 
     if (wf_type == msd_wf)
     {
-      auto msd_refvec                = psi.findMSD();
-      MultiSlaterDetTableMethod& msd = msd_refvec[0];
+      auto msd_refvec         = psi.findMSD();
+      MultiSlaterDetBase& msd = msd_refvec[0];
       // collect parameter derivatives: (dpsi/dc_i)/psi
       if (!use_param_deriv)
         msd.calcIndividualDetRatios(det_ratios);

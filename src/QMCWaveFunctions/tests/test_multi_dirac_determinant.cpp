@@ -12,7 +12,11 @@
 #include "Utilities/for_testing/Catch2Approx.h"
 
 #include "OhmmsPETE/OhmmsMatrix.h"
+#include "Particle/ParticleSet.h"
+#include "Particle/VirtualParticleSet.h"
+#include "QMCWaveFunctions/ElectronGas/FreeOrbital.h"
 #include "QMCWaveFunctions/Fermion/MultiDiracDeterminant.h"
+#include "QMCWaveFunctions/Fermion/MultiDiracDeterminantAdjoint.h"
 
 //#include <stdio.h>
 #include <string>
@@ -92,6 +96,335 @@ TEST_CASE("SmallMatrixDetCalculator::evaluate-Small", "[wavefunction][fermion][m
   CHECK(double_test.generic_evaluate(1 << 3) == Approx(-1.1086723208));
   CHECK(double_test.generic_evaluate(1 << 7) == Approx(-1.3432116824));
   CHECK(double_test.generic_evaluate(1 << 12) == Approx(-1.3586431786));
+}
+
+TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
+{
+  using PosType   = ParticleSet::PosType;
+  using RealType  = ParticleSet::RealType;
+  using ValueType = ParticleSet::ValueType;
+  using GradType  = ParticleSet::GradType;
+  using PsiValue  = MultiDiracDeterminantAdjoint::PsiValue;
+  using LogValue  = MultiDiracDeterminantAdjoint::LogValue;
+
+  SimulationCell simulation_cell;
+  ParticleSet elec(simulation_cell);
+  elec.setName("e");
+  elec.create({4});
+  elec.R[0] = {0.4, 0.7, 1.1};
+  elec.R[1] = {1.8, 0.3, 2.5};
+  elec.R[2] = {3.2, 1.9, 0.6};
+  elec.R[3] = {2.3, 4.1, 3.7};
+  elec.update();
+
+  // 9 plane-wave k-points for 4 electrons (covers excitations n = 0, 1, 2, 3, 4)
+  std::vector<PosType> kpts = {
+      {0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0},
+      {0.0, 0.0, 1.0}, {1.0, 1.0, 0.0}, {1.0, 0.0, 1.0},
+      {0.0, 1.0, 1.0}, {1.0, 1.0, 1.0}, {2.0, 0.0, 0.0},
+  };
+
+  // 5 unique configurations: ref (n=0), single (n=1), double (n=2), triple (n=3), quad (n=4)
+  std::vector<ci_configuration2> configs(5);
+  configs[0].occup = {0, 1, 2, 3};
+  configs[1].occup = {0, 1, 2, 4};
+  configs[2].occup = {0, 1, 4, 5};
+  configs[3].occup = {0, 4, 5, 6};
+  configs[4].occup = {4, 5, 6, 7};
+
+  std::vector<size_t> C2nodes_in = {0, 1, 2, 3, 4};
+  std::vector<size_t> C2nodes_sorted;
+
+  auto spo = std::make_unique<FreeOrbital>("free_spo", kpts);
+  MultiDiracDeterminantAdjoint det(std::move(spo), false, 0, 4);
+  det.createDetData(0, configs, C2nodes_in, C2nodes_sorted);
+
+  Vector<ValueType> eff_C(5);
+  eff_C[C2nodes_sorted[0]] = ValueType(0.75);
+  eff_C[C2nodes_sorted[1]] = ValueType(-0.22);
+  eff_C[C2nodes_sorted[2]] = ValueType(0.18);
+  eff_C[C2nodes_sorted[3]] = ValueType(-0.14);
+  eff_C[C2nodes_sorted[4]] = ValueType(0.11);
+
+  det.evaluateForWalkerMove(elec, true);
+  det.buildAdjoint(eff_C, false);
+
+  // Reference clone for fresh evaluations
+  ParticleSet elec_ref(elec);
+  MultiDiracDeterminantAdjoint det_ref(det);
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+
+  auto evalTotalLog = [&](MultiDiracDeterminantAdjoint& d) {
+    return convertValueToLog(d.getRAdjoint()) + d.getLogValueRefDet();
+  };
+
+#if defined(MIXED_PRECISION)
+  const double eps = 5e-3;
+#else
+  const double eps = 1e-6;
+#endif
+
+  // 1) All-particle gradients/Laplacians match single-particle evalGradFromAdjoint
+  ParticleSet::ParticleGradient G_all(4);
+  ParticleSet::ParticleLaplacian L_all(4);
+  det.evalGradLaplAllFromAdjoint(G_all, L_all);
+  for (int iat = 0; iat < 4; ++iat)
+  {
+    const GradType g = det.evalGradFromAdjoint(iat);
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      CHECK(g[d] == ValueApprox(G_all[iat][d]).epsilon(eps));
+  }
+
+  // 2) Proposed move (ratio + ratioGrad) and restore() must have zero side effects
+  const LogValue log_init = evalTotalLog(det);
+  const PosType disp(0.12, -0.09, 0.07);
+  elec_ref.R[1] = elec.R[1] + disp;
+  elec_ref.update();
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+  const LogValue log_moved = evalTotalLog(det_ref);
+  const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - log_init);
+  const GradType exp_grad  = det_ref.evalGradFromAdjoint(1);
+
+  elec.makeMove(1, disp);
+  const PsiValue r1 = det.evalRatioFromAdjoint(elec, 1);
+  CHECK(r1 == ValueApprox(exp_ratio).epsilon(eps));
+  GradType g_new;
+  const PsiValue r2 = det.evalRatioGradFromAdjoint(elec, 1, g_new);
+  CHECK(r2 == ValueApprox(exp_ratio).epsilon(eps));
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_new[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  det.restore(1);
+  elec.rejectMove(1);
+  const GradType g_after_rej = det.evalGradFromAdjoint(1);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after_rej[d] == ValueApprox(G_all[1][d]).epsilon(eps));
+
+  // 3) NLPP VirtualParticleSet ratios
+  VirtualParticleSet VP(elec);
+  std::vector<PosType> vp_displs = {disp, PosType(-0.08, 0.11, -0.05)};
+  VP.makeMoves(elec, 1, vp_displs);
+  std::vector<ValueType> vp_ratios(2);
+  det.evalRatiosVPFromAdjoint(VP, vp_ratios);
+  CHECK(vp_ratios[0] == ValueApprox(static_cast<ValueType>(exp_ratio)).epsilon(eps));
+
+  // 4) acceptMove + buildAdjoint(eff_C, true) matches fresh evaluation
+  elec.makeMove(1, disp);
+  det.evalRatioGradFromAdjoint(elec, 1, g_new);
+  det.acceptMove(elec, 1);
+  elec.acceptMove(1);
+  det.buildAdjoint(eff_C, true);
+  CHECK(evalTotalLog(det) == LogComplexApprox(log_moved).epsilon(eps));
+  const GradType g_after_acc = det.evalGradFromAdjoint(1);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after_acc[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  // 5) Buffer round-trip (registerData / updateBuffer / copyFromBuffer)
+  MultiDiracDeterminantAdjoint::WFBufferType buf;
+  det.registerData(elec, buf);
+  buf.allocate();
+  buf.rewind();
+  det.updateBuffer(elec, buf, false);
+  buf.rewind();
+  MultiDiracDeterminantAdjoint det_buf(det);
+  det_buf.copyFromBuffer(elec, buf);
+  det_buf.buildAdjoint(eff_C, false);
+  CHECK(evalTotalLog(det_buf) == LogComplexApprox(log_moved).epsilon(eps));
+  const GradType g_buf = det_buf.evalGradFromAdjoint(1);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_buf[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  // 6) Ratio-only move (usedrift=no) followed by updateBuffer(fromscratch=false) must refresh SPO derivatives
+  const PosType disp2(-0.06, 0.08, -0.05);
+  elec_ref.R[2] = elec.R[2] + disp2;
+  elec_ref.update();
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+  const GradType exp_grad2 = det_ref.evalGradFromAdjoint(2);
+
+  elec.makeMove(2, disp2);
+  det.evalRatioFromAdjoint(elec, 2);
+  det.acceptMove(elec, 2);
+  elec.acceptMove(2);
+  buf.rewind();
+  det.updateBuffer(elec, buf, false);
+  det.buildAdjoint(eff_C, false);
+  const GradType g_after_ratio_update = det.evalGradFromAdjoint(2);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after_ratio_update[d] == ValueApprox(exp_grad2[d]).epsilon(eps));
+}
+
+TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wavefunction]")
+{
+  using RealType = QMCTraits::RealType;
+  using PsiValue = MultiDiracDeterminantAdjoint::PsiValue;
+
+  const int nelec = 6;
+  const int nvirt = 7;
+
+  // Build a deterministic table T and tangent dT (complex when QMC_COMPLEX is defined)
+  Matrix<PsiValue> T(nelec, nvirt);
+  Matrix<PsiValue> dT(nelec, nvirt);
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+    {
+      const double re  = std::sin(0.37 * (r + 1) + 0.71 * (c + 1)) + 0.25 * (r == c ? 1.0 : 0.0);
+      const double dre = std::cos(0.53 * (r + 1) - 0.29 * (c + 1));
+#if defined(QMC_COMPLEX)
+      const double im  = std::cos(0.19 * (r + 1) + 0.43 * (c + 1));
+      const double dim = std::sin(0.61 * (r + 1) - 0.17 * (c + 1));
+      T(r, c)          = PsiValue(re, im);
+      dT(r, c)         = PsiValue(dre, dim);
+#else
+      T(r, c)  = PsiValue(re);
+      dT(r, c) = PsiValue(dre);
+#endif
+    }
+
+  // Construct detData with excitations n = 0, 1, 2, 3, 4, 5, 6 including shared prefixes and unsorted indices
+  std::vector<int> det_data;
+  std::vector<RealType> det_signs;
+  auto push_det = [&](const std::vector<int>& rows, const std::vector<int>& cols, RealType s) {
+    assert(rows.size() == cols.size());
+    const int n = static_cast<int>(rows.size());
+    det_data.push_back(n);
+    for (int r : rows)
+      det_data.push_back(r);
+    for (int c : cols)
+      det_data.push_back(c);
+    for (int r : rows)
+      det_data.push_back(r);
+    det_signs.push_back(s);
+  };
+
+  push_det({}, {}, RealType(1));                                                // ref (n=0)
+  push_det({0}, {1}, RealType(1));                                              // n=1
+  push_det({2}, {4}, RealType(-1));                                             // n=1
+  push_det({0, 1}, {1, 2}, RealType(1));                                        // n=2
+  push_det({1, 0}, {3, 2}, RealType(-1));                                       // n=2 (unsorted rows & cols)
+  push_det({0, 1, 2}, {0, 1, 2}, RealType(1));                                  // n=3
+  push_det({0, 1, 2}, {0, 1, 3}, RealType(-1));                                 // n=3 (shares prefix with above)
+  push_det({0, 1, 2, 3}, {0, 1, 2, 3}, RealType(1));                            // n=4
+  push_det({0, 1, 2, 3}, {0, 1, 2, 4}, RealType(-1));                           // n=4 (shares prefix)
+  push_det({3, 1, 2, 0}, {4, 2, 5, 1}, RealType(1));                            // n=4 (unsorted)
+  push_det({0, 1, 2, 3, 4}, {0, 1, 2, 3, 4}, RealType(-1));                     // n=5
+  push_det({0, 1, 2, 3, 4}, {0, 1, 2, 3, 5}, RealType(1));                      // n=5 (shares prefix)
+  push_det({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3, 4, 5}, RealType(1));                // n=6
+  push_det({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3, 4, 6}, RealType(-1));               // n=6 (shares prefix)
+
+  const size_t ndets = det_signs.size();
+  ExcitationTree<RealType> tree;
+  tree.build(det_data, det_signs);
+  CHECK(tree.getMaxLevel() == 6);
+  CHECK(tree.getNumNodes() > 0);
+
+  Vector<PsiValue> eff_C(ndets);
+  for (size_t k = 0; k < ndets; ++k)
+  {
+#if defined(QMC_COMPLEX)
+    eff_C[k] = PsiValue(0.3 * static_cast<double>(k + 1) - 1.1, -0.2 * static_cast<double>(k) + 0.5);
+#else
+    eff_C[k] = PsiValue(0.3 * static_cast<double>(k + 1) - 1.1);
+#endif
+  }
+
+  // Reference computation via SmallMatrixDetCalculator::evaluate on n x n and (n-1) x (n-1) minors
+  SmallMatrixDetCalculator<PsiValue> calc;
+  calc.resize(6);
+  Matrix<PsiValue, OffloadPinnedAllocator<PsiValue>> T_off(nelec, nvirt);
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+      T_off(r, c) = T(r, c);
+  Vector<PsiValue> ref_ratios(ndets);
+  Matrix<PsiValue> ref_G(nelec, nvirt);
+  ref_G = PsiValue(0);
+  PsiValue ref_R = eff_C[0];
+  ref_ratios[0]  = PsiValue(1);
+
+#if defined(QMC_COMPLEX)
+  const PsiValue k0(1.23, -0.45);
+#else
+  const PsiValue k0(1.23);
+#endif
+  Vector<PsiValue> ref_k_dets(ndets);
+  ref_k_dets[0] = k0;
+
+  std::vector<int> minor_idx(12);
+  const int* it = det_data.data();
+  for (size_t k = 0; k < ndets; ++k)
+  {
+    const int n = *it;
+    if (k > 0)
+    {
+      const PsiValue det_k = calc.evaluate(T_off, it + 1, n);
+      const PsiValue s_k   = static_cast<PsiValue>(det_signs[k]);
+      ref_ratios[k]        = s_k * det_k;
+      ref_R += eff_C[k] * ref_ratios[k];
+      const int* pos = it + 1;
+      const int* uno = it + 1 + n;
+      PsiValue tr(0);
+      for (int r = 0; r < n; ++r)
+        for (int c = 0; c < n; ++c)
+        {
+          PsiValue cof_rc(1);
+          if (n > 1)
+          {
+            int dst = 0;
+            for (int rr = 0; rr < n; ++rr)
+              if (rr != r)
+                minor_idx[dst++] = pos[rr];
+            for (int cc = 0; cc < n; ++cc)
+              if (cc != c)
+                minor_idx[dst++] = uno[cc];
+            cof_rc = calc.evaluate(T_off, minor_idx.data(), n - 1);
+            if ((r + c) & 1)
+              cof_rc = -cof_rc;
+          }
+          ref_G(pos[r], uno[c]) += eff_C[k] * s_k * cof_rc;
+          tr += cof_rc * dT(pos[r], uno[c]);
+        }
+      ref_k_dets[k] = s_k * (det_k * k0 + tr);
+    }
+    it += 3 * n + 1;
+  }
+
+  std::vector<PsiValue> node_val(tree.getNumNodes());
+  std::vector<PsiValue> node_adj(tree.getNumNodes());
+  Vector<PsiValue> tree_ratios(ndets);
+  Matrix<PsiValue> tree_G(nelec, nvirt);
+
+  const PsiValue tree_R = tree.evaluateAdjoint(T, eff_C, true, node_val, node_adj, tree_ratios, tree_G);
+
+  CHECK(tree_R == ValueApprox(ref_R).epsilon(1e-11));
+  for (size_t k = 0; k < ndets; ++k)
+    CHECK(tree_ratios[k] == ValueApprox(ref_ratios[k]).epsilon(1e-11));
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+      CHECK(tree_G(r, c) == ValueApprox(ref_G(r, c)).epsilon(1e-11));
+
+  Vector<PsiValue> tree_k_dets;
+  tree.evaluateForwardTangent(T, dT, k0, node_val, node_adj, tree_k_dets);
+  for (size_t k = 0; k < ndets; ++k)
+    CHECK(tree_k_dets[k] == ValueApprox(ref_k_dets[k]).epsilon(1e-11));
+
+  // Verify rank-1 tangent (evaluateForwardRank1) against dense dT = a * b^T
+  Vector<PsiValue> a(nelec), b(nvirt);
+  Matrix<PsiValue> dT_rank1(nelec, nvirt);
+  for (int r = 0; r < nelec; ++r)
+    a[r] = dT(r, 0);
+  for (int c = 0; c < nvirt; ++c)
+    b[c] = dT(0, c);
+  for (int r = 0; r < nelec; ++r)
+    for (int c = 0; c < nvirt; ++c)
+      dT_rank1(r, c) = a[r] * b[c];
+
+  Vector<PsiValue> ref_rank1, tree_rank1;
+  tree.evaluateForwardTangent(T, dT_rank1, k0, node_val, node_adj, ref_rank1);
+  tree.evaluateForwardRank1(T, a.data(), b.data(), k0, node_val, node_adj, tree_rank1);
+  for (size_t k = 0; k < ndets; ++k)
+    CHECK(tree_rank1[k] == ValueApprox(ref_rank1[k]).epsilon(1e-11));
 }
 
 } // namespace qmcplusplus

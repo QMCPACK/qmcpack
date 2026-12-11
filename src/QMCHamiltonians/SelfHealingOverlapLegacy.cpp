@@ -12,7 +12,7 @@
 
 #include "SelfHealingOverlapLegacy.h"
 #include "TrialWaveFunction.h"
-#include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetBase.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Message/UniformCommunicateError.h"
 
@@ -26,7 +26,7 @@ static auto getMSDCoefsSize(const TrialWaveFunction& wfn)
     throw UniformCommunicateError("SelfHealingOverlap requires one and only one multi slater determinant "
                                   "component in the trial wavefunction.");
 
-  const MultiSlaterDetTableMethod& msd = msd_refvec[0];
+  const MultiSlaterDetBase& msd = msd_refvec[0];
   return msd.getLinearExpansionCoefs().size();
 }
 
@@ -83,8 +83,8 @@ SelfHealingOverlapLegacy::Return_t SelfHealingOverlapLegacy::evaluate(TrialWaveF
       wcs_fermi.push_back(wc.get());
     else
       wcs_jastrow.push_back(wc.get());
-  auto msd_refvec                = psi.findMSD();
-  MultiSlaterDetTableMethod& msd = msd_refvec[0];
+  auto msd_refvec         = psi.findMSD();
+  MultiSlaterDetBase& msd = msd_refvec[0];
 
   // fermionic must have only one component, and must be multideterminant
   assert(wcs_fermi.size() == 1);

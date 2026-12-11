@@ -16,7 +16,7 @@
 #ifndef QMCPLUSPLUS_MULTISLATERDETERMINANTFAST_ORBITAL_H
 #define QMCPLUSPLUS_MULTISLATERDETERMINANTFAST_ORBITAL_H
 #include <Configuration.h>
-#include "QMCWaveFunctions/WaveFunctionComponent.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetBase.h"
 #include "QMCWaveFunctions/Fermion/MultiDiracDeterminant.h"
 #include "Utilities/TimerManager.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
@@ -24,20 +24,6 @@
 
 namespace qmcplusplus
 {
-/// CSF related dataset
-struct CSFData
-{
-  using RealType  = WaveFunctionComponent::RealType;
-  using ValueType = WaveFunctionComponent::ValueType;
-
-  // coefficients of csfs, these are only used during optm
-  std::vector<ValueType> coeffs;
-  // number of dets per csf
-  std::vector<size_t> dets_per_csf;
-  // coefficient of csf expansion (smaller dimension)
-  std::vector<RealType> expansion;
-};
-
 /** @ingroup WaveFunctionComponent
  *  @brief An AntiSymmetric WaveFunctionComponent composed of a linear combination of SlaterDeterminants.
  *
@@ -62,7 +48,7 @@ struct CSFData
  (\nabla_i^2S^{ij}_n({\bf r_i}))(S^{-1})^{ji}_n}{\sum_{n=1}^M c_n S_n}
  \f]
  */
-class MultiSlaterDetTableMethod : public WaveFunctionComponent, public OptimizableObject
+class MultiSlaterDetTableMethod : public MultiSlaterDetBase
 {
 public:
   NewTimer &RatioTimer, &offload_timer;
@@ -95,13 +81,8 @@ public:
   ~MultiSlaterDetTableMethod() override;
 
   std::string getClassName() const override { return "MultiSlaterDetTableMethod"; }
-  bool isFermionic() const final { return true; }
-  bool isMultiDet() const final { return true; }
-  bool isOptimizable() const override { return true; }
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
   void checkOutVariables(const OptVariables& active) override;
-  void checkInVariablesExclusive(OptVariables& active) override;
-  void resetParametersExclusive(const OptVariables& active) override;
 
   //builds orbital rotation parameters using MultiSlater member variables
   void buildOptVariables();
@@ -109,10 +90,7 @@ public:
   inline const MultiDiracDeterminant& getDet(int i) const { return *Dets[i]; }
   // number of MultiDiracDet sets in this MultiSlaterDet
   inline int getDetSize() const { return Dets.size(); };
-  inline int getNumSlaterDets() const { return C->size(); };
-
-  const std::vector<ValueType>& get_C() const { return *C; }
-  const std::vector<std::vector<size_t>>& get_C2node() const { return *C2node; }
+  std::vector<TWFFastDerivWrapper::MultiDiracDetView> getMultiDiracDetViews() const override;
 
   LogValue evaluate_vgl_impl(const ParticleSet& P,
                              ParticleSet::ParticleGradient& g_tmp,
@@ -127,9 +105,7 @@ public:
    *ratio_n = Det_n / \frac{\sum_n c_n Det_n}
    *\f].
    */
-  void calcIndividualDetRatios(Vector<ValueType>& ratios);
-
-  const std::vector<ValueType>& getLinearExpansionCoefs() const;
+  void calcIndividualDetRatios(Vector<ValueType>& ratios) override;
 
   void prepareGroup(ParticleSet& P, int ig) override;
 
@@ -307,20 +283,6 @@ private:
 
   /// determinant collection
   std::vector<std::unique_ptr<MultiDiracDeterminant>> Dets;
-
-  /** map determinant in linear combination to unique det list
-   * map global det id to unique det id. [spin, global det id] = unique det id
-   */
-  std::shared_ptr<std::vector<std::vector<size_t>>> C2node;
-  /// CI coefficients
-  std::shared_ptr<std::vector<ValueType>> C;
-  /// if true, the CI coefficients are optimized
-  bool CI_Optimizable;
-  //optimizable variable is shared with the clones
-  std::shared_ptr<OptVariables> myVars;
-
-  /// CSF data set. If nullptr, not using CSF
-  std::shared_ptr<CSFData> csf_data_;
 
   ///the last particle of each group
   std::vector<int> Last;

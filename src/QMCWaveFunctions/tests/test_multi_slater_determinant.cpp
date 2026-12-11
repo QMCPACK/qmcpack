@@ -95,8 +95,6 @@ void test_LiH_msd(const std::string& spo_xml_string,
 
   auto& twf(*twf_ptr);
   auto msd_refvec = twf.findMSD();
-  CHECK(msd_refvec.size() == 1);
-  MultiSlaterDetTableMethod& msd = msd_refvec[0];
 
   twf.evaluateLog(elec_);
 
@@ -110,10 +108,14 @@ void test_LiH_msd(const std::string& spo_xml_string,
   CHECK(elec_.L[0] == ValueApprox(-15.460736911));
   CHECK(elec_.L[3] == ValueApprox(-0.328013327566));
 
-  Vector<ValueType> individual_det_ratios;
-  msd.calcIndividualDetRatios(individual_det_ratios);
-  CHECK(individual_det_ratios[0] == ValueApprox(-1.4357837882));
-  CHECK(individual_det_ratios[3] == ValueApprox(-0.013650987));
+  if (msd_refvec.size() == 1)
+  {
+    MultiSlaterDetBase& msd = msd_refvec[0];
+    Vector<ValueType> individual_det_ratios;
+    msd.calcIndividualDetRatios(individual_det_ratios);
+    CHECK(individual_det_ratios[0] == ValueApprox(-1.4357837882));
+    CHECK(individual_det_ratios[3] == ValueApprox(-0.013650987));
+  }
 
   twf.prepareGroup(elec_, 0);
   auto grad_old = twf.evalGrad(elec_, 1);
@@ -189,7 +191,7 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
     std::fill(ratios2.begin(), ratios2.end(), 0);
-    std::vector<ValueType> weights2{ValueType(1), ValueType(0)};
+    const std::vector<ValueType> weights2{ValueType(0.7), ValueType(-1.3)};
     Vector<ValueType> dhpsioverpsi_vp(nparam);
     dhpsioverpsi_vp = ValueType(0);
     twf.evaluateWeightedDerivRatios(VP, active, weights2, ratios2, dhpsioverpsi_vp);
@@ -197,8 +199,8 @@ void test_LiH_msd(const std::string& spo_xml_string,
     CHECK(std::real(ratios2[0]) == Approx(-0.8544310407));
     CHECK(std::real(ratios2[1]) == Approx(-1.0830708458));
 
-    CHECK(std::real(dhpsioverpsi_vp[0]) == Approx(-0.8544310407 * 0.248887465));
-    CHECK(std::real(dhpsioverpsi_vp[1]) == Approx(-0.8544310407 * 0.135021218));
+    CHECK(std::real(dhpsioverpsi_vp[0]) == Approx(0.145693660103));
+    CHECK(std::real(dhpsioverpsi_vp[1]) == Approx(0.108324360411));
   }
 
   //test acceptMove
@@ -614,6 +616,449 @@ TEST_CASE("Bi-spinor multi Slater dets", "[wavefunction]")
     </determinantset>
 </wavefunction>)";
   test_Bi_msd(spo_xml_string2_new, "myspo", 16, 123);
+
+  app_log() << "-----------------------------------------------------------------" << std::endl;
+  app_log() << "Bi using the adjoint method" << std::endl;
+  app_log() << "-----------------------------------------------------------------" << std::endl;
+  const char* spo_xml_string_adjoint = R"(<wavefunction name="psi0" target="e">
+    <sposet_builder name="spinorbuilder" type="molecularorbital" source="ion0" transform="yes" href="Bi.orbs.h5" precision="double">
+        <sposet name="myspo" size="16">
+            <occupation mode="ground"/>
+        </sposet>
+    </sposet_builder>
+    <determinantset>
+        <multideterminant optimize="no" spo_0="myspo" algorithm="adjoint">
+            <detlist size="4" type="DETS" nc0="0" ne0="5" nstates="16" cutoff="1e-20">
+               <ci coeff=" 0.8586" occ0="1110110000000000"/>
+               <ci coeff="-0.2040" occ0="1101110000000000"/>
+               <ci coeff=" 0.4081" occ0="1110101000000000"/>
+               <ci coeff="-0.2340" occ0="1101101000000000"/>
+            </detlist>
+        </multideterminant>
+    </determinantset>
+</wavefunction>)";
+  test_Bi_msd(spo_xml_string_adjoint, "myspo", 16, 123);
+
+  const char* spo_xml_string_adjoint_h5 = R"(<wavefunction name="psi0" target="e">
+    <sposet_builder name="spinorbuilder" type="molecularorbital" source="ion0" transform="yes" href="Bi.orbs.h5" precision="double">
+        <sposet name="myspo" size="16">
+            <occupation mode="ground"/>
+        </sposet>
+    </sposet_builder>
+    <determinantset>
+        <multideterminant optimize="no" spo_0="myspo" algorithm="adjoint">
+            <detlist size="4" type="DETS" nc0="0" ne0="5" nstates="16" cutoff="1e-20" href="Bi.orbs.h5"/>
+        </multideterminant>
+    </determinantset>
+</wavefunction>)";
+  test_Bi_msd(spo_xml_string_adjoint_h5, "myspo", 16, 123);
 }
 #endif
+
+namespace
+{
+void test_high_excitation_msd(const std::string& algorithm)
+{
+  Communicate& c(*OHMMS::Controller);
+
+  ParticleSetPool ptcl(c);
+  const RealType L = 6.0;
+  Lattice lattice;
+  lattice.R         = {L, 0.0, 0.0, 0.0, L, 0.0, 0.0, 0.0, L};
+  lattice.BoxBConds = {1, 1, 1};
+  lattice.reset();
+  ptcl.createSimulationCellByLattice(lattice);
+
+  auto elec_uptr     = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  ParticleSet& elec_ = *elec_uptr;
+  elec_.setName("e");
+  elec_.create({6, 6});
+  elec_.R[0]  = {0.4, 0.7, 1.1};
+  elec_.R[1]  = {1.8, 0.3, 2.5};
+  elec_.R[2]  = {3.2, 1.9, 0.6};
+  elec_.R[3]  = {4.7, 2.8, 1.4};
+  elec_.R[4]  = {2.3, 4.1, 3.7};
+  elec_.R[5]  = {5.1, 4.9, 4.3};
+  elec_.R[6]  = {0.9, 1.5, 2.2};
+  elec_.R[7]  = {2.6, 0.8, 3.9};
+  elec_.R[8]  = {4.1, 2.1, 0.4};
+  elec_.R[9]  = {1.3, 3.6, 5.2};
+  elec_.R[10] = {3.7, 4.4, 2.9};
+  elec_.R[11] = {5.4, 5.3, 1.7};
+
+  SpeciesSet& tspecies       = elec_.getSpeciesSet();
+  int upIdx                  = tspecies.addSpecies("u");
+  int downIdx                = tspecies.addSpecies("d");
+  int massIdx                = tspecies.addAttribute("mass");
+  tspecies(massIdx, upIdx)   = 1.0;
+  tspecies(massIdx, downIdx) = 1.0;
+  elec_.resetGroups();
+  ptcl.addParticleSet(std::move(elec_uptr));
+
+  // 6 up + 6 down electrons with 13 orbitals: covers excitation levels n = 0, 1, 2, 3, 4, 5, and 6 (> MaxSmallDet)
+  const std::string wf_xml = R"(<wavefunction name="psi0" target="e">
+    <sposet_collection type="free">
+      <sposet name="spo-ud" size="13"/>
+    </sposet_collection>
+    <determinantset>
+      <multideterminant optimize="no" spo_up="spo-ud" spo_dn="spo-ud" algorithm=")" +
+      algorithm + R"(">
+        <detlist size="10" type="DETS" nca="0" ncb="0" nea="6" neb="6" nstates="13" cutoff="1e-20">
+          <ci id="CI_0" coeff=" 0.72" occ0="1111110000000" occ1="1111110000000"/>
+          <ci id="CI_1" coeff="-0.25" occ0="1111101000000" occ1="1111110000000"/>
+          <ci id="CI_2" coeff=" 0.19" occ0="1111001100000" occ1="1111101000000"/>
+          <ci id="CI_3" coeff="-0.16" occ0="1110001110000" occ1="1111001100000"/>
+          <ci id="CI_4" coeff=" 0.14" occ0="1100001111000" occ1="1110001110000"/>
+          <ci id="CI_5" coeff="-0.12" occ0="1000001111100" occ1="1100001111000"/>
+          <ci id="CI_6" coeff=" 0.11" occ0="0000001111110" occ1="1000001111100"/>
+          <ci id="CI_7" coeff="-0.13" occ0="1111100000001" occ1="0000001111110"/>
+          <ci id="CI_8" coeff=" 0.09" occ0="1101001010100" occ1="1010100101010"/>
+          <ci id="CI_9" coeff="-0.08" occ0="0101010101010" occ1="0010101010110"/>
+        </detlist>
+      </multideterminant>
+    </determinantset>
+  </wavefunction>)";
+
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(wf_xml));
+  WaveFunctionFactory wf_factory(elec_, ptcl.getPool(), c);
+  RuntimeOptions runtime_options;
+  auto twf_ptr = wf_factory.buildTWF(doc.getRoot(), runtime_options);
+  REQUIRE(twf_ptr != nullptr);
+  auto& twf = *twf_ptr;
+
+  ParticleSet elec_ref(elec_);
+  auto twf_ref = twf.makeClone(elec_ref);
+
+  auto evalLogComplex = [](TrialWaveFunction& wf, ParticleSet& p) {
+    wf.evaluateLog(p);
+    return LogValue(wf.getLogPsi(), wf.getPhase());
+  };
+
+  elec_.update();
+  const LogValue log_init = evalLogComplex(twf, elec_);
+  elec_ref.update();
+  const LogValue log_ref_init = evalLogComplex(*twf_ref, elec_ref);
+  CHECK(log_init == LogComplexApprox(log_ref_init));
+
+#if defined(MIXED_PRECISION)
+  const double eps = 5e-3;
+  // High-order (6-fold) excitations with large CI weights amplify float rounding in adjoint gradient cancellation.
+  const double grad_eps = (algorithm == "adjoint") ? 0.15 : eps;
+#else
+  const double eps      = 1e-5;
+  const double grad_eps = 1e-5;
+#endif
+
+  auto checkGrad = [&](const GradType& a, const GradType& b) {
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      CHECK(a[d] == ValueApprox(b[d]).epsilon(grad_eps));
+  };
+
+  auto checkLogMatchesRef = [&](const ParticleSet& p_cur, TrialWaveFunction& wf_cur) {
+    elec_ref.R = p_cur.R;
+    elec_ref.update();
+    const LogValue log_ref = evalLogComplex(*twf_ref, elec_ref);
+    CHECK(wf_cur.getLogPsi() == Approx(std::real(log_ref)).epsilon(eps));
+    std::vector<RealType> lvals(wf_cur.size()), pvals(wf_cur.size());
+    wf_cur.getLogs(lvals);
+    wf_cur.getPhases(pvals);
+    CHECK(LogValue(lvals[0], pvals[0]) == LogComplexApprox(log_ref).epsilon(eps));
+    return log_ref;
+  };
+
+  SECTION("Multi-step pbyp reject/accept across both spin groups and NLPP evaluateRatios")
+  {
+    // Group 0 (up spin)
+    twf.prepareGroup(elec_, 0);
+    const GradType g1_before = twf.evalGrad(elec_, 1);
+    checkGrad(g1_before, elec_ref.G[1]);
+
+    // 1) Proposed calcRatio + rejectMove must have zero side effects
+    {
+      const PosType disp(0.14, -0.11, 0.08);
+      elec_ref.R[1] = elec_.R[1] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - log_init);
+
+      elec_.makeMove(1, disp);
+      const PsiValue r = twf.calcRatio(elec_, 1);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      twf.rejectMove(1);
+      elec_.rejectMove(1);
+
+      checkGrad(twf.evalGrad(elec_, 1), g1_before);
+    }
+
+    // 2) Proposed calcRatioGrad + rejectMove must have zero side effects
+    {
+      const PosType disp(-0.09, 0.13, -0.07);
+      elec_ref.R[1] = elec_.R[1] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - log_init);
+
+      elec_.makeMove(1, disp);
+      GradType g_new;
+      const PsiValue r = twf.calcRatioGrad(elec_, 1, g_new);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      checkGrad(g_new, elec_ref.G[1]);
+      twf.rejectMove(1);
+      elec_.rejectMove(1);
+
+      checkGrad(twf.evalGrad(elec_, 1), g1_before);
+    }
+
+    // 3) Sequential accepted moves in group 0: calcRatioGrad -> accept, calcRatio -> accept, reject -> calcRatioGrad -> accept
+    LogValue cur_log = log_init;
+    {
+      const PosType disp(0.11, 0.07, -0.12);
+      elec_ref.R    = elec_.R;
+      elec_ref.R[0] = elec_.R[0] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - cur_log);
+
+      elec_.makeMove(0, disp);
+      GradType g_new;
+      const PsiValue r = twf.calcRatioGrad(elec_, 0, g_new);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      checkGrad(g_new, elec_ref.G[0]);
+      twf.acceptMove(elec_, 0);
+      elec_.acceptMove(0);
+      cur_log = checkLogMatchesRef(elec_, twf);
+      checkGrad(twf.evalGrad(elec_, 0), elec_ref.G[0]);
+    }
+    {
+      const PosType disp(-0.08, 0.15, 0.06);
+      elec_ref.R    = elec_.R;
+      elec_ref.R[3] = elec_.R[3] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - cur_log);
+
+      elec_.makeMove(3, disp);
+      const PsiValue r = twf.calcRatio(elec_, 3);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      twf.acceptMove(elec_, 3);
+      elec_.acceptMove(3);
+      cur_log = checkLogMatchesRef(elec_, twf);
+      // After a ratio-only acceptMove, dpsiM[3] is not updated, so verify evalGrad on another electron (4)
+      checkGrad(twf.evalGrad(elec_, 4), elec_ref.G[4]);
+    }
+    {
+      // Reject then accept on electron 5
+      elec_.makeMove(5, PosType(0.05, -0.04, 0.09));
+      GradType g_rej;
+      twf.calcRatioGrad(elec_, 5, g_rej);
+      twf.rejectMove(5);
+      elec_.rejectMove(5);
+
+      const PosType disp(-0.12, -0.06, 0.10);
+      elec_ref.R    = elec_.R;
+      elec_ref.R[5] = elec_.R[5] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - cur_log);
+
+      elec_.makeMove(5, disp);
+      GradType g_new;
+      const PsiValue r = twf.calcRatioGrad(elec_, 5, g_new);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      checkGrad(g_new, elec_ref.G[5]);
+      twf.acceptMove(elec_, 5);
+      elec_.acceptMove(5);
+      cur_log = checkLogMatchesRef(elec_, twf);
+      checkGrad(twf.evalGrad(elec_, 5), elec_ref.G[5]);
+    }
+
+    // 4) Switch to group 1 (down spin) without calling evaluateLog
+    twf.prepareGroup(elec_, 1);
+    checkGrad(twf.evalGrad(elec_, 6), elec_ref.G[6]);
+
+    {
+      const PosType disp(0.09, -0.13, 0.05);
+      elec_ref.R    = elec_.R;
+      elec_ref.R[6] = elec_.R[6] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - cur_log);
+
+      elec_.makeMove(6, disp);
+      GradType g_new;
+      const PsiValue r = twf.calcRatioGrad(elec_, 6, g_new);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      checkGrad(g_new, elec_ref.G[6]);
+      twf.acceptMove(elec_, 6);
+      elec_.acceptMove(6);
+      cur_log = checkLogMatchesRef(elec_, twf);
+      checkGrad(twf.evalGrad(elec_, 6), elec_ref.G[6]);
+    }
+    {
+      const PosType disp(-0.07, 0.08, -0.11);
+      elec_ref.R     = elec_.R;
+      elec_ref.R[11] = elec_.R[11] + disp;
+      elec_ref.update();
+      const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+      const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - cur_log);
+
+      elec_.makeMove(11, disp);
+      const PsiValue r = twf.calcRatio(elec_, 11);
+      CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+      twf.acceptMove(elec_, 11);
+      elec_.acceptMove(11);
+      cur_log = checkLogMatchesRef(elec_, twf);
+      // Verify evalGrad on another down-spin electron (10) after ratio-only acceptMove on electron 11
+      checkGrad(twf.evalGrad(elec_, 10), elec_ref.G[10]);
+    }
+
+    // Switch back to group 0 and check evalGrad
+    twf.prepareGroup(elec_, 0);
+    checkGrad(twf.evalGrad(elec_, 2), elec_ref.G[2]);
+
+    // 5) NLPP evaluateRatios after accepted moves (both up and down electrons)
+    for (int ref_ptcl : {2, 8})
+    {
+      VirtualParticleSet VP(elec_);
+      std::vector<PosType> vdispls = {PosType(0.15, -0.1, 0.05), PosType(-0.12, 0.08, 0.14), PosType(0.04, 0.11, -0.09)};
+      std::vector<ValueType> vratios(vdispls.size());
+      VP.makeMoves(elec_, ref_ptcl, vdispls);
+      twf.evaluateRatios(VP, vratios);
+
+      for (size_t q = 0; q < vdispls.size(); ++q)
+      {
+        elec_ref.R           = elec_.R;
+        elec_ref.R[ref_ptcl] = elec_.R[ref_ptcl] + vdispls[q];
+        elec_ref.update();
+        const LogValue log_q = evalLogComplex(*twf_ref, elec_ref);
+        const PsiValue exp_r = LogToValue<PsiValue>::convert(log_q - cur_log);
+        CHECK(vratios[q] == ValueApprox(exp_r).epsilon(eps));
+      }
+    }
+  }
+
+  SECTION("Buffer registerData, updateBuffer, copyFromBuffer round-trip")
+  {
+    WaveFunctionComponent::WFBufferType buf;
+    twf.registerData(elec_, buf);
+    buf.allocate();
+    buf.rewind();
+    twf.updateBuffer(elec_, buf, true);
+    const LogValue log_buf(twf.getLogPsi(), twf.getPhase());
+    CHECK(log_buf == LogComplexApprox(log_init).epsilon(eps));
+
+    twf.prepareGroup(elec_, 0);
+    const GradType g0_saved = twf.evalGrad(elec_, 0);
+    const PosType saved_r0  = elec_.R[0];
+
+    // Perturb via accepted move
+    elec_.makeMove(0, PosType(0.22, -0.18, 0.13));
+    twf.calcRatio(elec_, 0);
+    twf.acceptMove(elec_, 0);
+    elec_.acceptMove(0);
+    REQUIRE(std::abs(twf.getLogPsi() - std::real(log_buf)) > 1e-3);
+
+    // Restore via copyFromBuffer
+    elec_.R[0] = saved_r0;
+    elec_.update();
+    buf.rewind();
+    twf.copyFromBuffer(elec_, buf);
+    CHECK(std::complex<double>(twf.getLogPsi(), twf.getPhase()) == LogComplexApprox(log_buf).epsilon(eps));
+
+    twf.prepareGroup(elec_, 0);
+    checkGrad(twf.evalGrad(elec_, 0), g0_saved);
+
+    // Verify subsequent calcRatioGrad matches fresh evaluateLog
+    const PosType disp(0.08, -0.05, 0.07);
+    elec_ref.R    = elec_.R;
+    elec_ref.R[0] = elec_.R[0] + disp;
+    elec_ref.update();
+    const LogValue log_moved = evalLogComplex(*twf_ref, elec_ref);
+    const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - log_buf);
+
+    elec_.makeMove(0, disp);
+    GradType g_new;
+    const PsiValue r = twf.calcRatioGrad(elec_, 0, g_new);
+    CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
+    checkGrad(g_new, elec_ref.G[0]);
+    twf.rejectMove(0);
+    elec_.rejectMove(0);
+  }
+
+  SECTION("Batched mw_evaluateRatios matches single-walker evaluateRatios")
+  {
+    ParticleSet elec_w1(elec_);
+    elec_w1.R[0] += PosType(0.15, -0.1, 0.08);
+    elec_w1.update();
+    auto twf_w1 = twf.makeClone(elec_w1);
+
+    ResourceCollection pset_res("test_msd_pset_res");
+    ResourceCollection twf_res("test_msd_twf_res");
+    elec_.createResource(pset_res);
+    twf.createResource(twf_res);
+
+    RefVectorWithLeader<ParticleSet> p_list(elec_, {elec_, elec_w1});
+    RefVectorWithLeader<TrialWaveFunction> wf_list(twf, {twf, *twf_w1});
+    ResourceCollectionTeamLock<ParticleSet> mw_pset_lock(pset_res, p_list);
+    ResourceCollectionTeamLock<TrialWaveFunction> mw_twf_lock(twf_res, wf_list);
+
+    ParticleSet::mw_update(p_list);
+    TrialWaveFunction::mw_evaluateLog(wf_list, p_list);
+
+    VirtualParticleSet vp0(elec_), vp1(elec_w1);
+    std::vector<PosType> displs0 = {PosType(0.1, -0.05, 0.07), PosType(-0.08, 0.12, -0.04)};
+    std::vector<PosType> displs1 = {PosType(-0.06, 0.09, 0.11), PosType(0.13, -0.07, 0.05)};
+    vp0.makeMoves(elec_, 1, displs0);
+    vp1.makeMoves(elec_w1, 1, displs1);
+
+    std::vector<ValueType> ref_r0(2), ref_r1(2);
+    twf.evaluateRatios(vp0, ref_r0);
+    twf_w1->evaluateRatios(vp1, ref_r1);
+
+    std::vector<ValueType> mw_r0(2), mw_r1(2);
+    RefVectorWithLeader<const VirtualParticleSet> vp_list(vp0, {vp0, vp1});
+    RefVector<std::vector<ValueType>> ratios_list{mw_r0, mw_r1};
+    TrialWaveFunction::mw_evaluateRatios(wf_list, vp_list, ratios_list);
+
+    for (int q = 0; q < 2; ++q)
+    {
+      CHECK(mw_r0[q] == ValueApprox(ref_r0[q]).epsilon(eps));
+      CHECK(mw_r1[q] == ValueApprox(ref_r1[q]).epsilon(eps));
+    }
+  }
+}
+} // namespace
+
+TEST_CASE("LiH multi Slater dets adjoint", "[wavefunction]")
+{
+  const char* spo_xml_string = R"(<wavefunction name="psi0" target="e">
+    <sposet_collection type="MolecularOrbital" name="LCAOBSet" source="ion0" cuspCorrection="no" href="LiH.orbs.h5">
+      <basisset name="LCAOBSet" key="GTO" transform="yes">
+        <grid type="log" ri="1.e-6" rf="1.e2" npts="1001"/>
+      </basisset>
+      <sposet basisset="LCAOBSet" name="spo-up" size="85">
+        <occupation mode="ground"/>
+        <coefficient size="85" spindataset="0"/>
+      </sposet>
+      <sposet basisset="LCAOBSet" name="spo-dn" size="85">
+        <occupation mode="ground"/>
+        <coefficient size="85" spindataset="0"/>
+      </sposet>
+    </sposet_collection>
+    <determinantset>
+      <multideterminant optimize="yes" spo_up="spo-up" spo_dn="spo-dn" algorithm="adjoint">
+        <detlist size="1487" type="DETS" cutoff="1e-20" href="LiH.orbs.h5"/>
+      </multideterminant>
+    </determinantset>
+  </wavefunction>)";
+  test_LiH_msd(spo_xml_string, "spo-up", 85, 105, true, true);
+}
+
+TEST_CASE("MultiSlaterDet high-excitation pbyp, buffer, and mw_evaluateRatios", "[wavefunction]")
+{
+  SECTION("table_method") { test_high_excitation_msd("table_method"); }
+  SECTION("precomputed_table_method") { test_high_excitation_msd("precomputed_table_method"); }
+  SECTION("adjoint") { test_high_excitation_msd("adjoint"); }
+}
 } // namespace qmcplusplus

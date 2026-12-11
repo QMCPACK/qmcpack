@@ -403,30 +403,20 @@ void test_msd_wrapper(const std::string& wffile,
 
   CHECK(twf.hasMultiSlaterDet());
 
-  const auto& msd = static_cast<const MultiSlaterDetTableMethod&>(twf.getMultiSlaterDet());
-
-  auto n_mdd = msd.getDetSize();
+  // same order as Dets in msd; index of associated SPOset in twf.sposets_
+  std::vector<int> mdd_spo_ids;
+  auto mdd_list = twf.getMultiDiracDetViews(elec, mdd_spo_ids);
+  auto n_mdd    = mdd_list.size();
 
   fvals_dmu_O.resize(n_mdd);
   fvals_O.resize(n_mdd);
   fvals_dmu.resize(n_mdd);
 
-  // same order as Dets in msd; index of associated SPOset in twf.sposets_
-  std::vector<int> mdd_spo_ids;
-  std::vector<const MultiDiracDeterminant*> mdd_list;
-
   for (size_t i_mdd = 0; i_mdd < n_mdd; i_mdd++)
   {
-    const MultiDiracDeterminant& multidiracdet_i = msd.getDet(i_mdd);
-    mdd_list.push_back(&multidiracdet_i);
-    // particle group id for this multidiracdet
-    const int gid = elec.getGroupID(multidiracdet_i.getFirstIndex());
-    // SPOSet location in twf.sposets_ for this particle group
-    const int sid = twf.getTWFGroupIndex(gid);
-    mdd_spo_ids.push_back(sid);
-    fvals_dmu_O[i_mdd].resize(multidiracdet_i.getNumDets());
-    fvals_O[i_mdd].resize(multidiracdet_i.getNumDets());
-    fvals_dmu[i_mdd].resize(multidiracdet_i.getNumDets());
+    fvals_dmu_O[i_mdd].resize(mdd_list[i_mdd].num_dets);
+    fvals_O[i_mdd].resize(mdd_list[i_mdd].num_dets);
+    fvals_dmu[i_mdd].resize(mdd_list[i_mdd].num_dets);
   }
 
   ValueType fval   = 0.0;
