@@ -23,7 +23,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
-from typing import ClassVar,Literal,TextIO
+from typing import ClassVar,TextIO
 from . import memory
 from .developer import obj, NexusError
 from .nexus_base import NexusCore, ShowStatusMode, nexus_config, dynamic_storage

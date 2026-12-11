@@ -25,7 +25,7 @@ def valid_variable_name(s: str) -> bool:
 #end def valid_variable_name
 
 
-def _path_to_str(path: str | bytes | Path) -> str | bytes | Path:
+def _path_to_str(path: str | bytes | Path) -> str:
     '''Simple conversion from bytes/Path types to str.'''
     if isinstance(path, str):
         pass
@@ -91,7 +91,7 @@ def path_string(
     strict   : bool = False,
     relative : bool = False,
     check    : bool = False,
-    ) -> str | None:
+    ) -> str:
     """Convert a path to a string.
 
     Parameters

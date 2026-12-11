@@ -75,7 +75,7 @@ class PwscfOutData(DevBase):
 
     Parameters
     ----------
-    filepath : str or os.PathLike
+    filepath : str or Path
         Path to the PWSCF text-output file.
     calculation : str, optional
         Explicit calculation type. When omitted, the type is inferred only
@@ -143,8 +143,7 @@ class PwscfOutData(DevBase):
         md_only     : bool       = False,
         ) -> None:
         """Read a PWSCF log and initialize its accessible physical data."""
-        if isinstance(filepath,os.PathLike):
-            filepath = path_string(filepath)
+        filepath = path_string(filepath)
         self.calculation = None
         self.run_type_detected = False
 
@@ -1121,8 +1120,7 @@ class PwscfXmlData(DevBase):
     """Read primary physical results from QE schema XML output."""
 
     def __init__(self, filepath: str | Path) -> None:
-        if isinstance(filepath,os.PathLike):
-            filepath = path_string(filepath)
+        filepath = path_string(filepath)
         self.data = None
         self.parse_failed = False
         for name in ('version','calculation','total_energy','initial_atoms',
@@ -1373,7 +1371,7 @@ class Pw2CasinoAnalyzer(DevBase):
 
     Parameters
     ----------
-    filepath : str or os.PathLike
+    filepath : str or Path
         Path to the PW2CASINO text-output file.
 
     Attributes
@@ -1383,8 +1381,7 @@ class Pw2CasinoAnalyzer(DevBase):
         record.  It remains ``None`` when no valid record is present.
     """
     def __init__(self, filepath: str | Path) -> None:
-        if isinstance(filepath,os.PathLike):
-            filepath = path_string(filepath)
+        filepath = path_string(filepath)
         self.K = None
         with open(filepath,'r') as fobj:
             for line in fobj:
@@ -1415,19 +1412,19 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     Parameters
     ----------
-    input : Simulation, PwscfInput, str, os.PathLike, or None, optional
+    input : Simulation, PwscfInput, str, Path, or None, optional
         PWSCF simulation, parsed input, input-file path, or directory in which
         a single ``*.in`` input can be discovered.
-    outfile : str, os.PathLike, or None, optional
+    outfile : str, Path, or None, optional
         Path to PWSCF text output. Relative paths are resolved below ``path``.
     analyze : bool, default=False
         If ``True``, parse the available log, legacy XML, and requested
         PW2CASINO output during initialization.
-    path : str, os.PathLike, or None, optional
+    path : str, Path, or None, optional
         Base directory for relative paths and file discovery.
-    xmlfile : str, os.PathLike, or None, optional
+    xmlfile : str, Path, or None, optional
         Explicit modern ``data-file-schema.xml`` path.
-    pw2c_outfile : str, os.PathLike, or None, optional
+    pw2c_outfile : str, Path, or None, optional
         Path to optional PW2CASINO text output.
     read_all : bool, default=True
         Parse all available modern XML and text output. If ``False``, parse
@@ -2393,18 +2390,18 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
         Parameters
         ----------
-        input : Simulation, PwscfInput, str, or os.PathLike, optional
+        input : Simulation, PwscfInput, str, or Path, optional
             PWSCF simulation, parsed input, input-file path, or directory in
             which a single ``*.in`` input can be discovered.
-        outfile : str or os.PathLike, optional
+        outfile : str or Path, optional
             Text-output path.  Relative paths are resolved below ``path``.
         analyze : bool, default=False
             Perform analysis during construction.
-        path : str or os.PathLike, optional
+        path : str or Path, optional
             Base directory for relative paths and file discovery.
-        xmlfile : str or os.PathLike, optional
+        xmlfile : str or Path, optional
             Explicit modern Quantum ESPRESSO schema-XML path.
-        pw2c_outfile : str or os.PathLike, optional
+        pw2c_outfile : str or Path, optional
             Optional PW2CASINO text-output path.
         read_all : bool, default=True
             Parse all available modern XML and text output.  If ``False``,
@@ -2419,15 +2416,15 @@ class PwscfAnalyzer(SimulationAnalyzer):
         md_only : bool, default=False
             Restrict text parsing to molecular-dynamics data.
         """
-        if isinstance(input,os.PathLike):
+        if isinstance(input,Path):
             input = path_string(input)
-        if isinstance(outfile,os.PathLike):
+        if isinstance(outfile,Path):
             outfile = path_string(outfile)
-        if isinstance(path,os.PathLike):
+        if isinstance(path,Path):
             path = path_string(path)
-        if isinstance(xmlfile,os.PathLike):
+        if isinstance(xmlfile,Path):
             xmlfile = path_string(xmlfile)
-        if isinstance(pw2c_outfile,os.PathLike):
+        if isinstance(pw2c_outfile,Path):
             pw2c_outfile = path_string(pw2c_outfile)
 
         if not isinstance(read_all,bool):
@@ -2435,7 +2432,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
         if not isinstance(strict,bool):
             raise TypeError('strict must be a bool')
         if input is not None and not isinstance(
-            input,(Simulation,PwscfInput,str,os.PathLike)
+            input,(Simulation,PwscfInput,str)
             ):
             raise TypeError(
                 'input must be a Simulation, PwscfInput, path, or None'
@@ -2446,7 +2443,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
             ('xmlfile',xmlfile),
             ('pw2c_outfile',pw2c_outfile),
             ):
-            if value is not None and not isinstance(value,(str,os.PathLike)):
+            if value is not None and not isinstance(value,str):
                 raise TypeError(f'{name} must be a path or None')
         if required is None:
             required = ()
@@ -2493,7 +2490,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
             self.simulation_structure = sim.system.structure
             self.input_requested      = True
             self.outfile_requested    = True
-        if input is not None and isinstance(input,(str,os.PathLike)):
+        if isinstance(input,(str,Path)):
             input_path = path_string(input)
             if path is not None and not os.path.isabs(input_path):
                 input_path = os.path.join(path_string(path),input_path)

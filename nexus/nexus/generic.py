@@ -27,9 +27,7 @@ import os
 import sys
 import traceback
 import warnings
-from typing import NoReturn, TextIO, TypeAlias
-
-VersionStr: TypeAlias = str
+from typing import TextIO
 
 
 class NexusError(Exception):

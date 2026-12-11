@@ -10,7 +10,7 @@ from fnmatch import fnmatchcase
 from os import PathLike
 from pathlib import Path
 from types import MappingProxyType
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from .developer import DevBase, warn
 from .generic import nxs_deprecate

@@ -30,10 +30,8 @@ import pickle
 import sys
 import textwrap
 from enum import Flag, auto
-from os import PathLike
 from pathlib import Path
 from pickle import UnpicklingError
-from typing import Literal
 
 from .basisset import BasisSets
 from .developer import DevBase, nxs_print, obj
@@ -384,7 +382,7 @@ class NexusCore(DevBase):
 
         Parameters
         ----------
-        directory : PathLike
+        directory : str or Path
             Directory to enter. Can be a ``str`` or ``pathlib.Path``
             object.
         changedir : bool, default=True

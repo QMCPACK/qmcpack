@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from os import PathLike
 from pathlib import Path
 from typing import NoReturn
 

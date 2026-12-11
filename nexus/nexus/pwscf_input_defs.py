@@ -14,12 +14,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from types import MappingProxyType
-from typing import TypeAlias
 
-"""Union of all types accepted by ``PwscfInput``."""
-PwscfInputType: TypeAlias = (
-    str | bool | int | float | list | tuple | dict | MappingProxyType
+"""Bounds for one-dimensional or multidimensional namelist arrays."""
+NamelistShape = (
+    tuple[int, int | str]
+    | tuple[tuple[int | str, ...], tuple[int | str, ...]]
     )
 
 
@@ -28,10 +27,10 @@ class NamelistParamDefinition:
     """Base class for all namelist variables."""
 
     input_name:      str
-    datatype:        type[PwscfInputType]
+    datatype:        type[bool | int | float | str]
     required:        bool
-    shape:           tuple | None = None
-    allowed_values:  tuple[PwscfInputType] | None = None
+    shape:           NamelistShape | None = None
+    allowed_values:  tuple[str, ...] | None = None
     version_added:   str | None = None
     version_removed: str | None = None
 #end class NamelistDefinition
@@ -47,8 +46,8 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
         input_name      : str,
         datatype        : type[bool | int | float | str],
         required        : bool,  # noqa: FBT001
-        shape           : tuple[int, ...] | None = None,
-        allowed_values  : tuple | None           = None,
+        shape           : NamelistShape | None   = None,
+        allowed_values  : tuple[str, ...] | None = None,
         version_added   : str | None             = None,
         version_removed : str | None             = None,
         ) -> NamelistEnumBase:

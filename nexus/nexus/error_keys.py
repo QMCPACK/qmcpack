@@ -737,7 +737,7 @@ def _combined_error_pattern(
         )
 
 
-def _read_error_text(source: str | Path | StringIO) -> str | bytes | None:
+def _read_error_text(source: str | Path | StringIO) -> str:
     if hasattr(source, 'read'):
         text = source.read()
     elif isinstance(source, os.PathLike):

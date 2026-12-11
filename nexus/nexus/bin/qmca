@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
 from typing import NoReturn
 from copy import deepcopy
 from pathlib import Path
@@ -526,7 +525,7 @@ class DatAnalyzer(QBase):
         #end for
     #end def normalize
 
-    def join(self, others: Iterable[DatAnalyzer]) -> None:
+    def join(self, others: list[DatAnalyzer]) -> None:
         eq = self.options.equilibration
         quantities = self.data.keys()
         for q in quantities:

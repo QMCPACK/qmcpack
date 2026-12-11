@@ -51,7 +51,7 @@ import os
 import sys
 from copy import deepcopy
 from types import MappingProxyType
-from typing import ClassVar, TypeAlias
+from typing import ClassVar
 
 import numpy as np
 from numpy import pi
@@ -99,7 +99,7 @@ type KwargsT    = (
 
 
 """Union of the namelist definition enums."""
-NamelistType: TypeAlias = (
+NamelistType = (
     type[CellDefinitions]
     | type[ControlDefinitions]
     | type[ElectronsDefinitions]

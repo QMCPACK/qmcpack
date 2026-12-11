@@ -60,7 +60,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, TypeAlias
+from typing import Literal
 
 if sys.version_info[0:3] < (3, 10, 0):
     msg = "This script must be run with Python 3.10.0 or greater!\n"
@@ -190,7 +190,10 @@ def get_total_dict(
 #end def get_total_dict
 
 
-PwscfInputType: TypeAlias = str | bool | int | float
+NamelistShape = (
+    tuple[int, int | str]
+    | tuple[tuple[int | str, ...], tuple[int | str, ...]]
+    )
 
 @dataclass
 class NamelistParamDefinition:
@@ -198,8 +201,8 @@ class NamelistParamDefinition:
 
     datatype: Literal["int", "float", "bool", "str"]
     required: bool
-    shape: tuple | None = None
-    allowed_values: tuple[PwscfInputType] | None = None
+    shape: NamelistShape | None = None
+    allowed_values: tuple[str, ...] | None = None
     version_added: Version | None = None
     version_removed: Version | None = None
 
@@ -700,13 +703,14 @@ The supported QE versions are v{EARLIEST!s} - v{LATEST!s}
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
-from typing import TypeAlias
 
-"""Union of all types accepted by ``PwscfInput``."""
-PwscfInputType: TypeAlias = str | bool | int | float | Sequence | Mapping
+"""Bounds for one-dimensional or multidimensional namelist arrays."""
+NamelistShape = (
+    tuple[int, int | str]
+    | tuple[tuple[int | str, ...], tuple[int | str, ...]]
+    )
 
 
 @dataclass(frozen=True) # We generally don't want any of these to be modified
@@ -714,10 +718,10 @@ class NamelistParamDefinition:
     """Base class for all namelist variables."""
 
     input_name:      str
-    datatype:        type[PwscfInputType]
+    datatype:        type[bool | int | float | str]
     required:        bool
-    shape:           tuple | None = None
-    allowed_values:  tuple[PwscfInputType] | None = None
+    shape:           NamelistShape | None = None
+    allowed_values:  tuple[str, ...] | None = None
     version_added:   str | None = None
     version_removed: str | None = None
 #end class NamelistDefinition
@@ -731,10 +735,10 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
     def __new__(
         cls,
         input_name:      str,
-        datatype:        type[PwscfInputType],
+        datatype:        type[bool | int | float | str],
         required:        bool,  # noqa: FBT001
-        shape:           tuple | None = None,
-        allowed_values:  tuple[PwscfInputType] | None = None,
+        shape:           NamelistShape | None = None,
+        allowed_values:  tuple[str, ...] | None = None,
         version_added:   str | None = None,
         version_removed: str | None = None,
     ):

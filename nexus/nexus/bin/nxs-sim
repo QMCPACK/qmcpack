@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
 import sys
 from pathlib import Path
 from optparse import OptionParser
@@ -81,7 +80,7 @@ class SimTool(obj):
         self.sims  = []
     #end def __init__
 
-    def load(self, paths: Iterable[str | Path]) -> None:
+    def load(self, paths: list[str]) -> None:
         for path in paths:
             sim = load(path)
             self.sims.append(sim)
@@ -153,7 +152,7 @@ class SimTool(obj):
 
     def set_indicators(
         self,
-        inds : Iterable[str],
+        inds : list[str] | tuple[str, ...],
         val  : int = 1,
         ) -> None:
         if len(inds)==0:

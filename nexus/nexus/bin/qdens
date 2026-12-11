@@ -137,7 +137,7 @@ def input_list(s: str) -> list[str]:
 
 def qmcpack_filepath(
     basepath : str | Path,
-    tokens   : Iterable[str],
+    tokens   : list[str],
     g        : str | None = None,
     ) -> str:
     file = ''

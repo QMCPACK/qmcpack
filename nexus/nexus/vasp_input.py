@@ -703,7 +703,7 @@ class VKeywordFile(VFile):
     def block_schema(
         cls,
         name : str,
-        ) -> Mapping[str, str] | str | None:
+        ) -> MappingProxyType[str, str] | str | None:
         if name in cls.block_constructs:
             return cls.block_constructs[name]
         elif re.fullmatch(r'image_[1-9][0-9]*',name):

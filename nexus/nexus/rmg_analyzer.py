@@ -60,7 +60,7 @@ class RmgOutData(DevBase):
 
     Parameters
     ----------
-    filepath : str or os.PathLike
+    filepath : str or Path
         Path to the RMG log output file.
 
     Attributes
@@ -172,13 +172,13 @@ class RmgOutData(DevBase):
         input    : RmgInput | None = None,
         ) -> None:
         """Initialize the parsed data by reading an RMG output file."""
-        if isinstance(filepath,os.PathLike):
+        if isinstance(filepath,Path):
             filepath = path_string(filepath)
-        if not isinstance(filepath,(str,os.PathLike)):
+        if not isinstance(filepath,str):
             provided_type = type(filepath).__name__
             msg = (
                 'invalid type provided for filepath\n'
-                'Type expected: str or os.PathLike\n'
+                'Type expected: str or Path\n'
                 f'Type provided: {provided_type}'
                 )
             raise TypeError(msg)
@@ -2180,14 +2180,14 @@ class RmgAnalyzer(SimulationAnalyzer):
 
     Parameters
     ----------
-    input : Simulation, RmgInput, str, os.PathLike, or None, optional
+    input : Simulation, RmgInput, str, Path, or None, optional
         RMG simulation, parsed input, input-file path, or directory in which
         an input can be discovered.
-    outfile : str, os.PathLike, or None, optional
+    outfile : str, Path, or None, optional
         Path to RMG log output. Relative paths are resolved below ``path``.
     analyze : bool, default=False
         If ``True``, parse the RMG output during initialization.
-    path : str, os.PathLike, or None, optional
+    path : str, Path, or None, optional
         Base directory for relative paths and log-output discovery.
     strict : bool, default=True
         Require the configured log output to be a regular file when analysis
@@ -2932,14 +2932,14 @@ class RmgAnalyzer(SimulationAnalyzer):
 
         Parameters
         ----------
-        input : Simulation, RmgInput, str, or os.PathLike, optional
+        input : Simulation, RmgInput, str, or Path, optional
             RMG simulation, parsed input, input-file path, or directory in
             which an input file can be discovered.
-        outfile : str or os.PathLike, optional
+        outfile : str or Path, optional
             Log-output path.  Relative paths are resolved below ``path``.
         analyze : bool, default=False
             Perform analysis during construction.
-        path : str or os.PathLike, optional
+        path : str or Path, optional
             Base directory for relative paths and log-file discovery.
         strict : bool, default=True
             Require supplied files, reject ambiguous discovery, require a log
@@ -2947,21 +2947,21 @@ class RmgAnalyzer(SimulationAnalyzer):
         required : str or iterable of str, optional
             Quantity names whose query functions must raise when unavailable.
         """
-        if isinstance(input,os.PathLike):
+        if isinstance(input,Path):
             input = path_string(input)
-        if isinstance(outfile,os.PathLike):
+        if isinstance(outfile,Path):
             outfile = path_string(outfile)
-        if isinstance(path,os.PathLike):
+        if isinstance(path,Path):
             path = path_string(path)
 
         if not isinstance(strict,bool):
             raise TypeError('strict must be a bool')
         if input is not None and not isinstance(
-            input,(Simulation,RmgInput,str,os.PathLike)
+            input,(Simulation,RmgInput,str)
             ):
             raise TypeError('input must be a Simulation, RmgInput, path, or None')
         for name,value in (('outfile',outfile),('path',path)):
-            if value is not None and not isinstance(value,(str,os.PathLike)):
+            if value is not None and not isinstance(value,str):
                 raise TypeError(f'{name} must be a path or None')
         if required is None:
             required = ()
@@ -2998,7 +2998,7 @@ class RmgAnalyzer(SimulationAnalyzer):
             input = sim.input
             self.input_requested   = True
             self.outfile_requested = True
-        if input is not None and isinstance(input,(str,os.PathLike)):
+        if isinstance(input,(str,Path)):
             input_path = os.fspath(input)
             if path is not None and not os.path.isabs(input_path):
                 input_path = os.path.join(os.fspath(path),input_path)
