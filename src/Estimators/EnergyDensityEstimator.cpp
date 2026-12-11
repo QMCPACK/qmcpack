@@ -62,16 +62,9 @@ NEEnergyDensityEstimator::NEEnergyDensityEstimator(const EnergyDensityInput& inp
   if (!(input_.get_static().empty()))
   {
     pset_static_.emplace(getParticleSet(pset_pool, input.get_static()));
+    n_ions_ = pset_static_->getTotalNum();
     if (!input.get_ion_points())
-    {
-      n_ions_ = pset_static_->getTotalNum();
       n_particles_ += n_ions_;
-    }
-    else
-    {
-      ed_ion_values_.resize(n_ions_, N_EDVALS);
-      r_ion_work_.resize(n_ions_, OHMMS_DIM);
-    }
   }
 
   constructToReferencePoints(pset_dynamic_, pset_static_);
@@ -125,18 +118,8 @@ void NEEnergyDensityEstimator::constructToReferencePoints(ParticleSet& pset_dyna
   r_work_.resize(n_particles_);
   ed_values_.resize(n_particles_, N_EDVALS);
 
-  // right now this is only the case when pset_static_ && input.get_ion_points_ are true
-  if (n_ions_ > 0)
-  {
-    ed_ion_values_.resize(n_ions_, N_EDVALS);
-    r_ion_work_.resize(n_ions_, OHMMS_DIM);
-    for (int i = 0; i < n_ions_; ++i)
-      for (int d = 0; d < OHMMS_DIM; ++d)
-        r_ion_work_[i][d] = pset_static_->R[i][d];
-  }
-  data_.resize(N_EDVALS);
+  data_.resize(N_EDVALS + (input_.get_ion_points() ? n_ions_ * N_EDVALS : 0));
   particles_outside_.resize(n_particles_, true);
-  particles_outside_ions_.resize(n_ions_, true);
   ref_points_ = std::make_unique<NEReferencePoints>(input_.get_ref_points_input(), pset_dynamic_, pset_refs);
 }
 
@@ -286,8 +269,7 @@ void NEEnergyDensityEstimator::evaluate(ParticleSet& pset, const MCPWalker& walk
   }
   if (pset_static_)
   {
-    const ParticleSet& Ps = *pset_static_;
-    auto& Vs              = reduced_local_ion_pot_values_[walker_index];
+    const auto& Vs = reduced_local_ion_pot_values_[walker_index];
     if (!input_.get_ion_points())
     {
       // If there are no potentials involving ions only Vs will be
@@ -302,13 +284,12 @@ void NEEnergyDensityEstimator::evaluate(ParticleSet& pset, const MCPWalker& walk
     }
     else
     {
-      int ion_index{0};
-      for (auto ion_value : Vs)
+      int offset = outside_buffer_offset + N_EDVALS;
+      for (int ion = 0; ion < n_ions_; ++ion, offset += N_EDVALS)
       {
-        ed_ion_values_(ion_index, W) = weight;
-        ed_ion_values_(ion_index, T) = 0.0;
-        ed_ion_values_(ion_index, V) = weight * ion_value;
-        ++ion_index;
+        data_[offset + W] += weight;
+        if (Vs.size() != 0)
+          data_[offset + V] += weight * Vs[ion];
       }
     }
   }
@@ -319,17 +300,6 @@ void NEEnergyDensityEstimator::evaluate(ParticleSet& pset, const MCPWalker& walk
   {
     NESpaceGrid<Real>& sg = *(spacegrids_[i]);
     sg.accumulate(r_work_, ed_values_, particles_outside_); //, dtab);
-  }
-
-  if (pset_static_ && input_.get_ion_points())
-  {
-    //
-    fill(particles_outside_ions_.begin(), particles_outside_ions_.end(), true);
-    for (int i = 0; i < spacegrids_.size(); i++)
-    {
-      NESpaceGrid<Real>& sg = *(spacegrids_[i]);
-      sg.accumulate(r_ion_work_, ed_ion_values_, particles_outside_ions_);
-    }
   }
 
   //Accumulate energy density of particles outside any spacegrid
@@ -344,16 +314,6 @@ void NEEnergyDensityEstimator::evaluate(ParticleSet& pset, const MCPWalker& walk
         data_[bi] += ed_values_(p, v);
       }
     }
-  }
-  if (input_.get_ion_points())
-  {
-    // Accumulate energy density for ions at a point field
-    bi = outside_buffer_offset + N_EDVALS;
-    for (int i = 0; i < n_ions_; i++)
-      for (v = 0; v < N_EDVALS; v++, bi++)
-      {
-        data_[bi] += ed_ion_values_(i, v);
-      }
   }
   ++nsamples_;
 }
@@ -391,6 +351,12 @@ void NEEnergyDensityEstimator::registerOperatorEstimator(hdf_archive& file)
   if (input_.get_ion_points())
   {
     file.write(n_ions_, "nions");
+    if (n_ions_ > 0)
+    {
+      const std::vector<ParticleSet::PosType> ion_positions(pset_static_->R.begin(), pset_static_->R.end());
+      file.write(ion_positions, "ion_positions");
+      ion_observable_.set_dimensions({n_ions_, N_EDVALS}, 0);
+    }
   }
   file.pop();
 
@@ -414,10 +380,13 @@ void NEEnergyDensityEstimator::write(hdf_archive& file)
   hdf_path hdf_name{my_name_};
   file.push(hdf_name);
   file.write(particles_outside_, "outside");
+  if (input_.get_ion_points() && n_ions_ > 0)
+  {
+    const std::vector<QMCT::FullPrecRealType> ion_data(data_.begin() + outside_buffer_offset + N_EDVALS, data_.end());
+    ion_observable_.write(ion_data.data(), file);
+  }
   for (int i = 0; i < spacegrids_.size(); i++)
     spacegrids_[i]->write(file);
-  if (input_.get_ion_points())
-    file.write(ed_ion_values_, "ions");
   file.pop();
 }
 
@@ -425,8 +394,8 @@ void NEEnergyDensityEstimator::zero()
 {
   for (auto& spacegrid : spacegrids_)
     spacegrid->zero();
-  walkers_weight_ = 0;
-  nsamples_       = 0;
+  OperatorEstBase::zero();
+  nsamples_ = 0;
 }
 
 std::unique_ptr<OperatorEstBase> NEEnergyDensityEstimator::spawnCrowdClone() const
@@ -445,6 +414,7 @@ RefVector<NESpaceGrid<NEEnergyDensityEstimator::Real>> NEEnergyDensityEstimator:
 
 void NEEnergyDensityEstimator::normalize(QMCT::RealType invTotWgt)
 {
+  OperatorEstBase::normalize(invTotWgt);
   for (auto& spacegrid : spacegrids_)
     spacegrid->normalize(invTotWgt);
 }

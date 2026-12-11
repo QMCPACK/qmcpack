@@ -1490,6 +1490,10 @@ Additional information:
 -  ``name:`` Must be unique. A dataset with blocked statistical data for
    the energy density will appear in the ``stat.h5`` files labeled as
    ``name``.
+-  ``ion_points:`` With ``static`` and ``ion_points="yes"``, the ion
+   contributions are excluded from the grids. The ``ions/value`` dataset
+   contains weight, kinetic energy (zero for static ions), and potential
+   energy for each ion and block.
 - **Important:** in order for the estimator to work, a traces XML input element (<traces array="yes" write="no"/>) must appear following the <qmcsystem/> element and prior to any <qmc/> element.
 
 .. code-block:: xml
