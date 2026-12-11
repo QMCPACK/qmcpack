@@ -802,11 +802,24 @@ void PolynomialFunctor3D::accumulateDerivValAndKinetic(const real_type r_12,
   constexpr real_type czero(0);
   constexpr real_type cone(1);
   constexpr real_type chalf(0.5);
-  constexpr real_type ctwo(2);
 
-  const real_type r_2I_minus_L = r_2I - L_;
-  const real_type r_1I_minus_L = r_1I - L_;
-  const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
+  // u = f^3 P with f = A B, A = r_1I - L, B = r_2I - L and P the monomial.
+  // The f^3 product rule is linear in the derivatives of P with triplet-only coefficients, so contract
+  // them with the kinetic coefficients once per triplet instead of once per monomial.
+  const real_type A   = r_1I - L_;
+  const real_type B   = r_2I - L_;
+  const real_type f   = A * B;
+  const real_type f2  = f * f;
+  const real_type f3  = f2 * f;
+  const real_type kP  = 3 * f2 * (B * c_g1 + A * c_g2) + 3 * f * (A * A + B * B);
+  const real_type k0  = f3 * c_g0 + 3 * f2 * (B * c_h01 + A * c_h02);
+  const real_type k1  = f3 * c_g1 + 3 * f2 * B;
+  const real_type k2  = f3 * c_g2 + 3 * f2 * A;
+  const real_type k00 = f3;
+  const real_type k01 = f3 * c_h01;
+  const real_type k02 = f3 * c_h02;
+  const real_type k11 = chalf * f3;
+  const real_type k22 = chalf * f3;
 
   real_type r2l(cone), r2l_1(czero), r2l_2(czero), lf(czero);
   for (int l = 0; l <= N_eI; l++)
@@ -818,32 +831,19 @@ void PolynomialFunctor3D::accumulateDerivValAndKinetic(const real_type r_12,
       real_type r2n(cone), r2n_1(czero), r2n_2(czero), nf(czero);
       for (int n = 0; n <= N_ee; n++, num++)
       {
-        real_type dval = r2l * r2m * r2n;
-        real_type dg0  = r2l * r2m * r2n_1;
-        real_type dg1  = r2l_1 * r2m * r2n;
-        real_type dg2  = r2l * r2m_1 * r2n;
-        real_type dh00 = r2l * r2m * r2n_2;
-        real_type dh01 = r2l_1 * r2m * r2n_1;
-        real_type dh02 = r2l * r2m_1 * r2n_1;
-        real_type dh11 = r2l_2 * r2m * r2n;
-        real_type dh22 = r2l * r2m_2 * r2n;
+        const real_type P   = r2l * r2m * r2n;
+        const real_type P0  = r2l * r2m * r2n_1;
+        const real_type P1  = r2l_1 * r2m * r2n;
+        const real_type P2  = r2l * r2m_1 * r2n;
+        const real_type P00 = r2l * r2m * r2n_2;
+        const real_type P01 = r2l_1 * r2m * r2n_1;
+        const real_type P02 = r2l * r2m_1 * r2n_1;
+        const real_type P11 = r2l_2 * r2m * r2n;
+        const real_type P22 = r2l * r2m_2 * r2n;
 
-        for (int i = 0; i < C; i++)
-        {
-          dh00 = both_minus_L * dh00;
-          dh01 = both_minus_L * dh01 + r_2I_minus_L * dg0;
-          dh02 = both_minus_L * dh02 + r_1I_minus_L * dg0;
-          dh11 = both_minus_L * dh11 + ctwo * r_2I_minus_L * dg1;
-          dh22 = both_minus_L * dh22 + ctwo * r_1I_minus_L * dg2;
-          dg0  = both_minus_L * dg0;
-          dg1  = both_minus_L * dg1 + r_2I_minus_L * dval;
-          dg2  = both_minus_L * dg2 + r_1I_minus_L * dval;
-          dval *= both_minus_L;
-        }
-
-        dlogpsi_acc[num] -= scale * dval;
-        dhpsioverpsi_acc[num] += scale *
-            (dg0 * c_g0 + dg1 * c_g1 + dg2 * c_g2 + dh00 + chalf * (dh11 + dh22) + dh01 * c_h01 + dh02 * c_h02);
+        dlogpsi_acc[num] -= scale * f3 * P;
+        dhpsioverpsi_acc[num] +=
+            scale * (kP * P + k0 * P0 + k1 * P1 + k2 * P2 + k00 * P00 + k01 * P01 + k02 * P02 + k11 * P11 + k22 * P22);
 
         nf += cone;
         r2n_2 = r2n_1 * nf;
