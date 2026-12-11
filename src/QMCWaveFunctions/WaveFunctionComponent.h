@@ -20,14 +20,10 @@
 
 #include <memory>
 #include <array>
-#include "Message/Communicate.h"
 #include "Configuration.h"
 #include "Particle/ParticleSet.h"
-#include "Particle/VirtualParticleSet.h"
-#include "OhmmsData/RecordProperty.h"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 #include "OptimizableObject.h"
-#include "Particle/MCWalkerConfiguration.h"
 #include "type_traits/template_types.hpp"
 #include "TWFGrads.hpp"
 
@@ -38,6 +34,7 @@ namespace qmcplusplus
 {
 ///forward declaration
 class WaveFunctionComponent;
+class VirtualParticleSet;
 class ResourceCollection;
 class TWFFastDerivWrapper;
 /**@defgroup WaveFunctionComponent group
