@@ -53,6 +53,7 @@ std::unique_ptr<WaveFunctionComponent> JeeIOrbitalSoA<FT>::makeClone(ParticleSet
       }
   eeIcopy->myVars.clear();
   eeIcopy->myVars.insertFrom(myVars);
+  eeIcopy->buildUniqueFunctorLookup();
   return eeIcopy;
 }
 
@@ -198,6 +199,12 @@ void JeeIOrbitalSoA<FT>::checkOutVariables(const OptVariables& active)
   }
 
   myVars.getIndex(active);
+  buildUniqueFunctorLookup();
+}
+
+template<class FT>
+void JeeIOrbitalSoA<FT>::buildUniqueFunctorLookup()
+{
   UniqueFunctors.clear();
   std::map<FT*, int> func_to_idx;
   for (auto& ftPair : J3Unique)

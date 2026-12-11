@@ -129,6 +129,9 @@ class JeeIOrbitalSoA : public WaveFunctionComponent
   /// Flat non-owning list of unique functors aligned with @c FuncIndex for fast derivative accumulation
   std::vector<FT*> UniqueFunctors;
 
+  /// Populate @c UniqueFunctors and @c FuncIndex from @c J3Unique, @c F, and @c myVars.
+  void buildUniqueFunctorLookup();
+
   /// Accumulate cached @c dUat and @c d2Uat into @p G and @p L, and return \f$ \ln J_3 = -\tfrac{1}{2}\sum_j U_{\text{at}}[j] \f$.
   QTFull::RealType computeGL(ParticleSet::ParticleGradient& G, ParticleSet::ParticleLaplacian& L) const
   {
