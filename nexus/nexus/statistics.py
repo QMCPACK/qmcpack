@@ -82,9 +82,9 @@ def _paired_real_arrays(
 
 
 def _real_vector(
-    x    : list[float] | np.ndarray,
+    x    : list[float] | tuple[float, ...] | np.ndarray,
     name : str,
-    ) -> list[float] | np.ndarray | None:
+    ) -> np.ndarray:
     """Return a real vector, flattening vector-shaped arrays."""
     x = np.asarray(x)
     if np.iscomplexobj(x):
@@ -1262,16 +1262,14 @@ def rolling_interval_dist_peak(
         xp.append(xm)
         cp.append(cm)
     xp = np.array(xp)
-    ret = [xp]
     if ret_height:
-        cp = np.array(cp)
-        ret.append(cp)
+        heights = np.array(cp)
+        if ret_windows:
+            return xp,heights,windows
+        return xp,heights
     if ret_windows:
-        ret.append(windows)
-    if len(ret)==0:
-        return ret[0]
-    else:
-        return tuple(ret)
+        return xp,windows
+    return (xp,)
 #end def rolling_interval_dist_peak
 
 
@@ -1587,7 +1585,7 @@ def _find_segments(
     x       : np.ndarray,
     mask    : list[bool] | np.ndarray,
     seg_min : int = 1,
-    ) -> list[tuple[int, int]] | None:
+    ) -> list[tuple[int, int]]:
     """Return contiguous true-mask index spans meeting a minimum length."""
     if isinstance(seg_min,(bool,np.bool_)) or not isinstance(
         seg_min,(int,np.integer)
@@ -1670,7 +1668,14 @@ def lcd_trim_l(
     *,
     ret_seg  : bool = True,
     ret_mask : bool = False,
-    ) -> tuple | None:
+    ) -> (
+        tuple[()]
+        | tuple[list[tuple[int, int]], tuple[int, int]]
+        | tuple[np.ndarray, np.ndarray]
+        | tuple[
+            list[tuple[int, int]], tuple[int, int], np.ndarray, np.ndarray,
+            ]
+        ):
     """Trim initial runs separated from the LCD peak by sign crossings.
 
     The LCD peak is calculated once from the full series.  Starting at the
@@ -1712,12 +1717,13 @@ def lcd_trim_l(
     mask_clean = ~mask_left
     seg_l = 0,ntrim_l
     seg_c = _find_segments(x,mask_clean,1)
-    ret = []
     if ret_seg:
-        ret.extend([seg_c,seg_l])
+        if ret_mask:
+            return seg_c,seg_l,mask_clean,mask_left
+        return seg_c,seg_l
     if ret_mask:
-        ret.extend([mask_clean,mask_left])
-    return tuple(ret)
+        return mask_clean,mask_left
+    return ()
 #end def lcd_trim_l
 
 
@@ -1727,7 +1733,14 @@ def lcd_trim_r(
     *,
     ret_seg  : bool = True,
     ret_mask : bool = False,
-    ) -> tuple | None:
+    ) -> (
+        tuple[()]
+        | tuple[list[tuple[int, int]], tuple[int, int]]
+        | tuple[np.ndarray, np.ndarray]
+        | tuple[
+            list[tuple[int, int]], tuple[int, int], np.ndarray, np.ndarray,
+            ]
+        ):
     """Trim terminal runs separated from the LCD peak by sign crossings.
 
     This is the right-to-left counterpart of :func:`lcd_trim_l`: it starts at
@@ -1768,12 +1781,13 @@ def lcd_trim_r(
     mask_clean = ~mask_right
     seg_r = len(x)-ntrim_r,len(x)
     seg_c = _find_segments(x,mask_clean,1)
-    ret = []
     if ret_seg:
-        ret.extend([seg_c,seg_r])
+        if ret_mask:
+            return seg_c,seg_r,mask_clean,mask_right
+        return seg_c,seg_r
     if ret_mask:
-        ret.extend([mask_clean,mask_right])
-    return tuple(ret)
+        return mask_clean,mask_right
+    return ()
 #end def lcd_trim_r
 
 
@@ -1783,7 +1797,15 @@ def lcd_trim_lr(
     *,
     ret_seg  : bool = True,
     ret_mask : bool = False,
-    ) -> tuple | None:
+    ) -> (
+        tuple[()]
+        | tuple[list[tuple[int, int]], tuple[int, int], tuple[int, int]]
+        | tuple[np.ndarray, np.ndarray, np.ndarray]
+        | tuple[
+            list[tuple[int, int]], tuple[int, int], tuple[int, int],
+            np.ndarray, np.ndarray, np.ndarray,
+            ]
+        ):
     """Trim leading and trailing runs according to the full-series LCD peak.
 
     Left and right runs are removed independently on every iteration.  Each
@@ -1830,12 +1852,13 @@ def lcd_trim_lr(
     seg_l = 0,ntrim_l
     seg_r = len(x)-ntrim_r,len(x)
     seg_c = _find_segments(x,mask_clean,1)
-    ret = []
     if ret_seg:
-        ret.extend([seg_c,seg_l,seg_r])
+        if ret_mask:
+            return seg_c,seg_l,seg_r,mask_clean,mask_left,mask_right
+        return seg_c,seg_l,seg_r
     if ret_mask:
-        ret.extend([mask_clean,mask_left,mask_right])
-    return tuple(ret)
+        return mask_clean,mask_left,mask_right
+    return ()
 #end def lcd_trim_lr
 
 
@@ -1847,7 +1870,19 @@ def lcd_trim_lrm(
     *,
     ret_seg   : bool  = True,
     ret_mask  : bool  = False,
-    ) -> tuple | None:
+    ) -> (
+        tuple[()]
+        | tuple[
+            list[tuple[int, int]], tuple[int, int], tuple[int, int],
+            list[tuple[int, int]],
+            ]
+        | tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+        | tuple[
+            list[tuple[int, int]], tuple[int, int], tuple[int, int],
+            list[tuple[int, int]],
+            np.ndarray, np.ndarray, np.ndarray, np.ndarray,
+            ]
+        ):
     """Trim endpoint runs and sustained low-valued interior excursions.
 
     Endpoint removal follows :func:`lcd_trim_lr`.  Among the remaining
@@ -1956,12 +1991,15 @@ def lcd_trim_lrm(
 
     seg_l = 0,ntrim_l
     seg_r = len(x)-ntrim_r,len(x)
-    ret = []
     if ret_seg:
-        ret.extend([seg_c,seg_l,seg_r,seg_m])
+        if ret_mask:
+            return (
+                seg_c,seg_l,seg_r,seg_m,mask_clean,mask_left,mask_right,mask_mid
+                )
+        return seg_c,seg_l,seg_r,seg_m
     if ret_mask:
-        ret.extend([mask_clean,mask_left,mask_right,mask_mid])
-    return tuple(ret)
+        return mask_clean,mask_left,mask_right,mask_mid
+    return ()
 #end def lcd_trim_lrm
 
 
@@ -1991,7 +2029,10 @@ def _smoothing_window_length(
     m       : int | None,
     maximum : int | None = None,
     ) -> int | None:
-    """Validate or select an odd smoothing-window length."""
+    """Validate or select an odd smoothing-window length.
+
+    Return None when the data is empty and no window length was supplied.
+    """
     if m is None:
         if n==0:
             return None
@@ -2022,7 +2063,7 @@ def _smoothing_window_length(
 def mean_smooth(
     x : np.ndarray,
     m : int | None = None,
-    ) -> np.ndarray | None:
+    ) -> np.ndarray:
     """Smooth a sequence with tapered-endpoint moving averages.
 
     Each interior value is replaced by the mean in a centered, odd-length
@@ -2074,7 +2115,7 @@ def median_smooth(
     m         : int | None = None,
     *,
     post_mean : bool       = False,
-    ) -> np.ndarray | None:
+    ) -> np.ndarray:
     """Smooth a sequence with local medians, optionally followed by means.
 
     Local windows and endpoint treatment are the same as :func:`mean_smooth`,
@@ -2134,7 +2175,7 @@ def poly_smooth(
     m         : int | None = None,
     *,
     post_mean : bool | str = False,
-    ) -> np.ndarray | None:
+    ) -> np.ndarray:
     """Smooth a sequence by evaluating local polynomial fits.
 
     A polynomial is fitted in each centered window and evaluated at the
@@ -2207,7 +2248,7 @@ def local_median_smooth(
     *,
     poly_smooth : bool       = True,
     post_mean   : bool       = False,
-    ) -> np.ndarray | None:
+    ) -> np.ndarray:
     """Smooth a sequence of sample sets through leave-one-out local medians.
 
     For each position, all neighboring sample sets in a centered window are
@@ -2328,11 +2369,15 @@ class TimeSeriesAnalyzer(DevBase):
     """
     def __init__(
         self,
-        arg0      : str | list[float] | np.ndarray | None = None,
-        clean_inp : str | obj                             = 'lcd_trim_l',
-        label     : str                                   = '',
+        arg0      : (
+            str | list[float] | tuple[float, ...] | np.ndarray | None
+            ) = None,
+        clean_inp : (
+            str | dict[str, str | int | float | None] | obj | None
+            ) = 'lcd_trim_l',
+        label     : str  = '',
         *,
-        analyze   : bool                                  = True,
+        analyze   : bool = True,
         ) -> None:
         if not isinstance(analyze,(bool,np.bool_)):
             msg = 'analyze must be a Boolean value'
@@ -2513,7 +2558,12 @@ class TimeSeriesAnalyzer(DevBase):
         return xc1,xc2,ind
     #end def clean_intersect
 
-    def analyze(self, clean_inp: str | None = None) -> None:
+    def analyze(
+        self,
+        clean_inp : (
+            str | dict[str, str | int | float | None] | obj | None
+            ) = None,
+        ) -> None:
         """Apply a cleaning method and calculate clean-series statistics.
 
         Parameters

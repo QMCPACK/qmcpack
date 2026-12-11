@@ -149,7 +149,7 @@ class SimulationInput(NexusCore):
     def write_text(
         self,
         filepath : str | Path | None = None,
-        ) -> str | obj | None:
+        ) -> str | None:
         raise NotImplementedError
     #end def write_text
     def incorporate_system(self, system: PhysicalSystem) -> None:
@@ -984,8 +984,8 @@ class Simulation(NexusCore):
 
     def downstream_simids(
         self,
-        simids : set[int | str] | None = None,
-        ) -> set[int | str] | None:
+        simids : set[int] | None = None,
+        ) -> set[int]:
         if simids is None:
             simids = set()
         #end if
@@ -1765,7 +1765,7 @@ class SimulationInputTemplateDev(SimulationInput):
         #end for
     #end def allow_no_assign
 
-    def assign(self, **values: int | str | Job) -> None:
+    def assign(self, **values: object) -> None:
         if self.template is None:
             msg = 'cannot assign values prior to reading template'
             raise ValueError(msg)
@@ -1967,9 +1967,7 @@ def generate_multi_template_input(
 #end def generate_multi_template_input
 
 
-def generate_simulation(
-    **kwargs : str | NexusCore | list[str | tuple[GenericSimulation, str]],
-    ) -> GenericSimulation:
+def generate_simulation(**kwargs: object) -> GenericSimulation:
     sim_type='generic'
     if 'sim_type' in kwargs:
         sim_type = kwargs['sim_type']

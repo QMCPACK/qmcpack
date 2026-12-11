@@ -347,7 +347,7 @@ class QuantumPackageInput(SimulationInput):
     #end def present
 
 
-    def set(self, **kwargs: int) -> None:
+    def set(self, **kwargs: bool | int | float | str) -> None:
         for name,value in kwargs.items():
             if name not in known_variables:
                 msg = (
@@ -367,7 +367,7 @@ class QuantumPackageInput(SimulationInput):
     #end def set
 
 
-    def get(self, name: str) -> int | None:
+    def get(self, name: str) -> bool | int | float | str | None:
         if name not in known_variables:
             msg = (
                 'cannot get variable\n'
@@ -385,7 +385,7 @@ class QuantumPackageInput(SimulationInput):
     #end def get
 
 
-    def delete(self, name: str) -> int | None:
+    def delete(self, name: str) -> bool | int | float | str | None:
         if name not in known_variables:
             msg = (
                 'cannot get variable\n'
@@ -761,7 +761,12 @@ qp_defaults = obj(
     )
 
 def generate_quantum_package_input(
-    **kwargs : bool | int | str | PhysicalSystem | tuple[int, int, int] | None,
+    **kwargs : (
+        bool | int | float | str | None
+        | PhysicalSystem
+        | dict[str, bool | int | float | str] | obj | Section
+        | list | tuple
+        ),
     ) -> QuantumPackageInput:
 
     # make empty input
@@ -847,7 +852,7 @@ def generate_quantum_package_input(
         is_sec = name in known_sections
         is_var = name in known_variables
         if is_sec and is_var:
-            if isinstance(value,(obj,dict)):
+            if isinstance(value,(obj,dict,Section)):
                 sections[name] = value
             else:
                 variables[name] = value
@@ -871,7 +876,9 @@ def generate_quantum_package_input(
     # assign sections
     for secname,sec in sections.items():
         if isinstance(sec,(obj,dict)):
-            sec = Section(sec) # defer checking to check_valid
+            section = Section()
+            section.update(sec)
+            sec = section # defer checking to check_valid
         #end if
         qpi[secname] = sec
     #end for

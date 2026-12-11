@@ -938,6 +938,30 @@ def test_opt_tiling():
 #end def test_opt_tiling
 
 
+def test_opt_tiling_mask():
+    import numpy as np
+    from ..structure import optimal_tilematrix
+
+    axes = np.eye(3).tolist()
+    reference = ((1, 1, 0), (0, 1, 0), (0, 0, 1))
+    search = dict(dn=0,nc=1,Tref=reference)
+    for mask in (
+        [True, True, False],
+        [list(row) for row in reference],
+        reference,
+        np.array(reference,dtype=bool),
+        ):
+        matrix,radius = optimal_tilematrix(axes,1.1,mask=mask,**search)
+        np.testing.assert_array_equal(matrix,reference)
+        assert radius == pytest.approx(0.5)
+
+    with pytest.raises(RuntimeError,match='cells that passed the filter: 0'):
+        optimal_tilematrix(axes,1,mask=np.eye(3,dtype=bool),**search)
+    with pytest.raises(ValueError,match='mask must contain 3 entries'):
+        optimal_tilematrix(axes,1,mask=[True, False],**search)
+#end def test_opt_tiling_mask
+
+
 
 def test_primitive_search():
     """
@@ -2158,6 +2182,46 @@ def test_locate():
 
     assert(set(selected_atoms)   == {0, 3, 4, 5, 6, 9})
     assert(set(unselected_atoms) == {1, 2, 7, 8})
+
+
+def test_replace_by_positions():
+    from ..periodic_table import Elements
+
+    structure = Structure(
+        elem = ['H', 'He', 'Li'],
+        pos  = np.array([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.]]),
+        )
+    structure.replace(
+        ((0., 0., 0.), (2., 0., 0.)),
+        pos=((0., 1., 0.), (2., 2., 0.)),
+        )
+    np.testing.assert_array_equal(structure.elem, ['H', 'He', 'Li'])
+    np.testing.assert_array_equal(
+        structure.pos,
+        [[0., 1., 0.], [1., 0., 0.], [2., 2., 0.]],
+        )
+    structure.replace(
+        np.array([[1., 0., 0.]]),
+        elem=('Be',),
+        pos=((1., 1., 0.),),
+        radii=(0.1,),
+        )
+    structure.replace(Elements.Beryllium,elem=('C',),pos=((1., 2., 0.),))
+    np.testing.assert_array_equal(structure.elem, ['H', 'C', 'Li'])
+    np.testing.assert_array_equal(structure.pos[1], [1., 2., 0.])
+
+
+def test_replace_with_structure_and_index_array():
+    target = Structure(
+        elem = ['H', 'He', 'Li'],
+        pos  = np.array([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.]]),
+        )
+    source = Structure(elem=['C'],pos=np.array([[3., 0., 0.]]))
+
+    target.replace(np.array([0, 2]),elem=source)
+
+    np.testing.assert_array_equal(target.elem, ['He', 'C'])
+    np.testing.assert_array_equal(target.pos, [[1., 0., 0.], [3., 0., 0.]])
 
 
 def test_locate_periodic():

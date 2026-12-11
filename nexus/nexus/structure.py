@@ -150,7 +150,11 @@ type ElemT2        = (
     | np.ndarray
     | tuple[str, str]
     )
-type IdentifiersT  = int | str | Structure | list[int | str] | np.ndarray
+type IdentifiersT  = (
+    int | str | Elements | Structure | np.ndarray
+    | list[int | str | Elements] | tuple[int | str | Elements, ...]
+    | list[Coord] | tuple[Coord, ...]
+    )
 type RmgLatticeRet = (
     str
     | tuple[str | None, np.ndarray | None, Structure, Structure, str]
@@ -170,14 +174,19 @@ type ReduceTileRet = (
     tuple[bool | float | np.ndarray, str | np.ndarray | Elements]
     )
 type NeighborsRet  = obj | list | tuple[obj | list, list]
-
-type Coord     = list[float] | tuple[float, ...] | np.ndarray
 type Kpoints   = (
     list[list[float]] | tuple[tuple[float, ...], ...] | np.ndarray | None
     )
 type CifCell = CellData
 type TilingArg = (
     list[int | float | list[int]] | np.ndarray | tuple[int, int, int]
+    )
+type TileMask  = (
+    list[bool | int]
+    | tuple[bool | int, ...]
+    | list[list[bool | int] | tuple[bool | int, ...]]
+    | tuple[list[bool | int] | tuple[bool | int, ...], ...]
+    | np.ndarray
     )
 type RmgTransformRet = (
     tuple[Structure, obj]
@@ -554,7 +563,7 @@ def trivial_filter(T: np.ndarray) -> bool:
 class MaskFilter(DevBase):
     def set(
         self,
-        mask : list[bool | int] | tuple[bool | int, ...] | np.ndarray,
+        mask : TileMask,
         dim  : int = 3,
         ) -> None:
         omask = np.array(mask)
@@ -573,8 +582,8 @@ class MaskFilter(DevBase):
             #end for
         elif mask.shape!=(dim,dim):
             msg = (
-                f"shape of mask array must be {dim},{dim}\n"
-                f"shape received: {mask.shape[0]},{mask.shape[1]}\n"
+                f"mask must contain {dim} entries or have shape ({dim}, {dim})\n"
+                f"shape received: {mask.shape}\n"
                 f"mask array received: {omask}"
                 )
             raise ValueError(msg)
@@ -585,25 +594,25 @@ class MaskFilter(DevBase):
         return (T[self.mask]==0).all()
     #end def __call__
 #end class MaskFilter
-mask_filter = MaskFilter()
 
 def optimal_tilematrix(
-    axes   : np.ndarray | Structure,
-    volfac : int,
-    dn     : int                                   = 1,
-    tol    : float                                 = 1e-3,
-    filter : Callable[[np.ndarray], bool]          = trivial_filter,
-    mask   : (
-        list[bool | int]
-        | tuple[bool | int, ...]
-        | np.ndarray
-        | None
+    axes   : (
+        list[list[float]] | tuple[tuple[float, ...], ...] | np.ndarray
+        | Structure
+        ),
+    volfac : int | float,
+    dn     : int                          = 1,
+    tol    : float                        = 1e-3,
+    filter : Callable[[np.ndarray], bool] = trivial_filter,
+    mask   : TileMask | None              = None,
+    nc     : int                          = 5,
+    Tref   : (
+        list[list[int]] | tuple[tuple[int, ...], ...] | np.ndarray | None
         ) = None,
-    nc     : int                                   = 5,
-    Tref   : list[list[float]] | np.ndarray | None = None,
     ) -> tuple[np.ndarray, float]:
     if mask is not None:
-        mask_filter.update(mask)
+        mask_filter = MaskFilter()
+        mask_filter.set(mask)
         filter = mask_filter
     #end if
     dim = 3
@@ -994,48 +1003,31 @@ class Structure(Sobj):
     def __init__(
         self,
         *,
-        axes              : str | list[list[float]] | np.ndarray | None = None,
-        scale             : float                                       = 1.,
-        elem              : ElemT                                       = None,
-        pos               : (
-            list[float | list[float]]
-            | np.ndarray
-            | None
-            ) = None,
-        elem_pos          : str | None                                  = None,
-        mag               : list[float] | None                          = None,
-        vel               : list[list[float]] | np.ndarray | None       = None,
-        center            : np.ndarray | None                           = None,
-        kpoints           : Kpoints                                     = None,
-        kweights          : (
-            list[float]
-            | tuple[float, ...]
-            | np.ndarray
-            | None
-            ) = None,
-        kgrid             : list[int] | tuple[int, int, int] | None     = None,
-        kshift            : (
-            np.ndarray
-            | tuple[float, float, float]
-            | None
-            ) = None,
-        permute           : list[str] | tuple[str, ...] | None          = None,
-        units             : str | None                                  = None,
-        tiling            : TilingArg | None                            = None,
-        rescale           : bool                                        = True,
-        dim               : int                                         = 3,
-        operations        : obj | list[str] | tuple[str, ...] | None    = None,
-        background_charge : float                                       = 0,
-        frozen            : list[list[bool]] | None                     = None,
-        bconds            : (
-            list[int | str]
-            | tuple[str, str, str]
-            | None
-            ) = None,
-        posu              : list[list[float]] | None                    = None,
-        use_prim          : bool | None                                 = None,
-        add_kpath         : bool                                        = False,
-        symm_kgrid        : bool                                        = False,
+        axes              : str | np.ndarray | None           = None,
+        scale             : float                             = 1.,
+        elem              : ElemT                             = None,
+        pos               : np.ndarray | None                 = None,
+        elem_pos          : str | None                        = None,
+        mag               : np.ndarray | None                 = None,
+        vel               : np.ndarray | None                 = None,
+        center            : np.ndarray | None                 = None,
+        kpoints           : Kpoints                           = None,
+        kweights          : np.ndarray | None                 = None,
+        kgrid             : tuple[int, int, int] | None       = None,
+        kshift            : tuple[float, float, float]        = None,
+        permute           : list[str] | None                  = None,
+        units             : str | None                        = None,
+        tiling            : TilingArg | None                  = None,
+        rescale           : bool                              = True,
+        dim               : int                               = 3,
+        operations        : obj | list[str] | None            = None,
+        background_charge : float                             = 0,
+        frozen            : np.ndarray | None                 = None,
+        bconds            : str | tuple[str, str, str] | None = None,
+        posu              : np.ndarray | None                 = None,
+        use_prim          : bool | None                       = None,
+        add_kpath         : bool                              = False,
+        symm_kgrid        : bool                              = False,
         ) -> None:
 
         if isinstance(axes,str):
@@ -1211,7 +1203,7 @@ class Structure(Sobj):
     #end def set_elem
 
 
-    def set_pos(self, pos: list[float | list[float]] | np.ndarray) -> None:
+    def set_pos(self, pos: list[list[float]] | np.ndarray) -> None:
         self.pos = np.array(pos,dtype=float)
         if len(self.pos)!=len(self.elem):
             msg = (
@@ -1224,7 +1216,7 @@ class Structure(Sobj):
     #end def set_pos
 
 
-    def set_mag(self, mag: list[float] | None = None) -> None:
+    def set_mag(self, mag: list[float] | np.ndarray | None = None) -> None:
         if mag is None:
             self.mag = None
         else:
@@ -1261,7 +1253,9 @@ class Structure(Sobj):
     #end def set_vel
 
 
-    def set_frozen(self, frozen: list[list[bool]] | None = None) -> None:
+    def set_frozen(self, 
+                   frozen: list[list[bool]] | np.ndarray | None = None,
+                   ) -> None:
         if frozen is None:
             self.frozen = None
         else:
@@ -1600,9 +1594,9 @@ class Structure(Sobj):
     # test needed
     def miller_direction(
         self,
-        h         : int | float,
-        k         : int | float,
-        l         : int | float,
+        h         : int,
+        k         : int,
+        l         : int,
         *,
         normalize : bool = False,
         ) -> np.ndarray:
@@ -1617,9 +1611,9 @@ class Structure(Sobj):
     # test needed
     def miller_normal(
         self,
-        h         : int | float,
-        k         : int | float,
-        l         : int | float,
+        h         : int,
+        k         : int,
+        l         : int,
         *,
         normalize : bool = False,
         ) -> np.ndarray:
@@ -1783,7 +1777,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def permute(self, permutation: list[str] | tuple[str, ...]) -> None:
+    def permute(self, permutation: str | list[str]) -> None:
         dim = self.dim
         P = np.empty((dim,dim),dtype=int)
         if len(permutation)!=dim:
@@ -1885,7 +1879,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def add_atoms(self, elem: list[str], pos: list[np.ndarray]) -> None:
+    def add_atoms(self, elem: np.ndarray, pos: np.ndarray) -> None:
         self.set_elem(list(self.elem)+list(elem))
         self.pos=np.array(list(self.pos)+list(pos))
     #end def add_atoms
@@ -2491,7 +2485,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def locate_simple(self, pos: Coord) -> np.ndarray:
+    def locate_simple(self, pos: np.ndarray) -> np.ndarray:
         pos = np.array(pos)
         if pos.shape==(self.dim,):
             pos = [pos]
@@ -2565,7 +2559,7 @@ class Structure(Sobj):
 
     def locate_by_indices(
         self,
-        indices : int | list[int | str],
+        indices : int | list[int] | tuple[int, ...] | np.ndarray,
         *,
         invert  : bool = False,
         ) -> np.ndarray:
@@ -2573,9 +2567,8 @@ class Structure(Sobj):
 
         Parameters
         ----------
-        indices : int or list of int
-            Index or list of indices of the desired atoms. If this is a
-            single ``int`` then it will be turned into a list of ``int``.
+        indices : int, list, tuple, or ndarray
+            One index or a sequence of integer indices.
         invert : bool, default=False
             Optionally invert the indices.
 
@@ -2585,7 +2578,7 @@ class Structure(Sobj):
             List of indices of the located atoms. This will have the
             same values as the input unless ``invert=True``.
         """
-        if isinstance(indices, int):
+        if isinstance(indices, (int,np.integer)):
             indices = [indices]
         else:
             indices = np.asarray(indices, dtype=np.int64)
@@ -2602,7 +2595,10 @@ class Structure(Sobj):
 
     def locate_by_elements(
         self,
-        elements : str | list[str],
+        elements : (
+            str | Elements | list[str | Elements] | tuple[str | Elements, ...]
+            | np.ndarray
+            ),
         *,
         invert   : bool = False,
         ) -> np.ndarray:
@@ -2610,9 +2606,8 @@ class Structure(Sobj):
 
         Parameters
         ----------
-        elements : str, int, Elements, or a list of str, int, Elements.
-            Atomic symbol(s), number(s), or member(s) of the
-            ``Elements`` enum.
+        elements : str, Elements, list, tuple, or ndarray
+            Atomic symbols or members of the ``Elements`` enum.
         invert : bool, default=False
             Optionally invert the indices.
         """
@@ -2624,8 +2619,13 @@ class Structure(Sobj):
 
         indices = []
         for elem in elements:
+            label = elem.symbol if isinstance(elem,Elements) else elem
             for i, self_elem in enumerate(self.elem):
-                if self_elem == elem:
+                self_label = (
+                    self_elem.symbol if isinstance(self_elem,Elements)
+                    else self_elem
+                    )
+                if self_label == label:
                     indices.append(i)
 
         if invert:
@@ -2641,19 +2641,20 @@ class Structure(Sobj):
     def locate_by_neighbors(
         self,
         pos    : np.ndarray,
-        radii  : float | list[float],
+        radii  : float | list[float] | tuple[float, ...] | np.ndarray | None,
         *,
         invert : bool = False,
         ) -> np.ndarray:
-        """Locate atoms in a structure if they are within a distance from a position.
+        """Locate atoms nearest to or within a distance of each position.
 
         Parameters
         ----------
         pos : list of int or list of vectors
             Either the indices of atoms in the structure, or a list of
             3D coordinates.
-        radii : int or float or list of int or float
-            Radii within which atoms must be to be selected.
+        radii : float or array_like or None
+            Select atoms within each radius. If None, select the nearest atom
+            to each supplied position in the same order as the positions.
         invert : bool, default=False
             Optionally invert the indices.
         """
@@ -2668,7 +2669,7 @@ class Structure(Sobj):
 
         if isinstance(radii, float | int):
             radii = [radii] * len(pos)
-        elif len(radii) != len(pos):
+        elif radii is not None and len(radii) != len(pos):
             msg = (
                 "Lengths of input radii and positions do not match\n"
                f"  len(radii)={len(radii)}\n"
@@ -2676,11 +2677,19 @@ class Structure(Sobj):
                 )
             raise ValueError(msg)
 
-        dist_table = self.min_image_distances(pos)
-        ipos = np.arange(len(self.pos))
-        indices = []
-        for i in range(len(pos)):
-            indices.extend(ipos[dist_table[i] < radii[i]])
+        if self.has_axes():
+            dist_table = self.min_image_distances(pos)
+        else:
+            dist_table = norm(pos[:,None]-self.pos[None,:],axis=2)
+        if radii is None:
+            indices = dist_table.argmin(axis=1)
+            if not invert:
+                return indices
+        else:
+            ipos = np.arange(len(self.pos))
+            indices = []
+            for i in range(len(pos)):
+                indices.extend(ipos[dist_table[i] < radii[i]])
 
         if invert:
             mask = np.ones(self.size(), dtype=np.bool_)
@@ -2695,17 +2704,19 @@ class Structure(Sobj):
     def locate(
         self,
         identifiers : IdentifiersT,
-        radii       : float | list[float] | None = None,
+        radii       : (
+            float | list[float] | tuple[float, ...] | np.ndarray | None
+            ) = None,
         *,
-        invert      : bool                       = False,
+        invert      : bool = False,
         ) -> np.ndarray:
         """Locate atoms in a structure by some identifier(s).
 
         Parameters
         ----------
-        identifiers : Structure or ndarray or int or str or Elements or list of ndarray/int/str/Elements
-            Used to select between the various locate functions.
-        radii : int or float or list of int/float
+        identifiers : Structure, ndarray, int, str, Elements, list or tuple
+            Cell, mask, indices, element labels, or coordinate rows.
+        radii : float or array_like or None
             See ``locate_by_neighbors`` for description.
         invert : bool, default=False
             Optionally invert the selection to choose all atoms `not`
@@ -2740,7 +2751,7 @@ class Structure(Sobj):
                 mask_array = identifiers,
                 invert     = invert,
                 )
-        elif isinstance(identifiers, int):
+        elif isinstance(identifiers, (int,np.integer)):
             indices = self.locate_by_indices(
                 indices = identifiers,
                 invert  = invert,
@@ -2755,7 +2766,7 @@ class Structure(Sobj):
                 msg = "Can not use an empty list/tuple/array for locating atoms!"
                 raise ValueError(msg)
 
-            if isinstance(identifiers[0], int):
+            if isinstance(identifiers[0], (int,np.integer)):
                 indices = self.locate_by_indices(
                     indices = identifiers,
                     invert  = invert,
@@ -2765,19 +2776,22 @@ class Structure(Sobj):
                     elements = identifiers,
                     invert   = invert,
                     )
-            elif isinstance(identifiers[0], np.ndarray):
-                identifiers = np.asarray(identifiers, dtype=np.float64)
-                if identifiers.shape[1] != 3:
+            else:
+                positions = np.asarray(identifiers, dtype=float)
+                if positions.ndim != 2 or positions.shape[1] != self.dim:
                     msg = (
-                        f"Can not use array with shape {identifiers.shape} to locate atoms!"
+                        "Cannot locate atoms using coordinates with shape "
+                        f"{positions.shape}"
                         )
                     raise ValueError(msg)
-                indices = self.locate_by_neighbors(
-                    pos=self.pos[indices],
+                return self.locate_by_neighbors(
+                    pos=positions,
                     radii=radii,
                     invert=invert or delay_invert,
                     )
-                return indices # Early return to avoid redundant second call.
+        else:
+            msg = f"Cannot locate atoms using {type(identifiers).__name__}"
+            raise TypeError(msg)
 
         if radii is not None and len(indices) > 0: # If we don't have any indices skip this step.
             indices = self.locate_by_neighbors(
@@ -2899,29 +2913,31 @@ class Structure(Sobj):
     #end def remove
 
 
-    # test needed
     def replace(
         self,
         identifiers : IdentifiersT,
-        elem        : ElemT2 | Structure | None                     = None,
-        pos         : list[float | list[float]] | np.ndarray | None = None,
-        radii       : float | list[float] | None                    = None,
+        elem        : list[str] | np.ndarray | Structure | None = None,
+        pos         : np.ndarray | None                         = None,
+        radii       : float | list[float] | np.ndarray | None   = None,
         *,
-        exterior    : bool                                          = False,
+        exterior    : bool = False,
         ) -> None:
+        """Replace selected atoms using coordinate rows or another structure."""
         indices = self.locate(identifiers,radii,invert=exterior)
         if isinstance(elem,Structure):
             cell = elem
             elem = cell.elem
             pos  = cell.pos
-        elif elem is None:
-            elem = self.elem
         #end if
-        indices=np.array(indices)
-        elem=np.array(elem,dtype=object)
-        pos =np.array(pos)
+        if pos is None:
+            raise ValueError("replacement positions are required")
+        pos = np.array(pos)
         nrem = len(indices)
         nadd = len(pos)
+        if elem is None:
+            elem = self.elem[indices[:nadd]] if nadd<=nrem else self.elem
+        #end if
+        elem = np.array(elem,dtype=object)
         if nadd<nrem:
             ar = np.array(list(range(0,nadd)))
             rr = np.array(list(range(nadd,nrem)))
@@ -2948,7 +2964,7 @@ class Structure(Sobj):
     def replace_nearest(
         self,
         elem : Structure | list[str] | np.ndarray,
-        pos  : list[list[float]] | np.ndarray | None = None,
+        pos  : np.ndarray | None = None,
         ) -> None:
         if isinstance(elem,Structure):
             cell = elem
@@ -2998,9 +3014,9 @@ class Structure(Sobj):
     # test needed
     def point_defect(
         self,
-        identifiers : IdentifiersT | None                           = None,
-        elem        : str | list[str] | None                        = None,
-        dr          : Coord | list[list[float]] | np.ndarray | None = None,
+        identifiers : IdentifiersT | None    = None,
+        elem        : str | list[str] | None = None,
+        dr          : np.ndarray | None      = None,
         ) -> None:
         if isinstance(elem,str):
             elem = [elem]
