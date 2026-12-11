@@ -230,7 +230,7 @@ if(NOT QMC_COMPLEX)
   )
 
   run_qmc_app(
-    deterministic-H4_ae-msd_lcao_jas-opt_eigenvalue_choice
+    deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice
     "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
     1
     1
@@ -238,9 +238,9 @@ if(NOT QMC_COMPLEX)
     det-check-eigenvalue-choice.xml
     )
   # Check that the general eigenvalue solver was chosen. Overwrite the usual passing regular expression.
-  set_property(TEST deterministic-H4_ae-msd_lcao_jas-opt_eigenvalue_choice PROPERTY PASS_REGULAR_EXPRESSION "Using generalized eigenvalue solver")
+  set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice PROPERTY PASS_REGULAR_EXPRESSION "Using generalized eigenvalue solver")
   if (NOT ${SUCCESS_STATUS_MP})
-    set_property(TEST deterministic-H4_ae-msd_lcao_jas-opt_eigenvalue_choice PROPERTY WILL_FAIL TRUE)
+    set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice PROPERTY WILL_FAIL TRUE)
   endif()
 
 else()

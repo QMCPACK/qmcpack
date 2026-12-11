@@ -11,7 +11,7 @@ if(NOT QMC_COMPLEX)
   list(APPEND HE_SIMPLE_VMC_SCALARS "totenergy" "-2.83 .006") # total energy
 
   qmc_run_and_check(
-    BASE_NAME example-He_ae-sd_lcao_jas-vmc
+    BASE_NAME example-He_ae-sd_lcao_jas-vmcbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
     INPUT_FILE he_simple.xml
     SERIES 0
@@ -20,7 +20,7 @@ if(NOT QMC_COMPLEX)
   list(APPEND HE_SIMPLE_DMC_SCALARS "totenergy" "-2.902 .002") # total energy
 
   qmc_run_and_check(
-    BASE_NAME example-He_ae-sd_lcao_jas-vmc_dmc
+    BASE_NAME example-He_ae-sd_lcao_jas-vmcbatch_dmcbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
     INPUT_FILE he_simple_dmc.xml
     SERIES 1
@@ -30,7 +30,7 @@ if(NOT QMC_COMPLEX)
   list(APPEND HE_SIMPLE_OPT_SCALARS "totenergy" "-2.88 .005") # total energy
 
   qmc_run_and_check(
-    BASE_NAME example-He_ae-sd_lcao_jas-optbatch_vmc
+    BASE_NAME example-He_ae-sd_lcao_jas-optbatch_vmcbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
     INPUT_FILE he_simple_optbatch.xml
     SHOULD_SUCCEED ${MP_SUCCESS}
@@ -39,7 +39,7 @@ if(NOT QMC_COMPLEX)
   )
 
   qmc_run_and_check(
-    BASE_NAME example-He_ae-example_he-opt_vmc
+    BASE_NAME example-He_ae-example_he-optbatch_vmcbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
     INPUT_FILE he_example_wf.xml
     SHOULD_SUCCEED ${MP_SUCCESS}
@@ -50,7 +50,7 @@ if(NOT QMC_COMPLEX)
   list(APPEND HE_FROM_GAMESS_SCALARS "totenergy" "-2.872 .009") # total energy
 
   qmc_run_and_check(
-    BASE_NAME example-He_ae-sd_lcao_gms_jas-opt_vmc
+    BASE_NAME example-He_ae-sd_lcao_gms_jas-vmcbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/examples/molecules/He"
     INPUT_FILE he_from_gamess.xml
     SERIES 0

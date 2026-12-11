@@ -76,7 +76,7 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
-  BASE_NAME short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmc
+  BASE_NAME short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmcbatch
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_short_hybridrep.in.xml
   THREADS 4
