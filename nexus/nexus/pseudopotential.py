@@ -25,16 +25,6 @@ from .utilities import path_string
 from pathlib import Path
 from typing import NoReturn
 
-type RangeRet    = tuple[np.ndarray | None, np.ndarray | None]
-type EvalL2Ret   = int | tuple[tuple, int | None] | None
-type EvalCompRet = int | tuple[int | tuple, int | None] | None
-type ChannelRet  = np.ndarray | tuple[np.ndarray | None, np.ndarray | None]
-type Num         = int | float | np.integer | np.floating
-type Coeffs      = list[Num] | tuple[Num, ...] | np.ndarray
-type NumArray    = Num | np.ndarray
-type Occ         = dict[str, list[Num]] | obj | None
-
-
 
 class Pseudopotential(DevBase):
 
@@ -560,8 +550,8 @@ class SemilocalPP(Pseudopotential):
     def find_r_rng(
         self,
         r    : np.ndarray | None,
-        rmin : int | float,
-        ) -> RangeRet:
+        rmin : float,
+        ) -> tuple[np.ndarray | None, np.ndarray | None]:
         if r is None and self.numeric and not self.interpolatable:
             r = self.r
         #end if
@@ -581,10 +571,10 @@ class SemilocalPP(Pseudopotential):
         r     : np.ndarray,
         l     : str,
         vcomp : obj | np.ndarray,
-        rpow  : int         = 0,
-        rmin  : int | float = 0,
+        rpow  : int   = 0,
+        rmin  : float = 0,
         *,
-        rret  : bool        = True,
+        rret  : bool  = True,
         ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         v = self.evaluate_comp_rV(r,l,vcomp)
         r,rng = self.find_r_rng(r,rmin)
@@ -607,7 +597,7 @@ class SemilocalPP(Pseudopotential):
         self,
         r    : np.ndarray | None = None,
         rpow : int               = 0,
-        rmin : int | float       = 0,
+        rmin : float             = 0,
         *,
         rret : bool              = False,
         ) -> np.ndarray:
@@ -639,7 +629,7 @@ class SemilocalPP(Pseudopotential):
         r    : np.ndarray | None = None,
         l    : str | None        = None,
         rpow : int               = 0,
-        rmin : int | float       = 0,
+        rmin : float             = 0,
         *,
         rret : bool              = False,
         ) -> np.ndarray:
@@ -682,10 +672,10 @@ class SemilocalPP(Pseudopotential):
         self,
         r    : np.ndarray | None = None,
         rpow : int               = 0,
-        rmin : int               = 0,
+        rmin : float             = 0,
         *,
         rret : bool              = False,
-        ) -> EvalL2Ret:
+        ) -> int | tuple[tuple, int | None] | None:
         l = 'L2'
         if not self.has_component(l):
             msg = (
@@ -706,11 +696,11 @@ class SemilocalPP(Pseudopotential):
         r        : np.ndarray | None = None,
         l        : str | None        = None,
         rpow     : int               = 0,
-        rmin     : int               = 0,
+        rmin     : float             = 0,
         *,
         rret     : bool              = False,
         optional : bool              = False,
-        ) -> EvalCompRet:
+        ) -> int | tuple[int | tuple, int | None] | None:
         vcomp = self.get_component(l)
         if vcomp is not None:
             return self.evaluate_comp(r,l,vcomp,rpow,rmin,rret)
@@ -737,12 +727,12 @@ class SemilocalPP(Pseudopotential):
         r          : np.ndarray | None = None,
         l          : str | None        = None,
         rpow       : int               = 0,
-        rmin       : int | float       = 0,
+        rmin       : float             = 0,
         *,
         rret       : bool              = False,
         with_local : bool              = True,
         with_L2    : bool              = True,
-        ) -> ChannelRet:
+        ) -> np.ndarray | tuple[np.ndarray | None, np.ndarray | None]:
         if l not in self.l_channels:
             msg = (
                 'evaluate_channel must be called with a valid angular momentum label\n'
@@ -821,7 +811,7 @@ class SemilocalPP(Pseudopotential):
         tol      : float = 1e-5,
         *,
         optional : bool  = False,
-        ) -> np.float64 | None:
+        ) -> float | None:
         if not optional or self.rcut is None:
             self.rcut = self.find_rcut(tol=tol,with_L2=False)
         #end if
@@ -838,7 +828,7 @@ class SemilocalPP(Pseudopotential):
         tol     : float = 1e-5,
         *,
         with_L2 : bool  = False,
-        ) -> float | np.float64:
+        ) -> float:
         vnl = self.get_nonlocal()
         if with_L2 and self.has_L2():
             vnl.L2 = self.get_L2()
@@ -1316,18 +1306,18 @@ class SemilocalPP(Pseudopotential):
         class MidNorm(colors.Normalize):
             def __init__(
                 self,
-                vmin     : Num | None = None,
-                vmax     : Num | None = None,
-                midpoint : Num | None = None,
+                vmin     : float | None = None,
+                vmax     : float | None = None,
+                midpoint : float | None = None,
                 *,
-                clip     : bool       = False,
+                clip     : bool         = False,
                 ) -> None:
                 self.midpoint = midpoint
                 colors.Normalize.__init__(self, vmin, vmax, clip)
             #end def __init__
             def __call__(
                 self,
-                value : NumArray,
+                value : float | np.ndarray,
                 clip  : bool | None = None,
                 ) -> np.ma.MaskedArray:
                 x, y = [self.vmin, self.midpoint, self.vmax], [0, 0.5, 1]
@@ -1839,8 +1829,8 @@ class GaussianPP(SemilocalPP):
     # test needed for crystal
     def write_text(
         self,
-        format : str | None = None,
-        occ    : Occ        = None,
+        format : str | None                          = None,
+        occ    : dict[str, list[float]] | obj | None = None,
         ) -> str:
         text = ''
         format = format.lower()
@@ -2092,8 +2082,8 @@ class GaussianPP(SemilocalPP):
     def append_to_component(
         self,
         l     : int,
-        coeff : int | float,
-        expon : int | float,
+        coeff : float,
+        expon : float,
         rpow  : int,
         ) -> None:
         '''
@@ -2112,7 +2102,7 @@ class GaussianPP(SemilocalPP):
 
 
     # test needed
-    def scale_component(self, l: int, scale: int | float) -> None:
+    def scale_component(self, l: int, scale: float) -> None:
         '''
         This function is used to scale a Gaussian ECP component by a factor.
         l: the angular component that is scaled.
@@ -2272,9 +2262,9 @@ class GaussianPP(SemilocalPP):
     # test needed
     def get_unboundedness(
         self,
-        db  : Num,
-        dbs : Num,
-        ) -> Num:
+        db  : float,
+        dbs : float,
+        ) -> float:
         '''
         This function quantifies how unbounded a truncated L2 potential is.
         This is done by constructing a function that corrects VL2 in the unbounded region.
@@ -2285,18 +2275,21 @@ class GaussianPP(SemilocalPP):
             raise RuntimeError(msg)
         #end if
         import math
-        def poly(x: NumArray, c: Coeffs) -> NumArray:
+        def poly(
+            x : float | np.ndarray,
+            c : list[float] | tuple[float, ...] | np.ndarray,
+            ) -> float | np.ndarray:
             val=0
             for ci,cv in enumerate(c):
                 val+=cv*x**ci
             return val
         #end def
         def Rs(
-            x  : Num,
-            dx : Num,
-            s  : Num,
-            c  : Coeffs,
-            ) -> Num:
+            x  : float,
+            dx : float,
+            s  : float,
+            c  : list[float] | tuple[float, ...] | np.ndarray,
+            ) -> float:
             if x+1-s<-dx:
                 return 0-(1-s)
             elif x+1-s>dx:
@@ -2377,11 +2370,11 @@ class GaussianPP(SemilocalPP):
     # test needed
     def make_L2_bounded(
         self,
-        db    : Num,
-        dbs   : Num,
-        exps0 : Coeffs | None = None,
+        db    : float,
+        dbs   : float,
+        exps0 : list[float] | tuple[float, ...] | np.ndarray | None = None,
         *,
-        plot  : bool          = False,
+        plot  : bool                                                = False,
         ) -> None:
         '''
         For a truncated L2 potential, this function constructs a correction to VL2 in the unbounded region.
@@ -2396,18 +2389,21 @@ class GaussianPP(SemilocalPP):
             msg = 'Please provide a set of exponents to be used for correction.'
             raise ValueError(msg)
         import math
-        def poly(x: NumArray, c: Coeffs) -> NumArray:
+        def poly(
+            x : float | np.ndarray,
+            c : list[float] | tuple[float, ...] | np.ndarray,
+            ) -> float | np.ndarray:
             val=0
             for ci,cv in enumerate(c):
                 val+=cv*x**ci
             return val
         #end def
         def Rs(
-            x  : Num,
-            dx : Num,
-            s  : Num,
-            c  : Coeffs,
-            ) -> Num:
+            x  : float,
+            dx : float,
+            s  : float,
+            c  : list[float] | tuple[float, ...] | np.ndarray,
+            ) -> float:
             if x+1-s<-dx:
                 return 0-(1-s)
             elif x+1-s>dx:
@@ -2422,9 +2418,9 @@ class GaussianPP(SemilocalPP):
             def gauss_correction(
                 self,
                 x  : np.ndarray,
-                c1 : Num,
-                c2 : Num,
-                c3 : Num,
+                c1 : float,
+                c2 : float,
+                c3 : float,
                 ) -> np.ndarray:
                 val = 0
                 for ci,c in enumerate([c1,c2,c3]):
@@ -2435,8 +2431,8 @@ class GaussianPP(SemilocalPP):
             def gauss_correction_2_param(
                 self,
                 x  : np.ndarray,
-                c1 : Num,
-                c2 : Num,
+                c1 : float,
+                c2 : float,
                 ) -> np.ndarray:
                 val = 0
                 for ci,c in enumerate([c1,c2]):
@@ -2447,7 +2443,7 @@ class GaussianPP(SemilocalPP):
             def gauss_correction_1_param(
                 self,
                 x  : np.ndarray,
-                c1 : Num,
+                c1 : float,
                 ) -> np.ndarray:
                 val = 0
                 for ci,c in enumerate([c1]):
@@ -2792,7 +2788,7 @@ class QmcpackPP(SemilocalPP):
     #end def evaluate_comp_rV
 
 
-    def v_at_zero(self, l: str) -> np.float64:
+    def v_at_zero(self, l: str) -> float:
         #r = self.r
         #v = self.get_component(l)/r
         #vz = (v[1]*r[2]**2-v[2]*r[1]**2)/(r[2]**2-r[1]**2)
