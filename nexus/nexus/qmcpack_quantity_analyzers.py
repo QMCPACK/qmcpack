@@ -88,19 +88,9 @@ from .numerics import ndgrid, simstats, simplestats, equilibration_length
 from .qmcpack_analyzer_base import QAobject, QAanalyzer, QAdata, QAHDFdata
 from . import numpy_extensions as npe
 
-type VecArg      = list[float] | tuple[float, ...] | np.ndarray | None
-type ScalarCheck = tuple[bool | None, bool | None]
-type Files       = list[str] | tuple[str, ...]
-type Settings    = dict[str, bool | float] | obj | None
-type Domain      = int | slice | list[int] | np.ndarray | None
-type Num         = int | float | np.integer | np.floating
-type DmcData     = dict[str, np.ndarray] | QAdata | None
 type GridInit    = (
     SpaceGridInitializer | SpaceGridBase | HDFgroup | XMLelement | None
     )
-type GridOpts    = QAobject | None
-type Indices     = list[int] | tuple[int, ...] | np.ndarray
-type Quantities  = Iterable[str]
 
 def first(o: dict[str, np.ndarray] | obj) -> np.ndarray:
     return o[min(o.keys())]
@@ -1190,7 +1180,7 @@ class TracesAnalyzer(QAanalyzer):
     def __init__(
         self,
         path    : str | Path,
-        files   : Files,
+        files   : list[str] | tuple[str, ...],
         nindent : int = 0,
         ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
@@ -1253,7 +1243,7 @@ class TracesAnalyzer(QAanalyzer):
         scalars     : dict | None = None,
         scalars_hdf : dict | None = None,
         tol         : float       = 1e-8,
-        ) -> ScalarCheck:
+        ) -> tuple[bool | None, bool | None]:
         scalars_valid     = True
         scalars_hdf_valid = True
         if scalars is None:
@@ -1313,7 +1303,7 @@ class TracesAnalyzer(QAanalyzer):
 
     def check_dmc(
         self,
-        dmc : DmcData,
+        dmc : dict[str, np.ndarray] | QAdata | None,
         tol : float = 1e-8,
         ) -> bool | None:
         if dmc is None:
@@ -1361,7 +1351,7 @@ class TracesAnalyzer(QAanalyzer):
         scalars     : dict | None = None,
         scalars_hdf : dict | None = None,
         tol         : float       = 1e-8,
-        ) -> ScalarCheck:
+        ) -> tuple[bool | None, bool | None]:
         blocks = None
         steps_per_block = None
         steps = None
@@ -1494,7 +1484,7 @@ class TracesAnalyzer(QAanalyzer):
 
     def check_dmc_old(
         self,
-        dmc : DmcData,
+        dmc : dict[str, np.ndarray] | QAdata | None,
         tol : float = 1e-8,
         ) -> bool | None:
         if dmc is None:
@@ -1557,7 +1547,7 @@ class TracesAnalyzer(QAanalyzer):
 
 
 class DMSettings(QAobject):
-    def __init__(self, ds: Settings) -> None:
+    def __init__(self, ds: dict[str, bool | float] | obj | None) -> None:
         self.jackknife = True
         self.diagonal  = False
         self.save_data = True
@@ -2289,7 +2279,7 @@ class SpaceGridBase(QAobject):
     def __init__(
         self,
         initobj : GridInit,
-        options : GridOpts,
+        options : QAobject | None,
         ) -> None:
         if options is None:
             options = QAobject()
@@ -2528,15 +2518,18 @@ class SpaceGridBase(QAobject):
         #end for
     #end def add_all_attributes
 
-    def reorder_atomic_data(self, imap: Indices) -> None:
+    def reorder_atomic_data(
+        self,
+        imap : list[int] | tuple[int, ...] | np.ndarray,
+        ) -> None:
         pass
     #end if
 
     def integrate(
         self,
         quantity : str,
-        domain   : Domain = None,
-        ) -> tuple:
+        domain   : int | slice | list[int] | np.ndarray | None = None,
+        ) -> tuple[float, float]:
         if quantity not in SpaceGridBase.quantities:
             msg = (
                 'requested integration of quantity '+quantity+'\n'
@@ -2561,7 +2554,10 @@ class SpaceGridBase(QAobject):
         quantity : str,
         *domains : object,
         **kwargs : object,
-        ) -> tuple:
+        ) -> (
+            tuple[float, float] | tuple[QAobject, ...]
+            | tuple[list[float], list[float]]
+            ):
         return_list = False
         if 'domains' in kwargs:
             domains = kwargs['domains']
@@ -2638,8 +2634,8 @@ class RectilinearGridInitializer(SpaceGridInitializer):
 class RectilinearGrid(SpaceGridBase):
     def __init__(
         self,
-        initobj : GridInit = None,
-        options : GridOpts = None,
+        initobj : GridInit        = None,
+        options : QAobject | None = None,
         ) -> None:
         SpaceGridBase.__init__(self,initobj,options)
     #end def __init__
@@ -3270,8 +3266,8 @@ class RectilinearGrid(SpaceGridBase):
 
     def interpolate_across(
         self,
-        quantities  : Quantities,
-        spacegrids  : Iterable[RectilinearGrid],
+        quantities  : list[str] | tuple[str, ...] | set[str] | frozenset[str],
+        spacegrids  : list[RectilinearGrid] | tuple[RectilinearGrid, ...],
         outside     : QAobject,
         *,
         integration : bool = False,
@@ -3418,7 +3414,7 @@ class RectilinearGrid(SpaceGridBase):
     def interpolate(
         self,
         points     : np.ndarray,
-        quantities : Quantities | None = None,
+        quantities : Iterable[str] | None = None,
         ) -> QAobject:
         if quantities is None:
             quantities=SpaceGridBase.quantities
@@ -3441,8 +3437,8 @@ class RectilinearGrid(SpaceGridBase):
     def isosurface(
         self,
         quantity : str,
-        contours : int    = 5,
-        origin   : VecArg = None,
+        contours : int                                                 = 5,
+        origin   : list[float] | tuple[float, ...] | np.ndarray | None = None,
         ) -> None:
         if quantity not in SpaceGridBase.quantities:
             raise ValueError()
@@ -3486,9 +3482,9 @@ class RectilinearGrid(SpaceGridBase):
 
     def plot_axes(
         self,
-        color  : tuple[float, float, float] | None = None,
-        radius : float                             = .025,
-        origin : VecArg                            = None,
+        color  : tuple[float, float, float] | None                   = None,
+        radius : float                                               = .025,
+        origin : list[float] | tuple[float, ...] | np.ndarray | None = None,
         ) -> None:
         if color is None:
             color = (0.,0,0)
@@ -3508,9 +3504,9 @@ class RectilinearGrid(SpaceGridBase):
 
     def plot_box(
         self,
-        color  : tuple[float, float, float] | None = None,
-        radius : float                             = .025,
-        origin : VecArg                            = None,
+        color  : tuple[float, float, float] | None                   = None,
+        radius : float                                               = .025,
+        origin : list[float] | tuple[float, ...] | np.ndarray | None = None,
         ) -> None:
         if color is None:
             color = (0.,0,0)
@@ -3546,8 +3542,8 @@ class VoronoiGridInitializer(SpaceGridInitializer):
 class VoronoiGrid(SpaceGridBase):
     def __init__(
         self,
-        initobj : GridInit = None,
-        options : GridOpts = None,
+        initobj : GridInit        = None,
+        options : QAobject | None = None,
         ) -> None:
         SpaceGridBase.__init__(self,initobj,options)
     #end def __init__
@@ -3555,7 +3551,10 @@ class VoronoiGrid(SpaceGridBase):
         return VoronoiGrid(other)
     #end def copy
 
-    def reorder_atomic_data(self, imap: Indices) -> None:
+    def reorder_atomic_data(
+        self,
+        imap : list[int] | tuple[int, ...] | np.ndarray,
+        ) -> None:
         for q in self.quantities:
             qv = self[q]
             qv.mean  = qv.mean[...,imap]
@@ -3576,7 +3575,7 @@ class VoronoiGrid(SpaceGridBase):
 
 def SpaceGrid(
     init : HDFgroup,
-    opts : GridOpts = None,
+    opts : QAobject | None = None,
     ) -> SpaceGridBase:
     SpaceGrid.count+=1
 

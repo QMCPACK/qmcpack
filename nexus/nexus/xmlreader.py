@@ -35,14 +35,13 @@ from .utilities import path_string, valid_variable_name
 
 from pathlib import Path
 
-type ValT = bool | int | float | str | np.ndarray
 
 
 
 def parse_string(
     s     : str,
     delim : str | None = None,
-    ) -> ValT:
+    ) -> bool | int | float | str | np.ndarray:
     if not isinstance(s, str):
         msg = f"This function only parses strings, but was passed {type(s).__name__}!"
         raise TypeError(msg)

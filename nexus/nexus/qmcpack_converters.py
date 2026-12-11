@@ -62,9 +62,6 @@ from .hdfreader import read_hdf
 
 from pathlib import Path
 
-type Energies = list[int | float] | np.ndarray
-type H5IntArg = list[int] | tuple[int, ...] | np.ndarray
-type AfqmcArg = bool | float | str | tuple[int, int]
 
 
 
@@ -222,9 +219,9 @@ def generate_pw2qmcpack_input(
 
 def read_eshdf_eig_data(
     filename : str | Path,
-    Ef_list  : Energies,
+    Ef_list  : list[float] | np.ndarray,
     ) -> obj:
-    def h5int(i: H5IntArg) -> int:
+    def h5int(i: list[int] | tuple[int, ...] | np.ndarray) -> int:
         return np.array(i,dtype=int)[0]
     #end def h5int
 
@@ -310,7 +307,7 @@ class Pw2qmcpackAnalyzer(SimulationAnalyzer):
             self.infile = arg0
         #end if
     #end def __init__
-    def analyze(self, Ef_list: Energies | None = None) -> None:
+    def analyze(self, Ef_list: list[float] | np.ndarray | None = None) -> None:
       if Ef_list is not None:
         self.wfh5 = read_eshdf_eig_data(self.h5file, Ef_list)
       #end if
@@ -1449,7 +1446,7 @@ class PyscfToAfqmcInput(SimulationInput):
 
 
 def generate_pyscf_to_afqmc_input(
-    **kwargs : AfqmcArg,
+    **kwargs : bool | float | str | tuple[int, int],
     ) -> PyscfToAfqmcInput:
     return PyscfToAfqmcInput(**kwargs)
 #end def generate_pyscf_to_afqmc_input

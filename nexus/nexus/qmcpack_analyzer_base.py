@@ -48,9 +48,6 @@ from .developer import DevBase, obj
 from .hdfreader import HDFgroup
 from .numerics import surface_normals
 
-type Num      = int | float | np.integer | np.floating
-type Contours = int | list[Num]
-type Dims     = tuple[int, int, int] | list[int] | np.ndarray
 
 
 class Plotter(DevBase):
@@ -76,8 +73,8 @@ class Plotter(DevBase):
         self,
         points     : np.ndarray,
         scalars    : np.ndarray,
-        contours   : Contours,
-        dimensions : Dims,
+        contours   : int | list[float],
+        dimensions : tuple[int, int, int] | list[int] | np.ndarray,
         name       : str = 'val',
         ) -> None:
         self.ensure_init()

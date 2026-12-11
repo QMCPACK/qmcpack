@@ -70,9 +70,6 @@ from .pwscf import Pwscf
 from .xmlreader import XMLreader
 from . import numpy_extensions as npe
 
-type Num      = int | float | np.int64 | np.float64
-type Fermi    = Num | np.ndarray
-type OptNum   = Num | None
 
 def get_path(
     o     : dict | obj,
@@ -152,7 +149,7 @@ class GCTA(DevBase):
         #end if
     #end def check_implementation
     @staticmethod
-    def int_kpoint_weight(float_value: Num, atol: float = 1e-8) -> int:
+    def int_kpoint_weight(float_value: float, atol: float = 1e-8) -> int:
         '''
         This function checks if the float k-point weight/norm is close to its integer value. If so, returns the integer value.
         '''
@@ -169,7 +166,7 @@ class GCTA(DevBase):
         '''
         Read the ESHDF eigenvalues, k-point info and store the data in the GCTA instance as an attribute
         '''
-        def h5_scalar(i: object) -> Num:
+        def h5_scalar(i: object) -> int | float:
             value = np.array(i)
             if value.ndim == 0:
                 return value.item()
@@ -420,7 +417,7 @@ class GCTA(DevBase):
         fermi_level = float(combined_eigens[lamda_index-1] + combined_eigens[lamda_index]) / 2
         return fermi_level
     #end def adapted_fermi_level
-    def spin_adapted_fermi_level(self, scf_magnet: Num) -> np.ndarray:
+    def spin_adapted_fermi_level(self, scf_magnet: float) -> np.ndarray:
         if scf_magnet is None:
             msg = 'The reference magnetization in safl can not be None. Please check that the SCF is appropriate.'
             raise ValueError(msg)
@@ -456,7 +453,7 @@ class GCTA(DevBase):
         fermi_level = np.array([up_fermi, dn_fermi])
         return fermi_level
     #end def adapted_fermi_level
-    def set_gcta_occupations(self, fermi_level: Fermi) -> None:
+    def set_gcta_occupations(self, fermi_level: float | np.ndarray) -> None:
         if fermi_level is None:
             msg = f'The Fermi level can not be None. This indicates a bug in {self.flavor}'
             raise NexusError(msg)
@@ -548,7 +545,7 @@ class GCTA(DevBase):
             raise NexusError(msg)
         #end if
     #end def check_charge_neutrality
-    def check_magnetization_accuracy(self, scf_magnet: Num) -> None:
+    def check_magnetization_accuracy(self, scf_magnet: float) -> None:
         '''
         Check that the net magnetization is close to the reference SCF value
         '''
@@ -571,8 +568,8 @@ class GCTA(DevBase):
     def write_gcta_report(
         self,
         locdir      : str | Path,
-        fermi_level : Fermi,
-        scf_magnet  : OptNum = None,
+        fermi_level : float | np.ndarray,
+        scf_magnet  : float | None = None,
         ) -> None:
         spinor_run = self.input.get('spinor')
         nosym_kpoints = self.unfolded_nkpoints()

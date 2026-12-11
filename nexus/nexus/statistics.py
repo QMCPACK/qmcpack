@@ -6,63 +6,6 @@ import numpy as np
 
 from .developer_tools import DevBase, dotdict, obj
 
-type TheilSenStRet = (
-    tuple[float | np.float64 | np.ndarray, float | np.float64 | np.ndarray]
-    )
-type AcfAutocorRet = (
-    float
-    | np.float64
-    | tuple[float | np.float64 | np.ndarray, bool | np.ndarray]
-    | None
-    )
-type GeyerImsAuRet = (
-    float
-    | tuple[float | np.float64 | np.ndarray, bool | np.ndarray]
-    | None
-    )
-type SeriesStatRet = (
-    tuple[np.float64 | np.ndarray, np.float64, int | float | str | None]
-    | None
-    )
-type TimeSeriesRet = (
-    tuple[int | np.float64 | np.ndarray, int | np.float64 | np.ndarray | None]
-    | None
-    )
-type IntDistInpRet = (
-    tuple[int | float | np.ndarray, bool | int | np.ndarray | None]
-    | None
-    )
-type IntervalDiRet = (
-    np.float64
-    | tuple[np.float64 | np.ndarray, np.float64 | np.ndarray]
-    | None
-    )
-
-type RealVec       = list[float | complex] | np.ndarray
-type FloatVec      = list[float] | np.ndarray
-type SmoothArg     = bool | int | float | np.int64 | None
-type PairRealRet   = tuple[float | np.ndarray, float | np.ndarray] | None
-type RollingRet    = (
-    list[tuple[int, int]]
-    | np.float64
-    | np.ndarray
-    | tuple
-    | None
-    )
-type LcdRet        = np.ndarray | tuple[np.ndarray, np.ndarray] | None
-type LcdDistRet    = (
-    tuple[np.ndarray, np.ndarray]
-    | tuple[np.ndarray, np.ndarray, np.ndarray]
-    )
-type PairExpandRet = tuple[np.ndarray, np.ndarray | None] | None
-type TrimRet       = (
-    tuple[np.ndarray, np.float64 | np.ndarray, int | np.ndarray]
-    | None
-    )
-type TrimData      = (
-    tuple[np.ndarray, np.float64 | np.ndarray, int | np.ndarray]
-    )
-
 
 ############################################################################
 #                                                                          #
@@ -108,7 +51,7 @@ type TrimData      = (
 def _paired_real_arrays(
     x : float | np.ndarray,
     y : float | np.ndarray,
-    ) -> PairRealRet:
+    ) -> tuple[np.ndarray, np.ndarray]:
     """Validate and flatten paired real-valued sample arrays."""
     x = np.asarray(x)
     y = np.asarray(y)
@@ -139,9 +82,9 @@ def _paired_real_arrays(
 
 
 def _real_vector(
-    x    : RealVec,
+    x    : list[float] | np.ndarray,
     name : str,
-    ) -> RealVec | None:
+    ) -> list[float] | np.ndarray | None:
     """Return a real vector, flattening vector-shaped arrays."""
     x = np.asarray(x)
     if np.iscomplexobj(x):
@@ -164,7 +107,7 @@ def _real_vector(
 def theil_sen(
     x : float | np.ndarray,
     y : float | np.ndarray,
-    ) -> TheilSenStRet | None:
+    ) -> tuple[float, float]:
     """Return the Theil--Sen slope and intercept for paired observations.
 
     Parameters
@@ -210,7 +153,7 @@ def theil_sen(
 #end def theil_sen
 
 
-def theil_sen_stoch(x: np.ndarray, y: np.ndarray) -> TheilSenStRet:
+def theil_sen_stoch(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
     """Estimate a Theil-Sen fit with stochastic pair sampling for large data.
 
     The number of sampled pairwise slopes is ``ceil(16000*sqrt(n))``.  This
@@ -265,7 +208,10 @@ def theil_sen_stoch(x: np.ndarray, y: np.ndarray) -> TheilSenStRet:
 #end def theil_sen_stoch
 
 
-def theil_sen_stoch_reblock(x: np.ndarray, y: np.ndarray) -> TheilSenStRet:
+def theil_sen_stoch_reblock(
+    x : np.ndarray,
+    y : np.ndarray,
+    ) -> tuple[float, float]:
     """Estimate a Theil-Sen fit using a reblocking-specific sample schedule.
 
     The number of sampled pairwise slopes is ``ceil(24*sqrt(n))``.  This
@@ -321,10 +267,10 @@ def theil_sen_stoch_reblock(x: np.ndarray, y: np.ndarray) -> TheilSenStRet:
 
 def reblocked_autocorr_time(
     x          : list[float] | np.ndarray,
-    min_blocks : int | float = 10,
+    min_blocks : int  = 10,
     *,
-    plot       : bool        = False,
-    show       : bool        = False,
+    plot       : bool = False,
+    show       : bool = False,
     ) -> float | None:
     """Estimate autocorrelation time from the growth of blocked errors.
 
@@ -474,7 +420,7 @@ def acf_autocorr_time(
     x           : np.ndarray,
     *,
     reliability : bool = False,
-    ) -> AcfAutocorRet:
+    ) -> float | tuple[float, bool]:
     """Estimate autocorrelation time from a windowed sample ACF.
 
     Best for long chains.  Generally prefer the Geyer method.
@@ -592,7 +538,7 @@ def geyer_ims_autocorr_time(
     *,
     reliability  : bool        = False,
     acf_fallback : bool        = True,
-    ) -> GeyerImsAuRet:
+    ) -> float | tuple[float, bool]:
     """Estimate integrated autocorrelation time with Geyer's IMS method.
 
     This is the single best autocorrelation estimator.
@@ -771,7 +717,7 @@ def autocorr_time(
 def series_stats(
     x      : np.ndarray,
     t_auto : float | str | None = None,
-    ) -> SeriesStatRet:
+    ) -> tuple[float, float, float]:
     """Return the mean, autocorrelation-adjusted error, and correlation time.
 
     If ``t_auto`` is not supplied, it is estimated with
@@ -862,8 +808,8 @@ def series_stats(
 
 def time_series_intervals(
     x : list[float] | np.ndarray,
-    t : RealVec | None = None,
-    ) -> TimeSeriesRet:
+    t : list[float] | np.ndarray | None = None,
+    ) -> tuple[np.ndarray, np.ndarray | None]:
     """Return ordered intervals between adjacent time-series values.
 
     Parameters
@@ -909,7 +855,7 @@ def time_series_intervals(
 def _int_dist_input(
     x1 : np.ndarray,
     x2 : np.ndarray | None = None,
-    ) -> IntDistInpRet:
+    ) -> tuple[np.ndarray, np.ndarray]:
     """Normalize one interval matrix or paired lower and upper endpoints.
 
     Returns ordered endpoint pairs and corresponding ``+1/-1`` edge signs.
@@ -952,8 +898,8 @@ def _int_dist_input(
 
 def _perturb_constant_intervals(
     xi            : np.ndarray,
-    perturb_const : bool | int | float,
-    ) -> np.ndarray | None:
+    perturb_const : int,
+    ) -> np.ndarray:
     """Expand constant intervals by a fixed number of floating-point steps."""
     if isinstance(perturb_const,(bool,np.bool_)) or not isinstance(
         perturb_const,(int,np.integer)
@@ -980,10 +926,10 @@ def _perturb_constant_intervals(
 
 def interval_distribution(
     x1            : np.ndarray,
-    x2            : np.ndarray | None  = None,
+    x2            : np.ndarray | None = None,
     *,
-    perturb_const : bool | int | float = 1,
-    ) -> IntDistInpRet:
+    perturb_const : int               = 1,
+    ) -> tuple[np.ndarray, np.ndarray]:
     """Return spans between interval edges and their overlap counts.
 
     Parameters
@@ -1078,13 +1024,13 @@ def plot_interval_dist(
 def interval_dist_peak(
     xi             : np.ndarray,
     ci             : list[float] | np.ndarray,
-    method         : int | str          = 'interval_mid',
-    peak_frac      : float              = 0.5,
+    method         : int | str = 'interval_mid',
+    peak_frac      : float     = 0.5,
     *,
-    height         : bool               = False,
-    quad_weighting : str                = 'endpoint',
-    perturb_const  : bool | int | float = 1,
-    ) -> IntervalDiRet:
+    height         : bool      = False,
+    quad_weighting : str       = 'endpoint',
+    perturb_const  : int       = 1,
+    ) -> float | tuple[float, float]:
     """Return a representative location at the peak of an interval distribution.
 
     Parameters
@@ -1214,16 +1160,21 @@ def interval_dist_peak(
 
 def rolling_interval_dist_peak(
     x1             : np.ndarray,
-    x2             : FloatVec | None = None,
-    window         : int             = 10,
-    step           : int             = 5,
-    method         : str             = 'interval_mid',
-    peak_frac      : float           = 0.5,
+    x2             : list[float] | np.ndarray | None = None,
+    window         : int                             = 10,
+    step           : int                             = 5,
+    method         : str                             = 'interval_mid',
+    peak_frac      : float                           = 0.5,
     *,
-    quad_weighting : str             = 'endpoint',
-    ret_height     : bool            = False,
-    ret_windows    : bool            = False,
-    ) -> RollingRet:
+    quad_weighting : str                             = 'endpoint',
+    ret_height     : bool                            = False,
+    ret_windows    : bool                            = False,
+    ) -> (
+        tuple[np.ndarray]
+        | tuple[np.ndarray, np.ndarray]
+        | tuple[np.ndarray, list[tuple[int, int]]]
+        | tuple[np.ndarray, np.ndarray, list[tuple[int, int]]]
+        ):
     """Return interval-distribution peaks for overlapping input windows.
 
     Parameters
@@ -1360,10 +1311,13 @@ def _perturb_constant_series(
 
 def line_crossing_distribution(
     x     : list[float] | np.ndarray,
-    nperm : bool | int = 0,
+    nperm : int  = 0,
     *,
-    ret_x : bool       = False,
-    ) -> LcdDistRet:
+    ret_x : bool = False,
+    ) -> (
+        tuple[np.ndarray, np.ndarray]
+        | tuple[np.ndarray, np.ndarray, np.ndarray]
+        ):
     """Return the line-crossing distribution of a series or its permutations.
 
     Parameters
@@ -1463,7 +1417,7 @@ def lcd_peak(
     peak_frac      : float = 0.5,
     nperm          : int   = 0,
     quad_weighting : str   = 'endpoint',
-    ) -> np.float64:
+    ) -> float:
     """Return a peak of a series line-crossing distribution.
 
     Parameters
@@ -1502,7 +1456,7 @@ def lcd_smooth(
     method         : str               = 'interval_rand',
     peak_frac      : float             = 0.5,
     quad_weighting : str               = 'endpoint',
-    ) -> LcdRet:
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray] | None:
     """Return rolling line-crossing-distribution peaks for a time series.
 
     Parameters
@@ -1542,9 +1496,9 @@ def lcd_smooth(
 
 def pair_expand_ts_intervals(
     x      : np.ndarray,
-    t      : FloatVec | None = None,
-    expand : bool | int      = 10,
-    ) -> PairExpandRet:
+    t      : list[float] | np.ndarray | None = None,
+    expand : bool | int                      = 10,
+    ) -> tuple[np.ndarray, np.ndarray | None]:
     """Return sorted pairs between samples in a bounded local neighborhood.
 
     Each sample is paired with up to ``expand/2`` earlier and later samples.
@@ -1661,8 +1615,8 @@ def _find_segments(
 
 def _lcd_trim_input(
     x     : np.ndarray,
-    niter : bool | int | float,
-    ) -> TrimRet:
+    niter : int,
+    ) -> tuple[np.ndarray, float, int]:
     """Validate trimming inputs and obtain its LCD peak and perturbed series."""
     x = _real_vector(x,'data array')
     if len(x)<2:
@@ -1692,7 +1646,7 @@ def _lcd_trim_options(ret_seg: bool, ret_mask: bool) -> None:
 
 def _trim_run(
     x     : np.ndarray,
-    x_lcd : np.float64,
+    x_lcd : float,
     start : int,
     stop  : int,
     ) -> int:
@@ -1712,10 +1666,10 @@ def _trim_run(
 
 def lcd_trim_l(
     x        : np.ndarray,
-    niter    : bool | int | float = 3,
+    niter    : int  = 3,
     *,
-    ret_seg  : bool               = True,
-    ret_mask : bool               = False,
+    ret_seg  : bool = True,
+    ret_mask : bool = False,
     ) -> tuple | None:
     """Trim initial runs separated from the LCD peak by sign crossings.
 
@@ -1769,10 +1723,10 @@ def lcd_trim_l(
 
 def lcd_trim_r(
     x        : np.ndarray,
-    niter    : bool | int | float = 3,
+    niter    : int  = 3,
     *,
-    ret_seg  : bool               = True,
-    ret_mask : bool               = False,
+    ret_seg  : bool = True,
+    ret_mask : bool = False,
     ) -> tuple | None:
     """Trim terminal runs separated from the LCD peak by sign crossings.
 
@@ -1825,10 +1779,10 @@ def lcd_trim_r(
 
 def lcd_trim_lr(
     x        : np.ndarray,
-    niter    : bool | int | float = 3,
+    niter    : int  = 3,
     *,
-    ret_seg  : bool               = True,
-    ret_mask : bool               = False,
+    ret_seg  : bool = True,
+    ret_mask : bool = False,
     ) -> tuple | None:
     """Trim leading and trailing runs according to the full-series LCD peak.
 
@@ -1887,12 +1841,12 @@ def lcd_trim_lr(
 
 def lcd_trim_lrm(
     x         : np.ndarray,
-    niter     : bool | int | float = 3,
-    low_scale : float              = 2.,
-    nseg_min  : int                = 4,
+    niter     : int   = 3,
+    low_scale : float = 2.,
+    nseg_min  : int   = 4,
     *,
-    ret_seg   : bool               = True,
-    ret_mask  : bool               = False,
+    ret_seg   : bool  = True,
+    ret_mask  : bool  = False,
     ) -> tuple | None:
     """Trim endpoint runs and sustained low-valued interior excursions.
 
@@ -2034,9 +1988,9 @@ def lcd_trim_lrm(
 
 def _smoothing_window_length(
     n       : int,
-    m       : SmoothArg,
+    m       : int | None,
     maximum : int | None = None,
-    ) -> SmoothArg:
+    ) -> int | None:
     """Validate or select an odd smoothing-window length."""
     if m is None:
         if n==0:
@@ -2067,7 +2021,7 @@ def _smoothing_window_length(
 
 def mean_smooth(
     x : np.ndarray,
-    m : SmoothArg = None,
+    m : int | None = None,
     ) -> np.ndarray | None:
     """Smooth a sequence with tapered-endpoint moving averages.
 
@@ -2117,7 +2071,7 @@ def mean_smooth(
 
 def median_smooth(
     x         : np.ndarray,
-    m         : SmoothArg             = None,
+    m         : int | None            = None,
     *,
     post_mean : bool | int | np.bool_ = False,
     ) -> np.ndarray | None:
@@ -2177,7 +2131,7 @@ def median_smooth(
 
 def poly_smooth(
     x         : np.ndarray,
-    m         : SmoothArg  = None,
+    m         : int | None = None,
     *,
     post_mean : bool | str = False,
     ) -> np.ndarray | None:
@@ -2249,7 +2203,7 @@ poly_smooth_ = poly_smooth
 
 def local_median_smooth(
     x_list      : list[np.ndarray],
-    m           : SmoothArg             = None,
+    m           : int | None            = None,
     *,
     poly_smooth : bool | int | np.bool_ = True,
     post_mean   : bool | np.bool_       = False,
@@ -2374,11 +2328,11 @@ class TimeSeriesAnalyzer(DevBase):
     """
     def __init__(
         self,
-        arg0      : str | FloatVec | None = None,
-        clean_inp : str | obj             = 'lcd_trim_l',
-        label     : str                   = '',
+        arg0      : str | list[float] | np.ndarray | None = None,
+        clean_inp : str | obj                             = 'lcd_trim_l',
+        label     : str                                   = '',
         *,
-        analyze   : bool                  = True,
+        analyze   : bool                                  = True,
         ) -> None:
         if not isinstance(analyze,(bool,np.bool_)):
             msg = 'analyze must be a Boolean value'
@@ -2524,7 +2478,7 @@ class TimeSeriesAnalyzer(DevBase):
     def clean_intersect(
         self,
         other : TimeSeriesAnalyzer,
-        ) -> TrimData:
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return values retained by both same-length analyzers.
 
         Parameters

@@ -240,7 +240,7 @@ class QuantumPackage(Simulation):
     #end def incorporate_result
 
 
-    def attempt_files(self) -> tuple:
+    def attempt_files(self) -> tuple[str | None, str | None]:
         return (self.outfile,self.errfile)
     #end def attempt_files
 

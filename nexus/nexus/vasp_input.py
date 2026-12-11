@@ -32,15 +32,11 @@ from . import numpy_extensions as npe
 
 from pathlib import Path
 
-type AssignIntArg  = bool | int | float | str | np.int32 | np.int64
-type AssignIntArg2 = list[bool | int | float | str | list[int] | np.int32]
-type ValT          = obj | dict[str, bool | int | float | str] | list
 
-type NpScalar      = np.bool_ | np.float64 | np.int64
-type RealArray     = float | list[float | str] | np.ndarray
-type ReadVal       = bool | int | float | str | np.ndarray
-type PreprocessRet = tuple[str | set[str], obj | set[str]] | None
-type Same          = Callable[[NpScalar, NpScalar], bool | np.bool_]
+type Same = Callable[
+    [np.bool_ | int | float, np.bool_ | int | float],
+    bool | np.bool_,
+    ]
 
 
 # support functions for keyword files
@@ -151,8 +147,8 @@ def write_string(v: str) -> str:
 
 
 def equality(
-    a : NpScalar,
-    b : NpScalar,
+    a : np.bool_ | int | float,
+    b : np.bool_ | int | float,
     ) -> bool | np.bool_:
     return a==b
 #end def equality
@@ -232,7 +228,7 @@ def assign_bool(v: bool | int) -> bool | None:
 
 integer_tolerance = 1e-8
 max_exact_float_integer = 2**53
-def assign_int(v: AssignIntArg) -> int | None:
+def assign_int(v: int | float) -> int:
     if isinstance(v,(bool,np.bool_)):
         msg = 'value must be an integer, not a boolean'
         raise TypeError(msg)
@@ -270,7 +266,9 @@ def assign_string(v: str) -> str:
 #end def assign_string
 
 
-def assign_int_array(a: AssignIntArg2) -> np.ndarray | None:
+def assign_int_array(
+    a : list[int | float] | tuple[int | float, ...] | np.ndarray,
+    ) -> np.ndarray:
     if isinstance(a,(tuple,list,np.ndarray)):
         array = np.asarray(a,dtype=object)
         if array.ndim!=1:
@@ -295,8 +293,8 @@ def assign_int_array(a: AssignIntArg2) -> np.ndarray | None:
 
 
 def assign_real_array(
-    a : RealArray,
-    ) -> np.ndarray | None:
+    a : list[float | str] | tuple[float | str, ...] | np.ndarray,
+    ) -> np.ndarray:
     if isinstance(a,(tuple,list,np.ndarray)):
         return np.array(a,dtype=float)
     else:
@@ -423,7 +421,7 @@ def read_mixed(
     sval  : str,
     *,
     types : tuple[str, str],
-    ) -> ReadVal | None:
+    ) -> bool | int | float | str | np.ndarray | None:
     scalar_types = {'ints','reals','bools'}
     array_types = {'int_arrays','real_arrays','bool_arrays'}
     try:
@@ -560,7 +558,7 @@ class VFile(Vobj):
     def preprocess_multiline_strings(
         self,
         text : str,
-        ) -> PreprocessRet:
+        ) -> tuple[str | set[str], obj | set[str]] | None:
         mvals = obj()
         if '"' in text:
             text_in = text
@@ -838,7 +836,11 @@ class VKeywordFile(VFile):
     #end def read_block_construct
 
 
-    def assign_block_construct(self, name: str, value: ValT) -> obj | None:
+    def assign_block_construct(
+        self,
+        name  : str,
+        value : obj | dict[str, bool | int | float | str] | list,
+        ) -> obj | None:
         if not isinstance(value,Mapping):
             msg = (
                 f'block construct value should be a mapping, but is {type(value).__name__}'
@@ -1075,8 +1077,8 @@ class VFormattedFile(VFile):
     def join(
         self,
         lines      : list[str] | tuple[str, ...],
-        first_line : int | np.int64,
-        last_line  : int | np.int64,
+        first_line : int,
+        last_line  : int,
         ) -> str:
         joined = ''
         for iline in range(first_line,last_line):
@@ -1089,8 +1091,8 @@ class VFormattedFile(VFile):
     def is_empty(
         self,
         lines : list[str],
-        start : np.int64 | None       = None,
-        end   : int | np.int64 | None = None,
+        start : int | None = None,
+        end   : int | None = None,
         ) -> bool:
         if start is None:
             start = 0

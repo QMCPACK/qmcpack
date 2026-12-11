@@ -25,13 +25,6 @@ from .utilities import path_string
 
 from pathlib import Path
 
-type CellEvents    = list[int | float | str | tuple[int, np.ndarray]]
-type IonRecords    = tuple[str | list[obj | np.float64] | np.ndarray, str | obj]
-type QuantitiesArg = tuple[str | None] | tuple[str, str]
-type QueryRet      = bool | float | np.ndarray | Structure | None
-type OutputFileRet = (
-    tuple[float | str | list[str] | np.float64 | np.ndarray | None, str]
-    )
 
 
 
@@ -2008,7 +2001,7 @@ class RmgOutData(DevBase):
         self,
         lines             : list[str],
         initial_structure : Structure | None = None,
-        ) -> CellEvents:
+        ) -> list[int | float | str | tuple[int, np.ndarray]]:
         """Return line-indexed lattice cells reported in an RMG output."""
         events        = []
         pending       = {}
@@ -2097,7 +2090,7 @@ class RmgOutData(DevBase):
         self,
         lines             : list[str],
         initial_structure : Structure | None = None,
-        ) -> IonRecords:
+        ) -> tuple[str | list[obj | float] | np.ndarray, str | obj]:
         """Return ionic records and structures without binding analyzer data."""
         records     = []
         structures  = obj()
@@ -2362,7 +2355,7 @@ class RmgAnalyzer(SimulationAnalyzer):
         self,
         quantity : str,
         *args    : int | str,
-        ) -> QueryRet:
+        ) -> bool | float | np.ndarray | Structure | None:
         """Return a query value without applying public missing-data policy."""
         self._query_depth += 1
         try:
@@ -2374,8 +2367,8 @@ class RmgAnalyzer(SimulationAnalyzer):
 
     def _validate_quantities(
         self,
-        quantities : QuantitiesArg,
-        ) -> QuantitiesArg | None:
+        quantities : tuple[str | None] | tuple[str, str],
+        ) -> tuple[str | None] | tuple[str, str] | None:
         """Validate quantity names atomically and return them as a tuple."""
         names = tuple(quantities)
         unknown = [
@@ -2877,7 +2870,7 @@ class RmgAnalyzer(SimulationAnalyzer):
     #end def _empty_results
 
 
-    def _input_file(self) -> tuple:
+    def _input_file(self) -> tuple[str | list[str] | None, str]:
         """Resolve an explicitly requested RMG input file."""
         if isinstance(self.input,RmgInput):
             return None,'parsed'
@@ -2903,7 +2896,7 @@ class RmgAnalyzer(SimulationAnalyzer):
 
     def _output_file(
         self,
-        ) -> OutputFileRet:
+        ) -> tuple[str | list[str] | None, str]:
         """Resolve the RMG log-output file."""
         if self.path is None:
             return None,'missing'

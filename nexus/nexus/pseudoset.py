@@ -19,15 +19,14 @@ from .physical_system import PhysicalSystem
 from .utilities import is_valid_filename
 from .nexus_base import nexus_config
 
-type PspArg     = int | str | Path | list[str | Path]
-type PseudosRet = dict[str, int | float | str | Path]
 
-type Strs       = list[str] | tuple[str, ...] | set[str]
-type ExtArg     = str | Strs | None
-type ZeffMap    = dict[str | Elements, int]
-type CodeMapArg = dict[str, ExtArg] | MappingProxyType
+type Strs       = list[str] | tuple[str, ...] | set[str] | frozenset[str]
+type CodeMapArg = dict[str, str | Strs | None] | MappingProxyType
 type PattMapArg = dict[str, str] | MappingProxyType
-type ZeffMapArg = ZeffMap | dict[str, ZeffMap] | MappingProxyType
+type ZeffMapArg = (
+    dict[str | Elements, int] | dict[str, dict[str | Elements, int]]
+    | MappingProxyType
+    )
 type PseudosArg = (
     PseudoSet
     | str
@@ -36,7 +35,6 @@ type PseudosArg = (
     | MappingProxyType
     | None
     )
-type SystemArg = PhysicalSystem | Strs | None
 
 
 
@@ -130,7 +128,7 @@ def pp_elem_label(
 #end def pp_elem_label
 
 
-def read_upf_z_valence(file: Path) -> int | float:
+def read_upf_z_valence(file: Path) -> float:
     """Read Z-valence from a UPF-compliant pseudopotential file."""
     # Bind these to the function so we only compile them once.
     if not (
@@ -215,7 +213,7 @@ def read_upf_z_valence(file: Path) -> int | float:
 
 
 
-def read_qmcpack_xml_z_valence(file: Path) -> int | float:
+def read_qmcpack_xml_z_valence(file: Path) -> float:
     """Read the Z-valence from a QMCPACK-compatible XML pseudopotential file."""
         # Bind these to the function so we only compile them once.
     if not hasattr(read_qmcpack_xml_z_valence, "zval_pattern"):
@@ -266,7 +264,7 @@ def read_qmcpack_xml_z_valence(file: Path) -> int | float:
 
 
 
-def read_potcar_z_valence(file: Path) -> int | float:
+def read_potcar_z_valence(file: Path) -> float:
     """Read the Z-valence from a POTCAR file.
 
     This function uses the format specifications from the VASP wiki, and
@@ -648,13 +646,13 @@ class PseudoSet(DevBase):
     def from_dir(
         cls,
         pseudo_dir   : str | Path,
-        code         : str            = "detect",
-        extension    : ExtArg         = None,
-        include      : str | None     = None,
-        exclude      : str | None     = None,
-        Zeff_map     : ZeffMap | None = None,
+        code         : str                              = "detect",
+        extension    : str | Strs | None                = None,
+        include      : str | None                       = None,
+        exclude      : str | None                       = None,
+        Zeff_map     : dict[str | Elements, int] | None = None,
         *,
-        skip_invalid : bool           = False,
+        skip_invalid : bool                             = False,
         ) -> PseudoSet:
         """Read in pseudopotentials from a directory.
 
@@ -1113,7 +1111,7 @@ class PseudoSet(DevBase):
         self,
         system : list[str] | PhysicalSystem | None,
         code   : str,
-        ) -> PseudosRet:
+        ) -> dict[str, str]:
         """Private helper function for getting the pseudo files for a given system."""
         code = PseudoSet._check_code_str(code)
         if code not in self.codes:
@@ -1152,9 +1150,9 @@ class PseudoSet(DevBase):
     @staticmethod
     def get_pseudos(
         pseudos : PseudosArg,
-        system  : SystemArg,
+        system  : PhysicalSystem | Strs | None,
         code    : str,
-        ) -> PseudosRet:
+        ) -> dict[str, float | str | Path]:
         """Get the pseudopotential files for the elements in a physical system.
 
         Parameters
@@ -1441,7 +1439,7 @@ def generate_pseudoset(
     include      : PattMapArg | str | None = None,
     exclude      : PattMapArg | str | None = None,
     Zeff_map     : ZeffMapArg | None       = None,
-    **codes_psps : PspArg,
+    **codes_psps : str | Path | list[str | Path],
     ) -> dict[str, PseudoSet] | None:
     """Generate a dictionary of :class:`PseudoSet`.
 

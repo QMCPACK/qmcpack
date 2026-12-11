@@ -54,10 +54,6 @@ from .qmcpack_result_analyzers import OptimizationAnalyzer, TimestepStudyAnalyze
 from .simulation import SimulationAnalyzer,Simulation
 from .qmcpack_input import QmcpackInput
 
-type AnalyzerArg = str | Path | QmcpackAnalysisRequest | Simulation | None
-type Strs        = Iterable[str] | None
-type Ints        = Iterable[int] | None
-type DMArg       = dict[str, bool | float] | obj | None
 
 
 class QmcpackAnalyzerCapabilities(QAobject):
@@ -110,20 +106,20 @@ class QmcpackAnalysisRequest(QAobject):
     def __init__(
         self,
         source              : str | Path | None = None,
-        destination         : str | None        = None,
-        savefile            : str               = '',
-        methods             : Strs              = None,
-        calculations        : Ints              = None,
-        data_sources        : Strs              = None,
-        quantities          : Strs              = None,
-        warmup_calculations : Ints              = None,
-        output              : tuple[str, str]   = ('averages','samples'),
-        ndmc_blocks         : int               = 1000,
-        equilibration       : int | None        = None,
-        group_num           : int | None        = None,
+        destination         : str | None = None,
+        savefile            : str = '',
+        methods             : Iterable[str] | None = None,
+        calculations        : Iterable[int] | None = None,
+        data_sources        : Iterable[str] | None = None,
+        quantities          : Iterable[str] | None = None,
+        warmup_calculations : Iterable[int] | None = None,
+        output              : tuple[str, str] = ('averages','samples'),
+        ndmc_blocks         : int = 1000,
+        equilibration       : int | None = None,
+        group_num           : int | None = None,
         *,
-        traces              : bool              = False,
-        dm_settings         : DMArg             = None,
+        traces              : bool = False,
+        dm_settings         : dict[str, bool | float] | obj | None = None,
         ) -> None:
         self.source          = source if not isinstance(source, Path) else str(source.resolve())
         self.destination     = destination
@@ -202,7 +198,13 @@ class QmcpackAnalyzer
 class QmcpackAnalyzer(SimulationAnalyzer,QAanalyzer):
     def __init__(
         self,
-        arg0     : AnalyzerArg = None,
+        arg0     : (
+            str
+            | Path
+            | QmcpackAnalysisRequest
+            | Simulation
+            | None
+            ) = None,
         **kwargs : object,
         ) -> None:
 

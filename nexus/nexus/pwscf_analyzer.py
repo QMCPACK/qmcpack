@@ -45,38 +45,13 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
-type NamesT        = (
-    int
-    | float
-    | str
-    | list[float]
-    | np.float64
-    | np.ndarray
-    | None
-    )
-type QuantitiesT   = (
-    tuple[float | str, str]
-    | tuple[str | None]
-    | tuple[str, str, str]
-    )
 type ValidateQuRet = (
     tuple[float | str, str]
     | tuple[str | None]
     | tuple[str, str, str]
     | None
     )
-type RequiredT     = str | list[str | None] | tuple[str, str] | None
 
-type QueryRet     = bool | float | np.ndarray | Structure | None
-type FileQueryRet = (
-    tuple[float | str | list[float | str] | None, int | float | str]
-    )
-type Num          = int | float | np.int64 | np.float64
-type InputArg     = Simulation | PwscfInput | str | Path | None
-type Bounds       = list[Num] | tuple[Num, Num] | None
-type KLabels      = list[str] | tuple[str, ...] | None
-type XmlScalar    = bool | float | str | np.ndarray | None
-type XmlStruct    = tuple[np.ndarray | None, np.ndarray | None, np.ndarray | None]
 
 
 
@@ -633,7 +608,7 @@ class PwscfOutData(DevBase):
                 )
         #end def read_band_edges
 
-        def edge_data(band: obj, energy: np.float64, band_number: int) -> obj:
+        def edge_data(band: obj, energy: float, band_number: int) -> obj:
             """Return identifying data for a valence or conduction band edge."""
             return obj(
                 energy          = energy,
@@ -1195,7 +1170,7 @@ class PwscfXmlData(DevBase):
         #end def children
         def element_path(
             element : ET.Element | None,
-            *names  : NamesT,
+            *names  : str,
             ) -> ET.Element | None:
             """Follow a sequence of named children from an XML element."""
             for name in names:
@@ -1206,7 +1181,7 @@ class PwscfXmlData(DevBase):
             element    : ET.Element | None,
             *,
             allow_text : bool = False,
-            ) -> XmlScalar:
+            ) -> bool | float | str | np.ndarray | None:
             """Return scalar text as a bool, float, array, or optional string."""
             text = '' if element is None else (element.text or '').strip()
             if len(text)==0:
@@ -1232,7 +1207,12 @@ class PwscfXmlData(DevBase):
                 return None
             return np.asarray(value,dtype=float).reshape(-1)
         #end def vector
-        def structure(element: ET.Element) -> XmlStruct:
+        def structure(
+            element : ET.Element,
+            ) -> (
+                tuple[np.ndarray, np.ndarray, np.ndarray | None]
+                | tuple[None, None, np.ndarray | None]
+                ):
             """Return atoms, positions, and axes from an atomic-structure node."""
             atom_nodes = children(child(element,'atomic_positions'),'atom')
             positions  = [vector(atom) for atom in atom_nodes]
@@ -2142,7 +2122,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
         self,
         quantity : str,
         *args    : int | str,
-        ) -> QueryRet:
+        ) -> bool | float | np.ndarray | Structure | None:
         """Return a query value without applying public missing-data policy."""
         self._query_depth += 1
         try:
@@ -2152,7 +2132,14 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _query_value
 
 
-    def _validate_quantities(self, quantities: QuantitiesT) -> ValidateQuRet:
+    def _validate_quantities(
+        self,
+        quantities : (
+            tuple[float | str, str]
+            | tuple[str | None]
+            | tuple[str, str, str]
+            ),
+        ) -> ValidateQuRet:
         """Validate quantity names atomically and return them as a tuple."""
         names = tuple(quantities)
         unknown = [
@@ -2261,7 +2248,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _log_band_values
 
 
-    def _schema_band_edges(self) -> tuple:
+    def _schema_band_edges(self) -> tuple[float, float] | tuple[None, None]:
         """Return schema-XML valence and conduction edges in Hartree."""
         xml = self._schema_results()
         if xml is None or xml.eigenvalues is None or xml.occupations is None:
@@ -2280,7 +2267,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     def _schema_file(
         self,
-        ) -> FileQueryRet:
+        ) -> tuple[str | list[str] | None, str]:
         """Resolve the modern schema file and report discovery status."""
         if self.xmlfile is not None:
             filepath = path_string(self.xmlfile)
@@ -2312,7 +2299,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _schema_file
 
 
-    def _input_file(self) -> tuple:
+    def _input_file(self) -> tuple[str | list[str] | None, str]:
         """Resolve the PWSCF input file and report discovery status."""
         if isinstance(self.input,PwscfInput):
             return None,'parsed'
@@ -2333,7 +2320,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     def _output_file(
         self,
-        ) -> FileQueryRet:
+        ) -> tuple[str | list[str] | None, str]:
         """Resolve the text-output file and report discovery status."""
         if self.outfile_name is not None:
             filepath = os.path.join(self.path,self.outfile_name)
@@ -2390,17 +2377,17 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     def __init__(
         self,
-        input        : InputArg          = None,
-        outfile      : str | Path | None = None,
+        input        : Simulation | PwscfInput | str | Path | None     = None,
+        outfile      : str | Path | None                               = None,
         *,
-        analyze      : bool              = False,
-        path         : str | Path | None = None,
-        xmlfile      : str | Path | None = None,
-        pw2c_outfile : str | Path | None = None,
-        read_all     : bool | int | str  = True,
-        strict       : bool | int        = True,
-        required     : RequiredT         = None,
-        md_only      : bool              = False,
+        analyze      : bool                                            = False,
+        path         : str | Path | None                               = None,
+        xmlfile      : str | Path | None                               = None,
+        pw2c_outfile : str | Path | None                               = None,
+        read_all     : bool | int | str                                = True,
+        strict       : bool | int                                      = True,
+        required     : str | list[str | None] | tuple[str, str] | None = None,
+        md_only      : bool                                            = False,
         ) -> None:
         """Initialize a PWSCF output analyzer.
 
@@ -2880,14 +2867,14 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     def plot_bandstructure(
         self,
-        filename     : str | None        = None,
-        filepath     : str | Path | None = None,
-        max_min_e    : Bounds            = None,
+        filename     : str | None                               = None,
+        filepath     : str | Path | None                        = None,
+        max_min_e    : list[float] | tuple[float, float] | None = None,
         *,
-        show         : bool              = False,
-        save         : bool              = True,
-        show_vbm_cbm : bool              = True,
-        k_labels     : KLabels           = None,
+        show         : bool                                     = False,
+        save         : bool                                     = True,
+        show_vbm_cbm : bool                                     = True,
+        k_labels     : list[str] | tuple[str, ...] | None       = None,
         ) -> None:
         """Plot the analyzed band structure along a reciprocal-space path."""
         import matplotlib.pyplot as plt

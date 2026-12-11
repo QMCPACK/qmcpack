@@ -27,8 +27,6 @@ import numpy as np
 from .developer import obj
 from .developer import DevBase
 
-type UnitVal = int | float | np.int64 | np.float64 | np.ndarray
-type UnitRet = float | np.float64 | np.ndarray
 
 
 class Unit(DevBase):
@@ -41,7 +39,7 @@ class Unit(DevBase):
         name   : str,
         symbol : str,
         value  : float,
-        shift  : int | float = 0,
+        shift  : float = 0,
         ) -> None:
         self.type   = type
         self.name   = name
@@ -185,10 +183,10 @@ class UnitConverter(DevBase):
     #def __init__
     @staticmethod
     def convert(
-        value       : UnitVal,
+        value       : float | np.ndarray,
         source_unit : str,
         target_unit : str,
-        ) -> tuple[UnitRet, str]:
+        ) -> tuple[float | np.ndarray, str]:
         ui = UnitConverter.unit_dict[source_unit]
         uo = UnitConverter.unit_dict[target_unit]
 
@@ -207,8 +205,8 @@ class UnitConverter(DevBase):
     @staticmethod
     def convert_scalar_to_all(
         units      : str,
-        value_orig : UnitVal,
-        ) -> dict[str, UnitVal]:
+        value_orig : float | np.ndarray,
+        ) -> dict[str, float | np.ndarray]:
         unit_type = UnitConverter.unit_dict[units].type
 
         value = dict()
@@ -225,9 +223,9 @@ class UnitConverter(DevBase):
 #end class UnitConverter
 
 def convert(
-    value       : UnitVal,
+    value       : float | np.ndarray,
     source_unit : str,
     target_unit : str,
-    ) -> UnitRet:
+    ) -> float | np.ndarray:
     return UnitConverter.convert(value,source_unit,target_unit)[0]
 #end def convert

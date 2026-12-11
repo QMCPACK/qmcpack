@@ -14,12 +14,8 @@ from pathlib import Path
 
 type ValT     = bool | int | float | str | obj | dict | list | tuple | np.ndarray
 type BasicVal  = (
-    bool | int | float | str
-    | np.bool_ | np.bytes_ | np.int64 | np.float64
-    | list | tuple | np.ndarray
+    bool | int | float | str | np.bool_ | np.bytes_ | list | tuple | np.ndarray
     )
-type TableVal  = str | dict | obj
-type ValidRet = bool | tuple[bool | RmgInput, str | RmgInput]
 
 
 class RmgInputSettings(DevBase):
@@ -3202,7 +3198,7 @@ class RmgKeyword(DevBase):
         value   : ValT,
         *,
         message : bool = False,
-        ) -> ValidRet:
+        ) -> bool | tuple[bool | RmgInput, str | RmgInput]:
         msg   = ''
         if not isinstance(value,self.value_type):
             msg += f'Keyword "{self.key_name}" has the wrong type.\n  Type expected: {self.key_type}\n  Type provided: {value.__class__.__name__}\n'
@@ -3268,7 +3264,7 @@ class FormattedTableRmgKeyword(FormattedRmgKeyword):
     array_options  = None
     array_types    = None
     exclude_fields = frozenset()
-    def assign(self, value: TableVal) -> TableVal:
+    def assign(self, value: str | dict | obj) -> str | dict | obj:
         if isinstance(value,str):
             return value
         elif isinstance(value,(dict,obj)):
@@ -3642,7 +3638,7 @@ class HubbardUKeyword(RmgKeyword):
             return write_string(' '.join(lines))
         #end if
     #end def write
-    def assign(self, value: TableVal) -> obj:
+    def assign(self, value: str | dict | obj) -> obj:
         if isinstance(value,str):
             return self.read(value)
         elif isinstance(value,(dict,obj)):

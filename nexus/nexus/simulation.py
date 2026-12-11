@@ -73,7 +73,7 @@ import shutil
 import tempfile
 import traceback
 from copy import deepcopy
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
@@ -87,14 +87,9 @@ from .machines import Job, Workstation, get_machine
 from .nexus_base import NexusCore, nexus_config, SimStage, dynamic_storage
 from .utilities import path_string
 
-type KwargsT = str | NexusCore | list[str | tuple[GenericSimulation, str]]
 
-type FilesRet = tuple[str | None, str | None, str | None]
 
-type DynKw   = dict | obj
 type Product = int | float | str | Path | Structure
-type ReqVal  = str | Structure
-type KeySet  = set[str] | frozenset[str]
 
 
 
@@ -331,9 +326,9 @@ class Simulation(NexusCore):
     @classmethod
     def separate_inputs(
         cls,
-        kwargs         : Mapping[str, object],
-        overlapping_kw : KeySet | Literal[-1] | None = -1,
-        sim_kw         : Iterable[str] | None        = None,
+        kwargs         : dict[str, object] | obj,
+        overlapping_kw : set[str] | frozenset[str] | Literal[-1] | None = -1,
+        sim_kw         : Iterable[str] | None                           = None,
         ) -> tuple[obj, obj]:
         if overlapping_kw==-1:
             overlapping_kw = {'system'}
@@ -1068,7 +1063,7 @@ class Simulation(NexusCore):
     #end def save_analyzer_image
 
 
-    def attempt_files(self) -> FilesRet:
+    def attempt_files(self) -> tuple[str | None, str | None, str | None]:
         return (self.infile,self.outfile,self.errfile)
     #end def attempt_files
 
@@ -1972,7 +1967,9 @@ def generate_multi_template_input(
 #end def generate_multi_template_input
 
 
-def generate_simulation(**kwargs: KwargsT) -> GenericSimulation | None:
+def generate_simulation(
+    **kwargs : str | NexusCore | list[str | tuple[GenericSimulation, str]],
+    ) -> GenericSimulation:
     sim_type='generic'
     if 'sim_type' in kwargs:
         sim_type = kwargs['sim_type']
@@ -2100,7 +2097,7 @@ class DynamicProcess(DevBase):
     @classmethod
     def check_first_gen(
         cls,
-        kw : DynKw,
+        kw : dict | obj,
         ) -> tuple[DynamicProcess | None, obj | None]:
         nc_loc     = nexus_config.local_directory
         runs       = nexus_config.runs
@@ -2254,7 +2251,7 @@ class DynamicProcess(DevBase):
     def _check_set_requirement(
         self,
         req_name  : str,
-        req_value : ReqVal | None           = None,
+        req_value : str | Structure | None  = None,
         req_type  : type | tuple[type, ...] = str,
         *,
         is_path   : bool                    = False,

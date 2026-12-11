@@ -43,9 +43,6 @@ from .qmcpack_input import QIxml, QmcpackInput
 from .qmcpack_analyzer_base import QAobject,QAanalyzer
 from . import numpy_extensions as npe
 
-type Num      = int | float | np.int64 | np.float64
-type Coeff    = list[float] | tuple[float, ...] | np.ndarray
-type PlotFunc = Callable[..., object]
 
 
 class Bspline(QAobject):
@@ -66,9 +63,9 @@ class Bspline(QAobject):
     npe.reshape_inplace(d2A, (4, 4))
     def __init__(
         self,
-        params : Coeff,
-        cusp   : Num,
-        rcut   : Num,
+        params : list[float] | tuple[float, ...] | np.ndarray,
+        cusp   : float,
+        rcut   : float,
         ) -> None:
         p = np.array(params)
         cusp = float(cusp)
@@ -137,9 +134,9 @@ class RadialJastrow(QAobject):
     def __init__(
         self,
         ftype : str,
-        coeff : Coeff,
-        cusp  : Num,
-        rcut  : Num
+        coeff : list[float] | tuple[float, ...] | np.ndarray,
+        cusp  : float,
+        rcut  : float
         ) -> None:
         self.coeff = coeff
         self.cusp  = cusp
@@ -156,9 +153,9 @@ class RadialJastrow(QAobject):
     #end def evaluate
     def interpolate(
         self,
-        r1 : Num | None = None,
-        r2 : Num | None = None,
-        n  : int        = 200,
+        r1 : float | None = None,
+        r2 : float | None = None,
+        n  : int          = 200,
         ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         if r1 is None:
             r1,r2 = self.function.default_range
@@ -169,10 +166,10 @@ class RadialJastrow(QAobject):
     #end def interpolate
     def plot(
         self,
-        r1    : Num | None      = None,
-        r2    : Num | None      = None,
-        color : str             = 'b',
-        ptype : PlotFunc | None = None,
+        r1    : float | None                 = None,
+        r2    : float | None                 = None,
+        color : str                          = 'b',
+        ptype : Callable[..., object] | None = None,
         ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         import matplotlib.pyplot as plt
         if ptype is None:
@@ -190,8 +187,8 @@ class Jastrow1B(RadialJastrow):
     def __init__(
         self,
         ftype : str,
-        coeff : Coeff,
-        rcut  : Num,
+        coeff : list[float] | tuple[float, ...] | np.ndarray,
+        rcut  : float,
         ) -> None:
         cusp = 0.0
         RadialJastrow.__init__(self,ftype,coeff,cusp,rcut)
@@ -365,7 +362,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
         plt.show()
     #end def plot_jastrow_data
 
-    def plot_jastrows(self, ptype: PlotFunc | None = None) -> None:
+    def plot_jastrows(self, ptype: Callable[..., object] | None = None) -> None:
         import matplotlib.pyplot as plt
         if ptype is None:
             ptype = plt.plot

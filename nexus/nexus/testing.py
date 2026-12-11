@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-type Num         = int | float | np.float64 | np.int64
-type TextDiffRet = bool | np.bool_ | tuple[bool | np.bool_, dict, dict]
 
 try:
     import numpy as np
@@ -24,8 +22,8 @@ def_rtol = 1e-6
 
 # determine if two floats differ
 def float_diff(
-    v1   : Num,
-    v2   : Num,
+    v1   : float,
+    v2   : float,
     atol : float = def_atol,
     rtol : float = def_rtol,
     ) -> bool | np.bool_:
@@ -212,7 +210,7 @@ def text_diff(
     int_as_float : bool  = False,
     full         : bool  = False,
     by_line      : bool  = False,
-    ) -> TextDiffRet:
+    ) -> bool | np.bool_ | tuple[bool | np.bool_, dict, dict]:
     t1 = t1.replace(',',' , ')
     t2 = t2.replace(',',' , ')
     tokens1 = read_text_tokens(t1)

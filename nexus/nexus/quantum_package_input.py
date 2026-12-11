@@ -28,7 +28,6 @@ from .execute import execute
 
 from pathlib import Path
 
-type KwargsT = bool | int | str | PhysicalSystem | tuple[int, int, int] | None
 
 
 
@@ -761,7 +760,9 @@ qp_defaults = obj(
         ),
     )
 
-def generate_quantum_package_input(**kwargs: KwargsT) -> QuantumPackageInput:
+def generate_quantum_package_input(
+    **kwargs : bool | int | str | PhysicalSystem | tuple[int, int, int] | None,
+    ) -> QuantumPackageInput:
 
     # make empty input
     qpi = QuantumPackageInput()

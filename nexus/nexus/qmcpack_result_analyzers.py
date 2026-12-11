@@ -36,7 +36,6 @@ from .qmcpack_analyzer_base import QAobject, QAanalyzer
 from .qmcpack_analyzer_base import QAanalyzerCollection
 from .qmcpack_input import QmcpackInput
 
-type Num = int | float | np.integer | np.floating
 
 
 class ResultAnalyzer(QAanalyzer):
@@ -49,9 +48,9 @@ class OptimizationAnalyzer(ResultAnalyzer):
         self,
         input           : QmcpackInput,
         opts            : QAanalyzerCollection,
-        energy_weight   : Num | None = None,
-        variance_weight : Num | None = None,
-        nindent         : int        = 0,
+        energy_weight   : float | None = None,
+        variance_weight : float | None = None,
+        nindent         : int          = 0,
         ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
 

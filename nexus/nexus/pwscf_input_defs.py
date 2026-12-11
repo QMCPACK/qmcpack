@@ -12,13 +12,15 @@ The supported QE versions are v7.0.0 - v7.6.0
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
 from typing import TypeAlias
 
 """Union of all types accepted by ``PwscfInput``."""
-PwscfInputType: TypeAlias = str | bool | int | float | Sequence | Mapping
+PwscfInputType: TypeAlias = (
+    str | bool | int | float | list | tuple | dict | MappingProxyType
+    )
 
 
 @dataclass(frozen=True) # We generally don't want any of these to be modified

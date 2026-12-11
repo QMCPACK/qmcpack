@@ -40,7 +40,6 @@ from .vasp_input import Incar
 
 from pathlib import Path
 
-type ValT = bool | int | float | str | np.ndarray
 
 
 # vasp xml reader classes/functions
@@ -328,7 +327,7 @@ class VXMLcoll(VXML):
 
 booldict = dict(T=True,F=False)
 
-def readval(val: str) -> ValT:
+def readval(val: str) -> bool | int | float | str | np.ndarray:
     fail = False
     split = False
     if isinstance(val,str):
@@ -490,13 +489,13 @@ class VaspLines(DevBase):
     def rewind(self, point: int = 0) -> None:
         self.pointer = point
     #end def rewind
-    def get_line(self, point: int | np.int64 | None = None) -> str:
+    def get_line(self, point: int | None = None) -> str:
         if point is None:
             point = self.pointer
         #end if
         return self.lines[point]
     #end def get_line
-    def get_line_ahead(self, nahead: int | np.int64) -> str:
+    def get_line_ahead(self, nahead: int) -> str:
         return self.lines[self.pointer+nahead]
     #end def get_line_ahead
 #end class VaspLines

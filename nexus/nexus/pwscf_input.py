@@ -77,9 +77,6 @@ from .unit_converter import convert
 
 from pathlib import Path
 
-type Num        = int | float | np.int64 | np.float64
-type Vec3i      = tuple[int, int, int]
-type AtomVals   = dict[str, Num] | obj
 type PseudoArg  = list[str] | tuple[str, ...] | dict[str, str]
 type VariablesT = (
     bool
@@ -99,8 +96,6 @@ type KwargsT    = (
     | tuple[int, int, int]
     )
 
-type NmlLines  = list[float | str | obj | list[float]]
-type CardLines = list[float | str | list[list[float]]]
 
 
 """Union of the namelist definition enums."""
@@ -197,7 +192,7 @@ def write_scalar(var: str, val: bool | int | float | str) -> str:
 #end def write_scalar
 
 
-def noconv(v: np.float64 | np.int64) -> np.float64 | np.int64:
+def noconv(v: float | int) -> float | int:
     return v
 #end def noconv
 
@@ -370,7 +365,7 @@ class Element(PwscfInputBase):
     def add(self, **variables: object) -> None:
         self.update(**variables)
     #end def add
-    def read(self, lines: NmlLines) -> None:
+    def read(self, lines: list[float | str | obj | list[float]]) -> None:
         raise NotImplementedError
     #end def read
     def write(self, parent: PwscfInput) -> str:
@@ -395,7 +390,7 @@ class Section(Element):
     #end def assign
 
 
-    def read(self, lines: NmlLines) -> None:
+    def read(self, lines: list[float | str | obj | list[float]]) -> None:
         for l in lines:
             # exclude comments
             cloc = l.find('!')
@@ -607,7 +602,7 @@ class Card(Element):
         #end if
     #end def get_specifier
 
-    def read(self, lines: NmlLines) -> None:
+    def read(self, lines: list[float | str | obj | list[float]]) -> None:
         self.get_specifier(lines[0])
         self.read_text(lines[1:])
     #end def read
@@ -617,7 +612,7 @@ class Card(Element):
         c += self.write_text()+'\n'
         return c
     #end def write
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         raise NotImplementedError
     #end def read_text
     def write_text(self) -> str | None:
@@ -859,7 +854,7 @@ def check_section_classes(
 class atomic_species(Card):
     name = 'atomic_species'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         atoms = []
         masses   = obj()
         pseudopotentials = obj()
@@ -887,7 +882,7 @@ class atomic_species(Card):
 class atomic_positions(Card):
     name = 'atomic_positions'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         npos = len(lines)
         dim = 3
         atoms = []
@@ -985,7 +980,7 @@ class atomic_positions(Card):
 class atomic_forces(Card):
     name = 'atomic_forces'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         npos = len(lines)
         dim = 3
         atoms = []
@@ -1017,7 +1012,7 @@ class atomic_forces(Card):
 class k_points(Card):
     name = 'k_points'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         if self.specifier in {'tpiba','crystal','tpiba_b','crystal_b',''}:
             self.nkpoints = int(lines[0])
             a = array_from_lines(lines[1:])
@@ -1121,7 +1116,7 @@ class k_points(Card):
 class cell_parameters(Card):
     name = 'cell_parameters'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         self.vectors = array_from_lines(lines)
     #end def read_text
 
@@ -1177,7 +1172,7 @@ class cell_parameters(Card):
 class climbing_images(Card):
     name = 'climbing_images'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         self.images = array_from_lines(lines)
     #end def read_text
 
@@ -1196,7 +1191,7 @@ class climbing_images(Card):
 class constraints(Card):
     name = 'constraints'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         tokens = lines[0].split()
         self.ncontraints = int(tokens[0])
         if len(tokens)>1:
@@ -1230,7 +1225,7 @@ class constraints(Card):
 class collective_vars(Card):
     name = 'collective_vars'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         tokens = lines[0].split()
         self.ncontraints = int(tokens[0])
         if len(tokens)>1:
@@ -1264,7 +1259,7 @@ class collective_vars(Card):
 class occupations(Card):
     name = 'occupations'
 
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         self.occupations = array_from_lines(lines)
     #end def read_text
 
@@ -1279,7 +1274,7 @@ class hubbard(Card):
     available_specifiers = ('atomic', 'ortho-atomic', 'norm-atomic', 'wf', 'pseudo')
     default_specifier = 'atomic'
     system = None
-    def read_text(self, lines: CardLines) -> None:
+    def read_text(self, lines: list[float | str | list[list[float]]]) -> None:
         contents = ''
         self.hubbard = {}
         for line in lines:
@@ -2399,44 +2394,44 @@ def generate_any_pwscf_input(**kwargs: object) -> PwscfInput | None:
 
 def generate_scf_input(
     *,
-    prefix           : str                   = 'pwscf',
-    outdir           : str                   = 'pwscf_output',
-    input_dft        : str | None            = None,
-    exx_fraction     : float | None          = None,
-    exxdiv_treatment : str | None            = None,
-    ecut             : Num                   = 200.,
-    ecutrho          : Num | None            = None,
-    ecutfock         : Num | None            = None,
-    occupations      : str                   = 'smearing',
-    smearing         : str                   = 'fermi-dirac',
-    degauss          : float                 = 0.0001,
-    nosym            : bool                  = False,
-    spin_polarized   : bool | None           = None,
-    assume_isolated  : str | None            = None,
-    wf_collect       : bool                  = True,
-    hubbard_u        : AtomVals | None       = None,
-    start_mag        : AtomVals | None       = None,
-    restart_mode     : str                   = 'from_scratch',
-    tstress          : bool                  = True,
-    tprnfor          : bool                  = True,
-    disk_io          : str                   = 'low',
-    verbosity        : str                   = 'high',
-    ibrav            : int                   = 0,
-    conv_thr         : float                 = 1e-10,
-    electron_maxstep : int                   = 1000,
-    mixing_mode      : str                   = 'plain',
-    mixing_beta      : float                 = .7,
-    diagonalization  : str                   = 'david',
-    kgrid            : Vec3i | None          = None,
-    kshift           : Vec3i | None          = None,
-    pseudos          : PseudoArg | None      = None,
-    system           : PhysicalSystem | None = None,
-    use_folded       : bool                  = True,
-    group_atoms      : bool                  = False,
-    la2F             : bool | None           = None,
-    nbnd             : int | None            = None,
-    lspinorb         : bool                  = False,
-    noncolin         : bool                  = False,
+    prefix           : str                           = 'pwscf',
+    outdir           : str                           = 'pwscf_output',
+    input_dft        : str | None                    = None,
+    exx_fraction     : float | None                  = None,
+    exxdiv_treatment : str | None                    = None,
+    ecut             : float                         = 200.,
+    ecutrho          : float | None                  = None,
+    ecutfock         : float | None                  = None,
+    occupations      : str                           = 'smearing',
+    smearing         : str                           = 'fermi-dirac',
+    degauss          : float                         = 0.0001,
+    nosym            : bool                          = False,
+    spin_polarized   : bool | None                   = None,
+    assume_isolated  : str | None                    = None,
+    wf_collect       : bool                          = True,
+    hubbard_u        : dict[str, float] | obj | None = None,
+    start_mag        : dict[str, float] | obj | None = None,
+    restart_mode     : str                           = 'from_scratch',
+    tstress          : bool                          = True,
+    tprnfor          : bool                          = True,
+    disk_io          : str                           = 'low',
+    verbosity        : str                           = 'high',
+    ibrav            : int                           = 0,
+    conv_thr         : float                         = 1e-10,
+    electron_maxstep : int                           = 1000,
+    mixing_mode      : str                           = 'plain',
+    mixing_beta      : float                         = .7,
+    diagonalization  : str                           = 'david',
+    kgrid            : tuple[int, int, int] | None   = None,
+    kshift           : tuple[int, int, int] | None   = None,
+    pseudos          : PseudoArg | None              = None,
+    system           : PhysicalSystem | None         = None,
+    use_folded       : bool                          = True,
+    group_atoms      : bool                          = False,
+    la2F             : bool | None                   = None,
+    nbnd             : int | None                    = None,
+    lspinorb         : bool                          = False,
+    noncolin         : bool                          = False,
     ) -> PwscfInput:
     if pseudos is None:
         pseudos = []
@@ -2658,39 +2653,39 @@ def generate_nscf_input(**kwargs: KwargsT) -> PwscfInput:
 
 def generate_relax_input(
     *,
-    prefix            : str                         = 'pwscf',
-    outdir            : str                         = 'pwscf_output',
-    input_dft         : str | None                  = None,
-    exx_fraction      : Num | None                  = None,
-    ecut              : Num                         = 50.,
-    ecutrho           : Num | None                  = None,
-    ecutfock          : Num | None                  = None,
-    conv_thr          : float                       = 1e-6,
-    mixing_mode       : str                         = 'plain',
-    mixing_beta       : float                       = .7,
-    diagonalization   : str                         = 'david',
-    occupations       : str                         = 'smearing',
-    smearing          : str                         = 'fermi-dirac',
-    degauss           : float                       = 0.0001,
-    nosym             : bool                        = True,
-    spin_polarized    : bool | None                 = None,
-    assume_isolated   : str | None                  = None,
-    upscale           : int                         = 100,
-    pot_extrapolation : str                         = 'second_order',
-    wfc_extrapolation : str                         = 'second_order',
-    hubbard_u         : AtomVals | None             = None,
-    start_mag         : AtomVals | None             = None,
-    restart_mode      : str                         = 'from_scratch',
-    kgrid             : tuple[int, int, int] | None = None,
-    kshift            : tuple[int, int, int] | None = None,
-    pseudos           : dict[str, int | str] | None = None,
-    system            : PhysicalSystem | None       = None,
-    use_folded        : bool                        = False,
-    group_atoms       : bool                        = False,
-    forc_conv_thr     : Num | None                  = None,
-    disk_io           : str                         = 'low',
-    wf_collect        : bool                        = False,
-    verbosity         : str                         = 'high',
+    prefix            : str                           = 'pwscf',
+    outdir            : str                           = 'pwscf_output',
+    input_dft         : str | None                    = None,
+    exx_fraction      : float | None                  = None,
+    ecut              : float                         = 50.,
+    ecutrho           : float | None                  = None,
+    ecutfock          : float | None                  = None,
+    conv_thr          : float                         = 1e-6,
+    mixing_mode       : str                           = 'plain',
+    mixing_beta       : float                         = .7,
+    diagonalization   : str                           = 'david',
+    occupations       : str                           = 'smearing',
+    smearing          : str                           = 'fermi-dirac',
+    degauss           : float                         = 0.0001,
+    nosym             : bool                          = True,
+    spin_polarized    : bool | None                   = None,
+    assume_isolated   : str | None                    = None,
+    upscale           : int                           = 100,
+    pot_extrapolation : str                           = 'second_order',
+    wfc_extrapolation : str                           = 'second_order',
+    hubbard_u         : dict[str, float] | obj | None = None,
+    start_mag         : dict[str, float] | obj | None = None,
+    restart_mode      : str                           = 'from_scratch',
+    kgrid             : tuple[int, int, int] | None   = None,
+    kshift            : tuple[int, int, int] | None   = None,
+    pseudos           : dict[str, int | str] | None   = None,
+    system            : PhysicalSystem | None         = None,
+    use_folded        : bool                          = False,
+    group_atoms       : bool                          = False,
+    forc_conv_thr     : float | None                  = None,
+    disk_io           : str                           = 'low',
+    wf_collect        : bool                          = False,
+    verbosity         : str                           = 'high',
     ) -> PwscfInput:
     if pseudos is None:
         pseudos = []
@@ -2856,12 +2851,12 @@ def generate_relax_input(
 #end def generate_relax_input
 
 def generate_vcrelax_input(
-    press          : Num | None = None,  # None = use pw.x default
-    cell_factor    : Num | None = None,
-    cell_dofree    : str | None = None,
-    forc_conv_thr  : Num | None = None,
-    ion_dynamics   : str | None = None,
-    press_conv_thr : Num | None = None,
+    press          : float | None = None,  # None = use pw.x default
+    cell_factor    : float | None = None,
+    cell_dofree    : str | None   = None,
+    forc_conv_thr  : float | None = None,
+    ion_dynamics   : str | None   = None,
+    press_conv_thr : float | None = None,
     **kwargs       : object,
     ) -> PwscfInput:
 
