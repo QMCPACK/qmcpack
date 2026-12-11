@@ -567,15 +567,6 @@ public:
                                        const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
                                        std::vector<std::vector<ValueType>>& ratios) const;
 
-  /** evaluate ratios to evaluate the non-local PP
-   * @param VP VirtualParticleSet
-   * @param ratios ratios with new positions VP.R[k] the VP.refPtcl
-   * @param dratios Nq x Num_param matrix. \f$\partial_{\alpha}(\ln \Psi ({\bf R}^{\prime}) - \ln \Psi ({\bf R})) \f$
-   */
-  virtual void evaluateDerivRatios(const VirtualParticleSet& VP,
-                                   const OptVariables& optvars,
-                                   std::vector<ValueType>& ratios,
-                                   Matrix<ValueType>& dratios);
   /** evaluate ratios and pure strain derivatives of ratios for virtual moves
    *
    *  For each virtual move in VP, computes
@@ -622,7 +613,7 @@ public:
    * @param dhpsioverpsi accumulator for
    *        \f$ \sum_q w_q^{\text{other}} r_i(q) \partial_\alpha(\ln Z_i({\bf R}_q) - \ln Z_i({\bf R})) \f$
    *
-   * Default fallback delegates to evaluateDerivRatios and contracts with weights[q] * comp_ratios[q].
+   * Default implementation is a no-op (zero derivative contribution).
    */
   virtual void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                            const OptVariables& optvars,

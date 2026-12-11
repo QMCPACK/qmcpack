@@ -323,15 +323,6 @@ void WaveFunctionComponent::mw_evaluateSpinorRatios_serialized(
     wfc_list[iw].evaluateSpinorRatios(vp_list[iw], spinor_multiplier_list[iw], ratios[iw]);
 }
 
-void WaveFunctionComponent::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                                const OptVariables& optvars,
-                                                std::vector<ValueType>& ratios,
-                                                Matrix<ValueType>& dratios)
-{
-  //default is only ratios and zero derivatives
-  evaluateRatios(VP, ratios);
-}
-
 WaveFunctionComponent::ValueType WaveFunctionComponent::evalStrainGrad(const ParticleSet& P,
                                                                        const int mu,
                                                                        const int nu,
@@ -369,22 +360,7 @@ void WaveFunctionComponent::evaluateWeightedDerivRatios(const VirtualParticleSet
                                                         const std::vector<ValueType>& weights,
                                                         const std::vector<ValueType>& comp_ratios,
                                                         Vector<ValueType>& dhpsioverpsi)
-{
-  const size_t nq       = comp_ratios.size();
-  const size_t num_vars = optvars.size_of_active();
-  assert(weights.size() == nq);
-  std::vector<ValueType> ratios_tmp(nq);
-  Matrix<ValueType> dratios(nq, num_vars);
-  dratios = ValueType(0);
-  evaluateDerivRatios(VP, optvars, ratios_tmp, dratios);
-  for (size_t q = 0; q < nq; ++q)
-  {
-    const ValueType wq  = weights[q] * comp_ratios[q];
-    const ValueType* dq = dratios[q];
-    for (size_t v = 0; v < num_vars; ++v)
-      dhpsioverpsi[v] += wq * dq[v];
-  }
-}
+{}
 
 void WaveFunctionComponent::evaluateWeightedSpinorDerivRatios(
     const VirtualParticleSet& VP,
