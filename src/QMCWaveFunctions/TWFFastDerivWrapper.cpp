@@ -298,6 +298,56 @@ void TWFFastDerivWrapper::getIonGradM(const ParticleSet& P,
   }
 }
 
+//This makes the assumption that the strain is generated according to:
+//  phi_e(r') = phi(r), where r is the original coordinate, r' is the strained
+//  coordinate.  Under this scenario, ironically d/de phi = 0.
+void TWFFastDerivWrapper::getStrainGradM(const ParticleSet& P,
+                                         const int mu,
+                                         const int nu,
+                                         std::vector<ValueMatrix>& dmvec) const
+{
+  IndexType ngroups = dmvec.size();
+  for (IndexType i = 0; i < ngroups; i++)
+  {
+    const IndexType first = P.first(i);
+    const IndexType last  = P.last(i);
+
+    spos_[i]->evaluateGradStrain(P, first, last, mu, nu, dmvec[i]);
+  }
+}
+
+void TWFFastDerivWrapper::getStrainGradM(const ParticleSet& P,
+                                         const int mu,
+                                         const int nu,
+                                         std::vector<ValueMatrix>& dmvec,
+                                         std::vector<GradMatrix>& dgmat,
+                                         std::vector<ValueMatrix>& dlmat) const
+{
+  IndexType ngroups = dmvec.size();
+  for (IndexType i = 0; i < ngroups; i++)
+  {
+    const IndexType first = P.first(i);
+    const IndexType last  = P.last(i);
+
+    spos_[i]->evaluateGradStrain(P, first, last, mu, nu, dmvec[i], dgmat[i], dlmat[i]);
+  }
+}
+
+void TWFFastDerivWrapper::getStrainGradMAll(const ParticleSet& P,
+                                            std::vector<SPOSet::StrainValueMatrices>& dmvec,
+                                            std::vector<SPOSet::StrainGradMatrices>& dgmat,
+                                            std::vector<SPOSet::StrainValueMatrices>& dlmat) const
+{
+  IndexType ngroups = dmvec.size();
+  for (IndexType i = 0; i < ngroups; i++)
+  {
+    const IndexType first = P.first(i);
+    const IndexType last  = P.last(i);
+
+    spos_[i]->evaluateGradStrainAll(P, first, last, dmvec[i], dgmat[i], dlmat[i]);
+  }
+}
+
 void TWFFastDerivWrapper::getStrainGradJ(const ParticleSet& P,
                                          const int mu,
                                          const int nu,

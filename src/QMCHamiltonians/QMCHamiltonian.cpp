@@ -18,6 +18,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include <config.h>
+#include <stdexcept>
 #include "QMCHamiltonian.h"
 #include "Particle/DistanceTable.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
@@ -57,7 +58,15 @@ QMCHamiltonian::QMCHamiltonian(const std::string& aname)
       ham_timer_(createGlobalTimer("Hamiltonian:" + aname + "::evaluate", timer_level_medium)),
       eval_vals_derivs_timer_(createGlobalTimer("Hamiltonian:" + aname + "::ValueParamDerivs", timer_level_medium)),
       eval_ion_derivs_fast_timer_(
-          createGlobalTimer("Hamiltonian:" + aname + ":::evaluateIonDerivsFast", timer_level_medium))
+          createGlobalTimer("Hamiltonian:" + aname + ":::evaluateIonDerivsFast", timer_level_medium)),
+      strain_total_timer_(createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast", timer_level_medium)),
+      strain_setup_timer_(createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::setup", timer_level_medium)),
+      strain_jastrow_timer_(
+          createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::jastrow", timer_level_medium)),
+      strain_orbital_timer_(
+          createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::orbitals", timer_level_medium)),
+      strain_opB_timer_(createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::opB", timer_level_medium)),
+      strain_direct_timer_(createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::direct", timer_level_medium))
 #if !defined(REMOVE_TRACEMANAGER)
       ,
       streaming_position(false),
@@ -1328,4 +1337,219 @@ void QMCHamiltonian::evaluateIonDerivsFast(ParticleSet& P,
   }
   dEdR += hfdiag_;
 }
+
+void QMCHamiltonian::evaluateStrainDerivsFast(ParticleSet& P,
+                                              TrialWaveFunction& psi_in,
+                                              TWFFastDerivWrapper& psi_wrapper_in,
+                                              Tensor<RealType, OHMMS_DIM>& dEdStrain,
+                                              Tensor<RealType, OHMMS_DIM>& wf_strain_grad,
+                                              bool update_particleset)
+{
+  ScopedTimer local_timer(strain_total_timer_);
+  if (update_particleset)
+    P.update();
+
+  const int ngroups = psi_wrapper_in.numGroups();
+
+  strain_setup_timer_.start();
+  // ------------------------------------------------------------------
+  // 1. Common matrices
+  // ------------------------------------------------------------------
+  std::vector<ValueMatrix> X_;
+  std::vector<ValueMatrix> Minv_;
+  std::vector<ValueMatrix> B_;
+  std::vector<ValueMatrix> B_gs_;
+  std::vector<ValueMatrix> M_;
+  std::vector<ValueMatrix> M_gs_;
+  std::vector<ValueMatrix> Minv_B_;
+  std::vector<ValueMatrix> Minv_Mv_;
+
+  // flat strain-derivative matrices
+  std::vector<ValueMatrix> dM_;
+  std::vector<ValueMatrix> dB_gs_;
+
+  {
+    M_.resize(ngroups);
+    M_gs_.resize(ngroups);
+    X_.resize(ngroups);
+    B_.resize(ngroups);
+    B_gs_.resize(ngroups);
+    Minv_.resize(ngroups);
+    Minv_B_.resize(ngroups);
+    Minv_Mv_.resize(ngroups);
+
+    dM_.resize(ngroups);
+    dB_gs_.resize(ngroups);
+
+    for (int gid = 0; gid < ngroups; gid++)
+    {
+      const int sid    = psi_wrapper_in.getTWFGroupIndex(gid);
+      const int first  = P.first(gid);
+      const int last   = P.last(gid);
+      const int nptcls = last - first;
+      const int norbs  = psi_wrapper_in.numOrbitals(sid);
+      const int nvirt  = norbs - nptcls;
+
+      M_[sid].resize(nptcls, norbs);
+      B_[sid].resize(nptcls, norbs);
+      Minv_B_[sid].resize(nptcls, norbs);
+      Minv_Mv_[sid].resize(nptcls, nvirt);
+
+      M_gs_[sid].resize(nptcls, nptcls);
+      Minv_[sid].resize(nptcls, nptcls);
+      B_gs_[sid].resize(nptcls, nptcls);
+      X_[sid].resize(nptcls, nptcls);
+
+      dM_[sid].resize(nptcls, norbs);
+
+      dB_gs_[sid].resize(nptcls, nptcls);
+    }
+
+    psi_wrapper_in.wipeMatrices(M_);
+    psi_wrapper_in.wipeMatrices(M_gs_);
+    psi_wrapper_in.wipeMatrices(X_);
+    psi_wrapper_in.wipeMatrices(B_);
+    psi_wrapper_in.wipeMatrices(Minv_);
+    psi_wrapper_in.wipeMatrices(B_gs_);
+    psi_wrapper_in.wipeMatrices(Minv_B_);
+    psi_wrapper_in.wipeMatrices(Minv_Mv_);
+
+    psi_wrapper_in.wipeMatrices(dM_);
+    psi_wrapper_in.wipeMatrices(dB_gs_);
+  }
+
+  // ------------------------------------------------------------------
+  // 2. M and Minv; orbital strain derivatives dM for every component
+  // ------------------------------------------------------------------
+  psi_wrapper_in.getM(P, M_);
+  psi_wrapper_in.getGSMatrices(M_, M_gs_);
+  psi_wrapper_in.invertMatrices(M_gs_, Minv_);
+  strain_setup_timer_.stop();
+
+  strain_orbital_timer_.start();
+  std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM> dM_gs_all;
+  bool dM_is_zero = true;
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      auto& dM_gs_c = dM_gs_all[mu * OHMMS_DIM + nu];
+      // Only dM is used here.  The values-only overload returns the same dM (zero in the strained-coordinate
+      // convention) without evaluating the orbitals; gradients/laplacians are built by the kinetic operator.
+      psi_wrapper_in.getStrainGradM(P, mu, nu, dM_);
+      psi_wrapper_in.getGSMatrices(dM_, dM_gs_c);
+      for (const auto& m : dM_gs_c)
+        for (size_t k = 0; k < m.size() && dM_is_zero; ++k)
+          dM_is_zero = (m.data()[k] == ValueType(0));
+    }
+  strain_orbital_timer_.stop();
+
+  // The energy B matrices enter only through X = Minv.B.Minv in the -tr(X dM) term of computeGSDerivative.
+  // When dM is identically zero (the default SPOSet::evaluateGradStrain convention) that term is exactly zero,
+  // so B and X are not built and X_ keeps its zero initialization.  The result is bit-identical.
+  strain_setup_timer_.start();
+  if (!dM_is_zero)
+  {
+    for (int i = 0; i < H.size(); ++i)
+      if (H[i]->dependsOnWaveFunction())
+        H[i]->evaluateOneBodyOpMatrix(P, psi_wrapper_in, B_);
+    psi_wrapper_in.getGSMatrices(B_, B_gs_);
+    psi_wrapper_in.buildIntermediates(Minv_, B_, M_, X_, Minv_B_, Minv_Mv_);
+  }
+  strain_setup_timer_.stop();
+
+  // ------------------------------------------------------------------
+  // 3. Loop over strain components
+  // ------------------------------------------------------------------
+  dEdStrain      = 0.0;
+  wf_strain_grad = 0.0;
+
+  // Direct strain derivatives of operators that do not depend on the wavefunction: independent of the
+  // wavefunction strain pieces, and each operator returns all (mu,nu) components in one call.
+  Tensor<RealType, OHMMS_DIM> hf_direct(0.0);
+  strain_direct_timer_.start();
+  for (int i = 0; i < H.size(); ++i)
+    if (!H[i]->dependsOnWaveFunction())
+    {
+      Tensor<RealType, OHMMS_DIM> hf_tmp(0.0), pulay_tmp(0.0);
+      H[i]->evaluateStressDerivsTensor(P, psi_in, hf_tmp, pulay_tmp);
+      hf_direct += hf_tmp;
+      // For now, the pulay part is expected to be zero for the direct Coulomb terms.
+    }
+  strain_direct_timer_.stop();
+
+  // Strain derivatives of the operator B matrices for all components, built once: the orbital and
+  // Jastrow quantities they share do not depend on (mu,nu).
+  OperatorBase::StrainBMatrices dB_all;
+  strain_opB_timer_.start();
+  for (auto& dB_comp : dB_all)
+  {
+    dB_comp.resize(ngroups);
+    for (int gid = 0; gid < ngroups; gid++)
+    {
+      const int sid = psi_wrapper_in.getTWFGroupIndex(gid);
+      dB_comp[sid].resize(P.last(gid) - P.first(gid), psi_wrapper_in.numOrbitals(sid));
+    }
+    psi_wrapper_in.wipeMatrices(dB_comp);
+  }
+  for (int i = 0; i < H.size(); ++i)
+    if (H[i]->dependsOnWaveFunction())
+      H[i]->evaluateOneBodyOpMatrixStrainDerivs(P, psi_wrapper_in, dB_all);
+  strain_opB_timer_.stop();
+
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      strain_jastrow_timer_.start();
+      // Jastrow strain derivative
+      ValueType dJ_val(0.0);
+      ParticleSet::ParticleGradient dG_jastrow;
+      ParticleSet::ParticleLaplacian dL_jastrow;
+      dG_jastrow.resize(P.getTotalNum());
+      dL_jastrow.resize(P.getTotalNum());
+      dG_jastrow = 0.0;
+      dL_jastrow = 0.0;
+
+      psi_wrapper_in.getStrainGradJ(P, mu, nu, dJ_val, dG_jastrow, dL_jastrow);
+      strain_jastrow_timer_.stop();
+
+      strain_orbital_timer_.start();
+      // zero derivative buffer
+      psi_wrapper_in.wipeMatrices(dB_gs_);
+
+      // GS slices (dM was built once for all components above)
+      const auto& dM_gs_c = dM_gs_all[mu * OHMMS_DIM + nu];
+      psi_wrapper_in.getGSMatrices(dB_all[mu * OHMMS_DIM + nu], dB_gs_);
+
+      // determinant contribution from wavefunction-dependent operators
+      ValueType fval_dmu_O = psi_wrapper_in.computeGSDerivative(Minv_, X_, dM_gs_c, dB_gs_);
+      ValueType fval_dmu   = psi_wrapper_in.trAB(Minv_, dM_gs_c);
+
+      // add Jastrow scalar strain derivative to d/dε log Psi
+      fval_dmu += dJ_val;
+      strain_orbital_timer_.stop();
+
+      ValueType hfdiag(hf_direct(mu, nu));
+
+      dEdStrain(mu, nu)      = std::real(fval_dmu_O + hfdiag);
+      wf_strain_grad(mu, nu) = std::real(fval_dmu);
+    }
+}
+
+void QMCHamiltonian::mw_evaluateStrainDerivsFast(const RefVectorWithLeader<QMCHamiltonian>& ham_list,
+                                                 const RefVectorWithLeader<TrialWaveFunction>& wf_list,
+                                                 const RefVectorWithLeader<ParticleSet>& p_list,
+                                                 const RefVector<Tensor<RealType, OHMMS_DIM>>& dEdStrain_list,
+                                                 const RefVector<Tensor<RealType, OHMMS_DIM>>& wf_strain_grad_list)
+{
+  const size_t nw = ham_list.size();
+  if (wf_list.size() != nw || p_list.size() != nw || dEdStrain_list.size() != nw || wf_strain_grad_list.size() != nw)
+    throw std::runtime_error("QMCHamiltonian::mw_evaluateStrainDerivsFast: inconsistent walker list sizes.");
+
+  // Host single-walker fallback: no multi-walker implementation exists yet.
+  for (size_t iw = 0; iw < nw; ++iw)
+    ham_list[iw].evaluateStrainDerivsFast(p_list[iw], wf_list[iw],
+                                          wf_list[iw].getOrCreateTWFFastDerivWrapper(p_list[iw]), dEdStrain_list[iw],
+                                          wf_strain_grad_list[iw]);
+}
+
 } // namespace qmcplusplus

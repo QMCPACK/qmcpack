@@ -196,6 +196,15 @@ void OperatorBase::evaluateStressDerivsTensor(ParticleSet& P,
     }
 }
 
+void OperatorBase::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                       const TWFFastDerivWrapper& psi,
+                                                       StrainBMatrices& Bstrain)
+{
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+      evaluateOneBodyOpMatrixStrainDeriv(P, psi, mu, nu, Bstrain[mu * OHMMS_DIM + nu]);
+}
+
 void OperatorBase::updateSource(ParticleSet& s) {}
 
 OperatorBase::Return_t OperatorBase::getEnsembleAverage() { return 0.0; }

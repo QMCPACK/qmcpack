@@ -34,6 +34,7 @@
 #endif
 #include "QMCHamiltonians/Listener.hpp"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
+#include <array>
 #include <bitset>
 #include <memory> // std::unique_ptr
 
@@ -422,6 +423,30 @@ public:
                                                         std::vector<std::vector<ValueMatrix>>& Bforce)
   {}
 
+  inline virtual void evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
+                                                         const TWFFastDerivWrapper& psi,
+                                                         const int mu,
+                                                         const int nu,
+                                                         std::vector<ValueMatrix>& Bstrain)
+  {}
+
+  /// strain derivatives of the B matrix for all components: [mu * OHMMS_DIM + nu][group]
+  using StrainBMatrices = std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>;
+
+  /** evaluate the strain derivative of the B matrix for all (mu,nu) components at once
+   *
+   *  Orbital and Jastrow quantities that do not depend on (mu,nu) need only be evaluated once, so
+   *  operators with a nontrivial cost should override this.  The default loops over
+   *  evaluateOneBodyOpMatrixStrainDeriv.
+   *
+   *  @param P target particle set
+   *  @param psi fast derivative wrapper
+   *  @param Bstrain per component, per group matrices; the operator adds (or, for operators that
+   *         define the matrix, sets) its contribution, exactly as evaluateOneBodyOpMatrixStrainDeriv does
+   */
+  virtual void evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                   const TWFFastDerivWrapper& psi,
+                                                   StrainBMatrices& Bstrain);
   /** make non local moves with particle-by-particle moves
    * @param psi trial wavefunction
    * @param P particle set
