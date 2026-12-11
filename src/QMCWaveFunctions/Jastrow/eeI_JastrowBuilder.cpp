@@ -14,9 +14,11 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
+#include "OhmmsData/AttributeSet.h"
 #include "Particle/DistanceTable.h"
 #include "eeI_JastrowBuilder.h"
 #include "QMCWaveFunctions/Jastrow/JeeIOrbitalSoA.h"
+#include "QMCWaveFunctions/OptimizableFunctorBase.h"
 #include "Utilities/ProgressReportEngine.h"
 #include "QMCWaveFunctions/Jastrow/PolynomialFunctor3D.h"
 
@@ -52,11 +54,8 @@ bool eeI_JastrowBuilder::putkids(xmlNodePtr kids, J3type& J3)
       using FT           = typename J3type::FuncType;
       const auto coef_id = extractCoefficientsID(kids);
       auto functor = std::make_unique<FT>(coef_id.empty() ? jname + "_" + iSpecies + eSpecies1 + eSpecies2 : coef_id,
-                                          ee_cusp, eI_cusp);
-      functor->iSpecies  = iSpecies;
-      functor->eSpecies1 = eSpecies1;
-      functor->eSpecies2 = eSpecies2;
-      int iNum           = iSet.findSpecies(iSpecies);
+                                          ee_cusp, eI_cusp, iSpecies, eSpecies1, eSpecies2);
+      int iNum     = iSet.findSpecies(iSpecies);
       int eNum1          = eSet.findSpecies(eSpecies1);
       int eNum2          = eSet.findSpecies(eSpecies2);
       if (iNum == iSet.size())
@@ -80,9 +79,9 @@ bool eeI_JastrowBuilder::putkids(xmlNodePtr kids, J3type& J3)
       if (sourcePtcl->getLattice().SuperCellEnum != SUPERCELL_OPEN)
       {
         const RealType WSRadius = sourcePtcl->getLattice().WignerSeitzRadius;
-        if (functor->cutoff_radius > WSRadius)
+        if (functor->getCutoffRadius() > WSRadius)
         {
-          if (functor->cutoff_radius - WSRadius > 1e-4)
+          if (functor->getCutoffRadius() - WSRadius > 1e-4)
           {
             APP_ABORT("  The eeI Jastrow cutoff specified should not be larger than Wigner-Seitz radius.");
           }
@@ -90,19 +89,17 @@ bool eeI_JastrowBuilder::putkids(xmlNodePtr kids, J3type& J3)
           {
             app_log() << "  The eeI Jastrow cutoff specified is slightly larger than the Wigner-Seitz radius.";
             app_log() << "  Setting to Wigner-Seitz radius = " << WSRadius << ".\n";
-            functor->cutoff_radius = WSRadius;
-            functor->reset();
+            functor->setCutoffRadius(WSRadius);
           }
         }
-        if (functor->cutoff_radius < 1.0e-6)
+        if (functor->getCutoffRadius() < 1.0e-6)
         {
           app_log() << "  eeI functor rcut is currently zero.\n"
                     << "  Setting to Wigner-Seitz radius = " << WSRadius << std::endl;
-          functor->cutoff_radius = WSRadius;
-          functor->reset();
+          functor->setCutoffRadius(WSRadius);
         }
       }
-      else if (functor->cutoff_radius < 1.0e-6)
+      else if (functor->getCutoffRadius() < 1.0e-6)
       {
         APP_ABORT("  eeI Jastrow cutoff unspecified.  Cutoff must be given when using open boundary conditions");
       }

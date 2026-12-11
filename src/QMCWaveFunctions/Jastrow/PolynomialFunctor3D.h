@@ -4,1022 +4,303 @@
 //
 // Copyright (c) 2016 Jeongnim Kim and QMCPACK developers.
 //
-// File developed by: Jeongnim Kim, jeongnim.kim@gmail.com, University of Illinois at Urbana-Champaign
+// File developed by: Jeongnim Kim, jeongnim.kim@intel.com, University of Illinois at Urbana-Champaign
 //                    Ken Esler, kpesler@gmail.com, University of Illinois at Urbana-Champaign
 //                    Jeremy McMinnis, jmcminis@gmail.com, University of Illinois at Urbana-Champaign
 //                    Mark A. Berrill, berrillma@ornl.gov, Oak Ridge National Laboratory
 //                    Ye Luo, yeluo@anl.gov, Argonne National Laboratory
 //
-// File created by: Jeongnim Kim, jeongnim.kim@gmail.com, University of Illinois at Urbana-Champaign
+// File created by: Jeongnim Kim, jeongnim.kim@intel.com, University of Illinois at Urbana-Champaign
 //////////////////////////////////////////////////////////////////////////////////////
 
 
 #ifndef QMCPLUSPLUS_POLYNOMIAL3D_FUNCTOR_H
 #define QMCPLUSPLUS_POLYNOMIAL3D_FUNCTOR_H
 
-#include "OptimizableFunctorBase.h"
-#include "Utilities/ProgressReportEngine.h"
-#include "OhmmsData/AttributeSet.h"
-#include "Numerics/LinearFit.h"
-#include "Numerics/DeterminantOperators.h"
-#include <cstdio>
-#include <algorithm>
+#include "OptimizableObject.h"
+#include "OhmmsData/OhmmsElementBase.h"
+#include "OhmmsPETE/OhmmsArray.h"
+#include "OhmmsPETE/OhmmsMatrix.h"
+#include "OhmmsPETE/Tensor.h"
+#include "OhmmsPETE/TinyVector.h"
+#include "OhmmsSoA/VectorSoaContainer.h"
+#include <complex>
+#include <string>
+#include <vector>
 
 namespace qmcplusplus
 {
-struct PolynomialFunctor3D : public OptimizableFunctorBase
+/** Three-body electron-electron-ion polynomial Jastrow functor used by JeeIOrbitalSoA.
+ *
+ * Represents the symmetric three-body correlation function
+ * \f[
+ *   u(r_{12}, r_{1I}, r_{2I}) =
+ *     (r_{1I} - L)^C (r_{2I} - L)^C
+ *     \sum_{l=0}^{N_{eI}} \sum_{m=0}^{N_{eI}} \sum_{n=0}^{N_{ee}}
+ *       \gamma_{lmn} \, r_{1I}^l \, r_{2I}^m \, r_{12}^n,
+ * \f]
+ * for \f$ r_{1I} < L \f$ and \f$ r_{2I} < L \f$ (and \f$ 0 \f$ otherwise), where
+ * \f$ L = \tfrac{1}{2} r_{\text{cut}} \f$ and \f$ C = 3 \f$ ensures \f$ C^2 \f$
+ * continuity at the cutoff sphere \f$ r_{iI} = L \f$.
+ *
+ * Symmetry and no-cusp constraints:
+ * - Electron exchange symmetry requires \f$ \gamma_{lmn} = \gamma_{mln} \f$, yielding
+ *   \f$ N_\gamma = \tfrac{1}{2}(N_{eI}+1)(N_{eI}+2)(N_{ee}+1) \f$ unique coefficients
+ *   stored in @c GammaVec and unpacked into the symmetric 3D tensor @c gamma(l,m,n).
+ * - Zero e-e cusp (\f$ \partial_{r_{12}} u|_{r_{12}=0} = 0 \f$, \f$ 2 N_{eI} + 1 \f$ equations)
+ *   and zero e-I cusp (\f$ \partial_{r_{1I}} u|_{r_{1I}=0} = 0 \f$, \f$ N_{eI} + N_{ee} + 1 \f$
+ *   equations) impose \f$ N_c \f$ linear constraints assembled in @c ConstraintMatrix and
+ *   Gauss-Jordan row-reduced in resize().
+ * - The remaining \f$ N_p = N_\gamma - N_c \f$ independent variational parameters are stored in
+ *   @c Parameters (flagged by @c IndepVar); dependent entries of @c GammaVec are reconstructed
+ *   linearly from @c Parameters in reset_gamma().
+ * - Because the mapping from @c Parameters to @c GammaVec is linear and constant, parameter
+ *   derivatives can be accumulated in raw basis space via accumulateDerivVal() /
+ *   accumulateDerivValV() / accumulateDerivValFixedR1() / accumulateDerivValAndKinetic()
+ *   and projected once via projectDerivatives().
+ */
+class PolynomialFunctor3D : public OptimizableObject
 {
+public:
+  using real_type  = OptVariables::real_type;
   using value_type = real_type;
-  int N_eI, N_ee;
-  Array<real_type, 3> gamma;
-  // Permutation vector, used when we need to pivot
-  // columns
-  std::vector<int> GammaPerm;
 
+  /// Order of continuity at the cutoff radius \f$ L = r_{\text{cut}} / 2 \f$
+  static constexpr int C = 3;
+
+  /// Channel indices in the 9-component SoA output buffer filled by evaluateVGL().
+  enum VGLChannel : int
+  {
+    VAL    = 0,
+    GRAD0  = 1,
+    GRAD1  = 2,
+    GRAD2  = 3,
+    HESS00 = 4,
+    HESS11 = 5,
+    HESS22 = 6,
+    HESS01 = 7,
+    HESS02 = 8,
+    NUM_VGL_CHANNELS
+  };
+
+private:
+  /// Polynomial degree in electron-ion distances \f$ r_{1I}, r_{2I} \f$
+  int N_eI;
+  /// Polynomial degree in electron-electron distance \f$ r_{12} \f$
+  int N_ee;
+  /// Total cutoff parameter \f$ r_{\text{cut}} = 2 L \f$ parsed from XML
+  real_type cutoff_radius;
+  /// Electron-ion cutoff radius \f$ L = \tfrac{1}{2} r_{\text{cut}} \f$
+  real_type L_;
+  /// Symmetric 3D coefficient tensor \f$ \gamma(l, m, n) = \gamma(m, l, n) \f$
+  Array<real_type, 3> gamma;
+  /// Maps \f$ (l, m, n) \f$ to the packed symmetric index in \f$ [0, \text{NumGamma}) \f$
   Array<int, 3> index;
+  /// True for packed \f$ \gamma \f$ indices chosen as independent variational parameters
   std::vector<bool> IndepVar;
-  std::vector<real_type> GammaVec, dval_Vec;
-  std::vector<TinyVector<real_type, 3>> dgrad_Vec;
-  std::vector<Tensor<real_type, 3>> dhess_Vec;
-  int NumConstraints, NumGamma;
+  /// Packed symmetric coefficients \f$ \gamma \f$ of length @c NumGamma
+  std::vector<real_type> GammaVec;
+  /// Number of linear cusp constraints \f$ N_c \f$
+  int NumConstraints;
+  /// Number of unique symmetric coefficients \f$ N_\gamma \f$
+  int NumGamma;
+  /// Row-reduced constraint matrix of shape \f$ (N_c \times N_\gamma) \f$
   Matrix<real_type> ConstraintMatrix;
-  std::vector<real_type> Parameters, d_valsFD;
-  std::vector<TinyVector<real_type, 3>> d_gradsFD;
-  std::vector<Tensor<real_type, 3>> d_hessFD;
-  std::vector<std::string> ParameterNames;
+  /// Independent optimizable parameters of length \f$ N_p = N_\gamma - N_c \f$
+  std::vector<real_type> Parameters;
+  /// Species labels for logging
   std::string iSpecies, eSpecies1, eSpecies2;
-  int ResetCount;
-  // Order of continuity
-  const int C;
+  /// Overall scaling factor applied to @c Parameters when forming @c GammaVec
   real_type scale;
+  /// If true, parameters are excluded from optimization (@c optimize="no")
   bool notOpt;
 
-  ///constructor
-  PolynomialFunctor3D(const std::string& my_name, real_type ee_cusp = 0.0, real_type eI_cusp = 0.0)
-      : OptimizableFunctorBase(my_name), N_eI(0), N_ee(0), ResetCount(0), C(3), scale(1.0), notOpt(false)
+  /** Resize coefficient/constraint storage and row-reduce the no-cusp constraint matrix.
+   * @param neI polynomial order in \f$ r_{1I}, r_{2I} \f$
+   * @param nee polynomial order in \f$ r_{12} \f$
+   */
+  void resize(int neI, int nee);
+
+  /// Reconstruct dependent entries of @c GammaVec from @c Parameters and unpack into @c gamma(l,m,n).
+  void reset_gamma();
+
+public:
+  /** Construct an uninitialized three-body polynomial functor.
+   * @param my_name functor name
+   * @param ee_cusp must be 0 (nonzero e-e cusp is not supported)
+   * @param eI_cusp must be 0 (nonzero e-I cusp is not supported)
+   * @param i_species ion species label for logging
+   * @param e_species1 first electron species label for logging
+   * @param e_species2 second electron species label for logging
+   */
+  PolynomialFunctor3D(const std::string& my_name,
+                      real_type ee_cusp      = 0.0,
+                      real_type eI_cusp      = 0.0,
+                      std::string i_species  = "",
+                      std::string e_species1 = "",
+                      std::string e_species2 = "");
+
+  /// Total cutoff parameter \f$ r_{\text{cut}} = 2 L \f$ (XML @c rcut attribute).
+  real_type getCutoffRadius() const { return cutoff_radius; }
+
+  /// Electron-ion cutoff radius \f$ L = \tfrac{1}{2} r_{\text{cut}} \f$.
+  real_type getElectronIonCutoff() const { return L_; }
+
+  /// Update total cutoff parameter \f$ r_{\text{cut}} \f$ and rebuild constraints and @c gamma.
+  void setCutoffRadius(real_type rcut)
   {
-    if (std::abs(ee_cusp) > 0.0 || std::abs(eI_cusp) > 0.0)
-    {
-      app_error() << "PolynomialFunctor3D does not support nonzero cusp.\n";
-      abort();
-    }
-    cutoff_radius = 0.0;
+    cutoff_radius = rcut;
+    L_            = real_type(0.5) * rcut;
+    reset();
   }
 
-  OptimizableFunctorBase* makeClone() const override { return new PolynomialFunctor3D(*this); }
-
-  void resize(int neI, int nee)
-  {
-    N_eI           = neI;
-    N_ee           = nee;
-    const double L = 0.5 * cutoff_radius;
-    gamma.resize(N_eI + 1, N_eI + 1, N_ee + 1);
-    index.resize(N_eI + 1, N_eI + 1, N_ee + 1);
-    NumGamma       = ((N_eI + 1) * (N_eI + 2) / 2 * (N_ee + 1));
-    NumConstraints = (2 * N_eI + 1) + (N_eI + N_ee + 1);
-    int numParams  = NumGamma - NumConstraints;
-    Parameters.resize(numParams);
-    d_valsFD.resize(numParams);
-    d_gradsFD.resize(numParams);
-    d_hessFD.resize(numParams);
-    GammaVec.resize(NumGamma);
-    dval_Vec.resize(NumGamma);
-    dgrad_Vec.resize(NumGamma);
-    dhess_Vec.resize(NumGamma);
-    ConstraintMatrix.resize(NumConstraints, NumGamma);
-    // Assign indices
-    int num = 0;
-    for (int m = 0; m <= N_eI; m++)
-      for (int l = m; l <= N_eI; l++)
-        for (int n = 0; n <= N_ee; n++)
-          index(l, m, n) = index(m, l, n) = num++;
-    assert(num == NumGamma);
-    //       std::cerr << "NumGamma = " << NumGamma << std::endl;
-    // Fill up contraint matrix
-    // For 3 constraints and 2 parameters, we would have
-    // |A00 A01 A02 A03 A04|  |g0|   |0 |
-    // |A11 A11 A12 A13 A14|  |g1|   |0 |
-    // |A22 A21 A22 A23 A24|  |g2| = |0 |
-    // | 0   0   0   1   0 |  |g3|   |p0|
-    // | 0   0   0   0   1 |  |g4|   |p1|
-    ConstraintMatrix = 0.0;
-    // std::cerr << "ConstraintMatrix.size = " << ConstraintMatrix.size(0)
-    // 	   << " by " << ConstraintMatrix.size(1) << std::endl;
-    // std::cerr << "index.size() = (" << index.size(0) << ", "
-    // 	   << index.size(1) << ", " << index.size(2) << ").\n";
-    int k;
-    // e-e no-cusp constraint
-    for (k = 0; k <= 2 * N_eI; k++)
-    {
-      for (int m = 0; m <= k; m++)
-      {
-        int l = k - m;
-        if (l <= N_eI && m <= N_eI)
-        {
-          int i = index(l, m, 1);
-          if (l > m)
-            ConstraintMatrix(k, i) = 2.0;
-          else if (l == m)
-            ConstraintMatrix(k, i) = 1.0;
-        }
-      }
-    }
-    // e-I no-cusp constraint
-    for (int kp = 0; kp <= N_eI + N_ee; kp++)
-    {
-      if (kp <= N_ee)
-      {
-        ConstraintMatrix(k + kp, index(0, 0, kp)) = (real_type)C;
-        ConstraintMatrix(k + kp, index(0, 1, kp)) = -L;
-      }
-      for (int l = 1; l <= kp; l++)
-      {
-        int n = kp - l;
-        if (n >= 0 && n <= N_ee && l <= N_eI)
-        {
-          ConstraintMatrix(k + kp, index(l, 0, n)) = (real_type)C;
-          ConstraintMatrix(k + kp, index(l, 1, n)) = -L;
-        }
-      }
-    }
-    //    {
-    //       fprintf (stderr, "Constraint matrix:\n");
-    //       for (int i=0; i<NumConstraints; i++) {
-    // 	for (int j=0; j<NumGamma; j++)
-    // 	  fprintf (stderr, "%5.2f ", ConstraintMatrix(i,j));
-    // 	fprintf(stderr, "\n");
-    //       }
-    //     }
-    // Now, row-reduce constraint matrix
-    GammaPerm.resize(NumGamma);
-    IndepVar.resize(NumGamma, false);
-    // Set identity permutation
-    for (int i = 0; i < NumGamma; i++)
-      GammaPerm[i] = i;
-    int col = -1;
-    for (int row = 0; row < NumConstraints; row++)
-    {
-      int max_loc;
-      real_type max_abs;
-      do
-      {
-        col++;
-        max_loc = row;
-        max_abs = std::abs(ConstraintMatrix(row, col));
-        for (int ri = row + 1; ri < NumConstraints; ri++)
-        {
-          real_type abs_val = std::abs(ConstraintMatrix(ri, col));
-          if (abs_val > max_abs)
-          {
-            max_loc = ri;
-            max_abs = abs_val;
-          }
-        }
-        if (max_abs < 1.0e-6)
-          IndepVar[col] = true;
-      } while (max_abs < 1.0e-6);
-      ConstraintMatrix.swap_rows(row, max_loc);
-      real_type lead_inv = 1.0 / ConstraintMatrix(row, col);
-      for (int c = 0; c < NumGamma; c++)
-        ConstraintMatrix(row, c) *= lead_inv;
-      // Now, eliminate column entries
-      for (int ri = 0; ri < NumConstraints; ri++)
-      {
-        if (ri != row)
-        {
-          real_type val = ConstraintMatrix(ri, col);
-          for (int c = 0; c < NumGamma; c++)
-            ConstraintMatrix(ri, c) -= val * ConstraintMatrix(row, c);
-        }
-      }
-    }
-    for (int c = col + 1; c < NumGamma; c++)
-      IndepVar[c] = true;
-    //       fprintf (stderr, "Reduced Constraint matrix:\n");
-    //       for (int i=0; i<NumConstraints; i++) {
-    // 	for (int j=0; j<NumGamma; j++)
-    // 	  fprintf (stderr, "%5.2f ", ConstraintMatrix(i,j));
-    // 	fprintf(stderr, "\n");
-    //       }
-    //       fprintf (stderr, "Independent vars = \n");
-    //       for (int i=0; i<NumGamma; i++)
-    // 	if (IndepVar[i])
-    // 	  fprintf (stderr, "%d ", i);
-    //       fprintf (stderr, "\n");
-    // fprintf (stderr, "Inverse matrix:\n");
-    // // Now, invert constraint matrix
-    // Invert(ConstraintMatrix.data(), NumGamma, NumGamma);
-    // for (int i=0; i<NumGamma; i++) {
-    // 	for (int j=0; j<NumGamma; j++)
-    // 	  fprintf (stderr, "%5.2f ", ConstraintMatrix(i,j));
-    // 	fprintf(stderr, "\n");
-    // }
-  }
-
-  void reset() override
+  /// Rebuild constraint matrix and recompute @c gamma.
+  void reset()
   {
     resize(N_eI, N_ee);
     reset_gamma();
   }
 
-  void reset_gamma()
-  {
-    // fprintf (stderr, "Parameters:\n");
-    // for (int i=0; i<Parameters.size(); i++)
-    // 	fprintf (stderr, " %16.10e\n", Parameters[i]);
-    const double L = 0.5 * cutoff_radius;
-    std::fill(GammaVec.begin(), GammaVec.end(), 0.0);
-    // First, set all independent variables
-    int var = 0;
-    for (int i = 0; i < NumGamma; i++)
-      if (IndepVar[i])
-        GammaVec[i] = scale * Parameters[var++];
-    assert(var == Parameters.size());
-    // Now, set dependent variables
-    var = 0;
-    //      std::cerr << "NumConstraints = " << NumConstraints << std::endl;
-    for (int i = 0; i < NumGamma; i++)
-      if (!IndepVar[i])
-      {
-        // fprintf (stderr, "constraintMatrix(%d,%d) = %1.10f\n",
-        // 	   var, i, ConstraintMatrix(var,i));
-        assert(std::abs(ConstraintMatrix(var, i) - 1.0) < 1.0e-6);
-        for (int j = 0; j < NumGamma; j++)
-          if (i != j)
-            GammaVec[i] -= ConstraintMatrix(var, j) * GammaVec[j];
-        var++;
-      }
-    int num = 0;
-    for (int m = 0; m <= N_eI; m++)
-      for (int l = m; l <= N_eI; l++)
-        for (int n = 0; n <= N_ee; n++)
-          //	    gamma(m,l,n) = gamma(l,m,n) = unpermuted[num++];
-          gamma(m, l, n) = gamma(l, m, n) = GammaVec[num++];
-    // Now check that constraints have been satisfied
-    // e-e constraints
-    for (int k = 0; k <= 2 * N_eI; k++)
-    {
-      real_type sum = 0.0;
-      for (int m = 0; m <= k; m++)
-      {
-        int l = k - m;
-        if (l <= N_eI && m <= N_eI)
-        {
-          int i = index(l, m, 1);
-          if (l > m)
-            sum += 2.0 * GammaVec[i];
-          else if (l == m)
-            sum += GammaVec[i];
-        }
-      }
-      if (std::abs(sum) > 1.0e-9)
-        std::cerr << "error in k = " << k << "  sum = " << sum << std::endl;
-    }
-    for (int k = 0; k <= 2 * N_eI; k++)
-    {
-      real_type sum = 0.0;
-      for (int l = 0; l <= k; l++)
-      {
-        int m = k - l;
-        if (m <= N_eI && l <= N_eI)
-        {
-          // fprintf (stderr, "k = %d gamma(%d, %d, 1) = %1.8f\n", k, l, m,
-          // 	     gamma(l,m,1));
-          sum += gamma(l, m, 1);
-        }
-      }
-      if (std::abs(sum) > 1.0e-6)
-      {
-        app_error() << "e-e constraint not satisfied in PolynomialFunctor3D:  k=" << k << "  sum=" << sum << std::endl;
-        abort();
-      }
-    }
-    // e-I constraints
-    for (int k = 0; k <= N_eI + N_ee; k++)
-    {
-      real_type sum = 0.0;
-      for (int m = 0; m <= k; m++)
-      {
-        int n = k - m;
-        if (m <= N_eI && n <= N_ee)
-        {
-          sum += (real_type)C * gamma(0, m, n) - L * gamma(1, m, n);
-          // fprintf (stderr,
-          // 	     "k = %d gamma(0,%d,%d) = %1.8f  gamma(1,%d,%d)=%1.8f\n",
-          // 	     k, m, n, gamma(0,m,n), m, n, gamma(1,m,n));
-        }
-      }
-      if (std::abs(sum) > 1.0e-6)
-      {
-        app_error() << "e-I constraint not satisfied in PolynomialFunctor3D:  k=" << k << "  sum=" << sum << std::endl;
-        abort();
-      }
-    }
-  }
+  /// Read-only access to this functor's optimizable variable set.
+  const OptVariables& getOptVariables() const { return myVars; }
 
-  inline real_type evaluate(real_type r_12, real_type r_1I, real_type r_2I) const
-  {
-    constexpr real_type czero(0);
-    constexpr real_type cone(1);
-    constexpr real_type chalf(0.5);
+  /// True if this functor has at least one active optimizable variable.
+  bool hasOptVariables() const { return !myVars.Index.empty(); }
 
-    const real_type L = chalf * cutoff_radius;
-    if (r_1I >= L || r_2I >= L)
-      return czero;
-    real_type val = czero;
-    real_type r2l(cone);
-    for (int l = 0; l <= N_eI; l++)
-    {
-      real_type r2m(r2l);
-      for (int m = 0; m <= N_eI; m++)
-      {
-        real_type r2n(r2m);
-        for (int n = 0; n <= N_ee; n++)
-        {
-          val += gamma(l, m, n) * r2n;
-          r2n *= r_12;
-        }
-        r2m *= r_2I;
-      }
-      r2l *= r_1I;
-    }
-    for (int i = 0; i < C; i++)
-      val *= (r_1I - L) * (r_2I - L);
-    return val;
-  }
+  /** Evaluate scalar value \f$ u(r_{12}, r_{1I}, r_{2I}) \f$ using Horner's scheme.
+   * Returns 0 if \f$ r_{1I} \ge L \f$ or \f$ r_{2I} \ge L \f$.
+   */
+  real_type evaluate(real_type r_12, real_type r_1I, real_type r_2I) const;
 
-  // assume r_1I < L && r_2I < L, compression and screening is handled outside
-  inline real_type evaluateV(int Nptcl,
-                             const real_type* restrict r_12_array,
-                             const real_type* restrict r_1I_array,
-                             const real_type* restrict r_2I_array) const
-  {
-    constexpr real_type czero(0);
-    constexpr real_type cone(1);
-    constexpr real_type chalf(0.5);
+  /** SIMD-vectorized sum of \f$ u(r_{12}, r_{1I}, r_{2I}) \f$ over @p Nptcl pre-screened triplets.
+   * Caller guarantees \f$ r_{1I} < L \f$ and \f$ r_{2I} < L \f$ for all entries.
+   */
+  real_type evaluateV(int Nptcl,
+                      const real_type* restrict r_12_array,
+                      const real_type* restrict r_1I_array,
+                      const real_type* restrict r_2I_array) const;
 
-    const real_type L = chalf * cutoff_radius;
-    real_type val_tot = czero;
+  /** Evaluate value and gradient \f$ (\partial_{r_{12}}, \partial_{r_{1I}}, \partial_{r_{2I}}) u \f$
+   * without computing second derivatives. Used by the 3-argument JeeIOrbitalSoA::evalGradSource().
+   */
+  real_type evaluateGrad(real_type r_12, real_type r_1I, real_type r_2I, TinyVector<real_type, 3>& grad) const;
 
-#pragma omp simd aligned(r_12_array, r_1I_array, r_2I_array : QMC_SIMD_ALIGNMENT) reduction(+ : val_tot)
-    for (int ptcl = 0; ptcl < Nptcl; ptcl++)
-    {
-      const real_type r_12 = r_12_array[ptcl];
-      const real_type r_1I = r_1I_array[ptcl];
-      const real_type r_2I = r_2I_array[ptcl];
-      real_type val        = czero;
-      real_type r2l(cone);
-      for (int l = 0; l <= N_eI; l++)
-      {
-        real_type r2m(r2l);
-        for (int m = 0; m <= N_eI; m++)
-        {
-          real_type r2n(r2m);
-          for (int n = 0; n <= N_ee; n++)
-          {
-            val += gamma(l, m, n) * r2n;
-            r2n *= r_12;
-          }
-          r2m *= r_2I;
-        }
-        r2l *= r_1I;
-      }
-      const real_type both_minus_L = (r_2I - L) * (r_1I - L);
-      for (int i = 0; i < C; i++)
-        val *= both_minus_L;
-      val_tot += val;
-    }
+  /** Evaluate value, gradient \f$ (\partial_{r_{12}}, \partial_{r_{1I}}, \partial_{r_{2I}}) u \f$,
+   * and symmetric 3x3 Hessian with respect to \f$ (r_{12}, r_{1I}, r_{2I}) \f$.
+   * Used by JeeIOrbitalSoA::evaluateHessian().
+   */
+  real_type evaluate(real_type r_12,
+                     real_type r_1I,
+                     real_type r_2I,
+                     TinyVector<real_type, 3>& grad,
+                     Tensor<real_type, 3>& hess) const;
 
-    return val_tot;
-  }
+  /** SIMD-vectorized evaluation of value, scaled gradients, and Hessian entries for @p Nptcl
+   * pre-screened triplets (\f$ r_{1I} < L, r_{2I} < L \f$) into the 9-channel SoA buffer @p mVGL.
+   *
+   * Output channel layout (indexed by @c VGLChannel):
+   * - @c VAL: \f$ u \f$
+   * - @c GRAD0 = \f$ (\partial_{r_{12}} u) / r_{12} \f$,
+   *   @c GRAD1 = \f$ (\partial_{r_{1I}} u) / r_{1I} \f$,
+   *   @c GRAD2 = \f$ (\partial_{r_{2I}} u) / r_{2I} \f$
+   * - @c HESS00, @c HESS11, @c HESS22: unscaled second derivatives
+   * - @c HESS01 = \f$ (\partial_{r_{12}}\partial_{r_{1I}} u) / (r_{12} r_{1I}) \f$,
+   *   @c HESS02 = \f$ (\partial_{r_{12}}\partial_{r_{2I}} u) / (r_{12} r_{2I}) \f$
+   */
+  void evaluateVGL(int Nptcl,
+                   const real_type* restrict r_12_array,
+                   const real_type* restrict r_1I_array,
+                   const real_type* restrict r_2I_array,
+                   VectorSoaContainer<real_type, NUM_VGL_CHANNELS>& mVGL) const;
 
-  inline real_type evaluate(real_type r_12,
-                            real_type r_1I,
-                            real_type r_2I,
-                            TinyVector<real_type, 3>& grad,
-                            Tensor<real_type, 3>& hess) const
-  {
-    constexpr real_type czero(0);
-    constexpr real_type cone(1);
-    constexpr real_type chalf(0.5);
-    constexpr real_type ctwo(2);
+  /** Evaluate value, gradient, Hessian, and third derivatives \f$ d3[a](b, c) = \partial_a \partial_b \partial_c u \f$.
+   * Used by the 5-argument JeeIOrbitalSoA::evalGradSource() for ionic force derivatives.
+   */
+  real_type evaluate(const real_type r_12,
+                     const real_type r_1I,
+                     const real_type r_2I,
+                     TinyVector<real_type, 3>& grad,
+                     Tensor<real_type, 3>& hess,
+                     TinyVector<Tensor<real_type, 3>, 3>& d3) const;
 
-    const real_type L = chalf * cutoff_radius;
-    if (r_1I >= L || r_2I >= L)
-    {
-      grad = czero;
-      hess = czero;
-      return czero;
-    }
-    real_type val = czero;
-    grad          = czero;
-    hess          = czero;
-    real_type r2l(cone), r2l_1(czero), r2l_2(czero), lf(czero);
-    for (int l = 0; l <= N_eI; l++)
-    {
-      real_type r2m(cone), r2m_1(czero), r2m_2(czero), mf(czero);
-      for (int m = 0; m <= N_eI; m++)
-      {
-        real_type r2n(cone), r2n_1(czero), r2n_2(czero), nf(czero);
-        for (int n = 0; n <= N_ee; n++)
-        {
-          const real_type g    = gamma(l, m, n);
-          const real_type g00x = g * r2l * r2m;
-          const real_type g10x = g * r2l_1 * r2m;
-          const real_type g01x = g * r2l * r2m_1;
-          const real_type gxx0 = g * r2n;
+  /// Size of the raw derivative accumulator buffer (number of packed symmetric monomials \f$ N_\gamma \f$).
+  int getDerivBufferSize() const { return NumGamma; }
 
-          val += g00x * r2n;
-          grad[0] += g00x * r2n_1;
-          grad[1] += g10x * r2n;
-          grad[2] += g01x * r2n;
-          hess(0, 0) += g00x * r2n_2;
-          hess(0, 1) += g10x * r2n_1;
-          hess(0, 2) += g01x * r2n_1;
-          hess(1, 1) += gxx0 * r2l_2 * r2m;
-          hess(1, 2) += gxx0 * r2l_1 * r2m_1;
-          hess(2, 2) += gxx0 * r2l * r2m_2;
-          nf += cone;
-          r2n_2 = r2n_1 * nf;
-          r2n_1 = r2n * nf;
-          r2n *= r_12;
-        }
-        mf += cone;
-        r2m_2 = r2m_1 * mf;
-        r2m_1 = r2m * mf;
-        r2m *= r_2I;
-      }
-      lf += cone;
-      r2l_2 = r2l_1 * lf;
-      r2l_1 = r2l * lf;
-      r2l *= r_1I;
-    }
+  /// Required workspace length (in @c real_type elements) for accumulateDerivValFixedR1().
+  int getFixedR1WorkspaceSize() const { return N_eI + 1; }
 
-    const real_type r_2I_minus_L = r_2I - L;
-    const real_type r_1I_minus_L = r_1I - L;
-    const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
-    for (int i = 0; i < C; i++)
-    {
-      hess(0, 0) = both_minus_L * hess(0, 0);
-      hess(0, 1) = both_minus_L * hess(0, 1) + r_2I_minus_L * grad[0];
-      hess(0, 2) = both_minus_L * hess(0, 2) + r_1I_minus_L * grad[0];
-      hess(1, 1) = both_minus_L * hess(1, 1) + ctwo * r_2I_minus_L * grad[1];
-      hess(1, 2) = both_minus_L * hess(1, 2) + r_1I_minus_L * grad[1] + r_2I_minus_L * grad[2] + val;
-      hess(2, 2) = both_minus_L * hess(2, 2) + ctwo * r_1I_minus_L * grad[2];
-      grad[0]    = both_minus_L * grad[0];
-      grad[1]    = both_minus_L * grad[1] + r_2I_minus_L * val;
-      grad[2]    = both_minus_L * grad[2] + r_1I_minus_L * val;
-      val *= both_minus_L;
-    }
-    hess(1, 0) = hess(0, 1);
-    hess(2, 0) = hess(0, 2);
-    hess(2, 1) = hess(1, 2);
-    return val;
-  }
+  /// Number of independent optimizable parameters \f$ N_p = N_\gamma - N_c \f$.
+  int getNumParameters() const { return static_cast<int>(Parameters.size()); }
 
-  // assume r_1I < L && r_2I < L, compression and screening is handled outside
-  inline void evaluateVGL(int Nptcl,
-                          const real_type* restrict r_12_array,
-                          const real_type* restrict r_1I_array,
-                          const real_type* restrict r_2I_array,
-                          real_type* restrict val_array,
-                          real_type* restrict grad0_array,
-                          real_type* restrict grad1_array,
-                          real_type* restrict grad2_array,
-                          real_type* restrict hess00_array,
-                          real_type* restrict hess11_array,
-                          real_type* restrict hess22_array,
-                          real_type* restrict hess01_array,
-                          real_type* restrict hess02_array) const
-  {
-    constexpr real_type czero(0);
-    constexpr real_type cone(1);
-    constexpr real_type chalf(0.5);
-    constexpr real_type ctwo(2);
+  /** Project accumulated raw basis derivatives onto independent parameters via @c ConstraintMatrix.
+   * @tparam T scalar type (real or complex)
+   * @param deriv_in input array of length getDerivBufferSize()
+   * @param params_out output array of length getNumParameters() (overwritten)
+   */
+  template<typename T>
+  void projectDerivatives(const T* deriv_in, T* params_out) const;
 
-    const real_type L = chalf * cutoff_radius;
-#pragma omp simd aligned(r_12_array, r_1I_array, r_2I_array, val_array, grad0_array, grad1_array, grad2_array, \
-                             hess00_array, hess11_array, hess22_array, hess01_array,                           \
-                             hess02_array : QMC_SIMD_ALIGNMENT)
-    for (int ptcl = 0; ptcl < Nptcl; ptcl++)
-    {
-      const real_type r_12 = r_12_array[ptcl];
-      const real_type r_1I = r_1I_array[ptcl];
-      const real_type r_2I = r_2I_array[ptcl];
+  /** Accumulate \f$ \text{weight} \cdot \partial u / \partial \gamma \f$ for a single pre-screened triplet.
+   * Caller guarantees \f$ r_{1I} < L \f$ and \f$ r_{2I} < L \f$.
+   */
+  template<typename T>
+  void accumulateDerivVal(const real_type r_12,
+                          const real_type r_1I,
+                          const real_type r_2I,
+                          const T weight,
+                          T* restrict deriv_acc) const;
 
-      real_type val(czero);
-      real_type grad0(czero);
-      real_type grad1(czero);
-      real_type grad2(czero);
-      real_type hess00(czero);
-      real_type hess11(czero);
-      real_type hess22(czero);
-      real_type hess01(czero);
-      real_type hess02(czero);
+  /** Batched accumulation of \f$ \text{weight} \cdot \partial u / \partial \gamma \f$ over @p Nptcl
+   * pre-screened triplets with a common @p weight.
+   * Caller guarantees \f$ r_{1I} < L \f$ and \f$ r_{2I} < L \f$ for all entries.
+   */
+  void accumulateDerivValV(int Nptcl,
+                           const real_type* restrict r_12_array,
+                           const real_type* restrict r_1I_array,
+                           const real_type* restrict r_2I_array,
+                           const real_type weight,
+                           real_type* restrict deriv_acc) const;
 
-      real_type r2l(cone), r2l_1(czero), r2l_2(czero), lf(czero);
-      for (int l = 0; l <= N_eI; l++)
-      {
-        real_type r2m(cone), r2m_1(czero), r2m_2(czero), mf(czero);
-        for (int m = 0; m <= N_eI; m++)
-        {
-          real_type r2n(cone), r2n_1(czero), r2n_2(czero), nf(czero);
-          for (int n = 0; n <= N_ee; n++)
-          {
-            const real_type g    = gamma(l, m, n);
-            const real_type g00x = g * r2l * r2m;
-            const real_type g10x = g * r2l_1 * r2m;
-            const real_type g01x = g * r2l * r2m_1;
-            const real_type gxx0 = g * r2n;
+  /** Batched accumulation of \f$ \text{weights}[q] \cdot \partial u(r_{12,q}, r_{1I}, r_{2I,q}) / \partial \gamma \f$
+   * over @p Nptcl pre-screened entries sharing a fixed @p r_1I (e.g. non-local PP quadrature knots).
+   * Hoists \f$ (r_{1I} - L)^3 \f$ and powers \f$ r_{1I}^l \f$ outside the batch loop using caller-provided
+   * @p r1_pow workspace of length at least getFixedR1WorkspaceSize().
+   */
+  template<typename T>
+  void accumulateDerivValFixedR1(int Nptcl,
+                                 const real_type* restrict r_12_array,
+                                 const real_type r_1I,
+                                 const real_type* restrict r_2I_array,
+                                 const T* restrict weights,
+                                 T* restrict deriv_acc,
+                                 real_type* restrict r1_pow) const;
 
-            val += g00x * r2n;
-            grad0 += g00x * r2n_1;
-            grad1 += g10x * r2n;
-            grad2 += g01x * r2n;
-            hess00 += g00x * r2n_2;
-            hess01 += g10x * r2n_1;
-            hess02 += g01x * r2n_1;
-            hess11 += gxx0 * r2l_2 * r2m;
-            hess22 += gxx0 * r2l * r2m_2;
-            nf += cone;
-            r2n_2 = r2n_1 * nf;
-            r2n_1 = r2n * nf;
-            r2n *= r_12;
-          }
-          mf += cone;
-          r2m_2 = r2m_1 * mf;
-          r2m_1 = r2m * mf;
-          r2m *= r_2I;
-        }
-        lf += cone;
-        r2l_2 = r2l_1 * lf;
-        r2l_1 = r2l * lf;
-        r2l *= r_1I;
-      }
+  /** Accumulate \f$ \partial \ln J_3 / \partial \gamma \f$ and contracted kinetic derivative
+   * \f$ \partial (T \Psi / \Psi) / \partial \gamma \f$ for a single pre-screened triplet
+   * (\f$ r_{1I} < L, r_{2I} < L \f$).
+   *
+   * Precomputed triplet-level contraction coefficients @p c_g0, @p c_g1, @p c_g2, @p c_h01, @p c_h02
+   * fold \f$ -\tfrac{1}{2} \nabla^2 - \mathbf{G} \cdot \nabla \f$ into a single scalar per monomial,
+   * avoiding \f$ O(N_V N_e) \f$ intermediate gradient/Laplacian storage.
+   */
+  void accumulateDerivValAndKinetic(const real_type r_12,
+                                    const real_type r_1I,
+                                    const real_type r_2I,
+                                    const real_type c_g0,
+                                    const real_type c_g1,
+                                    const real_type c_g2,
+                                    const real_type c_h01,
+                                    const real_type c_h02,
+                                    real_type* restrict dlogpsi_acc,
+                                    real_type* restrict dhpsioverpsi_acc) const;
 
-      const real_type r_2I_minus_L = r_2I - L;
-      const real_type r_1I_minus_L = r_1I - L;
-      const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
-      for (int i = 0; i < C; i++)
-      {
-        hess00 = both_minus_L * hess00;
-        hess01 = both_minus_L * hess01 + r_2I_minus_L * grad0;
-        hess02 = both_minus_L * hess02 + r_1I_minus_L * grad0;
-        hess11 = both_minus_L * hess11 + ctwo * r_2I_minus_L * grad1;
-        hess22 = both_minus_L * hess22 + ctwo * r_1I_minus_L * grad2;
-        grad0  = both_minus_L * grad0;
-        grad1  = both_minus_L * grad1 + r_2I_minus_L * val;
-        grad2  = both_minus_L * grad2 + r_1I_minus_L * val;
-        val *= both_minus_L;
-      }
+  /// Parse polynomial orders (@c esize, @c isize), @c rcut, and @c <coefficients> from XML.
+  bool put(xmlNodePtr cur);
 
-      val_array[ptcl]    = val;
-      grad0_array[ptcl]  = grad0 / r_12;
-      grad1_array[ptcl]  = grad1 / r_1I;
-      grad2_array[ptcl]  = grad2 / r_2I;
-      hess00_array[ptcl] = hess00;
-      hess11_array[ptcl] = hess11;
-      hess22_array[ptcl] = hess22;
-      hess01_array[ptcl] = hess01 / (r_12 * r_1I);
-      hess02_array[ptcl] = hess02 / (r_12 * r_2I);
-    }
-  }
+  /// Update @c Parameters from @p active and rebuild @c gamma via reset_gamma().
+  void resetParametersExclusive(const OptVariables& active) override;
 
-
-  inline real_type evaluate(const real_type r_12,
-                            const real_type r_1I,
-                            const real_type r_2I,
-                            TinyVector<real_type, 3>& grad,
-                            Tensor<real_type, 3>& hess,
-                            TinyVector<Tensor<real_type, 3>, 3>& d3) const
-  {
-    grad              = 0.0;
-    hess              = 0.0;
-    d3                = grad;
-    const real_type L = 0.5 * cutoff_radius;
-    if (r_1I >= L || r_2I >= L)
-      return 0.0;
-    real_type val = 0.0;
-    real_type r2l(1.0), r2l_1(0.0), r2l_2(0.0), r2l_3(0.0), lf(0.0);
-    for (int l = 0; l <= N_eI; l++)
-    {
-      real_type r2m(1.0), r2m_1(0.0), r2m_2(0.0), r2m_3(0.0), mf(0.0);
-      for (int m = 0; m <= N_eI; m++)
-      {
-        real_type r2n(1.0), r2n_1(0.0), r2n_2(0.0), r2n_3(0.0), nf(0.0);
-        for (int n = 0; n <= N_ee; n++)
-        {
-          real_type g = gamma(l, m, n);
-          val += g * r2l * r2m * r2n;
-          grad[0] += nf * g * r2l * r2m * r2n_1;
-          grad[1] += lf * g * r2l_1 * r2m * r2n;
-          grad[2] += mf * g * r2l * r2m_1 * r2n;
-          hess(0, 0) += nf * (nf - 1.0) * g * r2l * r2m * r2n_2;
-          hess(0, 1) += nf * lf * g * r2l_1 * r2m * r2n_1;
-          hess(0, 2) += nf * mf * g * r2l * r2m_1 * r2n_1;
-          hess(1, 1) += lf * (lf - 1.0) * g * r2l_2 * r2m * r2n;
-          hess(1, 2) += lf * mf * g * r2l_1 * r2m_1 * r2n;
-          hess(2, 2) += mf * (mf - 1.0) * g * r2l * r2m_2 * r2n;
-          d3[0](0, 0) += nf * (nf - 1.0) * (nf - 2.0) * g * r2l * r2m * r2n_3;
-          d3[0](0, 1) += nf * (nf - 1.0) * lf * g * r2l_1 * r2m * r2n_2;
-          d3[0](0, 2) += nf * (nf - 1.0) * mf * g * r2l * r2m_1 * r2n_2;
-          d3[0](1, 1) += nf * lf * (lf - 1.0) * g * r2l_2 * r2m * r2n_1;
-          d3[0](1, 2) += nf * lf * mf * g * r2l_1 * r2m_1 * r2n_1;
-          d3[0](2, 2) += nf * mf * (mf - 1.0) * g * r2l * r2m_2 * r2n_1;
-          d3[1](1, 1) += lf * (lf - 1.0) * (lf - 2.0) * g * r2l_3 * r2m * r2n;
-          d3[1](1, 2) += lf * (lf - 1.0) * mf * g * r2l_2 * r2m_1 * r2n;
-          d3[1](2, 2) += lf * mf * (mf - 1.0) * g * r2l_1 * r2m_2 * r2n;
-          d3[2](2, 2) += mf * (mf - 1.0) * (mf - 2.0) * g * r2l * r2m_3 * r2n;
-          r2n_3 = r2n_2;
-          r2n_2 = r2n_1;
-          r2n_1 = r2n;
-          r2n *= r_12;
-          nf += 1.0;
-        }
-        r2m_3 = r2m_2;
-        r2m_2 = r2m_1;
-        r2m_1 = r2m;
-        r2m *= r_2I;
-        mf += 1.0;
-      }
-      r2l_3 = r2l_2;
-      r2l_2 = r2l_1;
-      r2l_1 = r2l;
-      r2l *= r_1I;
-      lf += 1.0;
-    }
-    for (int i = 0; i < C; i++)
-    {
-      d3[0](0, 0) = (r_1I - L) * (r_2I - L) * d3[0](0, 0);
-      d3[0](0, 1) = (r_1I - L) * (r_2I - L) * d3[0](0, 1) + (r_2I - L) * hess(0, 0);
-      d3[0](0, 2) = (r_1I - L) * (r_2I - L) * d3[0](0, 2) + (r_1I - L) * hess(0, 0);
-      d3[0](1, 1) = (r_1I - L) * (r_2I - L) * d3[0](1, 1) + 2.0 * (r_2I - L) * hess(0, 1);
-      d3[0](1, 2) = (r_1I - L) * (r_2I - L) * d3[0](1, 2) + (r_1I - L) * hess(0, 1) + (r_2I - L) * hess(0, 2) + grad[0];
-      d3[0](2, 2) = (r_1I - L) * (r_2I - L) * d3[0](2, 2) + 2.0 * (r_1I - L) * hess(0, 2);
-      d3[1](1, 1) = (r_1I - L) * (r_2I - L) * d3[1](1, 1) + 3.0 * (r_2I - L) * hess(1, 1);
-      d3[1](1, 2) = (r_1I - L) * (r_2I - L) * d3[1](1, 2) + 2.0 * (r_2I - L) * hess(1, 2) + 2.0 * grad[1] +
-          (r_1I - L) * hess(1, 1);
-      d3[1](2, 2) = (r_1I - L) * (r_2I - L) * d3[1](2, 2) + 2.0 * (r_1I - L) * hess(1, 2) + 2.0 * grad[2] +
-          (r_2I - L) * hess(2, 2);
-      d3[2](2, 2) = (r_1I - L) * (r_2I - L) * d3[2](2, 2) + 3.0 * (r_1I - L) * hess(2, 2);
-      hess(0, 0)  = (r_1I - L) * (r_2I - L) * hess(0, 0);
-      hess(0, 1)  = (r_1I - L) * (r_2I - L) * hess(0, 1) + (r_2I - L) * grad[0];
-      hess(0, 2)  = (r_1I - L) * (r_2I - L) * hess(0, 2) + (r_1I - L) * grad[0];
-      hess(1, 1)  = (r_1I - L) * (r_2I - L) * hess(1, 1) + 2.0 * (r_2I - L) * grad[1];
-      hess(1, 2)  = (r_1I - L) * (r_2I - L) * hess(1, 2) + (r_1I - L) * grad[1] + (r_2I - L) * grad[2] + val;
-      hess(2, 2)  = (r_1I - L) * (r_2I - L) * hess(2, 2) + 2.0 * (r_1I - L) * grad[2];
-      grad[0]     = (r_1I - L) * (r_2I - L) * grad[0];
-      grad[1]     = (r_1I - L) * (r_2I - L) * grad[1] + (r_2I - L) * val;
-      grad[2]     = (r_1I - L) * (r_2I - L) * grad[2] + (r_1I - L) * val;
-      val *= (r_1I - L) * (r_2I - L);
-    }
-    hess(1, 0)  = hess(0, 1);
-    hess(2, 0)  = hess(0, 2);
-    hess(2, 1)  = hess(1, 2);
-    d3[0](1, 0) = d3[0](0, 1);
-    d3[0](2, 0) = d3[0](0, 2);
-    d3[0](2, 1) = d3[0](1, 2);
-    d3[1](0, 0) = d3[0](1, 1);
-    d3[1](0, 1) = d3[0](0, 1);
-    d3[1](0, 2) = d3[0](1, 2);
-    d3[1](1, 0) = d3[0](0, 1);
-    d3[1](2, 0) = d3[0](1, 2);
-    d3[1](2, 1) = d3[1](1, 2);
-    d3[2](0, 0) = d3[0](0, 2);
-    d3[2](0, 1) = d3[0](1, 2);
-    d3[2](0, 2) = d3[0](2, 2);
-    d3[2](1, 0) = d3[0](1, 2);
-    d3[2](1, 1) = d3[1](1, 2);
-    d3[2](1, 2) = d3[1](2, 2);
-    d3[2](2, 0) = d3[0](2, 2);
-    d3[2](2, 1) = d3[1](2, 2);
-    return val;
-  }
-
-
-  inline real_type evaluate(const real_type r, const real_type rinv) { return 0.0; }
-
-  ///calculate derivatives with respect to polynomial parameters
-  inline bool evaluateDerivatives(const real_type r_12,
-                                  const real_type r_1I,
-                                  const real_type r_2I,
-                                  std::vector<real_type>& d_vals)
-  {
-    const real_type L = 0.5 * cutoff_radius;
-    if (r_1I >= L || r_2I >= L)
-      return false;
-
-    constexpr real_type czero(0);
-    constexpr real_type cone(1);
-
-    real_type dval_dgamma;
-
-    for (int i = 0; i < dval_Vec.size(); i++)
-      dval_Vec[i] = czero;
-
-    const real_type r_2I_minus_L = r_2I - L;
-    const real_type r_1I_minus_L = r_1I - L;
-    const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
-
-    real_type r2l(cone);
-    for (int l = 0; l <= N_eI; l++)
-    {
-      real_type r2m(cone);
-      for (int m = 0; m <= N_eI; m++)
-      {
-        int num;
-        if (m > l)
-          num = ((2 * N_eI - l + 3) * l / 2 + m - l) * (N_ee + 1);
-        else
-          num = ((2 * N_eI - m + 3) * m / 2 + l - m) * (N_ee + 1);
-        real_type r2n(cone);
-        for (int n = 0; n <= N_ee; n++, num++)
-        {
-          dval_dgamma = r2l * r2m * r2n;
-          for (int i = 0; i < C; i++)
-            dval_dgamma *= both_minus_L;
-
-          // Now, pack into vectors
-          dval_Vec[num] += scale * dval_dgamma;
-          r2n *= r_12;
-        }
-        r2m *= r_2I;
-      }
-      r2l *= r_1I;
-    }
-    // for (int i=0; i<dval_Vec.size(); i++)
-    // 	fprintf (stderr, "dval_Vec[%d] = %12.6e\n", i, dval_Vec[i]);
-    ///////////////////////////////////////////
-    // Now, compensate for constraint matrix //
-    ///////////////////////////////////////////
-    std::fill(d_vals.begin(), d_vals.end(), 0.0);
-    int var = 0;
-    for (int i = 0; i < NumGamma; i++)
-      if (IndepVar[i])
-      {
-        d_vals[var] = dval_Vec[i];
-        var++;
-      }
-    int constraint = 0;
-    for (int i = 0; i < NumGamma; i++)
-    {
-      if (!IndepVar[i])
-      {
-        int indep_var = 0;
-        for (int j = 0; j < NumGamma; j++)
-          if (IndepVar[j])
-          {
-            d_vals[indep_var] -= ConstraintMatrix(constraint, j) * dval_Vec[i];
-            indep_var++;
-          }
-          else if (i != j)
-            assert(std::abs(ConstraintMatrix(constraint, j)) < 1.0e-10);
-        constraint++;
-      }
-    }
-    return true;
-  }
-
-  inline bool evaluateDerivatives(const real_type r_12,
-                                  const real_type r_1I,
-                                  const real_type r_2I,
-                                  std::vector<real_type>& d_vals,
-                                  std::vector<TinyVector<real_type, 3>>& d_grads,
-                                  std::vector<Tensor<real_type, 3>>& d_hess)
-  {
-    const real_type L = 0.5 * cutoff_radius;
-    if (r_1I >= L || r_2I >= L)
-      return false;
-
-    constexpr real_type czero(0);
-    constexpr real_type cone(1);
-    constexpr real_type ctwo(2);
-
-    real_type dval_dgamma;
-    TinyVector<real_type, 3> dgrad_dgamma;
-    Tensor<real_type, 3> dhess_dgamma;
-
-    for (int i = 0; i < dval_Vec.size(); i++)
-    {
-      dval_Vec[i]  = czero;
-      dgrad_Vec[i] = czero;
-      dhess_Vec[i] = czero;
-    }
-
-    const real_type r_2I_minus_L = r_2I - L;
-    const real_type r_1I_minus_L = r_1I - L;
-    const real_type both_minus_L = r_2I_minus_L * r_1I_minus_L;
-
-    real_type r2l(cone), r2l_1(czero), r2l_2(czero), lf(czero);
-    for (int l = 0; l <= N_eI; l++)
-    {
-      real_type r2m(cone), r2m_1(czero), r2m_2(czero), mf(czero);
-      for (int m = 0; m <= N_eI; m++)
-      {
-        int num;
-        if (m > l)
-          num = ((2 * N_eI - l + 3) * l / 2 + m - l) * (N_ee + 1);
-        else
-          num = ((2 * N_eI - m + 3) * m / 2 + l - m) * (N_ee + 1);
-        real_type r2n(cone), r2n_1(czero), r2n_2(czero), nf(czero);
-        for (int n = 0; n <= N_ee; n++, num++)
-        {
-          dval_dgamma        = r2l * r2m * r2n;
-          dgrad_dgamma[0]    = r2l * r2m * r2n_1;
-          dgrad_dgamma[1]    = r2l_1 * r2m * r2n;
-          dgrad_dgamma[2]    = r2l * r2m_1 * r2n;
-          dhess_dgamma(0, 0) = r2l * r2m * r2n_2;
-          dhess_dgamma(0, 1) = r2l_1 * r2m * r2n_1;
-          dhess_dgamma(0, 2) = r2l * r2m_1 * r2n_1;
-          dhess_dgamma(1, 1) = r2l_2 * r2m * r2n;
-          dhess_dgamma(1, 2) = r2l_1 * r2m_1 * r2n;
-          dhess_dgamma(2, 2) = r2l * r2m_2 * r2n;
-
-          for (int i = 0; i < C; i++)
-          {
-            dhess_dgamma(0, 0) = both_minus_L * dhess_dgamma(0, 0);
-            dhess_dgamma(0, 1) = both_minus_L * dhess_dgamma(0, 1) + r_2I_minus_L * dgrad_dgamma[0];
-            dhess_dgamma(0, 2) = both_minus_L * dhess_dgamma(0, 2) + r_1I_minus_L * dgrad_dgamma[0];
-            dhess_dgamma(1, 1) = both_minus_L * dhess_dgamma(1, 1) + ctwo * r_2I_minus_L * dgrad_dgamma[1];
-            dhess_dgamma(1, 2) = both_minus_L * dhess_dgamma(1, 2) + r_1I_minus_L * dgrad_dgamma[1] +
-                r_2I_minus_L * dgrad_dgamma[2] + dval_dgamma;
-            dhess_dgamma(2, 2) = both_minus_L * dhess_dgamma(2, 2) + ctwo * r_1I_minus_L * dgrad_dgamma[2];
-            dgrad_dgamma[0]    = both_minus_L * dgrad_dgamma[0];
-            dgrad_dgamma[1]    = both_minus_L * dgrad_dgamma[1] + r_2I_minus_L * dval_dgamma;
-            dgrad_dgamma[2]    = both_minus_L * dgrad_dgamma[2] + r_1I_minus_L * dval_dgamma;
-            dval_dgamma *= both_minus_L;
-          }
-
-          // Now, pack into vectors
-          dval_Vec[num] += scale * dval_dgamma;
-          for (int i = 0; i < 3; i++)
-          {
-            dgrad_Vec[num][i] += scale * dgrad_dgamma[i];
-            dhess_Vec[num](i, i) += scale * dhess_dgamma(i, i);
-            for (int j = i + 1; j < 3; j++)
-            {
-              dhess_Vec[num](i, j) += scale * dhess_dgamma(i, j);
-              dhess_Vec[num](j, i) = dhess_Vec[num](i, j);
-            }
-          }
-
-          nf += cone;
-          r2n_2 = r2n_1 * nf;
-          r2n_1 = r2n * nf;
-          r2n *= r_12;
-        }
-        mf += cone;
-        r2m_2 = r2m_1 * mf;
-        r2m_1 = r2m * mf;
-        r2m *= r_2I;
-      }
-      lf += cone;
-      r2l_2 = r2l_1 * lf;
-      r2l_1 = r2l * lf;
-      r2l *= r_1I;
-    }
-    // for (int i=0; i<dval_Vec.size(); i++)
-    // 	fprintf (stderr, "dval_Vec[%d] = %12.6e\n", i, dval_Vec[i]);
-    ///////////////////////////////////////////
-    // Now, compensate for constraint matrix //
-    ///////////////////////////////////////////
-    std::fill(d_vals.begin(), d_vals.end(), 0.0);
-    int var = 0;
-    for (int i = 0; i < NumGamma; i++)
-      if (IndepVar[i])
-      {
-        d_vals[var]  = dval_Vec[i];
-        d_grads[var] = dgrad_Vec[i];
-        d_hess[var]  = dhess_Vec[i];
-        var++;
-      }
-    int constraint = 0;
-    for (int i = 0; i < NumGamma; i++)
-    {
-      if (!IndepVar[i])
-      {
-        int indep_var = 0;
-        for (int j = 0; j < NumGamma; j++)
-          if (IndepVar[j])
-          {
-            d_vals[indep_var] -= ConstraintMatrix(constraint, j) * dval_Vec[i];
-            d_grads[indep_var] -= ConstraintMatrix(constraint, j) * dgrad_Vec[i];
-            d_hess[indep_var] -= ConstraintMatrix(constraint, j) * dhess_Vec[i];
-            indep_var++;
-          }
-          else if (i != j)
-            assert(std::abs(ConstraintMatrix(constraint, j)) < 1.0e-10);
-        constraint++;
-      }
-    }
-    return true;
-  }
-
-  inline real_type f(real_type r) override { return 0.0; }
-  inline real_type df(real_type r) override { return 0.0; }
-
-  bool put(xmlNodePtr cur) override
-  {
-    ReportEngine PRE("PolynomialFunctor3D", "put(xmlNodePtr)");
-    // //CuspValue = -1.0e10;
-    // NumParams_eI = NumParams_ee = 0;
-    cutoff_radius = 0.0;
-    OhmmsAttributeSet rAttrib;
-    rAttrib.add(N_ee, "esize");
-    rAttrib.add(N_eI, "isize");
-    rAttrib.add(cutoff_radius, "rcut");
-    rAttrib.put(cur);
-    if (N_eI == 0)
-      PRE.error("You must specify a positive number for \"isize\"", true);
-    if (N_ee == 0)
-      PRE.error("You must specify a positive number for \"esize\"", true);
-    app_summary() << "     Ion: " << iSpecies << "   electron-electron: " << eSpecies1 << " - " << eSpecies2
-                  << std::endl;
-    app_summary() << "      Number of parameters for e-e: " << N_ee << ", for e-I: " << N_eI << std::endl;
-    app_summary() << "      Cutoff radius: " << cutoff_radius << std::endl;
-    app_summary() << std::endl;
-    resize(N_eI, N_ee);
-    // Now read coefficents
-    xmlNodePtr xmlCoefs = cur->xmlChildrenNode;
-    while (xmlCoefs != NULL)
-    {
-      std::string cname((const char*)xmlCoefs->name);
-      if (cname == "coefficients")
-      {
-        std::string type("0"), id("0"), opt("yes");
-        OhmmsAttributeSet cAttrib;
-        cAttrib.add(id, "id");
-        cAttrib.add(type, "type");
-        cAttrib.add(opt, "optimize");
-        cAttrib.put(xmlCoefs);
-        notOpt = (opt == "no");
-        if (type != "Array")
-        {
-          PRE.error("Unknown correlation type " + type + " in PolynomialFunctor3D." + "Resetting to \"Array\"");
-          xmlNewProp(xmlCoefs, (const xmlChar*)"type", (const xmlChar*)"Array");
-        }
-        std::vector<real_type> params;
-        putContent(params, xmlCoefs);
-        if (params.size() == Parameters.size())
-          Parameters = params;
-        else
-        {
-          app_log() << "Expected " << Parameters.size() << " parameters,"
-                    << " but found " << params.size() << " in PolynomialFunctor3D.\n";
-          if (params.size() != 0)
-            abort(); //you think you know what they should be but don't.
-        }
-        // Setup parameter names
-        for (int i = 0; i < Parameters.size(); i++)
-        {
-          std::stringstream sstr;
-          sstr << id << "_" << i;
-          ;
-          if (!notOpt)
-            myVars.insert(sstr.str(), Parameters[i], optimize::LOGLINEAR_P, true);
-        }
-        // for (int i=0; i< N_ee; i++)
-        //   for (int j=0; j < N_eI; j++)
-        //     for (int k=0; k<=j; k++) {
-        // 	std::stringstream sstr;
-        // 	sstr << id << "_" << i << "_" << j << "_" << k;
-        // 	myVars.insert(sstr.str(),Parameters[index],true);
-        // 	ParamArray(i,j,k) = ParamArray(i,k,j) = Parameters[index];
-        // 	index++;
-        //     }
-        if (!notOpt)
-        {
-          int left_pad_spaces = 6;
-          myVars.print(app_log(), left_pad_spaces, true);
-          app_log() << std::endl;
-        }
-      }
-      xmlCoefs = xmlCoefs->next;
-    }
-    reset_gamma();
-    return true;
-  }
-
-  void resetParametersExclusive(const OptVariables& active) override
-  {
-    if (notOpt)
-      return;
-
-    for (int i = 0; i < Parameters.size(); ++i)
-    {
-      int loc = myVars.where(i);
-      if (loc >= 0)
-      {
-        Parameters[i] = std::real(myVars[i] = active[loc]);
-      }
-    }
-
-    if (ResetCount++ == 100)
-      ResetCount = 0;
-
-    reset_gamma();
-  }
-
+  /// Register this functor's optimizable variables into @p active.
   void checkInVariablesExclusive(OptVariables& active) override
   {
     if (notOpt)
@@ -1029,30 +310,50 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
     active.insertFrom(myVars);
   }
 
-  void checkOutVariables(const OptVariables& active) override
+  /// Map this functor's variables to their indices in @p active.
+  void checkOutVariables(const OptVariables& active)
   {
     if (notOpt)
       return;
     myVars.getIndex(active);
   }
-
-  void print(std::ostream& os)
-  {
-    /* no longer correct. Ye Luo
-    int n=100;
-    real_type d=cutoff_radius/100.,r=0;
-    real_type u,du,d2du;
-    for(int i=0; i<n; ++i)
-    {
-      u=evaluate(r,du,d2du);
-      os << std::setw(22) << r << std::setw(22) << u << std::setw(22) << du
-         << std::setw(22) << d2du << std::endl;
-      r+=d;
-    }
-    */
-  }
-
-  inline int getNumParameters() { return Parameters.size(); }
 };
+
+extern template void PolynomialFunctor3D::projectDerivatives<PolynomialFunctor3D::real_type>(const real_type*,
+                                                                                             real_type*) const;
+extern template void PolynomialFunctor3D::projectDerivatives<std::complex<PolynomialFunctor3D::real_type>>(
+    const std::complex<real_type>*,
+    std::complex<real_type>*) const;
+
+extern template void PolynomialFunctor3D::accumulateDerivVal<PolynomialFunctor3D::real_type>(
+    real_type,
+    real_type,
+    real_type,
+    real_type,
+    real_type* restrict) const;
+extern template void PolynomialFunctor3D::accumulateDerivVal<std::complex<PolynomialFunctor3D::real_type>>(
+    real_type,
+    real_type,
+    real_type,
+    std::complex<real_type>,
+    std::complex<real_type>* restrict) const;
+
+extern template void PolynomialFunctor3D::accumulateDerivValFixedR1<PolynomialFunctor3D::real_type>(
+    int,
+    const real_type* restrict,
+    real_type,
+    const real_type* restrict,
+    const real_type* restrict,
+    real_type* restrict,
+    real_type* restrict) const;
+extern template void PolynomialFunctor3D::accumulateDerivValFixedR1<std::complex<PolynomialFunctor3D::real_type>>(
+    int,
+    const real_type* restrict,
+    real_type,
+    const real_type* restrict,
+    const std::complex<real_type>* restrict,
+    std::complex<real_type>* restrict,
+    real_type* restrict) const;
+
 } // namespace qmcplusplus
 #endif
