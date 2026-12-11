@@ -1286,6 +1286,277 @@ typename JeeIOrbitalSoA<FT>::GradType JeeIOrbitalSoA<FT>::evalGradSource(
   return ion_deriv;
 }
 
+template<class FT>
+void JeeIOrbitalSoA<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                                   const int mu,
+                                                   const int nu,
+                                                   std::vector<ValueType>& ratios,
+                                                   std::vector<ValueType>& dratios)
+{
+  constexpr valT czero(0);
+  constexpr valT cone(1);
+
+  const auto& refPS = VP.getRefPS();
+  const int refPtcl = VP.refPtcl;
+  const int kg      = refPS.getGroupID(refPtcl);
+
+  const auto& ee_ref_table = refPS.getDistTableAA(ee_Table_ID_);
+  const auto& ei_ref_table = refPS.getDistTableAB(ei_Table_ID_);
+
+  const auto& ee_vp_table = VP.getDistTableAB(ee_Table_ID_);
+  const auto& ei_vp_table = VP.getDistTableAB(ei_Table_ID_);
+
+  const int nVP = VP.getTotalNum();
+  ratios.resize(nVP);
+  dratios.resize(nVP);
+
+  TinyVector<valT, 3> grad;
+
+  // -------------------------------
+  // Reference contribution S_ref and dS_ref
+  // -------------------------------
+  valT S_ref(czero);
+  valT dS_ref(czero);
+
+  const auto& ei_ref_dist  = ei_ref_table.getDistRow(refPtcl);
+  const auto& ei_ref_displ = ei_ref_table.getDisplRow(refPtcl);
+
+  ions_nearby_vp.clear();
+  for (int iat = 0; iat < Nion; ++iat)
+    if (ei_ref_dist[iat] < Ion_cutoff[iat])
+      ions_nearby_vp.push_back(iat);
+
+  if (!ions_nearby_vp.empty())
+  {
+    // distances and displacements (r_j - r_ref) from the reference electron to all electrons
+    DistanceTable::DistRow ref_ee_dists(Nelec);
+    DistanceTable::DisplRow ref_ee_displs(Nelec);
+    ee_ref_table.evalRow(refPS, refPtcl, ref_ee_dists, ref_ee_displs, 0, Nelec);
+
+    for (int iat : ions_nearby_vp)
+    {
+      const int ig        = Ions.GroupID[iat];
+      const valT r_kI     = ei_ref_dist[iat];
+      const posT disp_kI  = ei_ref_displ[iat];
+      const valT dc       = disp_kI[mu] * disp_kI[nu] / r_kI;
+
+      for (int jg = 0; jg < eGroups; ++jg)
+      {
+        const FT* fptr = F(ig, jg, kg);
+        if (fptr == nullptr)
+          continue;
+        const FT& func = *fptr;
+        for (int jind = 0; jind < elecs_inside(jg, iat).size(); ++jind)
+        {
+          const int jel = elecs_inside(jg, iat)[jind];
+          if (jel == refPtcl)
+            continue;
+
+          const valT r_jI    = elecs_inside_dist(jg, iat)[jind];
+          const posT disp_jI = elecs_inside_displ(jg, iat)[jind];
+          const valT r_jk    = ref_ee_dists[jel];
+          const posT disp_jk = ref_ee_displs[jel];
+
+          const valT uval = func.evaluateGrad(r_jk, r_jI, r_kI, grad);
+          S_ref -= uval;
+          dS_ref -= grad[0] * disp_jk[mu] * disp_jk[nu] / r_jk + grad[1] * disp_jI[mu] * disp_jI[nu] / r_jI +
+              grad[2] * dc;
+        }
+      }
+    }
+  }
+
+  // -------------------------------
+  // Virtual-point contributions
+  // -------------------------------
+  for (int ivp = 0; ivp < nVP; ++ivp)
+  {
+    valT S_q(czero);
+    valT dS_q(czero);
+
+    const auto& ei_vp_dist  = ei_vp_table.getDistRow(ivp);
+    const auto& ei_vp_displ = ei_vp_table.getDisplRow(ivp);
+    const auto& ee_vp_dist  = ee_vp_table.getDistRow(ivp);
+    const auto& ee_vp_displ = ee_vp_table.getDisplRow(ivp);
+
+    ions_nearby_vp.clear();
+    for (int iat = 0; iat < Nion; ++iat)
+      if (ei_vp_dist[iat] < Ion_cutoff[iat])
+        ions_nearby_vp.push_back(iat);
+
+    for (int iat : ions_nearby_vp)
+    {
+      const int ig       = Ions.GroupID[iat];
+      const valT r_kI    = ei_vp_dist[iat];
+      const posT disp_kI = ei_vp_displ[iat];
+      const valT dc      = disp_kI[mu] * disp_kI[nu] / r_kI;
+
+      for (int jg = 0; jg < eGroups; ++jg)
+      {
+        const FT* fptr = F(ig, jg, kg);
+        if (fptr == nullptr)
+          continue;
+        const FT& func = *fptr;
+        for (int jind = 0; jind < elecs_inside(jg, iat).size(); ++jind)
+        {
+          const int jel = elecs_inside(jg, iat)[jind];
+          if (jel == refPtcl)
+            continue;
+
+          const valT r_jI    = elecs_inside_dist(jg, iat)[jind];
+          const posT disp_jI = elecs_inside_displ(jg, iat)[jind];
+          const valT r_jk    = ee_vp_dist[jel];
+          const posT disp_jk = ee_vp_displ[jel];
+
+          const valT uval = func.evaluateGrad(r_jk, r_jI, r_kI, grad);
+          S_q -= uval;
+          dS_q -= grad[0] * disp_jk[mu] * disp_jk[nu] / r_jk + grad[1] * disp_jI[mu] * disp_jI[nu] / r_jI +
+              grad[2] * dc;
+        }
+      }
+    }
+
+    const valT ratio_val = std::exp(S_q - S_ref);
+    ratios[ivp]          = ValueType(ratio_val);
+    dratios[ivp]         = ValueType(ratio_val * (dS_q - dS_ref));
+  }
+}
+
+template<class FT>
+typename JeeIOrbitalSoA<FT>::ValueType JeeIOrbitalSoA<FT>::evalStrainGrad(const ParticleSet& P,
+                                                                          const int mu,
+                                                                          const int nu,
+                                                                          ParticleSet::ParticleGradient& G,
+                                                                          ParticleSet::ParticleLaplacian& L)
+{
+  constexpr valT czero(0);
+  constexpr valT cone(1);
+  constexpr valT cminus(-1);
+  constexpr valT ctwo(2);
+  constexpr valT lapfac = OHMMS_DIM - cone;
+
+  const auto& eI_table = P.getDistTableAB(ei_Table_ID_);
+  const auto& ee_table = P.getDistTableAA(ee_Table_ID_);
+  DistanceTable::DistRow ee_dist_jel(Nelec);
+  DistanceTable::DisplRow ee_displ_jel(Nelec);
+
+  build_compact_list(P);
+
+  TinyVector<valT, 3> grad;
+  Tensor<valT, 3> hess;
+  TinyVector<Tensor<valT, 3>, 3> d3;
+
+  valT strain_grad = czero;
+
+  for (int jg = 0; jg < eGroups; ++jg)
+  {
+    for (int jel = P.first(jg); jel < P.last(jg); ++jel)
+    {
+      if (jel == 0)
+        continue;
+      const auto& eI_dist  = eI_table.getDistRow(jel);
+      const auto& eI_displ = eI_table.getDisplRow(jel);
+      bool row_ready       = false;
+
+      for (int iat = 0; iat < Nion; ++iat)
+      {
+        const valT r_jI = eI_dist[iat];
+        if (r_jI >= Ion_cutoff[iat])
+          continue;
+        if (!row_ready)
+        {
+          // distances and displacements (r_k - r_j) from electron j to the electrons k < j
+          ee_table.evalRow(P, jel, ee_dist_jel, ee_displ_jel, 0, jel);
+          row_ready = true;
+        }
+
+        const int ig        = Ions.GroupID[iat];
+        const posT disp_jI  = cminus * eI_displ[iat];
+        const valT r_jI_inv = cone / r_jI;
+        const posT u_jI     = disp_jI * r_jI_inv;
+        const valT db       = disp_jI[mu] * disp_jI[nu] * r_jI_inv;
+        posT duhat_jI       = -(db * r_jI_inv) * u_jI;
+        duhat_jI[nu] += u_jI[mu];
+
+        for (int kg = 0; kg < eGroups; ++kg)
+        {
+          const FT* fptr = F(ig, jg, kg);
+          if (fptr == nullptr)
+            continue;
+          const FT& func = *fptr;
+
+          for (int kind = 0; kind < elecs_inside(kg, iat).size(); ++kind)
+          {
+            const int kel = elecs_inside(kg, iat)[kind];
+            if (kel >= jel)
+              continue;
+
+            const valT r_kI     = elecs_inside_dist(kg, iat)[kind];
+            const posT disp_kI  = cminus * elecs_inside_displ(kg, iat)[kind];
+            const valT r_kI_inv = cone / r_kI;
+            const posT u_kI     = disp_kI * r_kI_inv;
+
+            const valT r_jk     = ee_dist_jel[kel];
+            const posT disp_jk  = ee_displ_jel[kel];
+            const valT r_jk_inv = cone / r_jk;
+            const posT u_jk     = disp_jk * r_jk_inv;
+
+            const valT dot_ujk_uIj = dot(u_jk, u_jI);
+            const valT dot_ujk_uIk = dot(u_jk, u_kI);
+
+            func.evaluate(r_jk, r_jI, r_kI, grad, hess, d3);
+
+            // Scalar strain derivative pieces: da, db, dc
+            const valT da = disp_jk[mu] * disp_jk[nu] * r_jk_inv;
+            const valT dc = disp_kI[mu] * disp_kI[nu] * r_kI_inv;
+
+            // component contributes as S = -U
+            strain_grad -= grad[0] * da + grad[1] * db + grad[2] * dc;
+
+            // Strain derivatives of first radial derivatives
+            const valT dUa = hess(0, 0) * da + hess(0, 1) * db + hess(0, 2) * dc;
+            const valT dUb = hess(0, 1) * da + hess(1, 1) * db + hess(1, 2) * dc;
+            const valT dUc = hess(0, 2) * da + hess(1, 2) * db + hess(2, 2) * dc;
+
+            // Strain derivatives of unit vectors: d(u_lambda) = delta_{lambda,nu} u_mu - u_lambda * (d r / r)
+            posT duhat_jk = -(da * r_jk_inv) * u_jk;
+            duhat_jk[nu] += u_jk[mu];
+            posT duhat_kI = -(dc * r_kI_inv) * u_kI;
+            duhat_kI[nu] += u_kI[mu];
+
+            // grad_j(U) = -U_a u_jk + U_b u_jI and grad_k(U) = +U_a u_jk + U_c u_kI; component log is -U
+            G[jel] -= -dUa * u_jk - grad[0] * duhat_jk + dUb * u_jI + grad[1] * duhat_jI;
+            G[kel] -= dUa * u_jk + grad[0] * duhat_jk + dUc * u_kI + grad[2] * duhat_kI;
+
+            // Second derivative strain pieces
+            const valT dUaa = d3[0](0, 0) * da + d3[0](0, 1) * db + d3[0](0, 2) * dc;
+            const valT dUbb = d3[0](1, 1) * da + d3[1](1, 1) * db + d3[1](1, 2) * dc;
+            const valT dUcc = d3[0](2, 2) * da + d3[1](2, 2) * db + d3[2](2, 2) * dc;
+            const valT dUab = d3[0](0, 1) * da + d3[0](1, 1) * db + d3[0](1, 2) * dc;
+            const valT dUac = d3[0](0, 2) * da + d3[0](1, 2) * db + d3[0](2, 2) * dc;
+
+            // Derivatives of U_a/a, U_b/b, U_c/c
+            const valT dUa_over_a = (dUa - grad[0] * da * r_jk_inv) * r_jk_inv;
+            const valT dUb_over_b = (dUb - grad[1] * db * r_jI_inv) * r_jI_inv;
+            const valT dUc_over_c = (dUc - grad[2] * dc * r_kI_inv) * r_kI_inv;
+
+            // d(u_jk . u_jI) and d(u_jk . u_kI)
+            const valT dalpha = dot(duhat_jk, u_jI) + dot(u_jk, duhat_jI);
+            const valT dbeta  = dot(duhat_jk, u_kI) + dot(u_jk, duhat_kI);
+
+            // Electron j and k Laplacian strain derivatives; component log is -U
+            const valT dUaa_term = dUaa + lapfac * dUa_over_a;
+            L[jel] -= dUaa_term - ctwo * (dUab * dot_ujk_uIj + hess(0, 1) * dalpha) + dUbb + lapfac * dUb_over_b;
+            L[kel] -= dUaa_term + ctwo * (dUac * dot_ujk_uIk + hess(0, 2) * dbeta) + dUcc + lapfac * dUc_over_c;
+          }
+        }
+      }
+    }
+  }
+
+  return ValueType(strain_grad);
+}
+
 template class JeeIOrbitalSoA<PolynomialFunctor3D>;
 
 } // namespace qmcplusplus

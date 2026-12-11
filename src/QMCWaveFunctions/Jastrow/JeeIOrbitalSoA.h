@@ -312,6 +312,22 @@ public:
                           int isrc,
                           TinyVector<ParticleSet::ParticleGradient, OHMMS_DIM>& grad_grad,
                           TinyVector<ParticleSet::ParticleLaplacian, OHMMS_DIM>& lapl_grad) override;
+
+  /// Evaluate ratios and strain derivatives \f$ \partial_{\epsilon_{\mu\nu}} (J_3(\mathbf{R}_q)/J_3(\mathbf{R})) \f$ at VP knots.
+  void evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                 const int mu,
+                                 const int nu,
+                                 std::vector<ValueType>& ratios,
+                                 std::vector<ValueType>& dratios) override;
+
+  /** Evaluate strain derivatives of \f$ \ln J_3 \f$, \f$ \nabla \ln J_3 \f$, and \f$ \nabla^2 \ln J_3 \f$.
+   * Component (@p mu, @p nu) follows the SPOSet convention: positions map as \f$ r'_\nu = r_\nu + h r_\mu \f$.
+   */
+  ValueType evalStrainGrad(const ParticleSet& P,
+                           const int mu,
+                           const int nu,
+                           ParticleSet::ParticleGradient& G,
+                           ParticleSet::ParticleLaplacian& L) override;
 };
 
 extern template class JeeIOrbitalSoA<PolynomialFunctor3D>;

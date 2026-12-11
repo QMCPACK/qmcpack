@@ -131,6 +131,7 @@ set(JASTROW_SRC
     test_J1Spin.cpp
     test_J2_bspline.cpp
     test_J2_derivatives.cpp
+    test_jastrow_strain.cpp
     test_2d_jastrow.cpp)
 
 set(DETERMINANT_SRC
