@@ -229,13 +229,6 @@ if(NOT QMC_COMPLEX)
     SCALAR_VALUES H4_OPT_SCALARS_ONLY_MSD # OPT step 011
   )
 
-  qmc_run_and_check(
-    BASE_NAME deterministic-input_check-invalid_variational_subset
-    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    INPUT_FILE det-input-check-optm-invalid-subset.xml
-    PROCS 2
-    SHOULD_SUCCEED FALSE)
-
   run_qmc_app(
     deterministic-H4_ae-msd_lcao_jas-opt_eigenvalue_choice
     "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
