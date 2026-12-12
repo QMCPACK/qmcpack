@@ -37,17 +37,17 @@ struct FakeFunctor : public RadialFunctor
 
   void reset() override {}
 
-  inline real_type evaluate(real_type r) const { return 0.0; }
+  inline real_type evaluate(real_type r) const override { return 0.0; }
 
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     dudr   = 0.0;
     d2udr2 = 0.0;
     return 0.0;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     dudr   = 0.0;
     d2udr2 = 0.0;
@@ -60,7 +60,7 @@ struct FakeFunctor : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             T* restrict distArrayCompressed) const override
   { return 0.0; }
 
   static void mw_evaluateV(const int num_groups,
@@ -83,7 +83,7 @@ struct FakeFunctor : public RadialFunctor
                           T* restrict gradArray,
                           T* restrict laplArray,
                           T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {}
 
   static void mw_evaluateVGL(const int iat,

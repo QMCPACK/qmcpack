@@ -47,7 +47,7 @@ struct CubicSplineSingle : public RadialFunctor
   // mmorales: until I figure out how to go around this
   int NumParams;
   FNIN* InFunc;
-  FNOUT OutFunc;
+  mutable FNOUT OutFunc;
   int NumGridPoints;
   real_type Rmax;
   real_type GridDelta;
@@ -85,7 +85,7 @@ struct CubicSplineSingle : public RadialFunctor
 
   /** evaluate everything: value, first, second and third derivatives
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     std::cerr << "Third derivative not implemented for CubicSplineSingle.\n";
     return OutFunc.splint(r, dudr, d2udr2);
@@ -94,11 +94,11 @@ struct CubicSplineSingle : public RadialFunctor
 
   /** evaluate everything: value, first and second derivatives
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) { return OutFunc.splint(r, dudr, d2udr2); }
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override { return OutFunc.splint(r, dudr, d2udr2); }
 
   /** evaluate value only
    */
-  inline real_type evaluate(real_type r) { return OutFunc.splint(r); }
+  inline real_type evaluate(real_type r) const override { return OutFunc.splint(r); }
 
   /** evaluate value only
    *
@@ -127,7 +127,7 @@ struct CubicSplineSingle : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const real_type* restrict _distArray,
-                             real_type* restrict distArrayCompressed) const
+                             real_type* restrict distArrayCompressed) const override
   {
     // need to actually implement this!
     return real_type(0);
@@ -156,7 +156,7 @@ struct CubicSplineSingle : public RadialFunctor
                           real_type* restrict gradArray,
                           real_type* restrict laplArray,
                           real_type* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     // need to actually implement this!
   }

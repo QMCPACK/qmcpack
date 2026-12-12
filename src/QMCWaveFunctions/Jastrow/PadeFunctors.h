@@ -86,9 +86,9 @@ struct PadeFunctor : public RadialFunctor
     AoverB = A / B;
   }
 
-  inline real_type evaluate(real_type r) const { return A * r / (1.0 + B * r) - AoverB; }
+  inline real_type evaluate(real_type r) const override { return A * r / (1.0 + B * r) - AoverB; }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     dudr        = A * u * u;
@@ -96,7 +96,7 @@ struct PadeFunctor : public RadialFunctor
     return A * u * r - AoverB;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     dudr        = A * u * u;
@@ -109,7 +109,7 @@ struct PadeFunctor : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             T* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -153,7 +153,7 @@ struct PadeFunctor : public RadialFunctor
                           T* restrict gradArray,
                           T* restrict laplArray,
                           T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -342,7 +342,7 @@ struct Pade2ndOrderFunctor : public RadialFunctor
   /**@param r the distance
     @return \f$ u(r) = \frac{a*r+c*r^2}{1+b*r} \f$
     */
-  inline real_type evaluate(real_type r) const
+  inline real_type evaluate(real_type r) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     real_type v = A * r + C * r * r;
@@ -355,7 +355,7 @@ struct Pade2ndOrderFunctor : public RadialFunctor
    @param d2udr2 return value  \f$ d^2u/dr^2 = -2ab/(1+br)^3 \f$
    @return \f$ u(r) = \frac{a*r+c*r^2}{1+b*r} \f$
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     real_type v = A * r + C * r * r;
@@ -365,7 +365,7 @@ struct Pade2ndOrderFunctor : public RadialFunctor
     return u * v;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     real_type v = A * r + C * r * r;
@@ -380,7 +380,7 @@ struct Pade2ndOrderFunctor : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             T* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -424,7 +424,7 @@ struct Pade2ndOrderFunctor : public RadialFunctor
                           T* restrict gradArray,
                           T* restrict laplArray,
                           T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -651,14 +651,14 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
     // A = a; B=b; C = c;
   }
 
-  inline real_type evaluate(real_type r)
+  inline real_type evaluate(real_type r) const override
   {
     real_type br(B * r);
     real_type dr(D * r);
     return (A * r + br * r) / (1.0 + C * C * r + dr * dr);
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type ar(A * r);
     real_type br(B * r);
@@ -671,7 +671,7 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
     return (A * r + br * r) * bttm;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     d3udr3 = 0;
     return evaluate(r, dudr, d2udr2);
@@ -681,7 +681,7 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             T* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -698,7 +698,7 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
                           T* restrict gradArray,
                           T* restrict laplArray,
                           T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -945,7 +945,7 @@ struct ScaledPadeFunctor : public RadialFunctor
    * @param r the distance
    * @return \f$ u(r_{eff}) = a*r_{eff}/(1+b*r_{eff}) \f$
    */
-  inline real_type evaluate(real_type r)
+  inline real_type evaluate(real_type r) const override
   {
     real_type reff((1.0 - std::exp(-C * r)) * OneOverC);
     return A * reff / (1.0 + B * reff);
@@ -957,7 +957,7 @@ struct ScaledPadeFunctor : public RadialFunctor
    * @param d2udr2 return value  \f$ d^2u/dr^2 \f$
    * @return \f$ u(r_{eff}) = a*r_{eff}/(1+b*r_{eff}) \f$
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type reff_1(std::exp(-C * r));
     real_type reff((1.0 - reff_1) * OneOverC);
@@ -969,7 +969,7 @@ struct ScaledPadeFunctor : public RadialFunctor
     return A * u * reff;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type d3udr3)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     real_type reff_1(std::exp(-C * r));
     real_type reff((1.0 - reff_1) * OneOverC);

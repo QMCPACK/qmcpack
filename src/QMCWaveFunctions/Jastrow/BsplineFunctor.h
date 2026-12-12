@@ -149,7 +149,7 @@ struct BsplineFunctor : public RadialFunctor
                    REAL* restrict _gradArray,
                    REAL* restrict _laplArray,
                    REAL* restrict distArrayCompressed,
-                   int* restrict distIndices) const;
+                   int* restrict distIndices) const override;
 
   /** compute value, gradient and laplacian for target particles
    * This more than just a batched call of evaluateVGL
@@ -193,7 +193,7 @@ struct BsplineFunctor : public RadialFunctor
                  const int iStart,
                  const int iEnd,
                  const REAL* restrict _distArray,
-                 REAL* restrict distArrayCompressed) const;
+                 REAL* restrict distArrayCompressed) const override;
 
   /** compute value for target-source particle pair potentials
    * This more than just a batched call of evaluateV
@@ -237,7 +237,7 @@ struct BsplineFunctor : public RadialFunctor
             sCoef2 * (((A8 * t + A9) * t + A10) * t + A11) + sCoef3 * (((A12 * t + A13) * t + A14) * t + A15));
   }
 
-  inline Real evaluate(Real r) const
+  inline Real evaluate(Real r) const override
   {
     Real u(0);
     if (r < cutoff_radius)
@@ -279,7 +279,7 @@ struct BsplineFunctor : public RadialFunctor
     return u;
   }
 
-  inline Real evaluate(Real r, Real& dudr, Real& d2udr2)
+  inline Real evaluate(Real r, Real& dudr, Real& d2udr2) const override
   {
     Real u(0);
     dudr   = Real(0);
@@ -291,7 +291,7 @@ struct BsplineFunctor : public RadialFunctor
   }
 
 
-  inline Real evaluate(Real r, Real& dudr, Real& d2udr2, Real& d3udr3)
+  inline Real evaluate(Real r, Real& dudr, Real& d2udr2, Real& d3udr3) const override
   {
     if (r >= cutoff_radius)
     {

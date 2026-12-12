@@ -118,7 +118,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
   }
 
   ///compute U(r) at a particular value of r
-  inline real_type evaluate(real_type r) const
+  inline real_type evaluate(real_type r) const override
   {
     // the functor will be almost exactly zero at long range, so just return that if r is beyond the hard cutoff
     if (r >= cutoff_radius)
@@ -141,7 +141,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
   }
 
   ///compute U(r), dU/dr, and d^2U/dr^2 at a particular value of r
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     // the functor will be almost exactly zero at long range, so just return that if r is beyond the hard cutoff
     if (r >= cutoff_radius)
@@ -195,7 +195,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
   }
 
   ///compute U(r), dU/dr, d^2U/dr^2, and d^3U/dr^3
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     ReportEngine PRE("ShortRangeCuspFunctor", "evaluate(r, dudr, d2udr2, d3udr3)");
     PRE.error("evaluate(r, dudr, d2udr2, d3udr3) not implemented for ShortRangeCuspFunctor", true);
@@ -207,7 +207,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             T* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -252,7 +252,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
                           T* restrict gradArray,
                           T* restrict laplArray,
                           T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {

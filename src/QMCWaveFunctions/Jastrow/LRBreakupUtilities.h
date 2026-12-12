@@ -473,8 +473,8 @@ struct ShortRangePartAdapter : RadialFunctor
 
   inline void reset() override {}
   inline void setRmax(real_type rm) { Uconst = myHandler->evaluate(rm, 1.0 / rm); }
-  inline real_type evaluate(real_type r) { return f(r); }
-  inline real_type f(real_type r) override { return myHandler->evaluate(r, 1.0 / r) - Uconst; }
+  inline real_type evaluate(real_type r) const override { return myHandler->evaluate(r, 1.0 / r) - Uconst; }
+  inline real_type f(real_type r) override { return evaluate(r); }
   inline real_type df(real_type r) override { return myHandler->srDf(r, 1.0 / r); }
   void checkInVariablesExclusive(OptVariables& active) override {}
   void checkOutVariables(const OptVariables& active) override {}

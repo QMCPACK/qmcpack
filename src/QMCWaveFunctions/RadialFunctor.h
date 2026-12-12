@@ -23,6 +23,7 @@
 #include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsPETE/TinyVector.h"
 #include <iostream>
+#include <stdexcept>
 
 namespace qmcplusplus
 {
@@ -91,6 +92,43 @@ struct RadialFunctor : public OptimizableObject
    * virtual function necessary for a transformation to a numerical functor
    */
   virtual real_type df(real_type r) = 0;
+
+  /** evaluate the value at r
+   * @param r distance
+   */
+  virtual real_type evaluate(real_type r) const { throw std::runtime_error("RadialFunctor::evaluate(r) not implemented"); }
+
+  /** evaluate value, first and second derivatives at r
+   */
+  virtual real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  { throw std::runtime_error("RadialFunctor::evaluate(r, dudr, d2udr2) not implemented"); }
+
+  /** evaluate value, first, second and third derivatives at r
+   */
+  virtual real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  { throw std::runtime_error("RadialFunctor::evaluate(r, dudr, d2udr2, d3udr3) not implemented"); }
+
+  /** evaluate sum of the pair potentials for [iStart, iEnd)
+   */
+  virtual real_type evaluateV(const int iat,
+                              const int iStart,
+                              const int iEnd,
+                              const real_type* restrict _distArray,
+                              real_type* restrict distArrayCompressed) const
+  { throw std::runtime_error("RadialFunctor::evaluateV not implemented"); }
+
+  /** evaluate value, gradient, and laplacian for [iStart, iEnd)
+   */
+  virtual void evaluateVGL(const int iat,
+                           const int iStart,
+                           const int iEnd,
+                           const real_type* _distArray,
+                           real_type* restrict _valArray,
+                           real_type* restrict _gradArray,
+                           real_type* restrict _laplArray,
+                           real_type* restrict distArrayCompressed,
+                           int* restrict distIndices) const
+  { throw std::runtime_error("RadialFunctor::evaluateVGL not implemented"); }
 
   /** process xmlnode and registers variables to optimize
    * @param cur xmlNode for a functor

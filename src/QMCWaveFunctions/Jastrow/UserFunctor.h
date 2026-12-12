@@ -82,12 +82,12 @@ struct UserFunctor : public RadialFunctor
 
   // inline real_type evaluate(real_type r) const
 
-  inline real_type evaluate(real_type r) const { return A * r / (B * r + 1) - A / B; }
+  inline real_type evaluate(real_type r) const override { return A * r / (B * r + 1) - A / B; }
 
 
   // const inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     dudr   = -A * B * r / ((B * r + 1) * (B * r + 1)) + A / (B * r + 1);
     d2udr2 = 2 * A * B * (B * r / (B * r + 1) - 1) / ((B * r + 1) * (B * r + 1));
@@ -97,7 +97,7 @@ struct UserFunctor : public RadialFunctor
 
   // inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     dudr   = -A * B * r / ((B * r + 1) * (B * r + 1)) + A / (B * r + 1);
     d2udr2 = 2 * A * B * (B * r / (B * r + 1) - 1) / ((B * r + 1) * (B * r + 1));
@@ -110,7 +110,7 @@ struct UserFunctor : public RadialFunctor
                              const int iStart,
                              const int iEnd,
                              const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             T* restrict distArrayCompressed) const override
   {
     // specialized evaluation loop?
     real_type sum(0);
@@ -155,7 +155,7 @@ struct UserFunctor : public RadialFunctor
                           T* restrict gradArray,
                           T* restrict laplArray,
                           T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     // specialized evaluation loop?
     for (int idx = iStart; idx < iEnd; idx++)
