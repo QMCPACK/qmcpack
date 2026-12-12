@@ -18,7 +18,6 @@
 #include "Particle/DistanceTable.h"
 #include "eeI_JastrowBuilder.h"
 #include "QMCWaveFunctions/Jastrow/JeeIOrbitalSoA.h"
-#include "QMCWaveFunctions/RadialFunctor.h"
 #include "Utilities/ProgressReportEngine.h"
 #include "QMCWaveFunctions/Jastrow/PolynomialFunctor3D.h"
 

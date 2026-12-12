@@ -19,6 +19,7 @@
 #include "Utilities/ProgressReportEngine.h"
 #include "OhmmsData/AttributeSet.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
+#include "QMCWaveFunctions/WaveFunctionComponentBuilder.h"
 #include "QMCWaveFunctions/Fermion/BackflowTransformation.h"
 #include "DistanceTable.h"
 #include "QMCWaveFunctions/Fermion/Backflow_ee.h"

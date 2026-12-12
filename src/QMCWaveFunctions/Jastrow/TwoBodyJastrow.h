@@ -26,10 +26,11 @@
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include "J2KECorrection.h"
 #include "RadialFunctor.h"
-#include "BsplineFunctor.h"
 
 namespace qmcplusplus
 {
+template<typename REAL>
+struct BsplineFunctor;
 
 template<typename T>
 struct TwoBodyJastrowMultiWalkerMem;

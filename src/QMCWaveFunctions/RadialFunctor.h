@@ -22,9 +22,7 @@
 #include "OptimizableObject.h"
 #include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsPETE/TinyVector.h"
-#include <iomanip>
 #include <iostream>
-#include <stdexcept>
 
 namespace qmcplusplus
 {
@@ -98,17 +96,15 @@ struct RadialFunctor : public OptimizableObject
   /** evaluate the value at r
    * @param r distance
    */
-  virtual real_type evaluate(real_type r) const { throw std::runtime_error("RadialFunctor::evaluate(r) not implemented"); }
+  virtual real_type evaluate(real_type r) const;
 
   /** evaluate value, first and second derivatives at r
    */
-  virtual real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
-  { throw std::runtime_error("RadialFunctor::evaluate(r, dudr, d2udr2) not implemented"); }
+  virtual real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const;
 
   /** evaluate value, first, second and third derivatives at r
    */
-  virtual real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
-  { throw std::runtime_error("RadialFunctor::evaluate(r, dudr, d2udr2, d3udr3) not implemented"); }
+  virtual real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const;
 
   /** evaluate sum of the pair potentials for [iStart, iEnd)
    */
@@ -116,8 +112,7 @@ struct RadialFunctor : public OptimizableObject
                               const int iStart,
                               const int iEnd,
                               const real_type* restrict _distArray,
-                              real_type* restrict distArrayCompressed) const
-  { throw std::runtime_error("RadialFunctor::evaluateV not implemented"); }
+                              real_type* restrict distArrayCompressed) const;
 
   /** evaluate value, gradient, and laplacian for [iStart, iEnd)
    */
@@ -129,8 +124,7 @@ struct RadialFunctor : public OptimizableObject
                            real_type* restrict _gradArray,
                            real_type* restrict _laplArray,
                            real_type* restrict distArrayCompressed,
-                           int* restrict distIndices) const
-  { throw std::runtime_error("RadialFunctor::evaluateVGL not implemented"); }
+                           int* restrict distIndices) const;
 
   /** process xmlnode and registers variables to optimize
    * @param cur xmlNode for a functor
@@ -139,16 +133,15 @@ struct RadialFunctor : public OptimizableObject
 
   /** empty virtual function to help builder classes
    */
-  virtual void setCusp(real_type cusp) {}
+  virtual void setCusp(real_type cusp);
 
   /** empty virtual function to help builder classes
    */
-  virtual void setPeriodic(bool periodic) {}
+  virtual void setPeriodic(bool periodic);
 
-  virtual inline bool evaluateDerivatives(real_type r, std::vector<qmcplusplus::TinyVector<real_type, 3>>& derivs)
-  { return false; }
+  virtual bool evaluateDerivatives(real_type r, std::vector<qmcplusplus::TinyVector<real_type, 3>>& derivs);
 
-  virtual inline bool evaluateDerivatives(real_type r, std::vector<real_type>& derivs) { return false; }
+  virtual bool evaluateDerivatives(real_type r, std::vector<real_type>& derivs);
 };
 
 /** evaluates a functor (value and derivative) and dumps the quantities to output
@@ -157,24 +150,12 @@ struct RadialFunctor : public OptimizableObject
  * @param extent the functor is evaluated from [0, extent) unless extent < 0, in which case the functor is evaluated from [0, cutoff_radius)
  */
 template<typename T>
-void print(RadialFunctor<T>& func, std::ostream& os, double extent = -1.0)
-{
-  using real_type = typename RadialFunctor<T>::real_type;
-  int n           = 1000;
-  real_type d     = extent == -1.0 ? func.cutoff_radius / n : extent / n;
-  real_type r     = 0;
-  real_type u, du;
-  for (int i = 0; i < n; ++i)
-  {
-    u  = func.f(r);
-    du = func.df(r);
-    os << std::setw(22) << r << std::setw(22) << u << std::setw(22) << du << std::endl;
-    r += d;
-  }
-}
+void print(RadialFunctor<T>& func, std::ostream& os, double extent = -1.0);
 
-/// return the id of the first coefficients. If not found, return an emtpy string
-std::string extractCoefficientsID(xmlNodePtr cur);
+extern template struct RadialFunctor<float>;
+extern template struct RadialFunctor<double>;
+extern template void print<float>(RadialFunctor<float>& func, std::ostream& os, double extent);
+extern template void print<double>(RadialFunctor<double>& func, std::ostream& os, double extent);
 
 } // namespace qmcplusplus
 

@@ -14,6 +14,7 @@
 
 
 #include "TwoBodyJastrow.h"
+#include "BsplineFunctor.h"
 #include "Particle/VirtualParticleSet.h"
 #include "CPU/SIMD/algorithm.hpp"
 #include "SoaDistanceTableABOMPTarget.h"
