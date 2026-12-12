@@ -22,7 +22,7 @@
 add_subdirectory(detail)
 
 set(WFBASE_SRCS
-    OptimizableFunctorBase.cpp
+    RadialFunctor.cpp
     VariableSet.cpp
     NaNguard.cpp
     WaveFunctionPool.cpp

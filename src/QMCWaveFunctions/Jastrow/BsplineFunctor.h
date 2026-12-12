@@ -24,7 +24,7 @@
 
 #include <cstdio>
 #include <memory>
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "Utilities/ProgressReportEngine.h"
 #include "OhmmsData/AttributeSet.h"
 #include "OhmmsPETE/OhmmsVector.h"
@@ -37,13 +37,13 @@ namespace qmcplusplus
 
 /**BsplineFunctor class for the Jastrows
  * REAL is the real type used by offload target, it is the correct type for the mw data pointers
- * and is also used to coerce/implicitly convert the Real type inherited OptimizableFunctorBase into that buffer
+ * and is also used to coerce/implicitly convert the Real type inherited RadialFunctor into that buffer
  * if offload is off this happens too but is just an implementation quirk.
  */
 template<typename REAL>
-struct BsplineFunctor : public OptimizableFunctorBase
+struct BsplineFunctor : public RadialFunctor
 {
-  using Real = OptimizableFunctorBase::real_type;
+  using Real = RadialFunctor::real_type;
 
   static constexpr Real A0 = -1.0 / 6.0, A1 = 3.0 / 6.0, A2 = -3.0 / 6.0, A3 = 1.0 / 6.0;
   static constexpr Real A4 = 3.0 / 6.0, A5 = -6.0 / 6.0, A6 = 0.0 / 6.0, A7 = 4.0 / 6.0;
@@ -84,10 +84,10 @@ struct BsplineFunctor : public OptimizableFunctorBase
 
   ///constructor
   BsplineFunctor(const std::string& my_name, Real cusp = 0.0)
-      : OptimizableFunctorBase(my_name), NumParams(0), CuspValue(cusp), notOpt(false), periodic(true)
+      : RadialFunctor(my_name), NumParams(0), CuspValue(cusp), notOpt(false), periodic(true)
   { cutoff_radius = 0.0; }
 
-  OptimizableFunctorBase* makeClone() const override { return new BsplineFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new BsplineFunctor(*this); }
 
   constexpr static bool isOMPoffload() { return true; }
 

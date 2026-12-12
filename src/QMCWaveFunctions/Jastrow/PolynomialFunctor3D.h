@@ -17,7 +17,7 @@
 #ifndef QMCPLUSPLUS_POLYNOMIAL3D_FUNCTOR_H
 #define QMCPLUSPLUS_POLYNOMIAL3D_FUNCTOR_H
 
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "Utilities/ProgressReportEngine.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Numerics/LinearFit.h"
@@ -27,7 +27,7 @@
 
 namespace qmcplusplus
 {
-struct PolynomialFunctor3D : public OptimizableFunctorBase
+struct PolynomialFunctor3D : public RadialFunctor
 {
   using value_type = real_type;
   int N_eI, N_ee;
@@ -56,7 +56,7 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
 
   ///constructor
   PolynomialFunctor3D(const std::string& my_name, real_type ee_cusp = 0.0, real_type eI_cusp = 0.0)
-      : OptimizableFunctorBase(my_name), N_eI(0), N_ee(0), ResetCount(0), C(3), scale(1.0), notOpt(false)
+      : RadialFunctor(my_name), N_eI(0), N_ee(0), ResetCount(0), C(3), scale(1.0), notOpt(false)
   {
     if (std::abs(ee_cusp) > 0.0 || std::abs(eI_cusp) > 0.0)
     {
@@ -66,7 +66,7 @@ struct PolynomialFunctor3D : public OptimizableFunctorBase
     cutoff_radius = 0.0;
   }
 
-  OptimizableFunctorBase* makeClone() const override { return new PolynomialFunctor3D(*this); }
+  RadialFunctor* makeClone() const override { return new PolynomialFunctor3D(*this); }
 
   void resize(int neI, int nee)
   {

@@ -21,7 +21,7 @@ $dire_codegen_warning
  */
 #ifndef QMCPLUSPLUS_USERFUNCTOR_H
 #define QMCPLUSPLUS_USERFUNCTOR_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 // #include <vector>
@@ -35,7 +35,7 @@ $func_str
  *
  */
 template<class T>
-struct UserFunctor : public OptimizableFunctorBase
+struct UserFunctor : public RadialFunctor
 {
 
 $param_defs
@@ -46,7 +46,7 @@ $param_defs
 // void setCusp(real_type cusp)
 $set_cusp
 
-  OptimizableFunctorBase* makeClone() const { return new UserFunctor(*this); }
+  RadialFunctor* makeClone() const { return new UserFunctor(*this); }
 
   void reset()
   {

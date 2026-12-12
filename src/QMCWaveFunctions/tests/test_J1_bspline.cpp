@@ -41,7 +41,7 @@ using PsiValue = WaveFunctionComponent::PsiValue;
 TEST_CASE("BSpline functor zero", "[wavefunction]")
 {
   // What is being tested here is different depending on QMC_MIXED_PRECISION
-  // double with either match the real_type of the OptimizableFunctorBase or not
+  // double with either match the real_type of the RadialFunctor or not
   BsplineFunctor<double> bf("test_functor");
 
   double r = 1.2;

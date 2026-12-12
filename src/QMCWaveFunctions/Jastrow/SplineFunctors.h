@@ -18,7 +18,7 @@
 #define QMCPLUSPLUS_CUBICFUNCTORSFORJASTROW_H
 #include "Numerics/OneDimGridBase.h"
 #include "Numerics/CubicBspline.h"
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "Message/Communicate.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 
@@ -35,12 +35,12 @@ namespace qmcplusplus
  *  using RadialOrbitalType = CubicSplineSingle<RealType,SplineEngineType>;
  */
 template<typename RT, typename FNOUT>
-struct CubicSplineSingle : public OptimizableFunctorBase
+struct CubicSplineSingle : public RadialFunctor
 {
   ///typedef for the value_type
   using value_type = RT;
   ///typedef of the source functor
-  using FNIN = OptimizableFunctorBase;
+  using FNIN = RadialFunctor;
   ///typedef for the grid
   using grid_type = OneDimGridBase<real_type>;
 
@@ -58,7 +58,7 @@ struct CubicSplineSingle : public OptimizableFunctorBase
   CubicSplineSingle() : InFunc(0) {}
 
   CubicSplineSingle(const CubicSplineSingle& old)
-      : OptimizableFunctorBase(old), NumGridPoints(old.NumGridPoints), Rmax(old.Rmax), GridDelta(old.GridDelta)
+      : RadialFunctor(old), NumGridPoints(old.NumGridPoints), Rmax(old.Rmax), GridDelta(old.GridDelta)
   {
     NumParams = 0;
     if (old.InFunc)
@@ -67,7 +67,7 @@ struct CubicSplineSingle : public OptimizableFunctorBase
     }
   }
 
-  OptimizableFunctorBase* makeClone() const override { return new CubicSplineSingle<RT, FNOUT>(*this); }
+  RadialFunctor* makeClone() const override { return new CubicSplineSingle<RT, FNOUT>(*this); }
 
   ///constructor with arguments
   CubicSplineSingle(FNIN* in_, grid_type* agrid) : InFunc(in_) { initialize(in_, agrid); }
@@ -112,10 +112,10 @@ struct CubicSplineSingle : public OptimizableFunctorBase
    */
   inline real_type evaluateAll(real_type r, real_type rinv) { return Y = OutFunc.splint(r, dY, d2Y); }
 
-  /** implement the virtual function of OptimizableFunctorBase */
+  /** implement the virtual function of RadialFunctor */
   inline real_type f(real_type r) override { return OutFunc.splint(r); }
 
-  /** implement the virtual function of OptimizableFunctorBase  */
+  /** implement the virtual function of RadialFunctor  */
   inline real_type df(real_type r) override
   {
     real_type dudr, d2udr2;

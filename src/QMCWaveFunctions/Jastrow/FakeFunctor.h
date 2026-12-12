@@ -16,7 +16,7 @@
 #ifndef QMCPLUSPLUS_FAKEFUNCTOR_H
 #define QMCPLUSPLUS_FAKEFUNCTOR_H
 
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include <cmath>
 #include "OhmmsPETE/TinyVector.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
@@ -24,16 +24,16 @@
 namespace qmcplusplus
 {
 template<class T>
-struct FakeFunctor : public OptimizableFunctorBase
+struct FakeFunctor : public RadialFunctor
 {
   ///default constructor
-  FakeFunctor(const std::string& my_name) : OptimizableFunctorBase(my_name) {}
+  FakeFunctor(const std::string& my_name) : RadialFunctor(my_name) {}
 
   constexpr static bool isOMPoffload() { return false; }
 
   void setCusp(real_type cusp) override {}
 
-  OptimizableFunctorBase* makeClone() const override { return new FakeFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new FakeFunctor(*this); }
 
   void reset() override {}
 
