@@ -463,13 +463,15 @@ struct derivEPRPABreakup
 };
 
 template<typename T>
-struct ShortRangePartAdapter : RadialFunctor
+struct ShortRangePartAdapter : RadialFunctor<T>
 {
+  using Base        = RadialFunctor<T>;
+  using real_type   = typename Base::real_type;
   using HandlerType = LRHandlerBase;
 
   explicit ShortRangePartAdapter(HandlerType* inhandler) : Uconst(0), myHandler(inhandler) {}
 
-  RadialFunctor* makeClone() const override { return new ShortRangePartAdapter<T>(*this); }
+  RadialFunctor<T>* makeClone() const override { return new ShortRangePartAdapter<T>(*this); }
 
   inline void reset() override {}
   inline void setRmax(real_type rm) { Uconst = myHandler->evaluate(rm, 1.0 / rm); }

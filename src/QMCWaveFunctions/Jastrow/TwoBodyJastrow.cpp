@@ -265,7 +265,7 @@ typename TwoBodyJastrow<T>::valT TwoBodyJastrow<T>::computeU(const ParticleSet& 
   for (int jg = 0; jg < NumGroups; ++jg)
     if (F[igt + jg])
     {
-      const RadialFunctor& f2(*F[igt + jg]);
+      const RadialFunctor<T>& f2(*F[igt + jg]);
       int iStart = P.first(jg);
       int iEnd   = P.last(jg);
       curUat += f2.evaluateV(iat, iStart, iEnd, dist.data(), DistCompressed.data());
@@ -354,7 +354,7 @@ void TwoBodyJastrow<T>::resizeInternalStorage()
 }
 
 template<typename T>
-void TwoBodyJastrow<T>::addFunc(int ia, int ib, std::unique_ptr<RadialFunctor> j)
+void TwoBodyJastrow<T>::addFunc(int ia, int ib, std::unique_ptr<RadialFunctor<T>> j)
 {
   assert(ia < NumGroups);
   assert(ib < NumGroups);
@@ -415,17 +415,17 @@ template<typename T>
 std::unique_ptr<WaveFunctionComponent> TwoBodyJastrow<T>::makeClone(ParticleSet& tqp) const
 {
   auto j2copy = std::make_unique<TwoBodyJastrow<T>>(my_name_, tqp, use_offload_);
-  std::map<const RadialFunctor*, RadialFunctor*> fcmap;
+  std::map<const RadialFunctor<T>*, RadialFunctor<T>*> fcmap;
   for (int ig = 0; ig < NumGroups; ++ig)
     for (int jg = ig; jg < NumGroups; ++jg)
     {
       int ij = ig * NumGroups + jg;
       if (F[ij] == 0)
         continue;
-      typename std::map<const RadialFunctor*, RadialFunctor*>::iterator fit = fcmap.find(F[ij]);
+      typename std::map<const RadialFunctor<T>*, RadialFunctor<T>*>::iterator fit = fcmap.find(F[ij]);
       if (fit == fcmap.end())
       {
-        auto fc      = std::unique_ptr<RadialFunctor>(F[ij]->makeClone());
+        auto fc      = std::unique_ptr<RadialFunctor<T>>(F[ij]->makeClone());
         fcmap[F[ij]] = fc.get();
         j2copy->addFunc(ig, jg, std::move(fc));
       }
@@ -466,7 +466,7 @@ void TwoBodyJastrow<T>::computeU3(const ParticleSet& P,
   for (int jg = 0; jg < NumGroups; ++jg)
     if (F[igt + jg])
     {
-      const RadialFunctor& f2(*F[igt + jg]);
+      const RadialFunctor<T>& f2(*F[igt + jg]);
       int iStart = P.first(jg);
       int iEnd   = std::min(jelmax, P.last(jg));
       f2.evaluateVGL(iat, iStart, iEnd, dist.data(), u, du, d2u, DistCompressed.data(), DistIndice.data());
@@ -540,7 +540,7 @@ void TwoBodyJastrow<T>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<Value
     for (int jg = 0; jg < NumGroups; ++jg)
       if (F[igt + jg])
       {
-        const RadialFunctor& f2(*F[igt + jg]);
+        const RadialFunctor<T>& f2(*F[igt + jg]);
         int iStart = P.first(jg);
         int iEnd   = P.last(jg);
         sumU += f2.evaluateV(-1, iStart, iEnd, dist.data(), DistCompressed.data());
@@ -1115,7 +1115,7 @@ typename TwoBodyJastrow<T>::ValueType TwoBodyJastrow<T>::evalStrainGrad(const Pa
 
     for (int j = 0; j < i; ++j)
     {
-      RadialFunctor* func = F[igt + P.GroupID[j]];
+      RadialFunctor<T>* func = F[igt + P.GroupID[j]];
       if (func == nullptr)
         continue;
 
@@ -1192,7 +1192,7 @@ void TwoBodyJastrow<T>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
     if (j == refPtcl)
       continue;
 
-    RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
+    RadialFunctor<T>* func = F[igt_ref + refPS.GroupID[j]];
     if (func == nullptr)
       continue;
 
@@ -1222,7 +1222,7 @@ void TwoBodyJastrow<T>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
       if (j == refPtcl)
         continue;
 
-      RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
+      RadialFunctor<T>* func = F[igt_ref + refPS.GroupID[j]];
       if (func == nullptr)
         continue;
 
@@ -1277,7 +1277,7 @@ void TwoBodyJastrow<T>::evaluateStrainDerivRatiosAll(
     if (j == refPtcl)
       continue;
 
-    RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
+    RadialFunctor<T>* func = F[igt_ref + refPS.GroupID[j]];
     if (func == nullptr)
       continue;
 
@@ -1310,7 +1310,7 @@ void TwoBodyJastrow<T>::evaluateStrainDerivRatiosAll(
       if (j == refPtcl)
         continue;
 
-      RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
+      RadialFunctor<T>* func = F[igt_ref + refPS.GroupID[j]];
       if (func == nullptr)
         continue;
 

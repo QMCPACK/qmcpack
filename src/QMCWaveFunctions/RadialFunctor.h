@@ -22,6 +22,7 @@
 #include "OptimizableObject.h"
 #include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsPETE/TinyVector.h"
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 
@@ -44,10 +45,11 @@ namespace qmcplusplus
  * Unlike VarList which uses map, VariableSet is serialized in that the internal order is according
  * to insert calls.
  */
+template<typename T>
 struct RadialFunctor : public OptimizableObject
 {
   ///typedef for real values
-  using real_type = OptVariables::real_type;
+  using real_type = T;
   ///expose OptimizableObject::myVars for direct access by a few consumers. Should clean up the consumers.
   using OptimizableObject::myVars;
   ///maximum cutoff
@@ -154,7 +156,22 @@ struct RadialFunctor : public OptimizableObject
  * @param os the output stream to write the quantities to
  * @param extent the functor is evaluated from [0, extent) unless extent < 0, in which case the functor is evaluated from [0, cutoff_radius)
  */
-void print(RadialFunctor& func, std::ostream& os, double extent = -1.0);
+template<typename T>
+void print(RadialFunctor<T>& func, std::ostream& os, double extent = -1.0)
+{
+  using real_type = typename RadialFunctor<T>::real_type;
+  int n           = 1000;
+  real_type d     = extent == -1.0 ? func.cutoff_radius / n : extent / n;
+  real_type r     = 0;
+  real_type u, du;
+  for (int i = 0; i < n; ++i)
+  {
+    u  = func.f(r);
+    du = func.df(r);
+    os << std::setw(22) << r << std::setw(22) << u << std::setw(22) << du << std::endl;
+    r += d;
+  }
+}
 
 /// return the id of the first coefficients. If not found, return an emtpy string
 std::string extractCoefficientsID(xmlNodePtr cur);

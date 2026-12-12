@@ -35,12 +35,15 @@ namespace qmcplusplus
  *  using RadialOrbitalType = CubicSplineSingle<RealType,SplineEngineType>;
  */
 template<typename RT, typename FNOUT>
-struct CubicSplineSingle : public RadialFunctor
+struct CubicSplineSingle : public RadialFunctor<RT>
 {
   ///typedef for the value_type
   using value_type = RT;
   ///typedef of the source functor
-  using FNIN = RadialFunctor;
+  using FNIN      = RadialFunctor<RT>;
+  using real_type = typename FNIN::real_type;
+  using FNIN::cutoff_radius;
+  using FNIN::myVars;
   ///typedef for the grid
   using grid_type = OneDimGridBase<real_type>;
 
@@ -58,7 +61,7 @@ struct CubicSplineSingle : public RadialFunctor
   CubicSplineSingle() : InFunc(0) {}
 
   CubicSplineSingle(const CubicSplineSingle& old)
-      : RadialFunctor(old), NumGridPoints(old.NumGridPoints), Rmax(old.Rmax), GridDelta(old.GridDelta)
+      : RadialFunctor<RT>(old), NumGridPoints(old.NumGridPoints), Rmax(old.Rmax), GridDelta(old.GridDelta)
   {
     NumParams = 0;
     if (old.InFunc)
@@ -67,7 +70,7 @@ struct CubicSplineSingle : public RadialFunctor
     }
   }
 
-  RadialFunctor* makeClone() const override { return new CubicSplineSingle<RT, FNOUT>(*this); }
+  RadialFunctor<RT>* makeClone() const override { return new CubicSplineSingle<RT, FNOUT>(*this); }
 
   ///constructor with arguments
   CubicSplineSingle(FNIN* in_, grid_type* agrid) : InFunc(in_) { initialize(in_, agrid); }

@@ -101,9 +101,9 @@ private:
   aligned_vector<valT> DistCompressed;
   aligned_vector<int> DistIndice;
   ///Uniquue J2 set for cleanup
-  std::map<std::string, std::unique_ptr<RadialFunctor>> J2Unique;
+  std::map<std::string, std::unique_ptr<RadialFunctor<T>>> J2Unique;
   ///Container for \f$F[ig*NumGroups+jg]\f$. treat every pointer as a reference.
-  std::vector<RadialFunctor*> F;
+  std::vector<RadialFunctor<T>*> F;
   ///Container for \f$BsplineFunctor<T>*\f$ when use_offload_ is true.
   std::vector<BsplineFunctor<T>*> F_bsp;
   ///optimizable variables extracted from functors
@@ -155,7 +155,7 @@ public:
   ~TwoBodyJastrow() override;
 
   /** add functor for (ia,ib) pair */
-  void addFunc(int ia, int ib, std::unique_ptr<RadialFunctor> j);
+  void addFunc(int ia, int ib, std::unique_ptr<RadialFunctor<T>> j);
 
   void checkSanity() const override;
 
@@ -247,7 +247,7 @@ public:
 
   inline RealType KECorrection() override { return KEcorr; }
 
-  const std::vector<RadialFunctor*>& getPairFunctions() const { return F; }
+  const std::vector<RadialFunctor<T>*>& getPairFunctions() const { return F; }
 
   // Accessors for unit testing
   std::pair<int, int> getComponentOffset(int index) { return OffSet.at(index); }

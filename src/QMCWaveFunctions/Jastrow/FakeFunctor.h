@@ -24,16 +24,21 @@
 namespace qmcplusplus
 {
 template<class T>
-struct FakeFunctor : public RadialFunctor
+struct FakeFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
+
   ///default constructor
-  FakeFunctor(const std::string& my_name) : RadialFunctor(my_name) {}
+  FakeFunctor(const std::string& my_name) : RadialFunctor<T>(my_name) {}
 
   constexpr static bool isOMPoffload() { return false; }
 
   void setCusp(real_type cusp) override {}
 
-  RadialFunctor* makeClone() const override { return new FakeFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new FakeFunctor(*this); }
 
   void reset() override {}
 

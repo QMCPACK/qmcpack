@@ -44,8 +44,12 @@ namespace qmcplusplus
  *
  */
 template<class T>
-struct UserFunctor : public RadialFunctor
+struct UserFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   /// Is optimizable
   bool Opt_A;
   /// Value
@@ -63,7 +67,7 @@ struct UserFunctor : public RadialFunctor
 
 
   ///default constructor
-  UserFunctor(const std::string& my_name) : RadialFunctor(my_name) { reset(); }
+  UserFunctor(const std::string& my_name) : RadialFunctor<T>(my_name) { reset(); }
 
   constexpr static bool isOMPoffload() { return false; }
 
@@ -75,7 +79,7 @@ struct UserFunctor : public RadialFunctor
   }
 
 
-  RadialFunctor* makeClone() const override { return new UserFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new UserFunctor(*this); }
 
   void reset() override {}
 

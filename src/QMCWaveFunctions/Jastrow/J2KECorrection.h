@@ -30,11 +30,11 @@ class J2KECorrection
   RT num_elecs_;
   RT vol;
   RT G0mag;
-  const std::vector<RadialFunctor*>& F_;
+  const std::vector<RadialFunctor<RT>*>& F_;
   bool SK_enabled;
 
 public:
-  J2KECorrection(const ParticleSet& targetPtcl, const std::vector<RadialFunctor*>& F)
+  J2KECorrection(const ParticleSet& targetPtcl, const std::vector<RadialFunctor<RT>*>& F)
       : num_groups_(targetPtcl.groups()),
         num_elecs_(targetPtcl.getTotalNum()),
         vol(targetPtcl.getLattice().Volume),
@@ -67,7 +67,7 @@ public:
         int Nj = num_elec_in_groups_[j];
         if (F_[i * num_groups_ + j])
         {
-          RadialFunctor& ufunc = *(F_[i * num_groups_ + j]);
+          RadialFunctor<RT>& ufunc = *(F_[i * num_groups_ + j]);
           RT radius = ufunc.cutoff_radius;
           RT k      = G0mag;
           RT dr     = radius / (RT)(numPoints - 1);

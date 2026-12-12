@@ -54,8 +54,12 @@ namespace qmcplusplus
 *
 **********************************************************************************************************/
 template<class T>
-struct ShortRangeCuspFunctor : public RadialFunctor
+struct ShortRangeCuspFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   //*****************************************************************************//
   //*******************************  Member Data ********************************//
   //*****************************************************************************//
@@ -85,7 +89,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
 
   ///default constructor
   ShortRangeCuspFunctor(const std::string& my_name)
-      : RadialFunctor(my_name),
+      : RadialFunctor<T>(my_name),
         Opt_A(false),
         Opt_R0(true),
         Opt_B(true),
@@ -109,7 +113,7 @@ struct ShortRangeCuspFunctor : public RadialFunctor
   }
 
   ///clone the functor
-  RadialFunctor* makeClone() const override { return new ShortRangeCuspFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new ShortRangeCuspFunctor(*this); }
 
   ///Implement the reset function, which was pure virtual in RadialFunctor, even though we don't need it
   void reset() override

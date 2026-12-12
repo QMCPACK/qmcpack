@@ -41,9 +41,12 @@ namespace qmcplusplus
  * if offload is off this happens too but is just an implementation quirk.
  */
 template<typename REAL>
-struct BsplineFunctor : public RadialFunctor
+struct BsplineFunctor : public RadialFunctor<REAL>
 {
-  using Real = RadialFunctor::real_type;
+  using Base = RadialFunctor<REAL>;
+  using Real = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
 
   static constexpr Real A0 = -1.0 / 6.0, A1 = 3.0 / 6.0, A2 = -3.0 / 6.0, A3 = 1.0 / 6.0;
   static constexpr Real A4 = 3.0 / 6.0, A5 = -6.0 / 6.0, A6 = 0.0 / 6.0, A7 = 4.0 / 6.0;
@@ -84,10 +87,10 @@ struct BsplineFunctor : public RadialFunctor
 
   ///constructor
   BsplineFunctor(const std::string& my_name, Real cusp = 0.0)
-      : RadialFunctor(my_name), NumParams(0), CuspValue(cusp), notOpt(false), periodic(true)
+      : RadialFunctor<REAL>(my_name), NumParams(0), CuspValue(cusp), notOpt(false), periodic(true)
   { cutoff_radius = 0.0; }
 
-  RadialFunctor* makeClone() const override { return new BsplineFunctor(*this); }
+  RadialFunctor<REAL>* makeClone() const override { return new BsplineFunctor(*this); }
 
   constexpr static bool isOMPoffload() { return true; }
 
