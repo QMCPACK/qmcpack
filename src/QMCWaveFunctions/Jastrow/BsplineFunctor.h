@@ -144,11 +144,11 @@ struct BsplineFunctor : public RadialFunctor
   void evaluateVGL(const int iat,
                    const int iStart,
                    const int iEnd,
-                   const REAL* _distArray,
-                   REAL* restrict _valArray,
-                   REAL* restrict _gradArray,
-                   REAL* restrict _laplArray,
-                   REAL* restrict distArrayCompressed,
+                   const Real* _distArray,
+                   Real* restrict _valArray,
+                   Real* restrict _gradArray,
+                   Real* restrict _laplArray,
+                   Real* restrict distArrayCompressed,
                    int* restrict distIndices) const override;
 
   /** compute value, gradient and laplacian for target particles
@@ -189,11 +189,11 @@ struct BsplineFunctor : public RadialFunctor
    * @param distArrayCompressed temp storage to filter r_j < cutoff_radius
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  REAL evaluateV(const int iat,
+  Real evaluateV(const int iat,
                  const int iStart,
                  const int iEnd,
-                 const REAL* restrict _distArray,
-                 REAL* restrict distArrayCompressed) const override;
+                 const Real* restrict _distArray,
+                 Real* restrict distArrayCompressed) const override;
 
   /** compute value for target-source particle pair potentials
    * This more than just a batched call of evaluateV
@@ -725,11 +725,11 @@ struct BsplineFunctor : public RadialFunctor
 };
 
 template<typename REAL>
-inline REAL BsplineFunctor<REAL>::evaluateV(const int iat,
-                                            const int iStart,
-                                            const int iEnd,
-                                            const REAL* restrict _distArray,
-                                            REAL* restrict distArrayCompressed) const
+inline typename BsplineFunctor<REAL>::Real BsplineFunctor<REAL>::evaluateV(const int iat,
+                                                                          const int iStart,
+                                                                          const int iEnd,
+                                                                          const Real* restrict _distArray,
+                                                                          Real* restrict distArrayCompressed) const
 {
   const Real* restrict distArray = _distArray + iStart;
 
@@ -770,11 +770,11 @@ template<typename REAL>
 inline void BsplineFunctor<REAL>::evaluateVGL(const int iat,
                                               const int iStart,
                                               const int iEnd,
-                                              const REAL* _distArray,
-                                              REAL* restrict _valArray,
-                                              REAL* restrict _gradArray,
-                                              REAL* restrict _laplArray,
-                                              REAL* restrict distArrayCompressed,
+                                              const Real* _distArray,
+                                              Real* restrict _valArray,
+                                              Real* restrict _gradArray,
+                                              Real* restrict _laplArray,
+                                              Real* restrict distArrayCompressed,
                                               int* restrict distIndices) const
 {
   Real dSquareDeltaRinv = DeltaRInv * DeltaRInv;
@@ -786,10 +786,10 @@ inline void BsplineFunctor<REAL>::evaluateVGL(const int iat,
   ASSUME_ALIGNED(distArrayCompressed);
   int iCount            = 0;
   int iLimit            = iEnd - iStart;
-  const REAL* distArray = _distArray + iStart;
-  REAL* valArray        = _valArray + iStart;
-  REAL* gradArray       = _gradArray + iStart;
-  REAL* laplArray       = _laplArray + iStart;
+  const Real* distArray = _distArray + iStart;
+  Real* valArray        = _valArray + iStart;
+  Real* gradArray       = _gradArray + iStart;
+  Real* laplArray       = _laplArray + iStart;
 
 #pragma vector always
   for (int jat = 0; jat < iLimit; jat++)

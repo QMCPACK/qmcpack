@@ -108,8 +108,8 @@ struct PadeFunctor : public RadialFunctor
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const override
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -148,11 +148,11 @@ struct PadeFunctor : public RadialFunctor
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
                           int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
@@ -161,7 +161,7 @@ struct PadeFunctor : public RadialFunctor
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
   static void mw_evaluateVGL(const int iat,
@@ -379,8 +379,8 @@ struct Pade2ndOrderFunctor : public RadialFunctor
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const override
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -419,11 +419,11 @@ struct Pade2ndOrderFunctor : public RadialFunctor
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
                           int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
@@ -432,7 +432,7 @@ struct Pade2ndOrderFunctor : public RadialFunctor
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
   real_type f(real_type r) override { return evaluate(r); }
@@ -680,8 +680,8 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const override
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -693,11 +693,11 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
                           int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
@@ -706,7 +706,7 @@ struct PadeTwo2ndOrderFunctor : public RadialFunctor
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
   real_type f(real_type r) override { return evaluate(r); }
