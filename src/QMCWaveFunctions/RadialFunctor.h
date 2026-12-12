@@ -22,7 +22,6 @@
 #include "OptimizableObject.h"
 #include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsPETE/TinyVector.h"
-//#include <cstdio>
 #include <iostream>
 
 namespace qmcplusplus
@@ -71,8 +70,6 @@ struct RadialFunctor : public OptimizableObject
    */
   using OptimizableObject::resetParametersExclusive;
 
-  inline void getIndex(const OptVariables& active) { myVars.getIndex(active); }
-
   /** create a clone of this object
    */
   virtual RadialFunctor* makeClone() const = 0;
@@ -101,10 +98,6 @@ struct RadialFunctor : public OptimizableObject
   virtual bool put(xmlNodePtr cur) = 0;
 
   /** empty virtual function to help builder classes
-  */
-  virtual void setDensity(real_type n) {}
-
-  /** empty virtual function to help builder classes
    */
   virtual void setCusp(real_type cusp) {}
 
@@ -116,10 +109,6 @@ struct RadialFunctor : public OptimizableObject
   { return false; }
 
   virtual inline bool evaluateDerivatives(real_type r, std::vector<real_type>& derivs) { return false; }
-
-  // mmorales: don't know how to solve a template problem for cusp correction,
-  //           so for now I do this
-  virtual void setGridManager(bool willmanage) {}
 };
 
 /** evaluates a functor (value and derivative) and dumps the quantities to output
