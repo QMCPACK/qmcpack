@@ -52,13 +52,11 @@ void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
   for (int ig = 0; ig < num_groups; ig++)
     if (functors[ig])
     {
-      const auto* bsp = dynamic_cast<const BsplineFunctor<REAL>*>(functors[ig]);
-      if (!bsp)
-        throw std::runtime_error("BsplineFunctor::mw_evaluateVGL requires all functors to be BsplineFunctor.");
-      mw_coefs_ptr[ig]         = bsp->spline_coefs_->device_data();
-      mw_DeltaRInv_ptr[ig]     = bsp->DeltaRInv;
-      mw_cutoff_radius_ptr[ig] = bsp->cutoff_radius;
-      mw_max_index_ptr[ig]     = bsp->getMaxIndex();
+      const auto& bsp          = dynamic_cast<const BsplineFunctor<REAL>&>(*functors[ig]);
+      mw_coefs_ptr[ig]         = bsp.spline_coefs_->device_data();
+      mw_DeltaRInv_ptr[ig]     = bsp.DeltaRInv;
+      mw_cutoff_radius_ptr[ig] = bsp.cutoff_radius;
+      mw_max_index_ptr[ig]     = bsp.getMaxIndex();
     }
     else
     {
@@ -160,13 +158,11 @@ void BsplineFunctor<REAL>::mw_evaluateV(const int num_groups,
   for (int ig = 0; ig < num_groups; ig++)
     if (functors[ig])
     {
-      const auto* bsp = dynamic_cast<const BsplineFunctor<REAL>*>(functors[ig]);
-      if (!bsp)
-        throw std::runtime_error("BsplineFunctor::mw_evaluateVGL requires all functors to be BsplineFunctor.");
-      mw_coefs_ptr[ig]         = bsp->spline_coefs_->device_data();
-      mw_DeltaRInv_ptr[ig]     = bsp->DeltaRInv;
-      mw_cutoff_radius_ptr[ig] = bsp->cutoff_radius;
-      mw_max_index_ptr[ig]     = bsp->getMaxIndex();
+      const auto& bsp          = dynamic_cast<const BsplineFunctor<REAL>&>(*functors[ig]);
+      mw_coefs_ptr[ig]         = bsp.spline_coefs_->device_data();
+      mw_DeltaRInv_ptr[ig]     = bsp.DeltaRInv;
+      mw_cutoff_radius_ptr[ig] = bsp.cutoff_radius;
+      mw_max_index_ptr[ig]     = bsp.getMaxIndex();
     }
     else
     {
@@ -242,13 +238,11 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
   for (int ig = 0; ig < num_groups; ig++)
     if (functors[ig])
     {
-      const auto* bsp = dynamic_cast<const BsplineFunctor<REAL>*>(functors[ig]);
-      if (!bsp)
-        throw std::runtime_error("BsplineFunctor::mw_evaluateVGL requires all functors to be BsplineFunctor.");
-      mw_coefs_ptr[ig]         = bsp->spline_coefs_->device_data();
-      mw_DeltaRInv_ptr[ig]     = bsp->DeltaRInv;
-      mw_cutoff_radius_ptr[ig] = bsp->cutoff_radius;
-      mw_max_index_ptr[ig]     = bsp->getMaxIndex();
+      const auto& bsp          = dynamic_cast<const BsplineFunctor<REAL>&>(*functors[ig]);
+      mw_coefs_ptr[ig]         = bsp.spline_coefs_->device_data();
+      mw_DeltaRInv_ptr[ig]     = bsp.DeltaRInv;
+      mw_cutoff_radius_ptr[ig] = bsp.cutoff_radius;
+      mw_max_index_ptr[ig]     = bsp.getMaxIndex();
     }
     else
     {
