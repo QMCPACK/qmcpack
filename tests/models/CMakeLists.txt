@@ -127,7 +127,7 @@ qmc_run_and_check(
   SERIES 0
   SCALAR_VALUES DET_SHO_NODRIFT_VMCBATCH_SCALARS)
 
-simple_run_and_check(
+qmc_run_and_check(
   BASE_NAME deterministic-sho-ionwf-grad_lap
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
   INPUT_FILE grad_lap.xml

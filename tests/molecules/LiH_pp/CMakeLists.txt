@@ -334,7 +334,7 @@ if(NOT QMC_COMPLEX)
   include("${qmcpack_SOURCE_DIR}/CMake/python.cmake")
   check_python_reqs("numpy;h5py" diamond-estimator add_tests)
   if(add_tests)
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME short-LiH_pp-sd_lcao_hf_jas-vmc-spindensity
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmc_hf_sdj_spindens_short.in.xml
@@ -343,7 +343,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q spindensity -e 2 -c 8 -p vmc_hf_sdj_spindens_short -r qmc_ref/vmc_hf_sdj_spindens_short.s000.stat_ref_spindensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME short-LiH_pp-sd_lcao_hf_jas-vmcbatch-spindensity
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmcbatch_hf_sdj_spindens_short.in.xml
@@ -352,7 +352,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q spindensity -e 2 -c 8 -p vmc_hf_sdj_spindens_short -r qmc_ref/vmc_hf_sdj_spindens_short.s000.stat_ref_spindensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME long-LiH_pp-sd_lcao_hf_jas-vmc-spindensity
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmc_hf_sdj_spindens_long.in.xml
@@ -361,7 +361,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p vmc_hf_sdj_spindens_long -r qmc_ref/vmc_hf_sdj_spindens_long.s000.stat_ref_spindensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME long-LiH_pp-sd_lcao_hf_jas-vmcbatch-spindensity
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmcbatch_hf_sdj_spindens_long.in.xml
@@ -370,7 +370,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p vmc_hf_sdj_spindens_long -r qmc_ref/vmc_hf_sdj_spindens_long.s000.stat_ref_spindensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME short-LiH_pp-sd_lcao_hf_jas-vmc-energydensity_voronoi
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmc_hf_sdj_edens_vor_short.in.xml
@@ -379,7 +379,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q 'energydensity,EDvoronoi' -e 2 -c 2 -p vmc_hf_sdj_edens_vor_short -r qmc_ref/vmc_hf_sdj_edens_vor_short.s000.stat_ref_energydensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME short-LiH_pp-sd_lcao_hf_jas-vmcbatch-energydensity_voronoi
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmcbatch_hf_sdj_edens_vor_short.in.xml
@@ -388,7 +388,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q 'energydensity,EDvoronoi' -e 2 -c 2 -p vmc_hf_sdj_edens_vor_short -r qmc_ref/vmc_hf_sdj_edens_vor_short.s000.stat_ref_energydensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME long-LiH_pp-sd_lcao_hf_jas-vmc-energydensity_voronoi
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmc_hf_sdj_edens_vor_long.in.xml
@@ -397,7 +397,7 @@ if(NOT QMC_COMPLEX)
       CHECK_SCRIPT check_stats.py
       CHECK_ARGS -s 0 -q 'energydensity,EDvoronoi' -e 2 -c 2 -p vmc_hf_sdj_edens_vor_long -r qmc_ref/vmc_hf_sdj_edens_vor_long.s000.stat_ref_energydensity.dat)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME long-LiH_pp-sd_lcao_hf_jas-vmcbatch-energydensity_voronoi
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_pp"
       INPUT_FILE vmcbatch_hf_sdj_edens_vor_long.in.xml
