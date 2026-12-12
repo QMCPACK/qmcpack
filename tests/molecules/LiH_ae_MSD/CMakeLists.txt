@@ -222,7 +222,7 @@ if(NOT QMC_COMPLEX)
   if(add_tests)
     if(QMC_MIXED_PRECISION)
       simple_run_and_check(
-        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_legacy-sh_coeff
+        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_legacy.in.xml
         PROCS 4
@@ -231,7 +231,7 @@ if(NOT QMC_COMPLEX)
         CHECK_ARGS -s 0 -q sh_coeff -a 2e-6 -e 0 -c 5 -p det_vmc_sh_legacy -r qmc-ref/det_vmc_sh.s000.stat_ref_sh_coeff.dat)
 
       simple_run_and_check(
-        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_batched-sh_coeff
+        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmcbatch-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_batched.in.xml
         PROCS 4
@@ -240,7 +240,7 @@ if(NOT QMC_COMPLEX)
         CHECK_ARGS -s 0 -q sh_coeff -a 2e-6 -e 0 -c 5 -p det_vmc_sh_batched -r qmc-ref/det_vmc_sh.s000.stat_ref_sh_coeff.dat)
     else()
       simple_run_and_check(
-        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_legacy-sh_coeff
+        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_legacy.in.xml
         PROCS 4
@@ -249,7 +249,7 @@ if(NOT QMC_COMPLEX)
         CHECK_ARGS -s 0 -q sh_coeff -a 1e-8 -e 0 -c 5 -p det_vmc_sh_legacy -r qmc-ref/det_vmc_sh.s000.stat_ref_sh_coeff.dat)
 
       simple_run_and_check(
-        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_batched-sh_coeff
+        BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmcbatch-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_batched.in.xml
         PROCS 4

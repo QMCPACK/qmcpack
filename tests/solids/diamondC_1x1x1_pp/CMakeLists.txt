@@ -1844,7 +1844,7 @@ if(NOT QMC_MIXED_PRECISION)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    deterministic-diamondC_1x1x1_pp-sd_jas-param_grad
+    deterministic-diamondC_1x1x1_pp-sd_jas-optbatch_param_grad
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE
@@ -1869,7 +1869,7 @@ if(NOT QMC_MIXED_PRECISION)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    deterministic-diamondC_1x1x1_pp-sd_jas-param_grad_legacy_driver
+    deterministic-diamondC_1x1x1_pp-sd_jas-opt_param_grad
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE

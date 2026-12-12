@@ -8,7 +8,7 @@ if(NOT QMC_COMPLEX)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-Be_STO-sd_lcao_hf_noj-vmc
+    short-Be_STO-sd_lcao_hf_noj-vmcbatch
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
     INPUT_FILE
@@ -24,7 +24,7 @@ if(NOT QMC_COMPLEX)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-Be_STO-sd_lcao_hf_noj-vmc_nodrift
+    short-Be_STO-sd_lcao_hf_noj-vmcbatch_nodrift
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
     INPUT_FILE
@@ -40,7 +40,7 @@ if(NOT QMC_COMPLEX)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-Be_STO-sd_lcao_hf_noj-vmc_legacy
+    short-Be_STO-sd_lcao_hf_noj-vmc
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
     INPUT_FILE

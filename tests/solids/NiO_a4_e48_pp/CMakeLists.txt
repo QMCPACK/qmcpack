@@ -305,7 +305,7 @@ else()
     endif()
 
     qmc_run_and_check(
-      BASE_NAME deterministic-NiO_a4_e48_pp-sd_jas-vmc_batched
+      BASE_NAME deterministic-NiO_a4_e48_pp-sd_jas-vmcbatch
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE det_NiO-batched-vmc.in.xml
       SERIES 1
