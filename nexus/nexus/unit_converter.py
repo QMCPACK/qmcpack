@@ -36,7 +36,7 @@ class UnitEnum(Unit, Enum):
         return unit
 
     @classmethod
-    def _missing_(cls, value) -> Self:
+    def _missing_(cls, value: str) -> Self | None:
         value = value.replace(" ", "_")
         if (val := cls.__members__.get(value)) is not None:
             return val

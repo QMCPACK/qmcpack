@@ -71,7 +71,7 @@ import shutil
 import sys
 import tempfile
 import traceback
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Iterable
 from copy import deepcopy
 from datetime import datetime
 from inspect import signature
@@ -364,29 +364,33 @@ class Simulation(NexusCore):
     def __init__(
         self,
         *,
-        job: Job,
-        identifier: str | None = None,
-        path: str | Path = '',
-        infile: str | Path | None = None,
-        outfile: str | Path | None = None,
-        errfile: str | Path | None = None,
-        nexus_logfile: str | Path | None = None,
-        imagefile: str | Path | None = None,
-        input: SimulationInput | None = None,
-        files: Collection[str | Path] | None = None,
-        dependencies: tuple[Simulation, str] | list[tuple[Simulation, str]] | None = None,
-        analysis_request: QmcpackAnalysisRequest | None = None,
-        block: bool = False,
-        block_subcascade: bool = False,
-        app_name: str | Path | None = None,
-        app_props: Collection[str] | None = None,
-        system: PhysicalSystem | None = None,
-        skip_submit: bool | None = None,
-        force_write: bool = False,
-        simlabel: str | None = None,
-        fake_sim: bool | None = None,
-        restartable: bool = False,
-        force_restart: bool = False,
+        job              : Job,
+        identifier       : str | None                                = None,
+        path             : str | Path                                = '',
+        infile           : str | Path | None                         = None,
+        outfile          : str | Path | None                         = None,
+        errfile          : str | Path | None                         = None,
+        nexus_logfile    : str | Path | None                         = None,
+        imagefile        : str | Path | None                         = None,
+        input            : SimulationInput | None                    = None,
+        files            : list[str | Path] | set[str | Path] | None = None,
+        dependencies     : (
+            tuple[Simulation, *list[str,]]
+            | list[tuple[Simulation, *list[str]]]
+            | None
+            ) = None,
+        analysis_request : QmcpackAnalysisRequest | None             = None,
+        block            : bool                                      = False,
+        block_subcascade : bool                                      = False,
+        app_name         : str | Path | None                         = None,
+        app_props        : list[str] | None                          = None,
+        system           : PhysicalSystem | None                     = None,
+        skip_submit      : bool | None                               = None,
+        force_write      : bool                                      = False,
+        simlabel         : str | None                                = None,
+        fake_sim         : bool | None                               = None,
+        restartable      : bool                                      = False,
+        force_restart    : bool                                      = False,
         ) -> None:
         cls = self.__class__
         # User specified variables
@@ -2583,7 +2587,7 @@ class sim_err_handler:
 class sim_log_handler:
     """Context manager for simulation-specific logging."""
 
-    def __init__(self, sim: Simulation):
+    def __init__(self, sim: Simulation) -> None:
         self.sim = sim
         self.logger = sim.logger
         self.null_handler = logging.NullHandler()
@@ -2611,7 +2615,7 @@ class sim_log_handler:
         else:
             self.initialized = False
 
-    def __enter__(self):
+    def __enter__(self) -> None:
         if not self.initialized:
             return
 
@@ -2642,7 +2646,10 @@ class sim_log_handler:
         self.logger.addHandler(self.file_handler)
         self.logger.addHandler(nexus_config.main_log_handler)
 
-    def __exit__(self, *exc_details):
+    def __exit__(
+        self,
+        *exc_details : type[BaseException] | BaseException | TracebackType | None,
+        ) -> None:
         if not self.initialized:
             return
 

@@ -72,7 +72,11 @@ def all_children(pid: int | None = None) -> list[int]:
     return all_list
 
 
-def memory(since: float = 0.0, *, children: bool = False) -> tuple[float, float]:
+def memory(
+    since    : float = 0.0,
+    *,
+    children : bool  = False,
+    ) -> tuple[float, float]:
     """Return memory usage in bytes."""
     self_mem = _VmB("VmSize:") - since
     child_mem = 0.0
@@ -82,7 +86,11 @@ def memory(since: float = 0.0, *, children: bool = False) -> tuple[float, float]
     return self_mem, child_mem
 
 
-def resident(since: float = 0.0, *, children: bool = False) -> tuple[float, float]:
+def resident(
+    since    : float = 0.0,
+    *,
+    children : bool  = False,
+    ) -> tuple[float, float]:
     """Return resident memory usage in bytes."""
     self_mem = _VmB("VmRSS:") - since
     child_mem = 0.0
@@ -92,7 +100,11 @@ def resident(since: float = 0.0, *, children: bool = False) -> tuple[float, floa
     return self_mem, child_mem
 
 
-def stacksize(since: float = 0.0, *, children: bool = False) -> tuple[float, float]:
+def stacksize(
+    since    : float = 0.0,
+    *,
+    children : bool  = False,
+    ) -> tuple[float, float]:
     """Return stack size in bytes."""
     self_mem = _VmB("VmStk:") - since
     child_mem = 0.0

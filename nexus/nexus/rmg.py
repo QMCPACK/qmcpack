@@ -26,14 +26,14 @@ class Rmg(Simulation):
     default_wave_function_file = 'Waves/wave.out'
 
 
-    def __init__(self,**sim_args):
+    def __init__(self, **sim_args: object) -> None:
         sync_from_scf = sim_args.pop('sync_from_scf',True)
         Simulation.__init__(self,**sim_args)
         self.sync_from_scf = sync_from_scf and self.input.run_mode=='nscf'
     #end def __init__
 
 
-    def wave_function_file(self,kind):
+    def wave_function_file(self, kind: str) -> str:
         """Return the input or output restart file name of this run (relative to locdir)."""
         key = kind+'_wave_function_file'
         if key in self.input:

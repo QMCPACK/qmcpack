@@ -6290,23 +6290,21 @@ def generate_particlesets(
 #end def generate_particlesets
 
 def generate_sposets(
-    type              : str | None             = None,
-    *,
-    occupation        : str | None             = None,
-    spin_polarized    : bool                   = False,
-    nup               : int | None             = None,
-    ndown             : int | None             = None,
-    spo_up            : str                    = 'spo_u',
-    spo_down          : str                    = 'spo_d',
-    system            : PhysicalSystem | None  = None,
-    sposets           : (
-        list[sposet] | tuple[sposet, ...] | collection | None
-        ) = None,
-    spindatasets      : bool                   = False,
-    spinor            : bool | None            = None,
-    rotate            : bool                   = False,
-    shared_ranks      : int | None             = None,
-    distributed_ranks : int | None             = None,
+    type              : str | None                       = None,
+    *,                                                   
+    occupation        : str | None                       = None,
+    spin_polarized    : bool                             = False,
+    nup               : int | None                       = None,
+    ndown             : int | None                       = None,
+    spo_up            : str                              = 'spo_u',
+    spo_down          : str                              = 'spo_d',
+    system            : PhysicalSystem | None            = None,
+    sposets           : list[sposet] | collection | None = None,
+    spindatasets      : bool                             = False,
+    spinor            : bool | None                      = None,
+    rotate            : bool                             = False,
+    shared_ranks      : int | None                       = None,
+    distributed_ranks : int | None                       = None,
     ) -> collection:
     ndn = ndown
     if type is None:
@@ -6410,34 +6408,30 @@ def generate_sposet_builder(
 #end def generate_sposet_builder
 
 def generate_bspline_builder(
-    type              : str                    = 'bspline',
-    *,
-    meshfactor        : float                  = 1.0,
-    precision         : str                    = 'float',
-    shared_ranks      : int | None             = None,
-    distributed_ranks : int | None             = None,
-    twistnum          : int | None             = None,
-    twist             : (
-        str | list[float] | tuple[float, ...] | np.ndarray | None
-        ) = None,
-    sort              : bool | None            = None,
-    version           : str                    = '0.10',
-    truncate          : bool                   = False,
-    buffer            : float | None           = None,
-    spin_polarized    : bool                   = False,
-    hybridrep         : bool | None            = None,
-    href              : str                    = 'MISSING.h5',
-    rotate            : bool                   = False,
-    ions              : str                    = 'ion0',
-    spo_up            : str                    = 'spo_u',
-    spo_down          : str                    = 'spo_d',
-    sposets           : (
-        list[sposet] | tuple[sposet, ...] | collection | None
-        ) = None,
-    system            : PhysicalSystem | None  = None,
-    orbitals_cpu      : bool | None            = None,
-    gpusharing        : bool | None            = None,
-    spinor            : bool | None            = None,
+    type              : str                                   = 'bspline',
+    *,                                                        
+    meshfactor        : float                                 = 1.0,
+    precision         : str                                   = 'float',
+    shared_ranks      : int | None                            = None,
+    distributed_ranks : int | None                            = None,
+    twistnum          : int | None                            = None,
+    twist             : str | list[float] | np.ndarray | None = None,
+    sort              : bool | None                           = None,
+    version           : str                                   = '0.10',
+    truncate          : bool                                  = False,
+    buffer            : float | None                          = None,
+    spin_polarized    : bool                                  = False,
+    hybridrep         : bool | None                           = None,
+    href              : str                                   = 'MISSING.h5',
+    rotate            : bool                                  = False,
+    ions              : str                                   = 'ion0',
+    spo_up            : str                                   = 'spo_u',
+    spo_down          : str                                   = 'spo_d',
+    sposets           : list[sposet] | collection | None      = None,
+    system            : PhysicalSystem | None                 = None,
+    orbitals_cpu      : bool | None                           = None,
+    gpusharing        : bool | None                           = None,
+    spinor            : bool | None                           = None,
     ) -> bspline_builder:
     tilematrix = np.identity(3,dtype=int)
     if system is not None:

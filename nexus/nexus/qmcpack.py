@@ -878,7 +878,11 @@ class Qmcpack(Simulation):
     #end def get_result
 
 
-    def check_rmg_kpoints(self,h5file,allowed_nkpoints):
+    def check_rmg_kpoints(
+        self,
+        h5file           : str | Path,
+        allowed_nkpoints : set[int],
+        ) -> None:
         """Check that an RMG orbital file holds every k-point of the (folded) system.
 
         RMG reduces a ``kpoint_mesh`` by symmetry, so the twists that QMCPACK

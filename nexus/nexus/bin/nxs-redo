@@ -70,11 +70,11 @@ from nexus.nexus_version import nexus_version
 
 
 def main(
-    paths_in: list[Path],
+    paths_in : list[Path],
     *,
-    verbose: bool,
-    dry_run: bool,
-):
+    verbose  : bool,
+    dry_run  : bool,
+    ) -> None:
     paths: dict[Path, tuple[list[Path], list[Path]]] = {}
     for path in paths_in:
         if not (path.exists() or path.is_dir()):
