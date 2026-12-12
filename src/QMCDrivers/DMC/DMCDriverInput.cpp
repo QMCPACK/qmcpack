@@ -21,7 +21,8 @@ void DMCDriverInput::readXML(xmlNodePtr node)
   std::string reconfig_str;
   std::string refE_update_scheme_str;
   std::string nonlocalmove_str;
-  parameter_set_.add(reconfig_str, "reconfiguration", {"no", "yes", "runwhileincorrect"});
+  std::string l2_diffusion_str;
+  parameter_set_.add(reconfig_str, "reconfiguration", {"no", "yes"});
   parameter_set_.add(feedback_, "feedback");
   parameter_set_.add(refE_update_scheme_str, "refenergy_update_scheme", {"unlimited_history", "limited_history"});
 
@@ -31,14 +32,12 @@ void DMCDriverInput::readXML(xmlNodePtr node)
   parameter_set_.add(reserve_, "reserve");
   parameter_set_.add(nonlocalmove_str, "nonlocalmove", {"no", "yes", "v0", "v1", "v3"});
   parameter_set_.add(nonlocalmove_str, "nonlocalmoves", {"no", "yes", "v0", "v1", "v3"});
+  parameter_set_.add(l2_diffusion_str, "L2_diffusion", {"no", "yes"});
 
   parameter_set_.put(node);
 
-  if (reconfig_str == "yes")
-    throw std::runtime_error("Reconfiguration is currently broken and gives incorrect results. Use dynamic "
-                             "population control by setting reconfiguration=\"no\" or removing the reconfiguration "
-                             "option from the DMC input section. If accessing the broken reconfiguration code path "
-                             "is still desired, set reconfiguration to \"runwhileincorrect\" instead of \"yes\".");
+  l2_diffusion_ = l2_diffusion_str == "yes";
+
   reconfiguration_ = (reconfig_str == "yes");
 
   if (nonlocalmove_str == "yes" || nonlocalmove_str == "v0")

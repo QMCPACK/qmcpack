@@ -40,6 +40,9 @@ struct CoulombPBCAA::CoulombPBCAAMultiWalkerResource : public Resource
 
   Vector<CoulombPBCAA::Return_t, OffloadPinnedAllocator<CoulombPBCAA::Return_t>> values_offload;
 
+  /// scratch buffer for chunked multi-walker AA pair distances on device
+  Vector<RealType, OffloadAllocator<RealType>> mw_distances_subset;
+
   /// a walkers worth of per particle coulomb AA potential values
   Vector<RealType> v_sample;
 
@@ -47,7 +50,11 @@ struct CoulombPBCAA::CoulombPBCAAMultiWalkerResource : public Resource
   Vector<RealType> pp_consts;
 };
 
-CoulombPBCAA::CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bool use_offload)
+CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
+                           bool active,
+                           bool computeForces,
+                           bool use_offload,
+                           size_t offload_dist_rows)
     : ForceBase(ref, ref),
       is_active(active),
       FirstTime(true),
@@ -56,11 +63,13 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bo
       quasi2d(LRCoulombSingleton::this_lr_type == LRCoulombSingleton::QUASI2D),
       Ps(ref),
       use_offload_(active && !computeForces && use_offload),
-      d_aa_ID(ref.addTable(ref, use_offload_ ? DTModes::ALL_OFF : DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP)),
+      offload_dist_rows_(offload_dist_rows),
+      d_aa_ID(ref.addTable(ref, DTModes::ALL_OFF)),
       evalLR_timer_(createGlobalTimer("CoulombPBCAA::LongRange", timer_level_fine)),
       evalSR_timer_(createGlobalTimer("CoulombPBCAA::ShortRange", timer_level_fine)),
       offload_timer_(createGlobalTimer("CoulombPBCAA::offload", timer_level_fine))
 {
+  assert(offload_dist_rows_ > 0 && "CoulombPBCAA offload_dist_rows must be positive.");
   if (use_offload_)
     assert(ref.getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
@@ -349,6 +358,135 @@ void CoulombPBCAA::evaluateIonDerivs(ParticleSet& P,
   //No pulay term.
 }
 
+SymTensor<CoulombPBCAA::RealType, OHMMS_DIM> CoulombPBCAA::evaluateStressTensor(ParticleSet& P)
+{
+  SymTensor<RealType, OHMMS_DIM> stress_aa = 0.0;
+
+  // The derivative handler is only built in initBreakup when forces are requested.
+  // Stress needs it too, so build it on demand.
+  if (!dAA)
+    dAA = LRCoulombSingleton::getDerivHandler(P);
+
+  // --- Short-range AA contribution ---
+  {
+    const auto& d_aa = P.getDistTableAA(d_aa_ID);
+    DistanceTable::DistRow rijs(NumCenters);
+    DistanceTable::DisplRow drijs(NumCenters);
+    for (int ipart = 1; ipart < NumCenters; ++ipart)
+    {
+      SymTensor<RealType, OHMMS_DIM> esum = 0.0;
+      d_aa.evalRow(P, ipart, rijs, drijs, 0, ipart);
+      for (int jpart = 0; jpart < ipart; ++jpart)
+        esum += P.Z[jpart] * dAA->evaluateSR_dstrain(drijs[jpart], rijs[jpart]);
+      stress_aa += P.Z[ipart] * esum;
+    }
+  }
+
+  // --- Long-range AA contribution ---
+  {
+    const StructFact& PtclRhoK(P.getSK());
+    for (int spec1 = 0; spec1 < NumSpecies; spec1++)
+    {
+      const RealType Z1 = Zspec[spec1];
+      for (int spec2 = spec1; spec2 < NumSpecies; spec2++)
+      {
+        SymTensor<RealType, OHMMS_DIM> temp =
+            dAA->evaluateStress(P.getSimulationCell().getKLists().getKShell(), PtclRhoK.rhok_r[spec1],
+                                PtclRhoK.rhok_i[spec1], PtclRhoK.rhok_r[spec2], PtclRhoK.rhok_i[spec2]);
+        if (spec2 == spec1)
+          temp *= 0.5;
+        stress_aa += Z1 * Zspec[spec2] * temp;
+      }
+    }
+  }
+
+  // --- Constant/self/background contribution ---
+  {
+    SymTensor<RealType, OHMMS_DIM> tmpconsts = 0.0;
+    SymTensor<RealType, OHMMS_DIM> vl_r0     = dAA->evaluateLR_r0_dstrain();
+
+    for (int ipart = 0; ipart < NumCenters; ++ipart)
+      tmpconsts += -.5 * P.Z[ipart] * P.Z[ipart] * vl_r0;
+
+    SymTensor<RealType, OHMMS_DIM> vs_k0 = dAA->evaluateSR_k0_dstrain();
+
+    for (int ipart = 0; ipart < NumCenters; ++ipart)
+    {
+      RealType v1 = 0.0;
+      for (int spec = 0; spec < NumSpecies; ++spec)
+        v1 += -.5 * P.Z[ipart] * NofSpecies[spec] * Zspec[spec];
+      tmpconsts += v1 * vs_k0;
+    }
+
+    stress_aa += tmpconsts;
+  }
+
+  return stress_aa;
+}
+
+void CoulombPBCAA::evaluateStressDerivs(ParticleSet& P,
+                                        const int mu,
+                                        const int nu,
+                                        TrialWaveFunction& psi,
+                                        ValueType& hf_term,
+                                        ValueType& pulay_term)
+{
+  (void)psi;
+  pulay_term = ValueType(0.0);
+
+  // active => electron-electron, use P
+  // inactive => ion-ion, use Ps (source particle set stored in object)
+  if (is_active)
+  {
+    SymTensor<RealType, OHMMS_DIM> stress_tensor = evaluateStressTensor(P);
+    hf_term                                      = ValueType(stress_tensor(mu, nu));
+  }
+  else
+  {
+    SymTensor<RealType, OHMMS_DIM> stress_tensor = evaluateStressTensor(Ps);
+    hf_term                                      = ValueType(stress_tensor(mu, nu));
+  }
+}
+
+void CoulombPBCAA::evaluateStressDerivsTensor(ParticleSet& P,
+                                              TrialWaveFunction& psi,
+                                              Tensor<RealType, OHMMS_DIM>& hf_term,
+                                              Tensor<RealType, OHMMS_DIM>& pulay_term)
+{
+  (void)psi;
+  pulay_term = 0.0;
+
+  auto copy_out = [&hf_term](const SymTensor<RealType, OHMMS_DIM>& s) {
+    for (int mu = 0; mu < OHMMS_DIM; ++mu)
+      for (int nu = 0; nu < OHMMS_DIM; ++nu)
+        hf_term(mu, nu) = s(mu, nu);
+  };
+
+  if (is_active)
+  {
+    // electron-electron: depends on the electron configuration, compute once for all components
+    copy_out(evaluateStressTensor(P));
+    return;
+  }
+
+  // ion-ion: constant while the ions and the lattice do not change
+  const auto& lattice_R = Ps.getLattice().R;
+  bool cache_ok         = ion_stress_cache_valid_ && ion_stress_cache_R_.size() == Ps.R.size();
+  for (int mu = 0; cache_ok && mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+      cache_ok = cache_ok && ion_stress_cache_lattice_(mu, nu) == lattice_R(mu, nu);
+  for (int i = 0; cache_ok && i < Ps.R.size(); ++i)
+    cache_ok = ion_stress_cache_R_[i] == Ps.R[i];
+  if (!cache_ok)
+  {
+    ion_stress_cache_         = evaluateStressTensor(Ps);
+    ion_stress_cache_R_       = Ps.R;
+    ion_stress_cache_lattice_ = lattice_R;
+    ion_stress_cache_valid_   = true;
+  }
+  copy_out(ion_stress_cache_);
+}
+
 #if !defined(REMOVE_TRACEMANAGER)
 CoulombPBCAA::Return_t CoulombPBCAA::evaluate_sp(ParticleSet& P)
 {
@@ -360,11 +498,13 @@ CoulombPBCAA::Return_t CoulombPBCAA::evaluate_sp(ParticleSet& P)
   {
     //SR
     const auto& d_aa(P.getDistTableAA(d_aa_ID));
+    DistanceTable::DistRow dist(NumCenters);
+    DistanceTable::DisplRow displ(NumCenters);
     RealType z;
     for (int ipart = 1; ipart < NumCenters; ipart++)
     {
-      z                = .5 * Zat[ipart];
-      const auto& dist = d_aa.getDistRow(ipart);
+      z = .5 * Zat[ipart];
+      d_aa.evalRow(P, ipart, dist, displ, 0, ipart);
       for (int jpart = 0; jpart < ipart; ++jpart)
       {
         RealType pairpot = z * Zat[jpart] * rVs->splint(dist[jpart]) / dist[jpart];
@@ -511,12 +651,13 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLRwithForces(ParticleSet& P)
 CoulombPBCAA::Return_t CoulombPBCAA::evalSRwithForces(ParticleSet& P)
 {
   const auto& d_aa(P.getDistTableAA(d_aa_ID));
+  DistanceTable::DistRow dist(NumCenters);
+  DistanceTable::DisplRow dr(NumCenters);
   mRealType SR = 0.0;
   for (size_t ipart = 1; ipart < (NumCenters / 2 + 1); ipart++)
   {
-    mRealType esum   = 0.0;
-    const auto& dist = d_aa.getDistRow(ipart);
-    const auto& dr   = d_aa.getDisplRow(ipart);
+    mRealType esum = 0.0;
+    d_aa.evalRow(P, ipart, dist, dr, 0, ipart);
     for (size_t j = 0; j < ipart; ++j)
     {
       RealType V, rV, d_rV_dr, d2_rV_dr2;
@@ -535,18 +676,17 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalSRwithForces(ParticleSet& P)
     if (ipart == ipart_reverse)
       continue;
 
-    esum              = 0.0;
-    const auto& dist2 = d_aa.getDistRow(ipart_reverse);
-    const auto& dr2   = d_aa.getDisplRow(ipart_reverse);
+    esum = 0.0;
+    d_aa.evalRow(P, ipart_reverse, dist, dr, 0, ipart_reverse);
     for (size_t j = 0; j < ipart_reverse; ++j)
     {
       RealType V, rV, d_rV_dr, d2_rV_dr2;
-      RealType rinv = 1.0 / dist2[j];
-      rV            = rVsforce->splint(dist2[j], d_rV_dr, d2_rV_dr2);
+      RealType rinv = 1.0 / dist[j];
+      rV            = rVsforce->splint(dist[j], d_rV_dr, d2_rV_dr2);
       V             = rV * rinv;
-      esum += Zat[j] * rVs->splint(dist2[j]) * rinv;
+      esum += Zat[j] * rVs->splint(dist[j]) * rinv;
 
-      PosType grad = Zat[j] * Zat[ipart_reverse] * (d_rV_dr - V) * rinv * rinv * dr2[j];
+      PosType grad = Zat[j] * Zat[ipart_reverse] * (d_rV_dr - V) * rinv * rinv * dr[j];
       forces_[ipart_reverse] += grad;
       forces_[j] -= grad;
     }
@@ -647,24 +787,29 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalSR(const ParticleSet& P) const
   ScopedTimer local_timer(evalSR_timer_);
   const auto& d_aa(P.getDistTableAA(d_aa_ID));
   mRealType SR = 0.0;
-#pragma omp parallel for reduction(+ : SR)
-  for (size_t ipart = 1; ipart < (NumCenters / 2 + 1); ipart++)
+#pragma omp parallel reduction(+ : SR)
   {
-    mRealType esum   = 0.0;
-    const auto& dist = d_aa.getDistRow(ipart);
-    for (size_t j = 0; j < ipart; ++j)
-      esum += Zat[j] * rVs->splint(dist[j]) / dist[j];
-    SR += Zat[ipart] * esum;
+    DistanceTable::DistRow dist(NumCenters);
+    DistanceTable::DisplRow displ(NumCenters);
+#pragma omp for
+    for (size_t ipart = 1; ipart < (NumCenters / 2 + 1); ipart++)
+    {
+      mRealType esum = 0.0;
+      d_aa.evalRow(P, ipart, dist, displ, 0, ipart);
+      for (size_t j = 0; j < ipart; ++j)
+        esum += Zat[j] * rVs->splint(dist[j]) / dist[j];
+      SR += Zat[ipart] * esum;
 
-    const size_t ipart_reverse = NumCenters - ipart;
-    if (ipart == ipart_reverse)
-      continue;
+      const size_t ipart_reverse = NumCenters - ipart;
+      if (ipart == ipart_reverse)
+        continue;
 
-    esum              = 0.0;
-    const auto& dist2 = d_aa.getDistRow(ipart_reverse);
-    for (size_t j = 0; j < ipart_reverse; ++j)
-      esum += Zat[j] * rVs->splint(dist2[j]) / dist2[j];
-    SR += Zat[ipart_reverse] * esum;
+      esum = 0.0;
+      d_aa.evalRow(P, ipart_reverse, dist, displ, 0, ipart_reverse);
+      for (size_t j = 0; j < ipart_reverse; ++j)
+        esum += Zat[j] * rVs->splint(dist[j]) / dist[j];
+      SR += Zat[ipart_reverse] * esum;
+    }
   }
   return SR;
 }
@@ -684,15 +829,18 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
 
   auto& dtaa_leader = dynamic_cast<DistanceTableAA&>(p_leader.getDistTable(caa_leader.d_aa_ID));
 
-  const size_t chunk_size = dtaa_leader.get_num_particls_stored();
-  if (chunk_size == 0)
-    throw std::runtime_error("bug dtaa_leader.get_num_particls_stored() == 0");
+  const size_t chunk_size = caa_leader.offload_dist_rows_;
 
-  auto& values_offload        = caa_leader.mw_res_handle_.getResource().values_offload;
+  auto& mw_res                = caa_leader.mw_res_handle_.getResource();
+  auto& values_offload        = mw_res.values_offload;
+  auto& mw_distances_subset   = mw_res.mw_distances_subset;
   const size_t total_num      = p_leader.getTotalNum();
   const size_t total_num_half = (total_num + 1) / 2;
   const size_t num_padded     = getAlignedSize<RealType>(total_num);
   const size_t num_chunks     = (total_num_half + chunk_size - 1) / chunk_size;
+  const size_t required_size  = nw * std::min(chunk_size, total_num_half) * num_padded;
+  if (mw_distances_subset.size() < required_size)
+    mw_distances_subset.resize(required_size);
 
   const auto m_Y         = caa_leader.rVs_offload->get_m_Y().data();
   const auto m_Y2        = caa_leader.rVs_offload->get_m_Y2().data();
@@ -716,7 +864,8 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
       const size_t last            = std::min(first + chunk_size, total_num_half);
       const size_t this_chunk_size = last - first;
 
-      auto* mw_dist = dtaa_leader.mw_evalDistsInRange(dt_list, p_list, first, last);
+      dtaa_leader.mw_evalDistsInRange(dt_list, p_list, first, last, mw_distances_subset);
+      auto* mw_dist = mw_distances_subset.data();
 
       ScopedTimer offload_scope(caa_leader.offload_timer_);
 
@@ -771,20 +920,20 @@ Matrix<CoulombPBCAA::RealType> CoulombPBCAA::mw_evalSRPerParticle(const RefVecto
 
   auto num_centers = p_leader.getTotalNum();
 
+  DistanceTable::DistRow dist_row(num_centers);
+  DistanceTable::DisplRow displ_row(num_centers);
   for (int iw = 0; iw < num_walkers; ++iw)
   {
     ParticleSet& pset = p_list[iw];
     const auto& d_aa(pset.getDistTableAA(o_leader.d_aa_ID));
     RealType z;
 
-    for (int ipart = 0; ipart < num_centers; ipart++)
+    for (int ipart = 1; ipart < num_centers; ipart++)
     {
-      z                    = 0.5 * o_leader.Zat[ipart];
-      const auto& dist_row = d_aa.getDistRow(ipart);
+      z = 0.5 * o_leader.Zat[ipart];
+      d_aa.evalRow(pset, ipart, dist_row, displ_row, 0, ipart);
       for (int jpart = 0; jpart < ipart; ++jpart)
       {
-        if (ipart == jpart)
-          continue;
         const auto& distance = dist_row[jpart];
         RealType pairpot     = z * o_leader.Zat[jpart] * o_leader.rVs->splint(distance) / distance;
         pp_sr_values(ipart, iw) += pairpot;
@@ -803,13 +952,15 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
   if (quasi2d)
   {
     const auto& d_aa(P.getDistTableAA(d_aa_ID));
+    DistanceTable::DistRow dist(NumCenters);
+    DistanceTable::DisplRow dr(NumCenters);
     // need 1/2 \sum_{i,j} v_E(r_i - r_j)
     //distance table handles jat<iat
     for (int iat = 1; iat < NumCenters; ++iat)
     {
       mRealType u        = 0;
       const int slab_dir = OHMMS_DIM - 1;
-      const auto& dr     = d_aa.getDisplRow(iat);
+      d_aa.evalRow(P, iat, dist, dr, 0, iat);
       for (int jat = 0; jat < iat; ++jat)
       {
         const RealType z = std::abs(dr[jat][slab_dir]);

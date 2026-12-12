@@ -11,6 +11,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "RadialJastrowBuilder.h"
+#include "Utilities/ModernStringUtils.hpp"
 #include <type_traits>
 #include <PlatformSelector.hpp>
 #include "QMCWaveFunctions/Jastrow/J1OrbitalSoA.h"
@@ -27,6 +28,7 @@
 #include "QMCWaveFunctions/Jastrow/ShortRangeCuspFunctor.h"
 #include "QMCWaveFunctions/Jastrow/UserFunctor.h"
 #include "Platforms/Host/OutputManager.h"
+#include "Message/UniformCommunicateError.h"
 #include <iostream>
 
 
@@ -54,7 +56,7 @@ public:
   using J2Type      = TwoBodyJastrow<RadFuncType>;
 };
 
-RadialJastrowBuilder::RadialJastrowBuilder(Communicate* comm, ParticleSet& target, ParticleSet& source)
+RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& target, ParticleSet& source)
     : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"), SourcePtcl(&source)
 {
   NameOpt      = "0";
@@ -63,7 +65,7 @@ RadialJastrowBuilder::RadialJastrowBuilder(Communicate* comm, ParticleSet& targe
   SpinOpt      = "no";
 }
 
-RadialJastrowBuilder::RadialJastrowBuilder(Communicate* comm, ParticleSet& target)
+RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& target)
     : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"), SourcePtcl(NULL)
 {
   NameOpt      = "0";
@@ -224,12 +226,12 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ2(xmlNodePtr
 
       if (is_manager() && outputManager.isActive(Verbosity::DEBUG))
       {
-        std::array<char, 32> fname;
-        if (std::snprintf(fname.data(), fname.size(), "J2.%s.%s.g%03d.dat", NameOpt.c_str(), pairType.c_str(),
-                          getGroupID()) < 0)
-          throw std::runtime_error("Error generating filename");
-        std::ofstream os(fname.data());
-        print(*functor, os);
+        const std::string fname = "J2." + NameOpt + "." + pairType + ".g" + zeroPadInteger(getGroupID(), 3) + ".dat";
+        std::ofstream os(fname);
+        if (os)
+          print(*functor, os);
+        else
+          app_warning() << "Could not open Jastrow diagnostic " << fname << '\n';
       }
 
       J2->addFunc(ia, ib, std::move(functor));
@@ -260,10 +262,10 @@ void RadialJastrowBuilder::computeJ2uk(const std::vector<RadFuncType*>& functors
   FILE* fout          = nullptr;
   if (is_manager() && outputManager.isActive(Verbosity::DEBUG))
   {
-    std::array<char, 16> fname;
-    if (std::snprintf(fname.data(), fname.size(), "uk.%s.g%03d.dat", NameOpt.c_str(), getGroupID()) < 0)
-      throw std::runtime_error("Error generating filename");
-    fout = fopen(fname.data(), "w");
+    const std::string fname = "uk." + NameOpt + ".g" + zeroPadInteger(getGroupID(), 3) + ".dat";
+    fout                    = fopen(fname.c_str(), "w");
+    if (!fout)
+      app_warning() << "Could not open Jastrow diagnostic " << fname << '\n';
   }
   for (int iG = 0; iG < targetPtcl.getSimulationCell().getKLists().getKSQ().size(); iG++)
   {
@@ -338,7 +340,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ1(xmlNodePtr
       std::ostringstream msg;
       msg << R"(Offload enabled Jastrow needs the gpu="yes" attribute in the ")" << SourcePtcl->getName()
           << "\" particleset" << std::endl;
-      myComm->barrier_and_abort(msg.str());
+      throw UniformCommunicateError(msg.str());
     }
     app_summary() << "    Running OpenMP offload code path." << std::endl;
     use_offload = true;
@@ -392,19 +394,13 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ1(xmlNodePtr
       app_summary() << std::endl;
       if (is_manager() && outputManager.isActive(Verbosity::DEBUG))
       {
-        std::array<char, 128> fname;
-        int fname_len{0};
-        if (speciesB.size())
-          fname_len = std::snprintf(fname.data(), fname.size(), "%s.%s.%s%s.g%03d.dat", jname.c_str(), NameOpt.c_str(),
-                                    speciesA.c_str(), speciesB.c_str(), getGroupID());
-        else
-          fname_len = std::snprintf(fname.data(), fname.size(), "%s.%s.%s.g%03d.dat", jname.c_str(), NameOpt.c_str(),
-                                    speciesA.c_str(), getGroupID());
-        if (fname_len < 0)
-          throw std::runtime_error("Error generating filename");
-        std::ofstream os(std::string(fname.data(), fname_len));
-        if constexpr (std::is_same_v<RadFuncType, PadeFunctor<RealType>> ||
-                      std::is_same_v<RadFuncType, Pade2ndOrderFunctor<RealType>>)
+        const std::string fname =
+            jname + "." + NameOpt + "." + speciesA + speciesB + ".g" + zeroPadInteger(getGroupID(), 3) + ".dat";
+        std::ofstream os(fname);
+        if (!os)
+          app_warning() << "Could not open Jastrow diagnostic " << fname << '\n';
+        else if constexpr (std::is_same_v<RadFuncType, PadeFunctor<RealType>> ||
+                           std::is_same_v<RadFuncType, Pade2ndOrderFunctor<RealType>>)
         {
           double plotextent = 10.0;
           print(*functor.get(), os, plotextent);
@@ -590,7 +586,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
           std::ostringstream msg;
           msg << R"(Offload enabled Jastrow needs the gpu="yes" attribute in the ")" << targetPtcl.getName()
               << "\" particleset" << std::endl;
-          myComm->barrier_and_abort(msg.str());
+          throw UniformCommunicateError(msg.str());
         }
         app_summary() << "    Running OpenMP offload code path." << std::endl;
         return createJ2<BsplineFunctor<RealType>, detail::OMPTARGET>(cur);

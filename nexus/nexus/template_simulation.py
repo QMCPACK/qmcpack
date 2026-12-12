@@ -29,13 +29,13 @@
 
 
 from __future__ import annotations
-from pathlib import Path
 
 import os
+from pathlib import Path
+
 from .developer import obj
 from .physical_system import PhysicalSystem
-from .simulation import Simulation,SimulationInput,SimulationAnalyzer
-
+from .simulation import Simulation, SimulationAnalyzer, SimulationInput
 
 # PLEASE READ THIS
 #

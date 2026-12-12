@@ -46,176 +46,124 @@ list(APPEND DET_GEP_VMCBATCH_SCALARS "potential" "0.1357135118 0.000001")
 list(APPEND DET_GEP_VMCBATCH_SCALARS "latdev" "0.6031711637 0.000001")
 
 qmc_run_and_check(
-  short-sho-vmc
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  vmc_sho
-  vmc_sho.xml
-  1
-  16
-  TRUE
-  0
-  SHO_SCALARS # VMC
+  BASE_NAME short-sho-ionwf-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE vmc_sho.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES SHO_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-sho-vmc-allp
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  vmc_sho_allp
-  vmc_sho_allp.xml
-  1
-  16
-  TRUE
-  0
-  SHO_SCALARS # VMC
+  BASE_NAME short-sho-ionwf-vmc_allp
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE vmc_sho_allp.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES SHO_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-sho-vmc-nodrift
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  vmc_sho_nodrift
-  vmc_sho_nodrift.xml
-  1
-  16
-  TRUE
-  0
-  SHO_SCALARS # VMC
+  BASE_NAME short-sho-ionwf-vmc_nodrift
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE vmc_sho_nodrift.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES SHO_SCALARS # VMC
 )
 
 
 qmc_run_and_check(
-  deterministic-sho-vmc
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  det_vmc_sho
-  det_vmc_sho.xml
-  1
-  1
-  TRUE
-  0
-  DET_SHO_VMC_SCALARS
-)
+  BASE_NAME deterministic-sho-ionwf-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE det_vmc_sho.xml
+  SERIES 0
+  SCALAR_VALUES DET_SHO_VMC_SCALARS)
 
 qmc_run_and_check(
-  deterministic-sho-vmc-allp
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  det_vmc_sho_allp
-  det_vmc_sho_allp.xml
-  1
-  1
-  TRUE
-  0
-  DET_SHO_ALLP_VMC_SCALARS
-)
+  BASE_NAME deterministic-sho-ionwf-vmc_allp
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE det_vmc_sho_allp.xml
+  SERIES 0
+  SCALAR_VALUES DET_SHO_ALLP_VMC_SCALARS)
 
 
 qmc_run_and_check(
-  deterministic-sho-vmc-nodrift
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  det_vmc_sho_nodrift
-  det_vmc_sho_nodrift.xml
-  1
-  1
-  TRUE
-  0
-  DET_SHO_NODRIFT_VMC_SCALARS
+  BASE_NAME deterministic-sho-ionwf-vmc_nodrift
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE det_vmc_sho_nodrift.xml
+  SERIES 0
+  SCALAR_VALUES DET_SHO_NODRIFT_VMC_SCALARS)
+
+qmc_run_and_check(
+  BASE_NAME short-sho-ionwf-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE vmcbatch_sho.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES SHO_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-sho-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  vmcbatch_sho
-  vmcbatch_sho.xml
-  1
-  16
-  TRUE
-  0
-  SHO_SCALARS # VMC
+  BASE_NAME short-sho-ionwf-vmcbatch_nodrift
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE vmcbatch_sho_nodrift.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES SHO_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-sho-vmcbatch-nodrift 
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  vmcbatch_sho_nodrift
-  vmcbatch_sho_nodrift.xml
-  1
-  16
-  TRUE
-  0
-  SHO_SCALARS # VMC
+  BASE_NAME deterministic-sho-ionwf-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE det_vmcbatch_sho.xml
+  SERIES 0
+  SCALAR_VALUES DET_SHO_VMCBATCH_SCALARS)
+
+qmc_run_and_check(
+  BASE_NAME deterministic-sho-ionwf-vmcbatch_nodrift
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE det_vmcbatch_sho_nodrift.xml
+  SERIES 0
+  SCALAR_VALUES DET_SHO_NODRIFT_VMCBATCH_SCALARS)
+
+qmc_run_and_check(
+  BASE_NAME deterministic-sho-ionwf-grad_lap
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE grad_lap.xml
+  CHECK_SCRIPT check_grad_lap.py)
+
+qmc_run_and_check(
+  BASE_NAME short-grid_ext_pot-ionwf-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
+  INPUT_FILE vmc_grid_ext_pot.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES GEP_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  deterministic-sho-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  det_vmcbatch_sho
-  det_vmcbatch_sho.xml
-  1
-  1
-  TRUE
-  0
-  DET_SHO_VMCBATCH_SCALARS
+  BASE_NAME deterministic-grid_ext_pot-ionwf-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
+  INPUT_FILE det_vmc_grid_ext_pot.xml
+  SERIES 0
+  SCALAR_VALUES DET_GEP_VMC_SCALARS)
+
+qmc_run_and_check(
+  BASE_NAME short-grid_ext_pot-ionwf-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
+  INPUT_FILE vmcbatch_grid_ext_pot.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES GEP_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  deterministic-sho-vmcbatch-nodrift
-  "${qmcpack_SOURCE_DIR}/tests/models/sho"
-  det_vmcbatch_sho_nodrift
-  det_vmcbatch_sho_nodrift.xml
-  1
-  1
-  TRUE
-  0
-  DET_SHO_NODRIFT_VMCBATCH_SCALARS
-)
-
-simple_run_and_check(deterministic-sho-grad_lap "${qmcpack_SOURCE_DIR}/tests/models/sho" grad_lap.xml 1 1 check_grad_lap.py)
-
-qmc_run_and_check(
-  short-grid_ext_pot-vmc
-  "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
-  vmc_grid_ext_pot
-  vmc_grid_ext_pot.xml
-  1
-  16
-  TRUE
-  0
-  GEP_SCALARS # VMC
-)
-
-qmc_run_and_check(
-  deterministic-grid_ext_pot-vmc
-  "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
-  det_vmc_grid_ext_pot
-  det_vmc_grid_ext_pot.xml
-  1
-  1
-  TRUE
-  0
-  DET_GEP_VMC_SCALARS
-)
-
-qmc_run_and_check(
-  short-grid_ext_pot-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
-  vmcbatch_grid_ext_pot
-  vmcbatch_grid_ext_pot.xml
-  1
-  16
-  TRUE
-  0
-  GEP_SCALARS # VMC
-)
-
-qmc_run_and_check(
-  deterministic-grid_ext_pot-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
-  det_vmcbatch_grid_ext_pot
-  det_vmcbatch_grid_ext_pot.xml
-  1
-  1
-  TRUE
-  0
-  DET_GEP_VMCBATCH_SCALARS
-)
+  BASE_NAME deterministic-grid_ext_pot-ionwf-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/grid_external_potential"
+  INPUT_FILE det_vmcbatch_grid_ext_pot.xml
+  SERIES 0
+  SCALAR_VALUES DET_GEP_VMCBATCH_SCALARS)
 
 get_property(CURRENT_TESTS DIRECTORY PROPERTY TESTS)
 add_labels_for_tests("${CURRENT_TESTS}")

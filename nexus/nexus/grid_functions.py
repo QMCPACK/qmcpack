@@ -86,11 +86,13 @@ import os
 from collections.abc import Callable
 from copy import deepcopy
 from typing import TYPE_CHECKING
-from .developer import DevBase, obj, error
-from .fileio import StandardFile,XsfFile
-from . import numpy_extensions as npe
 
 import numpy as np
+
+from . import numpy_extensions as npe
+from .developer import DevBase, error, obj
+from .fileio import StandardFile, XsfFile
+
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes

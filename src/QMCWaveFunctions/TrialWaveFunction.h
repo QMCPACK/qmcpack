@@ -191,6 +191,23 @@ public:
   static void mw_evaluateLog(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
                              const RefVectorWithLeader<ParticleSet>& p_list);
 
+  /** Evaluate selected walkers after an all-particle move.
+   * The nonempty wf_list, p_list, and evaluate_mask are complete, same-size,
+   * index-aligned lists from the all-particle ParticleSet transaction.
+   */
+  static void mw_evaluateLogAllParticles(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
+                                         const RefVectorWithLeader<ParticleSet>& p_list,
+                                         const std::vector<bool>& evaluate_mask);
+
+  /** Resolve a TrialWaveFunction all-particle move after ParticleSet resolution.
+   * The nonempty wf_list, p_list, and accepted lists are complete, same-size,
+   * index-aligned lists from the all-particle ParticleSet transaction.
+   * Rejected walkers are re-evaluated; accepted walker state is retained.
+   */
+  static void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
+                                               const RefVectorWithLeader<ParticleSet>& p_list,
+                                               const std::vector<bool>& accepted);
+
   /** recompute the value of the orbitals which require critical accuracy */
   void recompute(const ParticleSet& P);
 
@@ -335,21 +352,22 @@ public:
                                       const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
                                       const RefVector<std::vector<ValueType>>& ratios_list);
 
-  /** compute both ratios and deriatives of ratio with respect to the optimizables*/
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratio);
+  /** compute ratios and accumulate weighted parameter derivatives into dhpsioverpsi */
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   std::vector<ValueType>& ratios,
+                                   Vector<ValueType>& dhpsioverpsi);
 
-  /** compute both ratios and deriatives of ratio with respect to the optimizables
+  /** compute spinor ratios and accumulate weighted parameter derivatives into dhpsioverpsi.
    * Used by SOECP for exact spin integration. spinor_multiplier contains the contribution of the SOECP
-   * for the up/down components that needs to be multiplied by up/down components of spinor orbital. 
+   * for the up/down components that needs to be multiplied by up/down components of spinor orbital.
    */
-  void evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                 const OptVariables& optvars,
-                                 std::vector<ValueType>& ratios,
-                                 Matrix<ValueType>& dratio);
+  void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                         const OptVariables& optvars,
+                                         std::vector<ValueType>& ratios,
+                                         Vector<ValueType>& dhpsioverpsi);
 
   void printGL(ParticleSet::ParticleGradient& G, ParticleSet::ParticleLaplacian& L, std::string tag = "GL");
 

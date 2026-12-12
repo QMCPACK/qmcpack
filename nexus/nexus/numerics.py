@@ -83,16 +83,18 @@
 
 from __future__ import annotations
 
-import sys
 import importlib
 from collections.abc import Callable
 import inspect
+import sys
+
 import numpy as np
-from numpy import pi, exp, sqrt, sin, cos
+from numpy import cos, exp, pi, sin, sqrt
 from numpy.linalg import norm
+
 from .developer import obj
-from .unit_converter import convert
 from .periodic_table import Elements
+from .unit_converter import convert
 
 type CostFunc    = Callable[
     [
@@ -1345,7 +1347,7 @@ def equilibration_length(
     if plot:
         xlims = xlim
         del plot,xlim
-        from matplotlib.pyplot import plot, figure, show, xlim
+        from matplotlib.pyplot import figure, plot, show, xlim
         figure()
         ix = np.arange(nx)
         plot(ix,x,'b.-')

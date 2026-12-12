@@ -43,6 +43,25 @@ public:
   /** Verify live WalkerControl inputs remain active. */
   void testInput();
 
+  /** Exercise deterministic comb assignment without constructing physical walker elements. */
+  static std::vector<int> comb(const std::vector<QMCTraits::FullPrecRealType>& weights,
+                               const std::vector<QMCTraits::FullPrecRealType>& rank_weights,
+                               int rank,
+                               int population,
+                               QMCTraits::FullPrecRealType offset,
+                               std::vector<int>& counts);
+
+  /** Check real population copying, MPI balancing, conserved non-unit weights, and RNG consumption. */
+  void testFixedPopulation(int scenario, bool blocking);
+
+  /** Check skipped/debug combs preserve unequal weights and unbalanced rank distributions without RNG draws. */
+  void testSkippedComb(bool debug);
+
+  /** Reject invalid weights on one rank uniformly before modifying populations. */
+  void testInvalidWeights(QMCTraits::FullPrecRealType invalid_weight);
+  /** Verify branching edge cases e.g. zero walkers/extinction. */
+  void testBranching();
+
   /** This test function manipulates walker multiplicity and then checks that after "population control"
    *  that the number of walkers per rank is correct. Multiplicity in normal branching steps is a set
    *  walker->Weight + rng() before swapping and amplification of walker's with multiplicity >= 2
@@ -59,11 +78,11 @@ public:
    */
   void testWalkerIDs(std::vector<std::vector<int>> walker_ids_after, std::vector<std::vector<int>> parent_ids_after);
 
-  int getRank() const { return dpools_.comm->rank(); }
-  int getNumRanks() const { return dpools_.comm->size(); }
+  int getRank() const { return dpools_.comm.rank(); }
+  int getNumRanks() const { return dpools_.comm.size(); }
 
 private:
-  void reportWalkersPerRank(Communicate* c, MCPopulation& pop);
+  void reportWalkersPerRank(Communicate& c, MCPopulation& pop);
 
   SetupPools dpools_;
   WalkerConfigurations walker_confs;

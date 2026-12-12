@@ -7,11 +7,9 @@ if(NOT QMC_MIXED_PRECISION)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-He_param_grad
+    short-He_ae-sd_lcao_jas-optbatch_param_grad
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-    PREFIX
-    He_param_grad.param
     INPUT_FILE
     He_param_grad.xml
     PROCS
@@ -26,11 +24,9 @@ if(NOT QMC_MIXED_PRECISION)
   # Check the parameter gradient code for the legacy driver
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-He_param_grad_legacy_driver
+    short-He_ae-sd_lcao_jas-opt_param_grad
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-    PREFIX
-    He_param_grad_legacy_driver.param
     INPUT_FILE
     He_param_grad_legacy_driver.xml
     PROCS
@@ -46,9 +42,10 @@ if(NOT QMC_MIXED_PRECISION)
   check_python_reqs(h5py he_param_h5 add_h5_tests)
   if(add_h5_tests)
     set(SDIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    set(HE_PARAM_GRAD_LOAD_NAME short-He_ae-sd_lcao_jas-optbatch_param_grad_load)
     # Normally the directory is created by qmc_run_and_check_custom_scalar,
     # but we need to write a file there before that runs
-    set(TDIR "${CMAKE_CURRENT_BINARY_DIR}/He_param_grad_load-r1-t16")
+    set(TDIR "${CMAKE_CURRENT_BINARY_DIR}/${HE_PARAM_GRAD_LOAD_NAME}-r1-t16")
     file(MAKE_DIRECTORY ${TDIR})
     execute_process(COMMAND ${Python3_EXECUTABLE} ${qmcpack_SOURCE_DIR}/tests/molecules/He_param/convert_vp_format.py
                             ${SDIR}/he_vp_opt.txt -o ${TDIR}/he_vp_opt.h5)
@@ -60,11 +57,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      He_param_grad_load
+      ${HE_PARAM_GRAD_LOAD_NAME}
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_param_grad_load.param
       INPUT_FILE
       He_param_grad_load.xml
       PROCS
@@ -89,11 +84,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_param_grad_legacy
+      short-He_ae-sd_lcao_orb_rot_noj-opt_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_param_grad_legacy.param
       INPUT_FILE
       He_orb_rot_param_grad_legacy.xml
       PROCS
@@ -107,11 +100,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_param_grad_legacy
+      short-He_ae-sd_lcao_orb_rot_noj-opt_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_param_grad_legacy.param
       INPUT_FILE
       He_orb_rot_param_grad_legacy.xml
       PROCS
@@ -125,11 +116,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_param_grad_batch
+      short-He_ae-sd_lcao_orb_rot_noj-optbatch_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_param_grad_batch.param
       INPUT_FILE
       He_orb_rot_param_grad_batch.xml
       PROCS
@@ -143,11 +132,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_param_grad_batch
+      short-He_ae-sd_lcao_orb_rot_noj-optbatch_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_param_grad_batch.param
       INPUT_FILE
       He_orb_rot_param_grad_batch.xml
       PROCS
@@ -162,11 +149,9 @@ if(NOT QMC_MIXED_PRECISION)
     list(APPEND HE_ORB_ROT_RHF_PARAM rot-spo-up_orb_rot_0000_0001_r -0.766 0.01) # scalar name, value, error
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_param_grad_rhf
+      short-He_ae-sd_lcao_rhf_orb_rot_noj-optbatch_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_param_grad_rhf.param
       INPUT_FILE
       He_orb_rot_param_grad_rhf.xml
       PROCS
@@ -186,11 +171,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_jastrow_param_grad_legacy
+      short-He_ae-sd_lcao_orb_rot_jas-opt_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_jastrow_param_grad_legacy.param
       INPUT_FILE
       He_orb_rot_jastrow_param_grad_legacy.xml
       PROCS
@@ -204,11 +187,9 @@ if(NOT QMC_MIXED_PRECISION)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-He_orb_rot_jastrow_param_grad_batch
+      short-He_ae-sd_lcao_orb_rot_jas-optbatch_param_grad
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      PREFIX
-      He_orb_rot_jastrow_param_grad_batch.param
       INPUT_FILE
       He_orb_rot_jastrow_param_grad_batch.xml
       PROCS

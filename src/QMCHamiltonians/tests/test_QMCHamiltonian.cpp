@@ -34,8 +34,7 @@ constexpr bool generate_test_data = false;
 TEST_CASE("QMCHamiltonian::flex_evaluate", "[hamiltonian]")
 {
   RuntimeOptions runtime_options;
-  Communicate* comm;
-  comm = OHMMS::Controller;
+  Communicate& comm(*OHMMS::Controller);
 
   auto particle_pool     = MinimalParticlePool::make_diamondC_1x1x1(comm);
   auto wavefunction_pool = MinimalWaveFunctionPool::make_diamondC_1x1x1(runtime_options, comm, particle_pool);
@@ -63,7 +62,7 @@ TEST_CASE("QMCHamiltonian::flex_evaluate", "[hamiltonian]")
 TEST_CASE("integrateListeners", "[hamiltonian]")
 {
   RuntimeOptions runtime_options;
-  Communicate* comm = OHMMS::Controller;
+  Communicate& comm(*OHMMS::Controller);
 
   auto particle_pool     = MinimalParticlePool::make_diamondC_1x1x1(comm);
   auto wavefunction_pool = MinimalWaveFunctionPool::make_diamondC_1x1x1(runtime_options, comm, particle_pool);
@@ -302,8 +301,13 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
       auto nptcls = p_set.getTotalNum();
       local_ostream << "distance table for walker:" << iptcls << "\n";
       auto& d_aa = p_set.getDistTableAA(d_aa_ID);
+      DistanceTable::DistRow dist(nptcls);
+      DistanceTable::DisplRow displ(nptcls);
       for (int ipart = 1; ipart < nptcls; ++ipart)
-        local_ostream << NativePrint(d_aa.getDistRow(ipart)) << '\n';
+      {
+        d_aa.evalRow(p_set, ipart, dist, displ, 0, ipart);
+        local_ostream << NativePrint(dist) << '\n';
+      }
     }
   };
 

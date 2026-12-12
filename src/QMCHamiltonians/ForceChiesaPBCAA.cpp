@@ -138,10 +138,11 @@ void ForceChiesaPBCAA::evaluateSR(ParticleSet& P)
 void ForceChiesaPBCAA::evaluateSR_AA()
 {
   const auto& d_aa(PtclA.getDistTableAA(d_aa_ID));
+  DistanceTable::DistRow dist(NptclA);
+  DistanceTable::DisplRow displ(NptclA);
   for (size_t ipart = 1; ipart < NptclA; ipart++)
   {
-    const auto& dist  = d_aa.getDistRow(ipart);
-    const auto& displ = d_aa.getDisplRow(ipart);
+    d_aa.evalRow(PtclA, ipart, dist, displ, 0, ipart);
     for (size_t jpart = 0; jpart < ipart; ++jpart)
     {
       RealType V   = -dAB->srDf(dist[jpart], RealType(1) / dist[jpart]);

@@ -264,10 +264,27 @@ public:
 
   void evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi) override;
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override;
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override;
+
+  ValueType evalStrainGrad(const ParticleSet& P,
+                           const int mu,
+                           const int nu,
+                           ParticleSet::ParticleGradient& G,
+                           ParticleSet::ParticleLaplacian& L) override;
+
+  void evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                 const int mu,
+                                 const int nu,
+                                 std::vector<ValueType>& ratios,
+                                 std::vector<ValueType>& dratios) override;
+
+  void evaluateStrainDerivRatiosAll(const VirtualParticleSet& VP,
+                                    std::vector<ValueType>& ratios,
+                                    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios) override;
 };
 
 extern template class TwoBodyJastrow<BsplineFunctor<QMCTraits::RealType>>;

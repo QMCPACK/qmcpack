@@ -13,6 +13,7 @@
 
 #include "OhmmsSoA/VectorSoaContainer.h"
 #include "spline2/MultiBsplineMPIShared.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "spline2/MultiBsplineOffloadMapper.hpp"
 #include "spline2/MultiBsplineEval.hpp"
 #include "QMCWaveFunctions/BsplineFactory/contraction_helper.hpp"
@@ -98,7 +99,8 @@ struct test_splines : public test_splines_base<T, GRID_SIZE>
 
   void test(size_t num_splines)
   {
-    auto comm_distributed = std::make_unique<Communicate>(*OHMMS::Controller, OHMMS::Controller->size());
+    auto comm_distributed =
+        std::make_unique<Communicate>(OHMMS::Controller->split(OHMMS::Controller->size()));
     auto& comm(*comm_distributed);
     MultiBsplineMPIShared<T> bs(grid, bc, num_splines, std::move(comm_distributed));
 
@@ -108,8 +110,11 @@ struct test_splines : public test_splines_base<T, GRID_SIZE>
     UBspline_3d_d* aspline = create_UBspline_3d_d(grid[0], grid[1], grid[2], bc[0], bc[1], bc[2], data.data());
 
     auto offsets = FairDivideAligned<std::vector<size_t>>(num_splines, getAlignment<T>(), comm.size());
-    for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
-      bs.setOneSpline(*aspline, i);
+    {
+      MultiBsplineSetter<T> setter(bs, offsets[comm.rank() + 1] - offsets[comm.rank()]);
+      for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
+        setter.setOneSpline(*aspline, i);
+    }
     comm.barrier();
 
     destroy_Bspline(aspline);
@@ -151,9 +156,10 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
   using base::grid;
   using base::N;
 
-  void test(size_t num_splines, unsigned shared_ranks)
+  void test(size_t num_splines, unsigned shared_ranks, bool contiguous_shared = true)
   {
-    auto comm_distributed = std::make_unique<Communicate>(*OHMMS::Controller, OHMMS::Controller->size());
+    auto comm_distributed =
+        std::make_unique<Communicate>(OHMMS::Controller->split(OHMMS::Controller->size()));
 
     auto& comm(*comm_distributed);
 
@@ -161,7 +167,8 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
     if (comm.size() % shared_ranks > 0)
       return;
 
-    MultiBsplineMPIShared<T> bs(grid, bc, num_splines, std::move(comm_distributed), comm.size() / shared_ranks);
+    MultiBsplineMPIShared<T> bs(grid, bc, num_splines, std::move(comm_distributed), comm.size() / shared_ranks,
+                                contiguous_shared);
 
     const size_t npad = getAlignedSize<T>(num_splines);
     REQUIRE(bs.num_splines_padded() == getAlignedSize<T>(num_splines));
@@ -169,8 +176,11 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
     UBspline_3d_d* aspline = create_UBspline_3d_d(grid[0], grid[1], grid[2], bc[0], bc[1], bc[2], data.data());
 
     auto offsets = FairDivideAligned<std::vector<size_t>>(num_splines, getAlignment<T>(), comm.size());
-    for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
-      bs.setOneSpline(*aspline, i);
+    {
+      MultiBsplineSetter<T> setter(bs, offsets[comm.rank() + 1] - offsets[comm.rank()]);
+      for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
+        setter.setOneSpline(*aspline, i);
+    }
     comm.barrier();
 
     destroy_Bspline(aspline);
@@ -301,16 +311,22 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
 
 TEST_CASE("MultiBsplineMPIShared periodic double", "[spline2]")
 {
-  test_splines<double>().test(13, 1);
-  test_splines<double>().test(13, 2);
-  test_splines<double>().test(13, 3);
+  test_splines<double>().test(13, 1, true);
+  test_splines<double>().test(13, 1, false);
+  test_splines<double>().test(13, 2, true);
+  test_splines<double>().test(13, 2, false);
+  test_splines<double>().test(13, 3, true);
+  test_splines<double>().test(13, 3, false);
 }
 
 TEST_CASE("MultiBsplineMPIShared periodic float", "[spline2]")
 {
-  test_splines<float>().test(11, 1);
-  test_splines<float>().test(11, 2);
-  test_splines<float>().test(11, 3);
+  test_splines<float>().test(11, 1, true);
+  test_splines<float>().test(11, 1, false);
+  test_splines<float>().test(11, 2, true);
+  test_splines<float>().test(11, 2, false);
+  test_splines<float>().test(11, 3, true);
+  test_splines<float>().test(11, 3, false);
 }
 
 } // namespace qmcplusplus

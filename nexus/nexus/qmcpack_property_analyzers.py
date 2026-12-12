@@ -38,10 +38,12 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+
 import numpy as np
-from .qmcpack_input import QIxml, QmcpackInput
-from .qmcpack_analyzer_base import QAobject,QAanalyzer
+
 from . import numpy_extensions as npe
+from .qmcpack_analyzer_base import QAanalyzer, QAobject
+from .qmcpack_input import QIxml, QmcpackInput
 
 
 

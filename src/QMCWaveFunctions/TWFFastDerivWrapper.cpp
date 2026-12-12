@@ -140,6 +140,89 @@ TWFFastDerivWrapper::RealType TWFFastDerivWrapper::calcJastrowRatioGrad(Particle
   return ratio_return;
 }
 
+void TWFFastDerivWrapper::evaluateJastrowStrainDerivRatios(const VirtualParticleSet& VP,
+                                                           const int mu,
+                                                           const int nu,
+                                                           std::vector<ValueType>& ratios,
+                                                           std::vector<ValueType>& dratios) const
+{
+  const int nvp = VP.getTotalNum();
+
+  ratios.resize(nvp);
+  dratios.resize(nvp);
+
+  std::fill(ratios.begin(), ratios.end(), ValueType(1.0));
+  std::fill(dratios.begin(), dratios.end(), ValueType(0.0));
+
+  std::vector<ValueType> ratios_comp(nvp);
+  std::vector<ValueType> dratios_comp(nvp);
+
+  for (int ic = 0; ic < jastrow_list_.size(); ++ic)
+  {
+    auto* jcomp = jastrow_list_[ic];
+    if (jcomp == nullptr)
+      continue;
+
+    jcomp->evaluateStrainDerivRatios(VP, mu, nu, ratios_comp, dratios_comp);
+
+    for (int k = 0; k < nvp; ++k)
+    {
+      const ValueType ratio_old   = ratios[k];
+      const ValueType dratio_old  = dratios[k];
+      const ValueType ratio_comp  = ratios_comp[k];
+      const ValueType dratio_comp = dratios_comp[k];
+
+      // Product rule:
+      // new_ratio  = old_ratio * ratio_comp
+      // new_dratio = old_dratio * ratio_comp + old_ratio * dratio_comp
+      dratios[k] = dratio_old * ratio_comp + ratio_old * dratio_comp;
+      ratios[k]  = ratio_old * ratio_comp;
+    }
+  }
+}
+
+void TWFFastDerivWrapper::evaluateJastrowStrainDerivRatiosAll(
+    const VirtualParticleSet& VP,
+    std::vector<ValueType>& ratios,
+    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios) const
+{
+  const int nvp = VP.getTotalNum();
+
+  ratios.resize(nvp);
+  std::fill(ratios.begin(), ratios.end(), ValueType(1.0));
+  for (auto& d : dratios)
+  {
+    d.resize(nvp);
+    std::fill(d.begin(), d.end(), ValueType(0.0));
+  }
+
+  std::vector<ValueType> ratios_comp(nvp);
+  std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM> dratios_comp;
+  for (auto& d : dratios_comp)
+    d.resize(nvp);
+
+  for (int ic = 0; ic < jastrow_list_.size(); ++ic)
+  {
+    auto* jcomp = jastrow_list_[ic];
+    if (jcomp == nullptr)
+      continue;
+
+    jcomp->evaluateStrainDerivRatiosAll(VP, ratios_comp, dratios_comp);
+
+    for (int k = 0; k < nvp; ++k)
+    {
+      const ValueType ratio_old  = ratios[k];
+      const ValueType ratio_comp = ratios_comp[k];
+
+      // Product rule, per component:
+      // new_dratio = old_dratio * ratio_comp + old_ratio * dratio_comp
+      for (int c = 0; c < OHMMS_DIM * OHMMS_DIM; ++c)
+        dratios[c][k] = dratios[c][k] * ratio_comp + ratio_old * dratios_comp[c][k];
+      ratios[k] = ratio_old * ratio_comp;
+    }
+  }
+}
+
 TWFFastDerivWrapper::GradType TWFFastDerivWrapper::evaluateJastrowGradSource(ParticleSet& P,
                                                                              ParticleSet& source,
                                                                              const int iat) const
@@ -213,6 +296,19 @@ void TWFFastDerivWrapper::getIonGradM(const ParticleSet& P,
           dmvec[idim][i][iptcl][iorb] += grad_phi[iptcl][iorb][idim];
         }
   }
+}
+
+void TWFFastDerivWrapper::getStrainGradJ(const ParticleSet& P,
+                                         const int mu,
+                                         const int nu,
+                                         ValueType& dval,
+                                         ParticleSet::ParticleGradient& dG,
+                                         ParticleSet::ParticleLaplacian& dL) const
+{
+  ValueType strain_deriv = 0.0;
+  for (int i = 0; i < jastrow_list_.size(); ++i)
+    strain_deriv += jastrow_list_[i]->evalStrainGrad(P, mu, nu, dG, dL);
+  dval = strain_deriv;
 }
 
 void TWFFastDerivWrapper::getIonGradIonGradELaplM(const ParticleSet& P,
@@ -296,6 +392,13 @@ void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix
     size_t nvirt       = norb - nocc;                      // number of orbs past those occupied in refdet
     size_t virt_offset = nocc;                             // first idx of virt orbs within norb
     assert(norb == numOrbitals(sid));
+
+    if (nvirt == 0)
+    {
+      assert(multidiracdet_i.getMaxExcLevel() == 0);
+      dvals_O[mdd_id][0] = 0.0;
+      continue;
+    }
 
     /// NOTE: in any place where we handle virtuals, we will only ever need the ones which appear as particles in the excited dets
     ///       in *SOME* places where we handle occupied orbs, we only need the ones which appear as holes in the excited dets
@@ -426,6 +529,9 @@ void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix
 
 void TWFFastDerivWrapper::transform_Av_AoBv(const ValueMatrix& A, const ValueMatrix& B, ValueMatrix& X) const
 {
+  // if nvirt == 0, no work to do
+  if (X.cols() == 0) return;
+
   // A [h,o+v]
   // B [o,v]
 
@@ -470,6 +576,14 @@ void TWFFastDerivWrapper::computeMDDerivatives_dmu(const std::vector<ValueMatrix
     size_t nvirt       = norb - nocc;                      // number of orbs past those occupied in refdet
     size_t virt_offset = nocc;                             // first idx of virt orbs within norb
     assert(norb == numOrbitals(sid));
+
+    if (nvirt == 0)
+    {
+      assert(multidiracdet_i.getMaxExcLevel() == 0);
+      dvals_dmu_O[mdd_id][0] = 0.0;
+      dvals_dmu[mdd_id][0]   = 0.0;
+      continue;
+    }
 
 
     // input mats:
@@ -828,8 +942,9 @@ void TWFFastDerivWrapper::buildIntermediates(const std::vector<ValueMatrix>& Min
     // n: all orbs (o+v)
 
     // Minv_Mv = Minv[o,e].M[e,v]
-    BLAS::gemm('n', 'n', nvirt, ptclnum, ptclnum, 1.0, M[id].data() + ptclnum, M[id].cols(), Minv[id].data(),
-               Minv[id].cols(), 0.0, Minv_Mv[id].data(), Minv_Mv[id].cols());
+    if (nvirt > 0) // avoid gemm call with LDC == 0
+      BLAS::gemm('n', 'n', nvirt, ptclnum, ptclnum, 1.0, M[id].data() + ptclnum, M[id].cols(), Minv[id].data(),
+                 Minv[id].cols(), 0.0, Minv_Mv[id].data(), Minv_Mv[id].cols());
 
     // Minv_B = Minv[o,e].B[e,n]
     BLAS::gemm('n', 'n', norb, ptclnum, ptclnum, 1.0, B[id].data(), B[id].cols(), Minv[id].data(), Minv[id].cols(), 0.0,
@@ -947,6 +1062,7 @@ TWFFastDerivWrapper::IndexType TWFFastDerivWrapper::getRowM(const ParticleSet& P
 
   return sid;
 }
+
 
 void TWFFastDerivWrapper::createResource(ResourceCollection& collection)
 { collection.addResource(std::make_unique<TWFFastDerivWrapperMultiWalkerMem>()); }

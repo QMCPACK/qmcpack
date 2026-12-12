@@ -22,6 +22,7 @@
 #include "QMCWaveFunctions/SpinorSet.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Message/CommOperators.h"
+#include "Message/UniformCommunicateError.h"
 #include "Utilities/Timer.h"
 #include "einspline_helper.hpp"
 #include "BsplineReader.h"
@@ -84,11 +85,11 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
   }
 
   if (numOrbs < 1)
-    myComm->barrier_and_abort("Non-positive orbital set size! Please correct attribute \"size\".");
+    throw UniformCommunicateError("Non-positive orbital set size! Please correct attribute \"size\".");
 
   auto pit(ParticleSets.find(sourceName));
   if (pit == ParticleSets.end())
-    myComm->barrier_and_abort("Einspline needs the source particleset");
+    throw UniformCommunicateError("Einspline needs the source particleset");
   else
     SourcePtcl = pit->second.get();
 
@@ -118,8 +119,8 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
       if (occ_mode == "excited")
         putContent(Occ, cur);
       else if (occ_mode != "ground")
-        myComm->barrier_and_abort("EinsplineSetBuilder::createSPOSet Only ground state occupation currently "
-                                  "supported in EinsplineSetBuilder.");
+        throw UniformCommunicateError("EinsplineSetBuilder::createSPOSet Only ground state occupation currently "
+                                      "supported in EinsplineSetBuilder.");
     }
     cur = cur->next;
   }
@@ -165,7 +166,7 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
 
   //read g-vectors and set MeshSize based on g-vectors and meshfactor
   if (!ReadGvectors_ESHDF())
-    myComm->barrier_and_abort("Failed to load g-vectors.");
+    throw UniformCommunicateError("Failed to load g-vectors.");
 
   const bool use_single = (spo_prec == "single" || spo_prec == "float");
   app_summary() << "    Using " << (use_single ? "single" : "double") << " precision B-spline coefficients."
@@ -178,7 +179,7 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
 
   // safeguard for a removed feature
   if (truncate == "yes")
-    myComm->barrier_and_abort(
+    throw UniformCommunicateError(
         "The 'truncate' feature of spline SPO has been removed. Please use hybrid orbital representation.");
 
   if (!MixedSplineReader)
@@ -201,12 +202,12 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
   MixedSplineReader->setRotate(false);
 
   //Make the up spin set.
-  auto bspline_zd_u = MixedSplineReader->create_spline_set(spo_object_name, spinSet, {1, 1}, numOrbs);
+  auto bspline_zd_u = MixedSplineReader->create_spline_set(spo_object_name, spinSet, {}, numOrbs);
   bspline_zd_u->finalizeConstruction();
 
   //Make the down spin set.
   OccupyBands(spinSet2, sortBands, numOrbs, skipChecks);
-  auto bspline_zd_d = MixedSplineReader->create_spline_set(spo_object_name, spinSet2, {1, 1}, numOrbs);
+  auto bspline_zd_d = MixedSplineReader->create_spline_set(spo_object_name, spinSet2, {}, numOrbs);
   bspline_zd_d->finalizeConstruction();
 
   //register with spin set and we're off to the races.
