@@ -299,12 +299,11 @@ private:
                                                   Vector<ValueType>& dlogpsi);
 
   /** compute parameter derivatives of CI/CSF coefficients
-   * @param dlogpsi saved derivatives
-   * @param move when one electron virtual move was proposed, pass the determinant group of the moved electron and
-   *             the ratio of multideterminant and the reference single determinant
+   * @param dlogpsi saved derivatives (normalized by psi_ratio_to_ref_det_)
+   * @param move_det_id when one electron virtual move was proposed, pass the determinant group of the moved electron
    */
   void evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
-                              std::optional<std::pair<unsigned, PsiValue>> move = std::nullopt) const;
+                              std::optional<unsigned> move_det_id = std::nullopt) const;
 
   /// determinant collection
   std::vector<std::unique_ptr<MultiDiracDeterminant>> Dets;

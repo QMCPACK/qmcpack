@@ -43,7 +43,7 @@ if(NOT QMC_COMPLEX)
     list(APPEND DET_CO_L2_STD_BATCHED_DMC_1_1_SCALARS "samples" "1139.51884547 0.000001")
 
     qmc_run_and_check(
-      BASE_NAME deterministic-Co_L2_std-sd_lcao_jas-vmc_dmc_batched
+      BASE_NAME deterministic-Co_L2_std-sd_lcao_jas-vmcbatch_dmcbatch
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/Co_L2"
       INPUT_FILE det_dmc_std_diff_batched.in.xml
       SERIES 0 1
@@ -62,7 +62,7 @@ if(NOT QMC_COMPLEX)
     list(APPEND DET_CO_L2_L2_BATCHED_DMC_1_4_SCALARS "samples" "1257.91866872 0.000001")
 
     qmc_run_and_check(
-      BASE_NAME deterministic-Co_L2_L2-sd_lcao_jas-vmc_dmc_batched
+      BASE_NAME deterministic-Co_L2_L2-sd_lcao_jas-vmcbatch_dmcbatch
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/Co_L2"
       INPUT_FILE det_dmc_L2_diff_batched.in.xml
       THREADS 4
