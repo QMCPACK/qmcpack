@@ -45,7 +45,7 @@ class JastrowTypeHelper
 public:
   using J1Type     = J1OrbitalSoA<RadFuncType>;
   using J1SpinType = J1Spin<RadFuncType>;
-  using J2Type     = TwoBodyJastrow<RadFuncType>;
+  using J2Type     = TwoBodyJastrow<RadialJastrowBuilder::RealType>;
 };
 
 template<>
@@ -53,7 +53,7 @@ class JastrowTypeHelper<BsplineFunctor<RadialJastrowBuilder::RealType>, RadialJa
 {
 public:
   using RadFuncType = BsplineFunctor<RadialJastrowBuilder::RealType>;
-  using J2Type      = TwoBodyJastrow<RadFuncType>;
+  using J2Type      = TwoBodyJastrow<RadialJastrowBuilder::RealType>;
 };
 
 RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& target, ParticleSet& source)
@@ -579,7 +579,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       if (CPUOMPTargetSelector::selectPlatform(useGPU) == PlatformKind::OMPTARGET)
       {
         static_assert(std::is_same<JastrowTypeHelper<BsplineFunctor<RealType>, OMPTARGET>::J2Type,
-                                   TwoBodyJastrow<BsplineFunctor<RealType>>>::value,
+                                   TwoBodyJastrow<RealType>>::value,
                       "check consistent type");
         if (targetPtcl.getCoordinates().getKind() != DynamicCoordinateKind::DC_POS_OFFLOAD)
         {

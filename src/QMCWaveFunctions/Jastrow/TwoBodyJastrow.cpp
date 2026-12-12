@@ -50,15 +50,15 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
   std::unique_ptr<Resource> makeClone() const override { return std::make_unique<TwoBodyJastrowMultiWalkerMem>(*this); }
 };
 
-template<typename FT>
-void TwoBodyJastrow<FT>::createResource(ResourceCollection& collection) const
+template<typename T>
+void TwoBodyJastrow<T>::createResource(ResourceCollection& collection) const
 { collection.addResource(std::make_unique<TwoBodyJastrowMultiWalkerMem<RealType>>()); }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::acquireResource(ResourceCollection& collection,
+template<typename T>
+void TwoBodyJastrow<T>::acquireResource(ResourceCollection& collection,
                                          const RefVectorWithLeader<WaveFunctionComponent>& wfc_list) const
 {
-  auto& wfc_leader          = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader          = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   wfc_leader.mw_mem_handle_ = collection.lendResource<TwoBodyJastrowMultiWalkerMem<RealType>>();
   const size_t nw           = wfc_list.size();
   auto& mw_allUat           = wfc_leader.mw_mem_handle_.getResource().mw_allUat;
@@ -66,7 +66,7 @@ void TwoBodyJastrow<FT>::acquireResource(ResourceCollection& collection,
   for (size_t iw = 0; iw < nw; iw++)
   {
     // copy per walker Uat, dUat, d2Uat to shared buffer and attach buffer
-    auto& wfc = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
 
     Vector<valT, aligned_allocator<valT>> Uat_view(mw_allUat.data() + iw * N_padded, N);
     Uat_view = wfc.Uat;
@@ -92,17 +92,17 @@ void TwoBodyJastrow<FT>::acquireResource(ResourceCollection& collection,
     mw_res.mw_new_old_dist_displ.resize(required_dist_size);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::releaseResource(ResourceCollection& collection,
+template<typename T>
+void TwoBodyJastrow<T>::releaseResource(ResourceCollection& collection,
                                          const RefVectorWithLeader<WaveFunctionComponent>& wfc_list) const
 {
-  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   const size_t nw  = wfc_list.size();
   auto& mw_allUat  = wfc_leader.mw_mem_handle_.getResource().mw_allUat;
   for (size_t iw = 0; iw < nw; iw++)
   {
     // detach buffer and copy per walker Uat, dUat, d2Uat from shared buffer
-    auto& wfc = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
 
     Vector<valT, aligned_allocator<valT>> Uat_view(mw_allUat.data() + iw * N_padded, N);
     wfc.Uat.free();
@@ -124,15 +124,15 @@ void TwoBodyJastrow<FT>::releaseResource(ResourceCollection& collection,
   collection.takebackResource(wfc_leader.mw_mem_handle_);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs)
+template<typename T>
+void TwoBodyJastrow<T>::extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs)
 {
   for (auto& [key, functor] : J2Unique)
     opt_obj_refs.push_back(*functor);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::checkOutVariables(const OptVariables& active)
+template<typename T>
+void TwoBodyJastrow<T>::checkOutVariables(const OptVariables& active)
 {
   myVars.clear();
   for (auto& [key, functor] : J2Unique)
@@ -167,16 +167,16 @@ void TwoBodyJastrow<FT>::checkOutVariables(const OptVariables& active)
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios)
+template<typename T>
+void TwoBodyJastrow<T>::evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios)
 {
   for (int k = 0; k < ratios.size(); ++k)
     ratios[k] =
         std::exp(Uat[VP.refPtcl] - computeU(VP.getRefPS(), VP.refPtcl, VP.getDistTableAB(my_table_ID_).getDistRow(k)));
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                            const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                            std::vector<std::vector<ValueType>>& ratios) const
 {
@@ -189,7 +189,7 @@ void TwoBodyJastrow<FT>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctio
   // add early return to prevent from accessing vp_list[0]
   if (wfc_list.size() == 0)
     return;
-  auto& wfc_leader        = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader        = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   auto& vp_leader         = vp_list.getLeader();
   const auto& mw_refPctls = vp_leader.getMultiWalkerRefPctls();
   auto& mw_vals           = wfc_leader.mw_mem_handle_.getResource().mw_vals;
@@ -203,7 +203,7 @@ void TwoBodyJastrow<FT>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctio
   const int igt = vp_leader.getRefPS().getGroupID(vp_list[0].refPtcl);
   const auto& dt_leader(vp_leader.getDistTableAB(wfc_leader.my_table_ID_));
 
-  FT::mw_evaluateV(NumGroups, F.data() + igt * NumGroups, wfc_leader.N, grp_ids.data(), nVPs, mw_refPctls.data(),
+  BsplineFunctor<T>::mw_evaluateV(NumGroups, F_bsp.data() + igt * NumGroups, wfc_leader.N, grp_ids.data(), nVPs, mw_refPctls.data(),
                    dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
                    wfc_leader.mw_mem_handle_.getResource().transfer_buffer);
 
@@ -211,15 +211,15 @@ void TwoBodyJastrow<FT>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctio
   for (int iw = 0; iw < nw; ++iw)
   {
     const VirtualParticleSet& vp = vp_list[iw];
-    const auto& wfc              = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    const auto& wfc              = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
     for (int k = 0; k < vp.getTotalNum(); ++k, ivp++)
       ratios[iw][k] = std::exp(wfc.Uat[mw_refPctls[ivp]] - mw_vals[ivp]);
   }
   assert(ivp == nVPs);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::registerData(ParticleSet& P, WFBufferType& buf)
+template<typename T>
+void TwoBodyJastrow<T>::registerData(ParticleSet& P, WFBufferType& buf)
 {
   if (Bytes_in_WFBuffer == 0)
   {
@@ -239,16 +239,16 @@ void TwoBodyJastrow<FT>::registerData(ParticleSet& P, WFBufferType& buf)
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
+template<typename T>
+void TwoBodyJastrow<T>::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
 {
   Uat.attachReference(buf.lendReference<valT>(N), N);
   dUat.attachReference(N, N_padded, buf.lendReference<valT>(N_padded * DIM));
   d2Uat.attachReference(buf.lendReference<valT>(N), N);
 }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::LogValue TwoBodyJastrow<FT>::updateBuffer(ParticleSet& P,
+template<typename T>
+typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::updateBuffer(ParticleSet& P,
                                                                        WFBufferType& buf,
                                                                        bool fromscratch)
 {
@@ -257,15 +257,15 @@ typename TwoBodyJastrow<FT>::LogValue TwoBodyJastrow<FT>::updateBuffer(ParticleS
   return log_value_;
 }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::valT TwoBodyJastrow<FT>::computeU(const ParticleSet& P, int iat, const DistRow& dist)
+template<typename T>
+typename TwoBodyJastrow<T>::valT TwoBodyJastrow<T>::computeU(const ParticleSet& P, int iat, const DistRow& dist)
 {
   valT curUat(0);
   const int igt = P.GroupID[iat] * NumGroups;
   for (int jg = 0; jg < NumGroups; ++jg)
     if (F[igt + jg])
     {
-      const FuncType& f2(*F[igt + jg]);
+      const RadialFunctor& f2(*F[igt + jg]);
       int iStart = P.first(jg);
       int iEnd   = P.last(jg);
       curUat += f2.evaluateV(iat, iStart, iEnd, dist.data(), DistCompressed.data());
@@ -273,8 +273,8 @@ typename TwoBodyJastrow<FT>::valT TwoBodyJastrow<FT>::computeU(const ParticleSet
   return curUat;
 }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::posT TwoBodyJastrow<FT>::accumulateG(const valT* restrict du, const DisplRow& displ) const
+template<typename T>
+typename TwoBodyJastrow<T>::posT TwoBodyJastrow<T>::accumulateG(const valT* restrict du, const DisplRow& displ) const
 {
   posT grad;
   for (int idim = 0; idim < ndim; ++idim)
@@ -290,8 +290,8 @@ typename TwoBodyJastrow<FT>::posT TwoBodyJastrow<FT>::accumulateG(const valT* re
   return grad;
 }
 
-template<typename FT>
-TwoBodyJastrow<FT>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, bool use_offload)
+template<typename T>
+TwoBodyJastrow<T>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, bool use_offload)
     : WaveFunctionComponent(obj_name),
       N(p.getTotalNum()),
       NumGroups(p.groups()),
@@ -300,13 +300,15 @@ TwoBodyJastrow<FT>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, 
       use_offload_(use_offload),
       N_padded(getAlignedSize<valT>(N)),
       my_table_ID_(
-          p.addTable(p, use_offload && FT::isOMPoffload() ? DTModes::ALL_OFF : DTModes::NEED_TEMP_DATA_ON_HOST)),
+          p.addTable(p, use_offload ? DTModes::ALL_OFF : DTModes::NEED_TEMP_DATA_ON_HOST)),
       j2_ke_corr_helper(p, F)
 {
   if (my_name_.empty())
     throw std::runtime_error("TwoBodyJastrow object name cannot be empty!");
 
   F.resize(NumGroups * NumGroups, nullptr);
+  if (use_offload_)
+    F_bsp.resize(NumGroups * NumGroups, nullptr);
 
   // set up grp_ids
   grp_ids.resize(N);
@@ -322,11 +324,11 @@ TwoBodyJastrow<FT>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, 
   KEcorr = 0.0;
 }
 
-template<typename FT>
-TwoBodyJastrow<FT>::~TwoBodyJastrow() = default;
+template<typename T>
+TwoBodyJastrow<T>::~TwoBodyJastrow() = default;
 
-template<typename FT>
-void TwoBodyJastrow<FT>::checkSanity() const
+template<typename T>
+void TwoBodyJastrow<T>::checkSanity() const
 {
   if (std::any_of(F.begin(), F.end(), [](auto* ptr) { return ptr == nullptr; }))
     app_warning() << "Two-body Jastrow \"" << my_name_ << "\" doesn't cover all the particle pairs. "
@@ -334,8 +336,8 @@ void TwoBodyJastrow<FT>::checkSanity() const
                   << std::endl;
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::resizeInternalStorage()
+template<typename T>
+void TwoBodyJastrow<T>::resizeInternalStorage()
 {
   Uat.resize(N);
   dUat.resize(N);
@@ -351,11 +353,18 @@ void TwoBodyJastrow<FT>::resizeInternalStorage()
   DistIndice.resize(N);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::addFunc(int ia, int ib, std::unique_ptr<FT> j)
+template<typename T>
+void TwoBodyJastrow<T>::addFunc(int ia, int ib, std::unique_ptr<RadialFunctor> j)
 {
   assert(ia < NumGroups);
   assert(ib < NumGroups);
+  BsplineFunctor<T>* bsp = nullptr;
+  if (use_offload_)
+  {
+    bsp = dynamic_cast<BsplineFunctor<T>*>(j.get());
+    if (!bsp)
+      throw std::runtime_error("TwoBodyJastrow offload only supports BsplineFunctor.");
+  }
   if (ia == ib)
   {
     if (ia == 0) //first time, assign everything
@@ -364,10 +373,18 @@ void TwoBodyJastrow<FT>::addFunc(int ia, int ib, std::unique_ptr<FT> j)
       for (int ig = 0; ig < NumGroups; ++ig)
         for (int jg = 0; jg < NumGroups; ++jg, ++ij)
           if (F[ij] == nullptr)
+          {
             F[ij] = j.get();
+            if (use_offload_)
+              F_bsp[ij] = bsp;
+          }
     }
     else
+    {
       F[ia * NumGroups + ib] = j.get();
+      if (use_offload_)
+        F_bsp[ia * NumGroups + ib] = bsp;
+    }
   }
   else
   {
@@ -375,31 +392,40 @@ void TwoBodyJastrow<FT>::addFunc(int ia, int ib, std::unique_ptr<FT> j)
     // uu/dd/etc. was prevented by the builder
     if (N == NumGroups)
       for (int ig = 0; ig < NumGroups; ++ig)
+      {
         F[ig * NumGroups + ig] = j.get();
+        if (use_offload_)
+          F_bsp[ig * NumGroups + ig] = bsp;
+      }
     // generic case
     F[ia * NumGroups + ib] = j.get();
     F[ib * NumGroups + ia] = j.get();
+    if (use_offload_)
+    {
+      F_bsp[ia * NumGroups + ib] = bsp;
+      F_bsp[ib * NumGroups + ia] = bsp;
+    }
   }
   std::stringstream aname;
   aname << ia << ib;
   J2Unique[aname.str()] = std::move(j);
 }
 
-template<typename FT>
-std::unique_ptr<WaveFunctionComponent> TwoBodyJastrow<FT>::makeClone(ParticleSet& tqp) const
+template<typename T>
+std::unique_ptr<WaveFunctionComponent> TwoBodyJastrow<T>::makeClone(ParticleSet& tqp) const
 {
-  auto j2copy = std::make_unique<TwoBodyJastrow<FT>>(my_name_, tqp, use_offload_);
-  std::map<const FT*, FT*> fcmap;
+  auto j2copy = std::make_unique<TwoBodyJastrow<T>>(my_name_, tqp, use_offload_);
+  std::map<const RadialFunctor*, RadialFunctor*> fcmap;
   for (int ig = 0; ig < NumGroups; ++ig)
     for (int jg = ig; jg < NumGroups; ++jg)
     {
       int ij = ig * NumGroups + jg;
       if (F[ij] == 0)
         continue;
-      typename std::map<const FT*, FT*>::iterator fit = fcmap.find(F[ij]);
+      typename std::map<const RadialFunctor*, RadialFunctor*>::iterator fit = fcmap.find(F[ij]);
       if (fit == fcmap.end())
       {
-        auto fc      = std::make_unique<FT>(*F[ij]);
+        auto fc      = std::unique_ptr<RadialFunctor>(F[ij]->makeClone());
         fcmap[F[ij]] = fc.get();
         j2copy->addFunc(ig, jg, std::move(fc));
       }
@@ -421,8 +447,8 @@ std::unique_ptr<WaveFunctionComponent> TwoBodyJastrow<FT>::makeClone(ParticleSet
  * @param du starting first deriv
  * @param d2u starting second deriv
  */
-template<typename FT>
-void TwoBodyJastrow<FT>::computeU3(const ParticleSet& P,
+template<typename T>
+void TwoBodyJastrow<T>::computeU3(const ParticleSet& P,
                                    int iat,
                                    const DistRow& dist,
                                    RealType* restrict u,
@@ -440,7 +466,7 @@ void TwoBodyJastrow<FT>::computeU3(const ParticleSet& P,
   for (int jg = 0; jg < NumGroups; ++jg)
     if (F[igt + jg])
     {
-      const FuncType& f2(*F[igt + jg]);
+      const RadialFunctor& f2(*F[igt + jg]);
       int iStart = P.first(jg);
       int iEnd   = std::min(jelmax, P.last(jg));
       f2.evaluateVGL(iat, iStart, iEnd, dist.data(), u, du, d2u, DistCompressed.data(), DistIndice.data());
@@ -450,8 +476,8 @@ void TwoBodyJastrow<FT>::computeU3(const ParticleSet& P,
   //d2u[iat]=czero;
 }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::PsiValue TwoBodyJastrow<FT>::ratio(ParticleSet& P, int iat)
+template<typename T>
+typename TwoBodyJastrow<T>::PsiValue TwoBodyJastrow<T>::ratio(ParticleSet& P, int iat)
 {
   //only ratio, ready to compute it again
   UpdateMode = ORB_PBYP_RATIO;
@@ -459,8 +485,8 @@ typename TwoBodyJastrow<FT>::PsiValue TwoBodyJastrow<FT>::ratio(ParticleSet& P, 
   return std::exp(static_cast<PsiValue>(Uat[iat] - cur_Uat));
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                       const RefVectorWithLeader<ParticleSet>& p_list,
                                       int iat,
                                       std::vector<PsiValue>& ratios) const
@@ -471,9 +497,9 @@ void TwoBodyJastrow<FT>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComp
     return;
   }
 
-  //right now. Directly use FT::mw_evaluateVGL implementation.
+  //right now. Directly use BsplineFunctor<T>::mw_evaluateVGL implementation.
   assert(this == &wfc_list.getLeader());
-  auto& wfc_leader      = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader      = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   auto& p_leader        = p_list.getLeader();
   const auto& dt_leader = p_leader.getDistTableAA(my_table_ID_);
   const int nw          = wfc_list.size();
@@ -488,21 +514,21 @@ void TwoBodyJastrow<FT>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComp
 
   dt_leader.mw_evalNewOldDists(p_list, iat, mw_new_old_dist_displ);
 
-  FT::mw_evaluateVGL(iat, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
+  BsplineFunctor<T>::mw_evaluateVGL(iat, NumGroups, F_bsp.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
                      mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_cur_allu.data(),
                      mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
   {
-    auto& wfc   = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc   = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
     wfc.cur_Uat = mw_vgl[iw][0];
     ratios[iw]  = std::exp(static_cast<PsiValue>(wfc.Uat[iat] - wfc.cur_Uat));
   }
 }
 
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios)
+template<typename T>
+void TwoBodyJastrow<T>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios)
 {
   const auto& d_table = P.getDistTableAA(my_table_ID_);
   const auto& dist    = d_table.getTempDists();
@@ -514,7 +540,7 @@ void TwoBodyJastrow<FT>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<Valu
     for (int jg = 0; jg < NumGroups; ++jg)
       if (F[igt + jg])
       {
-        const FuncType& f2(*F[igt + jg]);
+        const RadialFunctor& f2(*F[igt + jg]);
         int iStart = P.first(jg);
         int iEnd   = P.last(jg);
         sumU += f2.evaluateV(-1, iStart, iEnd, dist.data(), DistCompressed.data());
@@ -529,12 +555,12 @@ void TwoBodyJastrow<FT>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<Valu
   }
 }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::GradType TwoBodyJastrow<FT>::evalGrad(ParticleSet& P, int iat)
+template<typename T>
+typename TwoBodyJastrow<T>::GradType TwoBodyJastrow<T>::evalGrad(ParticleSet& P, int iat)
 { return GradType(dUat[iat]); }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::PsiValue TwoBodyJastrow<FT>::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
+template<typename T>
+typename TwoBodyJastrow<T>::PsiValue TwoBodyJastrow<T>::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
 {
   UpdateMode = ORB_PBYP_PARTIAL;
 
@@ -545,8 +571,8 @@ typename TwoBodyJastrow<FT>::PsiValue TwoBodyJastrow<FT>::ratioGrad(ParticleSet&
   return std::exp(static_cast<PsiValue>(DiffVal));
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                       const RefVectorWithLeader<ParticleSet>& p_list,
                                       int iat,
                                       std::vector<PsiValue>& ratios,
@@ -559,7 +585,7 @@ void TwoBodyJastrow<FT>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComp
   }
 
   assert(this == &wfc_list.getLeader());
-  auto& wfc_leader      = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader      = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   auto& p_leader        = p_list.getLeader();
   const auto& dt_leader = p_leader.getDistTableAA(my_table_ID_);
   const int nw          = wfc_list.size();
@@ -574,13 +600,13 @@ void TwoBodyJastrow<FT>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComp
 
   dt_leader.mw_evalNewOldDists(p_list, iat, mw_new_old_dist_displ);
 
-  FT::mw_evaluateVGL(iat, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
+  BsplineFunctor<T>::mw_evaluateVGL(iat, NumGroups, F_bsp.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
                      mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_cur_allu.data(),
                      mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
   {
-    auto& wfc   = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc   = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
     wfc.cur_Uat = mw_vgl[iw][0];
     ratios[iw]  = std::exp(static_cast<PsiValue>(wfc.Uat[iat] - wfc.cur_Uat));
     for (int idim = 0; idim < ndim; idim++)
@@ -588,8 +614,8 @@ void TwoBodyJastrow<FT>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComp
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
+template<typename T>
+void TwoBodyJastrow<T>::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
 {
   // get the old u, du, d2u
   const auto& d_table = P.getDistTableAA(my_table_ID_);
@@ -638,8 +664,8 @@ void TwoBodyJastrow<FT>::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
   d2Uat[iat] = cur_d2Uat;
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                               const RefVectorWithLeader<ParticleSet>& p_list,
                                               int iat,
                                               const std::vector<bool>& isAccepted,
@@ -652,7 +678,7 @@ void TwoBodyJastrow<FT>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunc
   }
 
   assert(this == &wfc_list.getLeader());
-  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   auto& p_leader   = p_list.getLeader();
   const int nw     = wfc_list.size();
 
@@ -664,18 +690,18 @@ void TwoBodyJastrow<FT>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunc
 
   for (int iw = 0; iw < nw; iw++)
   {
-    auto& wfc = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
     wfc.log_value_ += wfc.Uat[iat] - mw_vgl[iw][0];
   }
 
   // this call may go asynchronous, then need to wait at mw_calcRatio mw_ratioGrad and mw_completeUpdates
-  FT::mw_updateVGL(iat, isAccepted, NumGroups, F.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N,
+  BsplineFunctor<T>::mw_updateVGL(iat, isAccepted, NumGroups, F_bsp.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N,
                    grp_ids.data(), nw, mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_allUat.data(),
                    mw_cur_allu.data(), mw_res.mw_update_buffer);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::recompute(const ParticleSet& P)
+template<typename T>
+void TwoBodyJastrow<T>::recompute(const ParticleSet& P)
 {
   const auto& d_table = P.getDistTableAA(my_table_ID_);
   DistanceTable::DistRow dist(N);
@@ -725,8 +751,8 @@ void TwoBodyJastrow<FT>::recompute(const ParticleSet& P)
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_recompute(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_recompute(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                       const RefVectorWithLeader<ParticleSet>& p_list,
                                       const std::vector<bool>& recompute) const
 {
@@ -736,7 +762,7 @@ void TwoBodyJastrow<FT>::mw_recompute(const RefVectorWithLeader<WaveFunctionComp
     return;
   }
 
-  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<FT>>();
+  auto& wfc_leader = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   assert(this == &wfc_leader);
   for (int iw = 0; iw < wfc_list.size(); iw++)
     if (recompute[iw])
@@ -744,8 +770,8 @@ void TwoBodyJastrow<FT>::mw_recompute(const RefVectorWithLeader<WaveFunctionComp
   wfc_leader.mw_mem_handle_.getResource().mw_allUat.updateTo();
 }
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::LogValue TwoBodyJastrow<FT>::evaluateLog(const ParticleSet& P,
+template<typename T>
+typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::evaluateLog(const ParticleSet& P,
                                                                       ParticleSet::ParticleGradient& G,
                                                                       ParticleSet::ParticleLaplacian& L)
 {
@@ -753,8 +779,8 @@ typename TwoBodyJastrow<FT>::LogValue TwoBodyJastrow<FT>::evaluateLog(const Part
   return log_value_ = computeGL(G, L);
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                         const RefVectorWithLeader<ParticleSet>& p_list,
                                         const RefVector<ParticleSet::ParticleGradient>& G_list,
                                         const RefVector<ParticleSet::ParticleLaplacian>& L_list) const
@@ -772,14 +798,14 @@ void TwoBodyJastrow<FT>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionCo
 
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
-    auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
     wfc.log_value_ = wfc.computeGL(G_list[iw], L_list[iw]);
   }
 }
 
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::QTFull::RealType TwoBodyJastrow<FT>::computeGL(ParticleSet::ParticleGradient& G,
+template<typename T>
+typename TwoBodyJastrow<T>::QTFull::RealType TwoBodyJastrow<T>::computeGL(ParticleSet::ParticleGradient& G,
                                                                             ParticleSet::ParticleLaplacian& L) const
 {
   for (int iat = 0; iat < N; ++iat)
@@ -790,15 +816,15 @@ typename TwoBodyJastrow<FT>::QTFull::RealType TwoBodyJastrow<FT>::computeGL(Part
   return -0.5 * simd::accumulate_n(Uat.data(), N, QTFull::RealType());
 }
 
-template<typename FT>
-WaveFunctionComponent::LogValue TwoBodyJastrow<FT>::evaluateGL(const ParticleSet& P,
+template<typename T>
+WaveFunctionComponent::LogValue TwoBodyJastrow<T>::evaluateGL(const ParticleSet& P,
                                                                ParticleSet::ParticleGradient& G,
                                                                ParticleSet::ParticleLaplacian& L,
                                                                bool fromscratch)
 { return log_value_ = computeGL(G, L); }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+template<typename T>
+void TwoBodyJastrow<T>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                        const RefVectorWithLeader<ParticleSet>& p_list,
                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list,
@@ -813,13 +839,13 @@ void TwoBodyJastrow<FT>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionCom
   assert(this == &wfc_list.getLeader());
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
-    auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<FT>>(iw);
+    auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
     wfc.log_value_ = wfc.computeGL(G_list[iw], L_list[iw]);
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi)
+template<typename T>
+void TwoBodyJastrow<T>::evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi)
 {
   if (ndim < 3)
     throw std::runtime_error("double check! See 2d jastrow test.");
@@ -853,8 +879,8 @@ void TwoBodyJastrow<FT>::evaluateHessian(ParticleSet& P, HessVector& grad_grad_p
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateDerivatives(ParticleSet& P,
+template<typename T>
+void TwoBodyJastrow<T>::evaluateDerivatives(ParticleSet& P,
                                              const OptVariables& active,
                                              Vector<ValueType>& dlogpsi,
                                              Vector<ValueType>& dhpsioverpsi)
@@ -888,8 +914,8 @@ void TwoBodyJastrow<FT>::evaluateDerivatives(ParticleSet& P,
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi)
+template<typename T>
+void TwoBodyJastrow<T>::evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi)
 {
   if (myVars.size() == 0)
     return;
@@ -984,8 +1010,8 @@ void TwoBodyJastrow<FT>::evaluateDerivativesWF(ParticleSet& P, const OptVariable
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+template<typename T>
+void TwoBodyJastrow<T>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                                      const OptVariables& optvars,
                                                      const std::vector<ValueType>& weights,
                                                      const std::vector<ValueType>& comp_ratios,
@@ -1068,8 +1094,8 @@ void TwoBodyJastrow<FT>::evaluateWeightedDerivRatios(const VirtualParticleSet& V
 }
 
 
-template<typename FT>
-typename TwoBodyJastrow<FT>::ValueType TwoBodyJastrow<FT>::evalStrainGrad(const ParticleSet& P,
+template<typename T>
+typename TwoBodyJastrow<T>::ValueType TwoBodyJastrow<T>::evalStrainGrad(const ParticleSet& P,
                                                                           const int mu,
                                                                           const int nu,
                                                                           ParticleSet::ParticleGradient& G,
@@ -1089,7 +1115,7 @@ typename TwoBodyJastrow<FT>::ValueType TwoBodyJastrow<FT>::evalStrainGrad(const 
 
     for (int j = 0; j < i; ++j)
     {
-      FT* func = F[igt + P.GroupID[j]];
+      RadialFunctor* func = F[igt + P.GroupID[j]];
       if (func == nullptr)
         continue;
 
@@ -1131,8 +1157,8 @@ typename TwoBodyJastrow<FT>::ValueType TwoBodyJastrow<FT>::evalStrainGrad(const 
   return strain_grad;
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+template<typename T>
+void TwoBodyJastrow<T>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
                                                    const int mu,
                                                    const int nu,
                                                    std::vector<ValueType>& ratios,
@@ -1166,7 +1192,7 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
     if (j == refPtcl)
       continue;
 
-    FT* func = F[igt_ref + refPS.GroupID[j]];
+    RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
     if (func == nullptr)
       continue;
 
@@ -1196,7 +1222,7 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
       if (j == refPtcl)
         continue;
 
-      FT* func = F[igt_ref + refPS.GroupID[j]];
+      RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
       if (func == nullptr)
         continue;
 
@@ -1215,8 +1241,8 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
   }
 }
 
-template<typename FT>
-void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
+template<typename T>
+void TwoBodyJastrow<T>::evaluateStrainDerivRatiosAll(
     const VirtualParticleSet& VP,
     std::vector<ValueType>& ratios,
     std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios)
@@ -1251,7 +1277,7 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
     if (j == refPtcl)
       continue;
 
-    FT* func = F[igt_ref + refPS.GroupID[j]];
+    RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
     if (func == nullptr)
       continue;
 
@@ -1284,7 +1310,7 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
       if (j == refPtcl)
         continue;
 
-      FT* func = F[igt_ref + refPS.GroupID[j]];
+      RadialFunctor* func = F[igt_ref + refPS.GroupID[j]];
       if (func == nullptr)
         continue;
 
@@ -1306,8 +1332,5 @@ void TwoBodyJastrow<FT>::evaluateStrainDerivRatiosAll(
   }
 }
 
-template class TwoBodyJastrow<BsplineFunctor<QMCTraits::RealType>>;
-template class TwoBodyJastrow<PadeFunctor<QMCTraits::RealType>>;
-template class TwoBodyJastrow<UserFunctor<QMCTraits::RealType>>;
-template class TwoBodyJastrow<FakeFunctor<QMCTraits::RealType>>;
+template class TwoBodyJastrow<QMCTraits::RealType>;
 } // namespace qmcplusplus
