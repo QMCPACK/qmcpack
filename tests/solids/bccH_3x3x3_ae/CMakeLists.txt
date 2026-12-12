@@ -1,23 +1,23 @@
 if(NOT MIXED_PRECISION)
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-bccH_3x3x3_ae-sd_jas-deriv
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
     INPUT_FILE deriv.xml
     CHECK_SCRIPT check_deriv.py)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-bccH_3x3x3_ae-sd_jas-grad_lap
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
     INPUT_FILE grad_lap.xml
     CHECK_SCRIPT check_grad_lap.py)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-bccH_3x3x3_ae_gamma-sd_jas-deriv
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
     INPUT_FILE gamma_deriv.xml
     CHECK_SCRIPT check_deriv.py)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-bccH_3x3x3_not_orth_ae-sd_jas-deriv
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_3x3x3_ae"
     INPUT_FILE not-orth_deriv.xml

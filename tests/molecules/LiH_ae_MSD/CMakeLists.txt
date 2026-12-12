@@ -173,7 +173,7 @@ if(NOT QMC_COMPLEX)
   # No check on results
   # Arrange for "imbalanced" ensemble and assume will crash or hang/timeout on major error
   # Should abort if number of MPI tasks is smaller than ensemble
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_ensemble_blocks
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
     INPUT_FILE det_ensemble_blocks_vmc_msdj.txt
@@ -182,7 +182,7 @@ if(NOT QMC_COMPLEX)
     CHECK_SCRIPT check_ensemble.py
     CHECK_ARGS --ranks 4 --prefix det_ensemble_blocks_vmc_msdj --ionion 0.995380119260)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmcbatch_ensemble_blocks
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
     INPUT_FILE det_ensemble_blocks_vmcbatch_msdj.txt
@@ -198,7 +198,7 @@ if(NOT QMC_COMPLEX)
     PROCS 3
     SHOULD_SUCCEED FALSE)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc_ensemble_blocks
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
     INPUT_FILE det_ensemble_blocks_vmc_msdj.txt
@@ -207,7 +207,7 @@ if(NOT QMC_COMPLEX)
     CHECK_SCRIPT check_ensemble.py
     CHECK_ARGS --ranks 5 --prefix det_ensemble_blocks_vmc_msdj --ionion 0.995380119260)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmcbatch_ensemble_blocks
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
     INPUT_FILE det_ensemble_blocks_vmcbatch_msdj.txt
@@ -221,7 +221,7 @@ if(NOT QMC_COMPLEX)
   check_python_reqs("numpy;h5py" estimator-sh_coeff add_tests)
   if(add_tests)
     if(QMC_MIXED_PRECISION)
-      simple_run_and_check(
+      qmc_run_and_check(
         BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_legacy.in.xml
@@ -230,7 +230,7 @@ if(NOT QMC_COMPLEX)
         CHECK_SCRIPT check_stats.py
         CHECK_ARGS -s 0 -q sh_coeff -a 2e-6 -e 0 -c 5 -p det_vmc_sh_legacy -r qmc-ref/det_vmc_sh.s000.stat_ref_sh_coeff.dat)
 
-      simple_run_and_check(
+      qmc_run_and_check(
         BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmcbatch-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_batched.in.xml
@@ -239,7 +239,7 @@ if(NOT QMC_COMPLEX)
         CHECK_SCRIPT check_stats.py
         CHECK_ARGS -s 0 -q sh_coeff -a 2e-6 -e 0 -c 5 -p det_vmc_sh_batched -r qmc-ref/det_vmc_sh.s000.stat_ref_sh_coeff.dat)
     else()
-      simple_run_and_check(
+      qmc_run_and_check(
         BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmc-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_legacy.in.xml
@@ -248,7 +248,7 @@ if(NOT QMC_COMPLEX)
         CHECK_SCRIPT check_stats.py
         CHECK_ARGS -s 0 -q sh_coeff -a 1e-8 -e 0 -c 5 -p det_vmc_sh_legacy -r qmc-ref/det_vmc_sh.s000.stat_ref_sh_coeff.dat)
 
-      simple_run_and_check(
+      qmc_run_and_check(
         BASE_NAME deterministic-LiH_ae-msd_lcao_jas-vmcbatch-sh_coeff
         BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_MSD"
         INPUT_FILE det_vmc_sh_batched.in.xml

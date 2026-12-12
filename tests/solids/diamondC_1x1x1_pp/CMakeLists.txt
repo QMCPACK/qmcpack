@@ -335,7 +335,7 @@ else()
 endif()
 if(add_estimator_tests)
   # density tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_dens_short${IFEXT}.in.xml
@@ -344,7 +344,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q density -e 20 -c 8 -p qmc_dens_short -r qmc-ref/qmc_dens_short.s000.stat_ref_density.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_dens_dmc_short.in.xml
@@ -353,7 +353,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q density -e 20 -c 8 -p qmc_dens_dmc_short -r qmc-ref/qmc_dens_dmc_short.s001.stat_ref_density.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-rmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_dens_rmc_short.in.xml
@@ -362,7 +362,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q density -e 20 -c 8 -p qmc_dens_rmc_short -r qmc-ref/qmc_dens_rmc_short.s001.stat_ref_density.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-vmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_dens_long${IFEXT}.in.xml
@@ -371,7 +371,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q density -e 20 -c 8 -p qmc_dens_long -r qmc-ref/qmc_dens_long.s000.stat_ref_density.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-dmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_dens_dmc_long.in.xml
@@ -380,7 +380,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q density -e 20 -c 8 -p qmc_dens_dmc_long -r qmc-ref/qmc_dens_dmc_long.s001.stat_ref_density.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-rmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_dens_rmc_long.in.xml
@@ -390,7 +390,7 @@ if(add_estimator_tests)
     CHECK_ARGS -s 1 -q density -e 20 -c 8 -p qmc_dens_rmc_long -r qmc-ref/qmc_dens_rmc_long.s001.stat_ref_density.dat)
 
   # spindensity tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_short${IFEXT}.in.xml
@@ -400,7 +400,7 @@ if(add_estimator_tests)
     CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p qmc_spindens_short -r qmc-ref/qmc_spindens_short.s000.stat_ref_spindensity.dat)
 
   # Still some issue with SpinDensityNew in the complete application
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_vmcbatch_short${IFEXT}.in.xml
@@ -411,7 +411,7 @@ if(add_estimator_tests)
 
   # This is the new 1RDM test, it passes with 16 sigma, which is better than the
   # old test but we need to fix these in general.
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-onebodydensitymatrices
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_onebodydensitymatrices_vmcbatch_short${IFEXT}.in.xml
@@ -420,7 +420,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q obdm -e 20 -n 16 -c 8 -p qmc_onebodydensitymatrices_short -r qmc-ref/qmc_1rdm_noJ_short${OFEXT}.s000.stat_ref_1rdm.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_dmc_short.in.xml
@@ -429,7 +429,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 2 -c 8 -p qmc_spindens_dmc_short -r qmc-ref/qmc_spindens_dmc_short.s001.stat_ref_spindensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-rmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_rmc_short.in.xml
@@ -438,7 +438,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 20 -c 8 -p qmc_spindens_rmc_short -r qmc-ref/qmc_spindens_rmc_short.s001.stat_ref_spindensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-vmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_long${IFEXT}.in.xml
@@ -447,7 +447,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p qmc_spindens_long -r qmc-ref/qmc_spindens_long.s000.stat_ref_spindensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-dmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_dmc_long.in.xml
@@ -456,7 +456,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 20 -c 8 -p qmc_spindens_dmc_long -r qmc-ref/qmc_spindens_dmc_long.s001.stat_ref_spindensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-rmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_spindens_rmc_long.in.xml
@@ -468,7 +468,7 @@ if(add_estimator_tests)
   # 1rdm tests
 
   # no Jastrow tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_hf_noj-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_1rdm_noJ_short.in.xml
@@ -477,7 +477,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_noJ_short -r qmc-ref/qmc_1rdm_noJ_short${OFEXT}.s000.stat_ref_1rdm.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_hf_noj-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_1rdm_noJ_long.in.xml
@@ -487,7 +487,7 @@ if(add_estimator_tests)
     CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_noJ_long -r qmc-ref/qmc_1rdm_noJ_long${OFEXT}.s000.stat_ref_1rdm.dat)
 
   # two body Jastrow tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_j2-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_1rdm_J2_short.in.xml
@@ -496,7 +496,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_J2_short -r qmc-ref/qmc_1rdm_J2_short${OFEXT}.s000.stat_ref_1rdm.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_j2-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_1rdm_J2_long.in.xml
@@ -506,7 +506,7 @@ if(add_estimator_tests)
     CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_J2_long -r qmc-ref/qmc_1rdm_J2_long${OFEXT}.s000.stat_ref_1rdm.dat)
 
   # energydensity tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmc-energydensity_cell
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_cell_short${IFEXT}.in.xml
@@ -516,7 +516,7 @@ if(add_estimator_tests)
     CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_short -r qmc-ref/qmc_edens_cell_short.s000.stat_ref_energydensity.dat)
 
   # energydensity tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-energydensity_cell
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_cell_short_batched${IFEXT}.in.xml
@@ -525,7 +525,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_short_batched -r qmc-ref/qmc_edens_cell_short.s000.stat_ref_energydensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmc-energydensity_voronoi
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_vor_short${IFEXT}.in.xml
@@ -534,7 +534,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 'energydensity,EDvoronoi' -e 20 -c 2 -p qmc_edens_vor_short -r qmc-ref/qmc_edens_vor_short.s000.stat_ref_energydensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmc-energydensity_cell
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_cell_dmc_short${IFEXT}.in.xml
@@ -543,7 +543,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 'energydensity,EDcell' -e 2 -c 8 -p qmc_edens_cell_dmc_short -r qmc-ref/qmc_edens_cell_dmc_short.s001.stat_ref_energydensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-energydensity_cell
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_cell_dmc_short_batched${IFEXT}.in.xml
@@ -552,7 +552,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 'energydensity,EDcell' -e 2 -c 8 -p qmc_edens_cell_dmc_short_batched -r qmc-ref/qmc_edens_cell_dmc_short.s001.stat_ref_energydensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-vmc-energydensity_cell
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_cell_long${IFEXT}.in.xml
@@ -561,7 +561,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_long -r qmc-ref/qmc_edens_cell_long.s000.stat_ref_energydensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-vmc-energydensity_voronoi
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_vor_long${IFEXT}.in.xml
@@ -570,7 +570,7 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 'energydensity,EDvoronoi' -e 20 -c 2 -p qmc_edens_vor_long -r qmc-ref/qmc_edens_vor_long.s000.stat_ref_energydensity.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_jas-dmc-energydensity_cell
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_edens_cell_dmc_long${IFEXT}.in.xml
@@ -588,14 +588,14 @@ endif()
 # deterministic estimator tests
 if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
   # density tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_dens.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q density -e 0 -c 8 -p det_qmc_dens -r qmc-ref/det_qmc_dens.s000.stat_ref_density_1_1.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_dens_mw.in.xml
@@ -604,14 +604,14 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q density -e 0 -c 8 -p det_qmc_dens_mw -r qmc-ref/det_qmc_dens_mw.s000.stat_ref_density_4_4.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_dens_vmc_dmc.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q density -e 1 -c 8 -p det_qmc_dens_vmc_dmc -r qmc-ref/det_qmc_dens_vmc_dmc.s001.stat_ref_density_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_dens_vmc_dmc.in.xml
@@ -620,7 +620,7 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q density -e 1 -c 8 -p det_qmc_dens_vmc_dmc -r qmc-ref/det_qmc_dens_vmc_dmc.s001.stat_ref_density_4_4${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-rmc-density
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_dens_vmc_rmc.in.xml
@@ -628,14 +628,14 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_ARGS -s 1 -q density -e 1 -c 8 -p det_qmc_dens_vmc_rmc -r qmc-ref/det_qmc_dens_vmc_rmc.s001.stat_ref_density_1_1.dat)
 
   # spindensity tests
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 0 -c 8 -p det_qmc_spindens -r qmc-ref/det_qmc_spindens.s000.stat_ref_spindensity_1_1.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_mw.in.xml
@@ -644,14 +644,14 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 0 -c 8 -p det_qmc_spindens_mw -r qmc-ref/det_qmc_spindens_mw.s000.stat_ref_spindensity_4_4.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_vmc_dmc.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 1 -c 8 -p det_qmc_spindens_vmc_dmc -r qmc-ref/det_qmc_spindens_vmc_dmc.s001.stat_ref_spindensity_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_vmc_dmc.in.xml
@@ -660,35 +660,35 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 1 -c 8 -p det_qmc_spindens_vmc_dmc -r qmc-ref/det_qmc_spindens_vmc_dmc.s001.stat_ref_spindensity_4_4${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-rmc-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_vmc_rmc.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 1 -c 8 -p det_qmc_spindens_vmc_rmc -r qmc-ref/det_qmc_spindens_vmc_rmc.s001.stat_ref_spindensity_1_1.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_hf_noj-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_noJ.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_noJ -r qmc-ref/det_qmc_1rdm_noJ.s000.stat_ref_1rdm${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_j2-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_J2.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_J2 -r qmc-ref/det_qmc_1rdm_J2.s000.stat_ref_1rdm${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_vmc_dmc.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_vmc_dmc -r qmc-ref/det_qmc_1rdm_vmc_dmc.s001.stat_ref_1rdm_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_vmc_dmc.in.xml
@@ -698,21 +698,21 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_ARGS -s 1 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_vmc_dmc -r qmc-ref/det_qmc_1rdm_vmc_dmc.s001.stat_ref_1rdm_4_4${OFEXT}.dat)
 
   # momemtum distribution test
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc-momentum
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_momentum.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q momentum -e 0 -c 5 -p det_qmc_momentum -r qmc-ref/det_qmc_momentum.s000.stat_ref_momentum_1_1.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-momentum
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_momentum_vmc_dmc.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q momentum -e 0 -c 5 -p det_qmc_momentum_vmc_dmc -r qmc-ref/det_qmc_momentum_vmc_dmc.s001.stat_ref_momentum_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc-momentum
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_momentum_vmc_dmc.in.xml
@@ -721,14 +721,14 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q momentum -e 0 -c 5 -p det_qmc_momentum_vmc_dmc -r qmc-ref/det_qmc_momentum_vmc_dmc.s001.stat_ref_momentum_4_4${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 0 -c 8 -p det_qmc_spindens_batched -r qmc-ref/det_qmc_spindens_batched.s000.stat_ref_spindensity_1_1.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_mw_batched.in.xml
@@ -737,14 +737,14 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 0 -c 8 -p det_qmc_spindens_mw_batched -r qmc-ref/det_qmc_spindens_mw_batched.s000.stat_ref_spindensity_4_4.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_vmc_dmc_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 1 -c 8 -p det_qmc_spindens_vmc_dmc_batched -r qmc-ref/det_qmc_spindens_vmc_dmc_batched.s001.stat_ref_spindensity_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch-spindensity
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_spindens_vmc_dmc_batched.in.xml
@@ -753,28 +753,28 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 1 -c 8 -p det_qmc_spindens_vmc_dmc_batched -r qmc-ref/det_qmc_spindens_vmc_dmc_batched.s001.stat_ref_spindensity_4_4${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_hf_noj-vmcbatch-onebodydensitymatrices
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_noJ_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_noJ_batched -r qmc-ref/det_qmc_1rdm_noJ_batched.s000.stat_ref_1rdm${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_j2-vmcbatch-onebodydensitymatrices
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_J2_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_J2_batched -r qmc-ref/det_qmc_1rdm_J2_batched.s000.stat_ref_1rdm${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch-onebodydensitymatrices
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_vmc_dmc_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_vmc_dmc_batched -r qmc-ref/det_qmc_1rdm_vmc_dmc_batched.s001.stat_ref_1rdm_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch-onebodydensitymatrices
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_1rdm_vmc_dmc_batched.in.xml
@@ -783,21 +783,21 @@ if(add_estimator_tests AND NOT QMC_MIXED_PRECISION)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 1rdm -e 0 -c 8 -p det_qmc_1rdm_vmc_dmc_batched -r qmc-ref/det_qmc_1rdm_vmc_dmc_batched.s001.stat_ref_1rdm_4_4${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmcbatch-momentum
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_momentum_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q momentum -e 0 -c 5 -p det_qmc_momentum_batched -r qmc-ref/det_qmc_momentum_batched.s000.stat_ref_momentum_1_1.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch-momentum
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_momentum_vmc_dmc_batched.in.xml
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q momentum -e 0 -c 5 -p det_qmc_momentum_vmc_dmc_batched -r qmc-ref/det_qmc_momentum_vmc_dmc_batched.s001.stat_ref_momentum_1_1${OFEXT}.dat)
 
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch-momentum
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE det_qmc_momentum_vmc_dmc_batched.in.xml
@@ -1714,14 +1714,14 @@ check_python_reqs("numpy;h5py" diamond-traces add_traces_tests)
 if(add_traces_tests)
   if(QMC_MIXED_PRECISION)
     # traces with only scalars on
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars.in.xml
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars -s '0,1' -m 'vmc,dmc' --dmc_steps_exclude=1 --tol=2e-6)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars.in.xml
@@ -1730,14 +1730,14 @@ if(add_traces_tests)
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars -n 4 -s '0,1' -m 'vmc,dmc' --dmc_steps_exclude=1 --tol=2e-6)
   else()
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars.in.xml
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars -s '0,1' -m 'vmc,dmc' --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars.in.xml
@@ -1746,14 +1746,14 @@ if(add_traces_tests)
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars -n 4 -s '0,1' -m 'vmc,dmc' --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_walkerlog_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_walkerlog_vmc_scalars.in.xml
       CHECK_SCRIPT check_wlogs.py
       CHECK_ARGS -p qmc_wlog_vmc_scalars -s 0 -m vmc --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_walkerlog_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_walkerlog_vmc_scalars.in.xml
@@ -1762,7 +1762,7 @@ if(add_traces_tests)
       CHECK_SCRIPT check_wlogs.py
       CHECK_ARGS -p qmc_wlog_vmc_scalars -n 4 -s 0 -m vmc --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmc_walkerlog_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_walkerlog_dmc_scalars.in.xml
@@ -1771,14 +1771,14 @@ if(add_traces_tests)
       CHECK_SCRIPT check_wlogs.py
       CHECK_ARGS -p qmc_wlog_dmc_scalars -n 4 -s 1 -m dmc --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmcbatch_walkerlog_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_walkerlog_vmcbatch_scalars.in.xml
       CHECK_SCRIPT check_wlogs.py
       CHECK_ARGS -p qmc_wlog_vmcbatch_scalars -s 0 -m vmc --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmcbatch_walkerlog_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_walkerlog_vmcbatch_scalars.in.xml
@@ -1787,7 +1787,7 @@ if(add_traces_tests)
       CHECK_SCRIPT check_wlogs.py
       CHECK_ARGS -p qmc_wlog_vmcbatch_scalars -n 4 -s 0 -m vmc --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-dmcbatch_walkerlog_scalars
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_walkerlog_dmcbatch_scalars.in.xml
@@ -1800,14 +1800,14 @@ if(add_traces_tests)
 
   if(QMC_MIXED_PRECISION)
     # traces with only selective scalars
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars_sel
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars_selective.in.xml
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars_selective -s '0,1' -m 'vmc,dmc' -q 'Kinetic,ElecElec' --dmc_steps_exclude=1 --tol=1e-6)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars_sel
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars_selective.in.xml
@@ -1816,14 +1816,14 @@ if(add_traces_tests)
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars_selective -n 4 -s '0,1' -m 'vmc,dmc' -q 'Kinetic,ElecElec' --dmc_steps_exclude=1 --tol=1e-6)
   else()
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars_sel
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars_selective.in.xml
       CHECK_SCRIPT check_traces.py
       CHECK_ARGS -p qmc_trace_scalars_selective -s '0,1' -m 'vmc,dmc' -q 'Kinetic,ElecElec' --dmc_steps_exclude=1)
 
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-diamondC_1x1x1_pp-sd_jas-vmc_dmc_trace_scalars_sel
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
       INPUT_FILE qmc_trace_scalars_selective.in.xml
