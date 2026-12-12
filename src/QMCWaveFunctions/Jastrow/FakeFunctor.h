@@ -68,18 +68,6 @@ struct FakeFunctor : public RadialFunctor<T>
                              real_type* restrict distArrayCompressed) const override
   { return 0.0; }
 
-  static void mw_evaluateV(const int num_groups,
-                           const FakeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  {}
-
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
@@ -91,37 +79,9 @@ struct FakeFunctor : public RadialFunctor<T>
                           int* restrict distIndices) const override
   {}
 
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const FakeFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             T* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const T* mw_dist, // [nw][DIM+1][n_padded]
-                             T* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  {}
-
   inline real_type f(real_type r) override { return evaluate(r); }
 
   inline real_type df(real_type r) override { return 0.0; }
-
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const FakeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           T* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const T* mw_dist, // [2][nw][DIM+1][n_padded]
-                           T* mw_allUat,     // [nw][DIM+2][n_padded]
-                           T* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  {}
 
   inline bool evaluateDerivatives(real_type r, std::vector<TinyVector<real_type, 3>>& derivs) override
   {

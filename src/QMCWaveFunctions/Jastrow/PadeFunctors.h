@@ -125,16 +125,16 @@ struct PadeFunctor : public RadialFunctor<T>
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const PadeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {
@@ -168,19 +168,6 @@ struct PadeFunctor : public RadialFunctor<T>
       valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const PadeFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             T* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const T* mw_dist, // [nw][DIM+1][n_padded]
-                             T* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("PadeFunctor mw_evaluateVGL not implemented!"); }
-
   inline real_type f(real_type r) override { return evaluate(r) - AoverB; }
 
   inline real_type df(real_type r) override
@@ -189,21 +176,6 @@ struct PadeFunctor : public RadialFunctor<T>
     real_type res = evaluate(r, dudr, d2udr2);
     return dudr;
   }
-
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const PadeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           T* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const T* mw_dist, // [2][nw][DIM+1][n_padded]
-                           T* mw_allUat,     // [nw][DIM+2][n_padded]
-                           T* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("PadeFunctor mw_updateVGL not implemented!"); }
 
   /// compute derivatives with respect to A and B
   inline bool evaluateDerivatives(real_type r, std::vector<TinyVector<real_type, 3>>& derivs) override
@@ -400,16 +372,16 @@ struct Pade2ndOrderFunctor : public RadialFunctor<T>
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const Pade2ndOrderFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {

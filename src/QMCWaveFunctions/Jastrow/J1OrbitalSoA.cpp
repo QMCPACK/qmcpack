@@ -132,9 +132,12 @@ void J1OrbitalSoA<FT>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctionC
 
   const auto& dt_leader(vp_leader.getDistTableAB(wfc_leader.myTableID));
 
-  FT::mw_evaluateV(NumGroups, GroupFunctors.data(), wfc_leader.Nions, grp_ids.data(), nVPs, mw_minus_one.data(),
-                   dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
-                   mw_mem.transfer_buffer);
+  std::vector<const RadialFunctor<typename FT::real_type>*> radial_functors(GroupFunctors.begin(), GroupFunctors.end());
+  if (auto it = std::find_if(radial_functors.begin(), radial_functors.end(), [](const auto* p) { return p != nullptr; });
+      it != radial_functors.end())
+    (*it)->mw_evaluateV(NumGroups, radial_functors.data(), wfc_leader.Nions, grp_ids.data(), nVPs, mw_minus_one.data(),
+                        dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
+                        mw_mem.transfer_buffer);
 
   size_t ivp = 0;
   for (int iw = 0; iw < nw; ++iw)

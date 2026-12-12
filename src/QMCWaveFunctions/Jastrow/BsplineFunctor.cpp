@@ -25,7 +25,7 @@ namespace qmcplusplus
 template<typename REAL>
 void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
                                           const int num_groups,
-                                          const BsplineFunctor* const functors[],
+                                          const RadialFunctor<REAL>* const functors[],
                                           const int n_src,
                                           const int* grp_ids,
                                           const int nw,
@@ -33,7 +33,7 @@ void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
                                           const int n_padded,
                                           const REAL* mw_dist, // [nw][DIM+1][n_padded]
                                           REAL* mw_cur_allu,   // [nw][3][n_padded]
-                                          Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+                                          Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
 {
   constexpr unsigned DIM = OHMMS_DIM;
   static_assert(DIM == 3, "only support 3D due to explicit x,y,z coded.");
@@ -52,10 +52,13 @@ void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
   for (int ig = 0; ig < num_groups; ig++)
     if (functors[ig])
     {
-      mw_coefs_ptr[ig]         = functors[ig]->spline_coefs_->device_data();
-      mw_DeltaRInv_ptr[ig]     = functors[ig]->DeltaRInv;
-      mw_cutoff_radius_ptr[ig] = functors[ig]->cutoff_radius;
-      mw_max_index_ptr[ig]     = functors[ig]->getMaxIndex();
+      const auto* bsp = dynamic_cast<const BsplineFunctor<REAL>*>(functors[ig]);
+      if (!bsp)
+        throw std::runtime_error("BsplineFunctor::mw_evaluateVGL requires all functors to be BsplineFunctor.");
+      mw_coefs_ptr[ig]         = bsp->spline_coefs_->device_data();
+      mw_DeltaRInv_ptr[ig]     = bsp->DeltaRInv;
+      mw_cutoff_radius_ptr[ig] = bsp->cutoff_radius;
+      mw_max_index_ptr[ig]     = bsp->getMaxIndex();
     }
     else
     {
@@ -134,7 +137,7 @@ void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
 
 template<typename REAL>
 void BsplineFunctor<REAL>::mw_evaluateV(const int num_groups,
-                                        const BsplineFunctor<REAL>* const functors[],
+                                        const RadialFunctor<REAL>* const functors[],
                                         const int n_src,
                                         const int* grp_ids,
                                         const int num_pairs,
@@ -142,7 +145,7 @@ void BsplineFunctor<REAL>::mw_evaluateV(const int num_groups,
                                         const REAL* mw_dist,
                                         const int dist_stride,
                                         REAL* mw_vals,
-                                        Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+                                        Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
 {
   /* transfer buffer used for
      * Bspline coefs device pointer sizeof(REAL*), DeltaRInv sizeof(REAL), cutoff_radius sizeof(REAL)
@@ -157,10 +160,13 @@ void BsplineFunctor<REAL>::mw_evaluateV(const int num_groups,
   for (int ig = 0; ig < num_groups; ig++)
     if (functors[ig])
     {
-      mw_coefs_ptr[ig]         = functors[ig]->spline_coefs_->device_data();
-      mw_DeltaRInv_ptr[ig]     = functors[ig]->DeltaRInv;
-      mw_cutoff_radius_ptr[ig] = functors[ig]->cutoff_radius;
-      mw_max_index_ptr[ig]     = functors[ig]->getMaxIndex();
+      const auto* bsp = dynamic_cast<const BsplineFunctor<REAL>*>(functors[ig]);
+      if (!bsp)
+        throw std::runtime_error("BsplineFunctor::mw_evaluateVGL requires all functors to be BsplineFunctor.");
+      mw_coefs_ptr[ig]         = bsp->spline_coefs_->device_data();
+      mw_DeltaRInv_ptr[ig]     = bsp->DeltaRInv;
+      mw_cutoff_radius_ptr[ig] = bsp->cutoff_radius;
+      mw_max_index_ptr[ig]     = bsp->getMaxIndex();
     }
     else
     {
@@ -205,7 +211,7 @@ template<typename REAL>
 void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
                                         const std::vector<bool>& isAccepted,
                                         const int num_groups,
-                                        const BsplineFunctor* const functors[],
+                                        const RadialFunctor<REAL>* const functors[],
                                         const int n_src,
                                         const int* grp_ids,
                                         const int nw,
@@ -214,7 +220,7 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
                                         const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
                                         REAL* mw_allUat,     // [nw][DIM+2][n_padded]
                                         REAL* mw_cur_allu,   // [nw][3][n_padded]
-                                        Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+                                        Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
 {
   constexpr unsigned DIM = OHMMS_DIM;
   static_assert(DIM == 3, "only support 3D due to explicit x,y,z coded.");
@@ -236,10 +242,13 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
   for (int ig = 0; ig < num_groups; ig++)
     if (functors[ig])
     {
-      mw_coefs_ptr[ig]         = functors[ig]->spline_coefs_->device_data();
-      mw_DeltaRInv_ptr[ig]     = functors[ig]->DeltaRInv;
-      mw_cutoff_radius_ptr[ig] = functors[ig]->cutoff_radius;
-      mw_max_index_ptr[ig]     = functors[ig]->getMaxIndex();
+      const auto* bsp = dynamic_cast<const BsplineFunctor<REAL>*>(functors[ig]);
+      if (!bsp)
+        throw std::runtime_error("BsplineFunctor::mw_evaluateVGL requires all functors to be BsplineFunctor.");
+      mw_coefs_ptr[ig]         = bsp->spline_coefs_->device_data();
+      mw_DeltaRInv_ptr[ig]     = bsp->DeltaRInv;
+      mw_cutoff_radius_ptr[ig] = bsp->cutoff_radius;
+      mw_max_index_ptr[ig]     = bsp->getMaxIndex();
     }
     else
     {
@@ -328,6 +337,7 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
   }
 }
 
-template struct BsplineFunctor<QMCTraits::RealType>;
+template struct BsplineFunctor<float>;
+template struct BsplineFunctor<double>;
 
 } // namespace qmcplusplus

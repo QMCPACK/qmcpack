@@ -22,7 +22,9 @@
 #include "OptimizableObject.h"
 #include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsPETE/TinyVector.h"
+#include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include <iostream>
+#include <vector>
 
 namespace qmcplusplus
 {
@@ -125,6 +127,43 @@ struct RadialFunctor : public OptimizableObject
                            real_type* restrict _laplArray,
                            real_type* restrict distArrayCompressed,
                            int* restrict distIndices) const;
+
+  virtual void mw_evaluateV(const int num_groups,
+                            const RadialFunctor<T>* const functors[],
+                            const int n_src,
+                            const int* grp_ids,
+                            const int num_pairs,
+                            const int* ref_at,
+                            const T* mw_dist,
+                            const int dist_stride,
+                            T* mw_vals,
+                            Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;
+
+  virtual void mw_evaluateVGL(const int iat,
+                              const int num_groups,
+                              const RadialFunctor<T>* const functors[],
+                              const int n_src,
+                              const int* grp_ids,
+                              const int nw,
+                              T* mw_vgl,
+                              const int n_padded,
+                              const T* mw_dist,
+                              T* mw_cur_allu,
+                              Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;
+
+  virtual void mw_updateVGL(const int iat,
+                            const std::vector<bool>& isAccepted,
+                            const int num_groups,
+                            const RadialFunctor<T>* const functors[],
+                            const int n_src,
+                            const int* grp_ids,
+                            const int nw,
+                            T* mw_vgl,
+                            const int n_padded,
+                            const T* mw_dist,
+                            T* mw_allUat,
+                            T* mw_cur_allu,
+                            Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;
 
   /** process xmlnode and registers variables to optimize
    * @param cur xmlNode for a functor

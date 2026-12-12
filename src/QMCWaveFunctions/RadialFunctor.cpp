@@ -51,6 +51,49 @@ void RadialFunctor<T>::evaluateVGL(const int iat,
 { throw std::runtime_error("RadialFunctor::evaluateVGL not implemented"); }
 
 template<typename T>
+void RadialFunctor<T>::mw_evaluateV(const int num_groups,
+                                    const RadialFunctor<T>* const functors[],
+                                    const int n_src,
+                                    const int* grp_ids,
+                                    const int num_pairs,
+                                    const int* ref_at,
+                                    const T* mw_dist,
+                                    const int dist_stride,
+                                    T* mw_vals,
+                                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
+{ throw std::runtime_error("RadialFunctor::mw_evaluateV not implemented"); }
+
+template<typename T>
+void RadialFunctor<T>::mw_evaluateVGL(const int iat,
+                                      const int num_groups,
+                                      const RadialFunctor<T>* const functors[],
+                                      const int n_src,
+                                      const int* grp_ids,
+                                      const int nw,
+                                      T* mw_vgl,
+                                      const int n_padded,
+                                      const T* mw_dist,
+                                      T* mw_cur_allu,
+                                      Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
+{ throw std::runtime_error("RadialFunctor::mw_evaluateVGL not implemented"); }
+
+template<typename T>
+void RadialFunctor<T>::mw_updateVGL(const int iat,
+                                    const std::vector<bool>& isAccepted,
+                                    const int num_groups,
+                                    const RadialFunctor<T>* const functors[],
+                                    const int n_src,
+                                    const int* grp_ids,
+                                    const int nw,
+                                    T* mw_vgl,
+                                    const int n_padded,
+                                    const T* mw_dist,
+                                    T* mw_allUat,
+                                    T* mw_cur_allu,
+                                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
+{ throw std::runtime_error("RadialFunctor::mw_updateVGL not implemented"); }
+
+template<typename T>
 void RadialFunctor<T>::setCusp(real_type cusp)
 {}
 

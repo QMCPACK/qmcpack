@@ -29,8 +29,6 @@
 
 namespace qmcplusplus
 {
-template<typename REAL>
-struct BsplineFunctor;
 
 template<typename T>
 struct TwoBodyJastrowMultiWalkerMem;
@@ -105,8 +103,6 @@ private:
   std::map<std::string, std::unique_ptr<RadialFunctor<T>>> J2Unique;
   ///Container for \f$F[ig*NumGroups+jg]\f$. treat every pointer as a reference.
   std::vector<RadialFunctor<T>*> F;
-  ///Container for \f$BsplineFunctor<T>*\f$ when use_offload_ is true.
-  std::vector<BsplineFunctor<T>*> F_bsp;
   ///optimizable variables extracted from functors
   OptVariables myVars;
 

@@ -14,7 +14,6 @@
 
 
 #include "TwoBodyJastrow.h"
-#include "BsplineFunctor.h"
 #include "Particle/VirtualParticleSet.h"
 #include "CPU/SIMD/algorithm.hpp"
 #include "SoaDistanceTableABOMPTarget.h"
@@ -204,9 +203,12 @@ void TwoBodyJastrow<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunction
   const int igt = vp_leader.getRefPS().getGroupID(vp_list[0].refPtcl);
   const auto& dt_leader(vp_leader.getDistTableAB(wfc_leader.my_table_ID_));
 
-  BsplineFunctor<T>::mw_evaluateV(NumGroups, F_bsp.data() + igt * NumGroups, wfc_leader.N, grp_ids.data(), nVPs, mw_refPctls.data(),
-                   dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
-                   wfc_leader.mw_mem_handle_.getResource().transfer_buffer);
+  const auto* func_row = F.data() + igt * NumGroups;
+  if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
+      it != func_row + NumGroups)
+    (*it)->mw_evaluateV(NumGroups, func_row, wfc_leader.N, grp_ids.data(), nVPs, mw_refPctls.data(),
+                        dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
+                        wfc_leader.mw_mem_handle_.getResource().transfer_buffer);
 
   size_t ivp = 0;
   for (int iw = 0; iw < nw; ++iw)
@@ -308,8 +310,6 @@ TwoBodyJastrow<T>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, b
     throw std::runtime_error("TwoBodyJastrow object name cannot be empty!");
 
   F.resize(NumGroups * NumGroups, nullptr);
-  if (use_offload_)
-    F_bsp.resize(NumGroups * NumGroups, nullptr);
 
   // set up grp_ids
   grp_ids.resize(N);
@@ -359,13 +359,6 @@ void TwoBodyJastrow<T>::addFunc(int ia, int ib, std::unique_ptr<RadialFunctor<T>
 {
   assert(ia < NumGroups);
   assert(ib < NumGroups);
-  BsplineFunctor<T>* bsp = nullptr;
-  if (use_offload_)
-  {
-    bsp = dynamic_cast<BsplineFunctor<T>*>(j.get());
-    if (!bsp)
-      throw std::runtime_error("TwoBodyJastrow offload only supports BsplineFunctor.");
-  }
   if (ia == ib)
   {
     if (ia == 0) //first time, assign everything
@@ -374,18 +367,10 @@ void TwoBodyJastrow<T>::addFunc(int ia, int ib, std::unique_ptr<RadialFunctor<T>
       for (int ig = 0; ig < NumGroups; ++ig)
         for (int jg = 0; jg < NumGroups; ++jg, ++ij)
           if (F[ij] == nullptr)
-          {
             F[ij] = j.get();
-            if (use_offload_)
-              F_bsp[ij] = bsp;
-          }
     }
     else
-    {
       F[ia * NumGroups + ib] = j.get();
-      if (use_offload_)
-        F_bsp[ia * NumGroups + ib] = bsp;
-    }
   }
   else
   {
@@ -393,19 +378,10 @@ void TwoBodyJastrow<T>::addFunc(int ia, int ib, std::unique_ptr<RadialFunctor<T>
     // uu/dd/etc. was prevented by the builder
     if (N == NumGroups)
       for (int ig = 0; ig < NumGroups; ++ig)
-      {
         F[ig * NumGroups + ig] = j.get();
-        if (use_offload_)
-          F_bsp[ig * NumGroups + ig] = bsp;
-      }
     // generic case
     F[ia * NumGroups + ib] = j.get();
     F[ib * NumGroups + ia] = j.get();
-    if (use_offload_)
-    {
-      F_bsp[ia * NumGroups + ib] = bsp;
-      F_bsp[ib * NumGroups + ia] = bsp;
-    }
   }
   std::stringstream aname;
   aname << ia << ib;
@@ -498,7 +474,7 @@ void TwoBodyJastrow<T>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionCompo
     return;
   }
 
-  //right now. Directly use BsplineFunctor<T>::mw_evaluateVGL implementation.
+  //right now. Directly use RadialFunctor::mw_evaluateVGL implementation.
   assert(this == &wfc_list.getLeader());
   auto& wfc_leader      = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   auto& p_leader        = p_list.getLeader();
@@ -515,9 +491,11 @@ void TwoBodyJastrow<T>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionCompo
 
   dt_leader.mw_evalNewOldDists(p_list, iat, mw_new_old_dist_displ);
 
-  BsplineFunctor<T>::mw_evaluateVGL(iat, NumGroups, F_bsp.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
-                     mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_cur_allu.data(),
-                     mw_res.mw_ratiograd_buffer);
+  const auto* func_row = F.data() + p_leader.GroupID[iat] * NumGroups;
+  if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
+      it != func_row + NumGroups)
+    (*it)->mw_evaluateVGL(iat, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_padded,
+                          mw_new_old_dist_displ.data(), mw_cur_allu.data(), mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
   {
@@ -601,9 +579,11 @@ void TwoBodyJastrow<T>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionCompo
 
   dt_leader.mw_evalNewOldDists(p_list, iat, mw_new_old_dist_displ);
 
-  BsplineFunctor<T>::mw_evaluateVGL(iat, NumGroups, F_bsp.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N, grp_ids.data(), nw,
-                     mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_cur_allu.data(),
-                     mw_res.mw_ratiograd_buffer);
+  const auto* func_row = F.data() + p_leader.GroupID[iat] * NumGroups;
+  if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
+      it != func_row + NumGroups)
+    (*it)->mw_evaluateVGL(iat, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_padded,
+                          mw_new_old_dist_displ.data(), mw_cur_allu.data(), mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
   {
@@ -696,9 +676,11 @@ void TwoBodyJastrow<T>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunct
   }
 
   // this call may go asynchronous, then need to wait at mw_calcRatio mw_ratioGrad and mw_completeUpdates
-  BsplineFunctor<T>::mw_updateVGL(iat, isAccepted, NumGroups, F_bsp.data() + p_leader.GroupID[iat] * NumGroups, wfc_leader.N,
-                   grp_ids.data(), nw, mw_vgl.data(), N_padded, mw_new_old_dist_displ.data(), mw_allUat.data(),
-                   mw_cur_allu.data(), mw_res.mw_update_buffer);
+  const auto* func_row = F.data() + p_leader.GroupID[iat] * NumGroups;
+  if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
+      it != func_row + NumGroups)
+    (*it)->mw_updateVGL(iat, isAccepted, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_padded,
+                        mw_new_old_dist_displ.data(), mw_allUat.data(), mw_cur_allu.data(), mw_res.mw_update_buffer);
 }
 
 template<typename T>

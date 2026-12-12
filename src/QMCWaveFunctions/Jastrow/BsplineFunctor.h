@@ -172,17 +172,17 @@ struct BsplineFunctor : public RadialFunctor<REAL>
    * If mw_cur_allu is dual space, data is created on the device and there is no transfer to the host
    * because it will be consumed by mw_updateVGL on the device.
    */
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const BsplineFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             REAL* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const REAL* mw_dist, // [nw][DIM+1][n_padded]
-                             REAL* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
+  void mw_evaluateVGL(const int iat,
+                      const int num_groups,
+                      const RadialFunctor<REAL>* const functors[],
+                      const int n_src,
+                      const int* grp_ids,
+                      const int nw,
+                      REAL* mw_vgl, // [nw][DIM+2]
+                      const int n_padded,
+                      const REAL* mw_dist, // [nw][DIM+1][n_padded]
+                      REAL* mw_cur_allu,   // [nw][3][n_padded]
+                      Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   /** evaluate sum of the pair potentials for [iStart,iEnd)
    * @param iat dummy
@@ -213,16 +213,16 @@ struct BsplineFunctor : public RadialFunctor<REAL>
    *
    * If mw_dist is dual space, up-to-date data is assumed on device.
    */
-  static void mw_evaluateV(const int num_groups,
-                           const BsplineFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const REAL* mw_dist,
-                           const int dist_stride,
-                           REAL* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<REAL>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const REAL* mw_dist,
+                    const int dist_stride,
+                    REAL* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   inline static Real evaluate_impl(Real r, const Real* coefs, const Real DeltaRInv, const int max_index)
   {
@@ -367,19 +367,19 @@ struct BsplineFunctor : public RadialFunctor<REAL>
    * If mw_dist is dual space, up-to-date data is assumed on device.
    * If mw_cur_allu is dual space, data on the device is consumed and no transfer is needed.
    */
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const BsplineFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           REAL* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
-                           REAL* mw_allUat,     // [nw][DIM+2][n_padded]
-                           REAL* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
+  void mw_updateVGL(const int iat,
+                    const std::vector<bool>& isAccepted,
+                    const int num_groups,
+                    const RadialFunctor<REAL>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int nw,
+                    REAL* mw_vgl, // [nw][DIM+2]
+                    const int n_padded,
+                    const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
+                    REAL* mw_allUat,     // [nw][DIM+2][n_padded]
+                    REAL* mw_cur_allu,   // [nw][3][n_padded]
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   inline bool evaluateDerivatives(Real r, std::vector<TinyVector<Real, 3>>& derivs) override
   {

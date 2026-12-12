@@ -223,16 +223,16 @@ struct ShortRangeCuspFunctor : public RadialFunctor<T>
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const ShortRangeCuspFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {
