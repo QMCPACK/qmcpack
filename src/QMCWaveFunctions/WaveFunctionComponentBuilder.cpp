@@ -15,7 +15,6 @@
 
 
 #include "WaveFunctionComponentBuilder.h"
-#include "OhmmsData/XMLParsingString.h"
 
 /**@file WaveFunctionComponentBuilder.cpp
   *@brief Initialization of static data members for wavefunction-related tags.
@@ -51,18 +50,5 @@ std::string WaveFunctionComponentBuilder::ionorb_tag = "ionwf";
 std::string WaveFunctionComponentBuilder::backflow_tag = "backflow";
 
 std::string WaveFunctionComponentBuilder::multisd_tag = "multideterminant";
-
-std::string extractCoefficientsID(xmlNodePtr cur)
-{
-  xmlNodePtr xmlCoefs = cur->xmlChildrenNode;
-  while (xmlCoefs != NULL)
-  {
-    std::string cname((const char*)xmlCoefs->name);
-    if (cname == "coefficients")
-      return getXMLAttributeValue(xmlCoefs, "id");
-    xmlCoefs = xmlCoefs->next;
-  }
-  return "";
-}
 
 } // namespace qmcplusplus

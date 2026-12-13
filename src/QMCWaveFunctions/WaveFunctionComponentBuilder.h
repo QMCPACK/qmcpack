@@ -99,8 +99,5 @@ protected:
   const std::string class_name_;
 };
 
-/// return the id of the first coefficients child node. If not found, return an empty string
-std::string extractCoefficientsID(xmlNodePtr cur);
-
 } // namespace qmcplusplus
 #endif
