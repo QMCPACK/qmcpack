@@ -38,7 +38,6 @@ ForceChiesaPBCAA::ForceChiesaPBCAA(ParticleSet& ions, ParticleSet& elns, bool fi
   N_basis         = 4;
   forces_         = 0.0;
   forces_ion_ion_ = 0.0;
-  ions.turnOnPerParticleSK();
   //This sets up the long range breakups.
   initBreakup(elns);
   if (first_time == true)
