@@ -120,7 +120,7 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
 
   RadialJastrowBuilder jastrow(c, elec_, ions_);
 
-  using J1Type = J1OrbitalSoA<BsplineFunctor<RealType>>;
+  using J1Type = J1OrbitalSoA<RealType>;
   auto j1_uptr = jastrow.buildComponent(jas1);
   J1Type* j1   = dynamic_cast<J1Type*>(j1_uptr.get());
   REQUIRE(j1);
@@ -236,7 +236,8 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
                      {10.80, 0, 0, 0},
                      {11.40, 0, 0, 0}};
 
-  BsplineFunctor<RealType>* bf = j1->getFunctors()[0];
+  auto* bf = dynamic_cast<BsplineFunctor<RealType>*>(j1->getFunctors()[0]);
+  REQUIRE(bf);
 
   for (int i = 0; i < N; i++)
   {
@@ -362,7 +363,8 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
                        {10.80, 0, 0, 0},
                        {11.40, 0, 0, 0}};
 
-  BsplineFunctor<RealType>* bf2 = j12->getFunctors()[0];
+  auto* bf2 = dynamic_cast<BsplineFunctor<RealType>*>(j12->getFunctors()[0]);
+  REQUIRE(bf2);
 
   for (int i = 0; i < N2; i++)
   {

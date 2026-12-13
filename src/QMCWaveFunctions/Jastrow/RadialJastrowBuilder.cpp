@@ -43,7 +43,7 @@ template<class RadFuncType, unsigned Implementation = RadialJastrowBuilder::deta
 class JastrowTypeHelper
 {
 public:
-  using J1Type     = J1OrbitalSoA<RadFuncType>;
+  using J1Type     = J1OrbitalSoA<RadialJastrowBuilder::RealType>;
   using J1SpinType = J1Spin<RadFuncType>;
   using J2Type     = TwoBodyJastrow<RadialJastrowBuilder::RealType>;
 };
@@ -437,7 +437,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ1<RPAFunctor
   using RadFunctorType   = CubicSplineSingle<Real, SplineEngineType>;
   using GridType         = LinearGrid<Real>;
   using HandlerType      = LRHandlerBase;
-  using J1Type           = J1OrbitalSoA<RadFunctorType>;
+  using J1Type           = J1OrbitalSoA<Real>;
 
   std::string input_name;
   std::string rpafunc = "RPA";
