@@ -22,6 +22,7 @@
 add_subdirectory(detail)
 
 set(WFBASE_SRCS
+    CorrelationsBuilder.cpp
     RadialFunctor.cpp
     VariableSet.cpp
     NaNguard.cpp
