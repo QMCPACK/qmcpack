@@ -881,8 +881,8 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
             if (irow == jcol || (irow * 2 + 1 == total_num && jcol > irow))
               continue;
 
-            const size_t i = irow > jcol ? irow : total_num - 1 - irow;
-            const size_t j = irow > jcol ? jcol : total_num - 1 - jcol;
+            const size_t i = irow < jcol ? irow : total_num - 1 - irow;
+            const size_t j = irow < jcol ? jcol : total_num - 1 - jcol;
 
             SR += Zat[i] * Zat[j] *
                 OffloadSpline::splint(r_min, r_max, X, delta_inv, m_Y, m_Y2, first_deriv, const_value, dist) / dist;
