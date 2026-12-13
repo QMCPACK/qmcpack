@@ -20,7 +20,7 @@
  */
 #ifndef QMCPLUSPLUS_PADEFUNCTORS_H
 #define QMCPLUSPLUS_PADEFUNCTORS_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 // #include <vector>
@@ -35,7 +35,7 @@ namespace qmcplusplus
  * Similar to PadeJastrow with a scale.
  */
 template<class T>
-struct PadeFunctor : public OptimizableFunctorBase
+struct PadeFunctor : public RadialFunctor
 {
   ///true, if A is optimizable
   bool Opt_A;
@@ -62,7 +62,7 @@ struct PadeFunctor : public OptimizableFunctorBase
 
   ///default constructor
   PadeFunctor(const std::string& my_name)
-      : OptimizableFunctorBase(my_name), Opt_A(false), Opt_B(true), A(1.0), B0(1.0), Scale(1.0), ID_A("0"), ID_B("0")
+      : RadialFunctor(my_name), Opt_A(false), Opt_B(true), A(1.0), B0(1.0), Scale(1.0), ID_A("0"), ID_B("0")
   { reset(); }
 
   constexpr static bool isOMPoffload() { return false; }
@@ -74,7 +74,7 @@ struct PadeFunctor : public OptimizableFunctorBase
     reset();
   }
 
-  OptimizableFunctorBase* makeClone() const override { return new PadeFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new PadeFunctor(*this); }
 
   void reset() override
   {
@@ -311,7 +311,7 @@ struct PadeFunctor : public OptimizableFunctorBase
  * Prototype of the template parameter of TwoBodyJastrow and OneBodyJastrow
  */
 template<class T>
-struct Pade2ndOrderFunctor : public OptimizableFunctorBase
+struct Pade2ndOrderFunctor : public RadialFunctor
 {
   ///coefficients
   real_type A, B, C, C2;
@@ -325,10 +325,10 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
 
   ///constructor
   Pade2ndOrderFunctor(const std::string& my_name, real_type a = 1.0, real_type b = 1.0, real_type c = 1.0)
-      : OptimizableFunctorBase(my_name), A(a), B(b), C(c), ID_A("0"), ID_B("0"), ID_C("0")
+      : RadialFunctor(my_name), A(a), B(b), C(c), ID_A("0"), ID_B("0"), ID_C("0")
   { reset(); }
 
-  OptimizableFunctorBase* makeClone() const override { return new Pade2ndOrderFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new Pade2ndOrderFunctor(*this); }
 
   /** reset the internal variables.
    */
@@ -612,7 +612,7 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
 * Prototype of the template parameter of TwoBodyJastrow and OneBodyJastrow
 */
 template<class T>
-struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
+struct PadeTwo2ndOrderFunctor : public RadialFunctor
 {
   ///coefficients
   real_type A, B, C, D;
@@ -642,7 +642,7 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
         ID_D("0")
   { reset(); }
 
-  OptimizableFunctorBase* makeClone() const override { return new PadeTwo2ndOrderFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new PadeTwo2ndOrderFunctor(*this); }
 
   /** reset the internal variables.
    */
@@ -922,7 +922,7 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
  * Prototype of the template parameter of TwoBodyJastrow and OneBodyJastrow
  */
 template<class T>
-struct ScaledPadeFunctor : public OptimizableFunctorBase
+struct ScaledPadeFunctor : public RadialFunctor
 {
   ///coefficients
   real_type A, B, C;
@@ -931,7 +931,7 @@ struct ScaledPadeFunctor : public OptimizableFunctorBase
   ///constructor
   explicit ScaledPadeFunctor(real_type a = 1.0, real_type b = 1.0, real_type c = 1.0) : A(a), B(b), C(c) { reset(); }
 
-  OptimizableFunctorBase* makeClone() const override { return new ScaledPadeFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new ScaledPadeFunctor(*this); }
 
   /** reset the internal variables.
    */

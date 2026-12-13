@@ -15,7 +15,7 @@
  */
 #ifndef QMCPLUSPLUS_SHORTRANGECUSPFUNCTOR_H
 #define QMCPLUSPLUS_SHORTRANGECUSPFUNCTOR_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 #include <stdexcept>
@@ -54,7 +54,7 @@ namespace qmcplusplus
 *
 **********************************************************************************************************/
 template<class T>
-struct ShortRangeCuspFunctor : public OptimizableFunctorBase
+struct ShortRangeCuspFunctor : public RadialFunctor
 {
   //*****************************************************************************//
   //*******************************  Member Data ********************************//
@@ -85,7 +85,7 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
 
   ///default constructor
   ShortRangeCuspFunctor(const std::string& my_name)
-      : OptimizableFunctorBase(my_name),
+      : RadialFunctor(my_name),
         Opt_A(false),
         Opt_R0(true),
         Opt_B(true),
@@ -109,9 +109,9 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   }
 
   ///clone the functor
-  OptimizableFunctorBase* makeClone() const override { return new ShortRangeCuspFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new ShortRangeCuspFunctor(*this); }
 
-  ///Implement the reset function, which was pure virtual in OptimizableFunctorBase, even though we don't need it
+  ///Implement the reset function, which was pure virtual in RadialFunctor, even though we don't need it
   void reset() override
   {
     //cutoff_radius = 1.0e4; //some big range

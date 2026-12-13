@@ -13,28 +13,27 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-/** @file OptimizableFunctorBase.h
+/** @file RadialFunctor.h
  * @brief Define a base class for one-dimensional functions with optimizable variables
  */
-#ifndef QMCPLUSPLUS_OPTIMIZABLEFUNCTORBASE_H
-#define QMCPLUSPLUS_OPTIMIZABLEFUNCTORBASE_H
+#ifndef QMCPLUSPLUS_RADIALFUNCTOR_H
+#define QMCPLUSPLUS_RADIALFUNCTOR_H
 
 #include "OptimizableObject.h"
 #include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsPETE/TinyVector.h"
-//#include <cstdio>
 #include <iostream>
 
 namespace qmcplusplus
 {
 /** Base class for any functor with optimizable parameters
  *
- * Derived classes from OptimizableFunctorBase are called "functor"s and
+ * Derived classes from RadialFunctor are called "functor"s and
  * can be used as a template signature for  Jastrow functions.
  * - OneBodyJastroOrbital<FUNC>
  * - TwoBodyJastroOrbital<FUNC>
  * Functor in qmcpack denotes any function which returns a value at a point, e.g.,
- * GTO, STO, one-dimensional splines etc. OptimizableFunctorBase is introduced for
+ * GTO, STO, one-dimensional splines etc. RadialFunctor is introduced for
  * optimizations. The virtual functions are intended for non-critical operations that
  * are executed infrequently during optimizations.
  *
@@ -44,7 +43,7 @@ namespace qmcplusplus
  * Unlike VarList which uses map, VariableSet is serialized in that the internal order is according
  * to insert calls.
  */
-struct OptimizableFunctorBase : public OptimizableObject
+struct RadialFunctor : public OptimizableObject
 {
   ///typedef for real values
   using real_type = OptVariables::real_type;
@@ -53,9 +52,9 @@ struct OptimizableFunctorBase : public OptimizableObject
   ///maximum cutoff
   real_type cutoff_radius = 0.0;
   ///default constructor
-  inline OptimizableFunctorBase(const std::string& name = "") : OptimizableObject(name) {}
+  inline RadialFunctor(const std::string& name = "") : OptimizableObject(name) {}
   ///virtual destrutor
-  virtual ~OptimizableFunctorBase() = default;
+  virtual ~RadialFunctor() = default;
 
   /** check in variational parameters to the global list of parameters used by the optimizer.
    * @param active a super set of optimizable variables
@@ -71,11 +70,9 @@ struct OptimizableFunctorBase : public OptimizableObject
    */
   using OptimizableObject::resetParametersExclusive;
 
-  inline void getIndex(const OptVariables& active) { myVars.getIndex(active); }
-
   /** create a clone of this object
    */
-  virtual OptimizableFunctorBase* makeClone() const = 0;
+  virtual RadialFunctor* makeClone() const = 0;
 
   /** reset function
    */
@@ -101,10 +98,6 @@ struct OptimizableFunctorBase : public OptimizableObject
   virtual bool put(xmlNodePtr cur) = 0;
 
   /** empty virtual function to help builder classes
-  */
-  virtual void setDensity(real_type n) {}
-
-  /** empty virtual function to help builder classes
    */
   virtual void setCusp(real_type cusp) {}
 
@@ -116,10 +109,6 @@ struct OptimizableFunctorBase : public OptimizableObject
   { return false; }
 
   virtual inline bool evaluateDerivatives(real_type r, std::vector<real_type>& derivs) { return false; }
-
-  // mmorales: don't know how to solve a template problem for cusp correction,
-  //           so for now I do this
-  virtual void setGridManager(bool willmanage) {}
 };
 
 /** evaluates a functor (value and derivative) and dumps the quantities to output
@@ -127,7 +116,7 @@ struct OptimizableFunctorBase : public OptimizableObject
  * @param os the output stream to write the quantities to
  * @param extent the functor is evaluated from [0, extent) unless extent < 0, in which case the functor is evaluated from [0, cutoff_radius)
  */
-void print(OptimizableFunctorBase& func, std::ostream& os, double extent = -1.0);
+void print(RadialFunctor& func, std::ostream& os, double extent = -1.0);
 
 /// return the id of the first coefficients. If not found, return an emtpy string
 std::string extractCoefficientsID(xmlNodePtr cur);

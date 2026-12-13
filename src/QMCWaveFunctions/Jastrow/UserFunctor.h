@@ -28,7 +28,7 @@
  */
 #ifndef QMCPLUSPLUS_USERFUNCTOR_H
 #define QMCPLUSPLUS_USERFUNCTOR_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 // #include <vector>
@@ -44,7 +44,7 @@ namespace qmcplusplus
  *
  */
 template<class T>
-struct UserFunctor : public OptimizableFunctorBase
+struct UserFunctor : public RadialFunctor
 {
   /// Is optimizable
   bool Opt_A;
@@ -63,7 +63,7 @@ struct UserFunctor : public OptimizableFunctorBase
 
 
   ///default constructor
-  UserFunctor(const std::string& my_name) : OptimizableFunctorBase(my_name) { reset(); }
+  UserFunctor(const std::string& my_name) : RadialFunctor(my_name) { reset(); }
 
   constexpr static bool isOMPoffload() { return false; }
 
@@ -75,7 +75,7 @@ struct UserFunctor : public OptimizableFunctorBase
   }
 
 
-  OptimizableFunctorBase* makeClone() const override { return new UserFunctor(*this); }
+  RadialFunctor* makeClone() const override { return new UserFunctor(*this); }
 
   void reset() override {}
 
