@@ -48,8 +48,9 @@ TEST_CASE("StructFact", "[lrhandler]")
   ref.R[2] = {0.3, 4.0, 1.4};
   ref.R[3] = {3.2, 4.7, 0.7};
 
+  ref.update();
   REQUIRE(simulation_cell.getKLists().getNumK() == 263786);
-  StructFact sk(ref.getLRBox(), simulation_cell.getKLists());
+  StructFact sk(simulation_cell.getKLists());
   sk.updateAllPart(ref);
 
   CHECK(sk.rhok_r.rows() == ref.groups());
@@ -142,6 +143,50 @@ TEST_CASE("StructFact mw_updateAllPart offload", "[lrhandler]")
         CHECK(sk_got.rhok_i[s][ik] == Approx(sk_ref.rhok_i[s][ik]));
       }
   }
+}
+
+TEST_CASE("StructFact multi-block particles", "[lrhandler]")
+{
+  Lattice lattice;
+  lattice.BoxBConds     = true;
+  lattice.LR_dim_cutoff = 15.0;
+  lattice.R.diagonal(5.0);
+  lattice.reset();
+  lattice.SetLRCutoffs(lattice.Rv);
+
+  const SimulationCell simulation_cell(lattice);
+  const auto& klists = simulation_cell.getKLists();
+  const int nk       = klists.getNumK();
+  const auto& kpts   = klists.getKptsCart();
+
+  ParticleSet p(simulation_cell);
+  SpeciesSet& tspecies = p.getSpeciesSet();
+  tspecies.addSpecies("u");
+  tspecies.addSpecies("d");
+  // Exceed block_size = 128 in both species to cover multi-block + remainder
+  p.create({140, 130});
+  for (int i = 0; i < p.getTotalNum(); ++i)
+    p.R[i] = {std::fmod(0.37 * i, 5.0), std::fmod(0.73 * i + 0.2, 5.0), std::fmod(1.13 * i + 0.5, 5.0)};
+
+  p.update();
+  StructFact sk(klists);
+  sk.updateAllPart(p);
+
+  const auto& group_offsets = p.get_group_offsets();
+  for (int s = 0; s < p.groups(); ++s)
+    for (int ik = 0; ik < nk; ++ik)
+    {
+      double ref_r = 0.0;
+      double ref_i = 0.0;
+      for (int ip = group_offsets[s]; ip < group_offsets[s + 1]; ++ip)
+      {
+        const double phase = dot(kpts[ik], p.R[ip]);
+        ref_r += std::cos(phase);
+        ref_i += std::sin(phase);
+      }
+      CHECK(sk.rhok_r[s][ik] == Approx(ref_r).margin(1e-10));
+      CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(1e-10));
+    }
 }
 
 } // namespace qmcplusplus

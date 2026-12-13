@@ -14,9 +14,9 @@
 #ifndef QMCPLUSPLUS_STRUCTFACT_H
 #define QMCPLUSPLUS_STRUCTFACT_H
 
-#include "OhmmsPETE/OhmmsVector.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Configuration.h"
+#include "LongRange/PhaseFactors1D.h"
 #include <Resource.h>
 #include <NewTimer.h>
 #include <OMPTarget/OffloadAlignedAllocators.hpp>
@@ -49,14 +49,13 @@ public:
   int SuperCellEnum;
   ///2-D container for the phase
   Matrix<RealType> rhok_r, rhok_i;
-  /** Constructor - copy ParticleSet and init. k-shells
-   * @param lattice long range box
-   * @param kc cutoff for k
+  /** Constructor - init from k-lists
+   * @param k_lists k-vector container from SimulationCell
    *
    * At least in the batched version Structure factor is _NOT_ valid
    * after construction.
    */
-  StructFact(const ParticleLayout& lattice, const KContainer& k_lists);
+  explicit StructFact(const KContainer& k_lists);
   /// desructor
   ~StructFact();
 
@@ -79,14 +78,11 @@ public:
 private:
   /// Compute all rhok elements from the start
   void computeRhok(const ParticleSet& P);
-  /** resize the internal data
-   * @param nkpts
-   * @param num_species number of species
-   */
-  void resize(int nkpts, int num_species);
 
   /// K-Vector List.
   const KContainer& k_lists_;
+  /// 1D-factorized phase tables reused across computeRhok calls
+  PhaseFactors1D<QMCTraits::DIM, 64> phase1d_;
   /// timer for updateAllPart
   NewTimer& update_all_timer_;
 };

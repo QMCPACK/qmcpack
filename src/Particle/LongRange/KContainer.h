@@ -52,6 +52,7 @@ public:
 
   const std::vector<int>& getKShell() const { return kshell; };
 
+  const TinyVector<int, DIM + 1>& getMMax() const { return mmax; }
 
   int getMinusK(int k) const;
 

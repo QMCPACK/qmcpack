@@ -924,18 +924,17 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
   {
     const auto& klists = P.getSimulationCell().getKLists();
     const auto& kshell = klists.getKShell();
-    const auto& kpts   = klists.getKptsCart();
+    const auto& kpts   = klists.getKpts();
+    const auto& lrbox  = P.getLRBox();
     const size_t nk    = kshell[lr_aa_->MaxKshell];
-    Matrix<RealType> eikr_r(NumCenters, nk);
-    Matrix<RealType> eikr_i(NumCenters, nk);
-    std::vector<RealType> phiV(nk);
+    std::vector<PhaseFactors1D<OHMMS_DIM, 1, RealType>> phase1d(NumCenters);
     for (int i = 0; i < NumCenters; ++i)
     {
-      const auto& pos = P.R[i];
-      for (size_t ki = 0; ki < nk; ++ki)
-        phiV[ki] = dot(kpts[ki], pos);
-      eval_e2iphi(nk, phiV.data(), eikr_r[i], eikr_i[i]);
+      phase1d[i].resize(klists.getMMax());
+      phase1d[i].compute(lrbox, P.R[i]);
     }
+    std::vector<RealType> eikr_r_i(nk), eikr_i_i(nk);
+    std::vector<RealType> eikr_r_j(nk), eikr_i_j(nk);
     const auto& d_aa(P.getDistTableAA(d_aa_ID));
     DistanceTable::DistRow dist(NumCenters);
     DistanceTable::DisplRow dr(NumCenters);
@@ -943,13 +942,18 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
     //distance table handles jat<iat
     for (int iat = 1; iat < NumCenters; ++iat)
     {
+      for (size_t ki = 0; ki < nk; ++ki)
+        phase1d[iat].eval(kpts[ki], eikr_r_i[ki], eikr_i_i[ki]);
       mRealType u        = 0;
       const int slab_dir = OHMMS_DIM - 1;
       d_aa.evalRow(P, iat, dist, dr, 0, iat);
       for (int jat = 0; jat < iat; ++jat)
       {
+        for (size_t ki = 0; ki < nk; ++ki)
+          phase1d[jat].eval(kpts[ki], eikr_r_j[ki], eikr_i_j[ki]);
         const RealType z = std::abs(dr[jat][slab_dir]);
-        u += Zat[jat] * lr_aa_->evaluate_slab(z, kshell, eikr_r[iat], eikr_i[iat], eikr_r[jat], eikr_i[jat]);
+        u += Zat[jat] *
+            lr_aa_->evaluate_slab(z, kshell, eikr_r_i.data(), eikr_i_i.data(), eikr_r_j.data(), eikr_i_j.data());
       }
       res += Zat[iat] * u;
     }

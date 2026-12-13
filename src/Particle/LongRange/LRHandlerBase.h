@@ -20,7 +20,7 @@
 #define QMCPLUSPLUS_LRHANLDERBASE_AND_DUMMY_H
 
 #include "coulomb_types.h"
-#include "CPU/e2iphi.h"
+#include "LongRange/PhaseFactors1D.h"
 #include "LongRange/StructFact.h"
 #include "Particle/ParticleSet.h"
 
@@ -121,7 +121,7 @@ struct LRHandlerBase
 
   /** Evaluate per-particle long-range potential on particles A interacting with charge density of B:
    *  v_out[i] += 0.5 * chargeA[i] * \sum_k F_k Re[ e^{-i k.r_i} * (\sum_s chargeB_spec[s] * rhokB[s][k]) ]
-   *  Computes e^{i k.r_i} on the fly in k-blocks to avoid O(Np * Nk) per-particle storage.
+   *  Uses 1D-factorized phase tables (O(mmax) per particle, 3 sincos per particle) and O(Nk) pre-contracted rhok.
    *  Returns the sum over all particles i of the added contributions.
    */
   template<typename OutReal>
@@ -131,8 +131,9 @@ struct LRHandlerBase
                                        const std::vector<pRealType>& chargeB_spec,
                                        OutReal* v_out) const
   {
-    const auto& kshell         = B.getSimulationCell().getKLists().getKShell();
-    const auto& kpts           = A.getSimulationCell().getKLists().getKptsCart();
+    const auto& klists         = B.getSimulationCell().getKLists();
+    const auto& kshell         = klists.getKShell();
+    const auto& kpts           = klists.getKpts();
     const StructFact& skB      = B.getSK();
     const size_t nk            = kshell[MaxKshell];
     const size_t num_species_B = chargeB_spec.size();
@@ -155,25 +156,20 @@ struct LRHandlerBase
       }
     }
 
-    constexpr size_t kblock_size = 512;
-    const size_t num_kblocks     = (nk + kblock_size - 1) / kblock_size;
-    pRealType phiV[kblock_size], eikr_r[kblock_size], eikr_i[kblock_size];
+    const auto& lrbox        = A.getLRBox();
     const size_t num_ptcls_A = chargeA.size();
-    mRealType vlr_tot        = 0.0;
+    PhaseFactors1D<OHMMS_DIM, 1, pRealType> phase1d(klists.getMMax());
+    mRealType vlr_tot = 0.0;
 
     for (size_t i = 0; i < num_ptcls_A; ++i)
     {
-      const auto& pos = A.R[i];
-      mRealType v1    = 0.0;
-      for (size_t ib = 0; ib < num_kblocks; ++ib)
+      phase1d.compute(lrbox, A.R[i]);
+      mRealType v1 = 0.0;
+      for (size_t ki = 0; ki < nk; ++ki)
       {
-        const size_t offset          = ib * kblock_size;
-        const size_t this_block_size = std::min(kblock_size, nk - offset);
-        for (size_t ki = 0; ki < this_block_size; ++ki)
-          phiV[ki] = dot(kpts[ki + offset], pos);
-        eval_e2iphi(this_block_size, phiV, eikr_r, eikr_i);
-        for (size_t ki = 0; ki < this_block_size; ++ki)
-          v1 += fk_rhok_r[ki + offset] * eikr_r[ki] + fk_rhok_i[ki + offset] * eikr_i[ki];
+        pRealType cr, ci;
+        phase1d.eval(kpts[ki], cr, ci);
+        v1 += fk_rhok_r[ki] * cr + fk_rhok_i[ki] * ci;
       }
       v1 *= 0.5 * chargeA[i];
       v_out[i] += v1;
@@ -196,31 +192,25 @@ struct LRHandlerBase
                            std::vector<pRealType>& Zat,
                            std::vector<TinyVector<pRealType, OHMMS_DIM>>& grad1) const
   {
+    const auto& klists               = A.getSimulationCell().getKLists();
+    const auto& kpts                 = klists.getKpts();
+    const std::vector<PosType>& kpts_cart = klists.getKptsCart();
     const pRealType* rhokB_r         = B.getSK().rhok_r[specB];
     const pRealType* rhokB_i         = B.getSK().rhok_i[specB];
-    const std::vector<PosType>& kpts = A.getSimulationCell().getKLists().getKptsCart();
     const size_t nk                  = Fk.size();
-    constexpr size_t kblock_size     = 512;
-    const size_t num_kblocks         = (nk + kblock_size - 1) / kblock_size;
-    pRealType phiV[kblock_size], eikr_r[kblock_size], eikr_i[kblock_size];
+    const auto& lrbox                = A.getLRBox();
+    PhaseFactors1D<OHMMS_DIM, 1, pRealType> phase1d(klists.getMMax());
     for (size_t iat = 0; iat < Zat.size(); iat++)
     {
-      const auto& pos = A.R[iat];
+      phase1d.compute(lrbox, A.R[iat]);
       TinyVector<mRealType, OHMMS_DIM> g(0);
-      for (size_t ib = 0; ib < num_kblocks; ib++)
+      for (size_t ki = 0; ki < nk; ki++)
       {
-        const size_t offset          = ib * kblock_size;
-        const size_t this_block_size = std::min(kblock_size, nk - offset);
-        for (size_t ki = 0; ki < this_block_size; ki++)
-          phiV[ki] = dot(kpts[ki + offset], pos);
-        eval_e2iphi(this_block_size, phiV, eikr_r, eikr_i);
-        for (size_t ki = 0; ki < this_block_size; ki++)
-        {
-          const size_t kidx = ki + offset;
-          const mRealType w = Fkg[kidx] * (eikr_r[ki] * rhokB_i[kidx] - eikr_i[ki] * rhokB_r[kidx]);
-          for (int d = 0; d < OHMMS_DIM; ++d)
-            g[d] += kpts[kidx][d] * w;
-        }
+        pRealType cr, ci;
+        phase1d.eval(kpts[ki], cr, ci);
+        const mRealType w = Fkg[ki] * (cr * rhokB_i[ki] - ci * rhokB_r[ki]);
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          g[d] += kpts_cart[ki][d] * w;
       }
       for (int d = 0; d < OHMMS_DIM; ++d)
         grad1[iat][d] -= Zat[iat] * g[d];
