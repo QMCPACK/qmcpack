@@ -24,7 +24,7 @@ endif()
 check_python_reqs("numpy;h5py" estimator-skinetic add_tests)
 
 if(add_tests)
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-estimator-skinetic
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/skinetic"
     INPUT_FILE vmc.xml
@@ -35,7 +35,7 @@ endif()
 check_python_reqs("numpy;h5py" estimator-latdev add_tests)
 
 if(add_tests)
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME deterministic-estimator-latdev
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/latdev"
     INPUT_FILE vmc.xml
@@ -46,7 +46,7 @@ endif()
 check_python_reqs("numpy;h5py" estimator-latdev-free add_tests)
 
 if(add_tests)
-  simple_run_and_check(
+  qmc_run_and_check(
     BASE_NAME short-estimator-latdev-free
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/latdev/free"
     INPUT_FILE two.xml
@@ -57,42 +57,46 @@ endif()
 check_python_reqs("numpy;h5py" estimator-sofk add_tests)
 
 if(add_tests)
-  simple_run_and_check(
-    BASE_NAME deterministic-estimator-sofk_pbyp-properties
+  qmc_run_and_check(
+    BASE_NAME deterministic-estimator-sofk_pbyp
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/sofk"
     INPUT_FILE pbyp_dat-h5.xml
-    THREADS 16
-    CHECK_SCRIPT check_properties_h5dat.py
+    THREADS 16)
+  add_test_check_script(
+    deterministic-estimator-sofk_pbyp-r1-t16
+    check_properties_h5dat.py
+    CHECK_SUFFIX properties
     CHECK_ARGS dat-h5_pbyp)
-  simple_run_and_check(
-    BASE_NAME deterministic-estimator-sofk_pbyp-collectables
-    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/sofk"
-    INPUT_FILE pbyp_dat-h5.xml
-    THREADS 16
-    CHECK_SCRIPT check_collectables_h5dat.py
+  add_test_check_script(
+    deterministic-estimator-sofk_pbyp-r1-t16
+    check_collectables_h5dat.py
+    CHECK_SUFFIX collectables
     CHECK_ARGS dat-h5_pbyp)
-  simple_run_and_check(
-    BASE_NAME deterministic-estimator-sofk_allp-properties
+
+  qmc_run_and_check(
+    BASE_NAME deterministic-estimator-sofk_allp
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/sofk"
     INPUT_FILE allp_dat-h5.xml
-    THREADS 16
-    CHECK_SCRIPT check_properties_h5dat.py
+    THREADS 16)
+  add_test_check_script(
+    deterministic-estimator-sofk_allp-r1-t16
+    check_properties_h5dat.py
+    CHECK_SUFFIX properties
     CHECK_ARGS dat-h5_allp)
-  simple_run_and_check(
-    BASE_NAME deterministic-estimator-sofk_allp-collectables
-    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/sofk"
-    INPUT_FILE allp_dat-h5.xml
-    THREADS 16
-    CHECK_SCRIPT check_collectables_h5dat.py
+  add_test_check_script(
+    deterministic-estimator-sofk_allp-r1-t16
+    check_collectables_h5dat.py
+    CHECK_SUFFIX collectables
     CHECK_ARGS dat-h5_allp)
+
   if(NOT QMC_MIXED_PRECISION)
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-estimator-acforce-legacy
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/acforce"
       INPUT_FILE vmc.legacy.in.xml
       THREADS 16
       CHECK_SCRIPT check_forces.py)
-    simple_run_and_check(
+    qmc_run_and_check(
       BASE_NAME deterministic-estimator-acforce-fast
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/estimator/acforce"
       INPUT_FILE vmc.fast.in.xml
