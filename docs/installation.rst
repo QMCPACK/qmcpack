@@ -386,7 +386,7 @@ the path to the source directory.
                                    programming models and the host compiler is Clang based.
                                    Use omp_target_associate_ptr instead of direct OpenMP offload maps in dual-space allocators.
                                    Allocate device memory using vendor runtimes instead of the OpenMP runtime.
-    QMC_DISABLE_HIP_HOST_REGISTER  ON/OFF(default). If ON, make all the use of hipHostRegister/Unregister
+    QMC_DISABLE_HIP_HOST_REGISTER  ON(default)/OFF. If ON, make all the use of hipHostRegister/Unregister
                                    as no-op, namely disabling all the use of pinned memory.
 
     QMC_OFFLOAD_USM                ON/OFF(default). If ON, enable OpenMP offload unified shared memory feature
