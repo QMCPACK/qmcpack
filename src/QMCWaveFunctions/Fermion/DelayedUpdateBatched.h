@@ -23,6 +23,7 @@
 #include "QueueAliases.hpp"
 #include "AccelBLAS.hpp"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
+#include "OMPTarget/ompReductionComplex.hpp"
 
 namespace qmcplusplus
 {
