@@ -39,24 +39,6 @@ namespace qmcplusplus
 class RPAFunctor
 {};
 
-// helper class to simplify and localize ugly ifdef stuff for types
-template<class RadFuncType, unsigned Implementation = RadialJastrowBuilder::detail::CPU>
-class JastrowTypeHelper
-{
-public:
-  using J1Type     = J1OrbitalSoA<RadialJastrowBuilder::RealType>;
-  using J1SpinType = J1Spin<RadialJastrowBuilder::RealType>;
-  using J2Type     = TwoBodyJastrow<RadialJastrowBuilder::RealType>;
-};
-
-template<>
-class JastrowTypeHelper<BsplineFunctor<RadialJastrowBuilder::RealType>, RadialJastrowBuilder::detail::OMPTARGET>
-{
-public:
-  using RadFuncType = BsplineFunctor<RadialJastrowBuilder::RealType>;
-  using J2Type      = TwoBodyJastrow<RadialJastrowBuilder::RealType>;
-};
-
 RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& target, ParticleSet& source)
     : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"), SourcePtcl(&source)
 {
@@ -130,18 +112,17 @@ void RadialJastrowBuilder::initTwoBodyFunctor(BsplineFunctor<RealType>& bfunc, d
 }
 
 
-template<class RadFuncType, unsigned Implementation>
-std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ2(xmlNodePtr cur)
+template<class RadFuncType>
+std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ2(xmlNodePtr cur, bool use_offload)
 {
   ReportEngine PRE(class_name_, "createJ2(xmlNodePtr)");
-  using Real   = typename RadFuncType::real_type;
-  using J2Type = typename JastrowTypeHelper<RadFuncType, Implementation>::J2Type;
+  using Real = typename RadFuncType::real_type;
 
   std::string input_name(getXMLAttributeValue(cur, "name"));
   std::string j2name = input_name.empty() ? "J2_" + Jastfunction : input_name;
   const size_t ndim  = targetPtcl.getLattice().ndim;
   SpeciesSet& species(targetPtcl.getSpeciesSet());
-  auto J2 = std::make_unique<J2Type>(j2name, targetPtcl, Implementation == RadialJastrowBuilder::detail::OMPTARGET);
+  auto J2 = std::make_unique<TwoBodyJastrow<RealType>>(j2name, targetPtcl, use_offload);
 
   std::string init_mode("0");
   {
@@ -307,20 +288,19 @@ void RadialJastrowBuilder::computeJ2uk(const std::vector<RadFuncType*>& functors
 
 // specialiation for J2 RPA jastrow.
 template<>
-std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ2<RPAFunctor>(xmlNodePtr cur)
+std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ2<RPAFunctor>(xmlNodePtr cur, bool use_offload)
 {
   auto rpajastrow = std::make_unique<RPAJastrow>(targetPtcl);
   rpajastrow->put(cur);
   return rpajastrow;
 }
 
-template<class RadFuncType, bool SPIN, unsigned Implementation>
+template<class RadFuncType, bool SPIN>
 std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ1(xmlNodePtr cur)
 {
   ReportEngine PRE(class_name_, "createJ1(xmlNodePtr)");
   using Real   = typename RadFuncType::real_type;
-  using TH     = JastrowTypeHelper<RadFuncType, Implementation>;
-  using J1Type = typename std::conditional<SPIN, typename TH::J1SpinType, typename TH::J1Type>::type;
+  using J1Type = typename std::conditional<SPIN, J1Spin<RealType>, J1OrbitalSoA<RealType>>::type;
 
   std::string input_name(getXMLAttributeValue(cur, "name"));
   std::string jname = input_name.empty() ? Jastfunction : input_name;
@@ -579,9 +559,6 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
 
       if (CPUOMPTargetSelector::selectPlatform(useGPU) == PlatformKind::OMPTARGET)
       {
-        static_assert(std::is_same<JastrowTypeHelper<BsplineFunctor<RealType>, OMPTARGET>::J2Type,
-                                   TwoBodyJastrow<RealType>>::value,
-                      "check consistent type");
         if (targetPtcl.getCoordinates().getKind() != DynamicCoordinateKind::DC_POS_OFFLOAD)
         {
           std::ostringstream msg;
@@ -590,7 +567,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
           throw UniformCommunicateError(msg.str());
         }
         app_summary() << "    Running OpenMP offload code path." << std::endl;
-        return createJ2<BsplineFunctor<RealType>, detail::OMPTARGET>(cur);
+        return createJ2<BsplineFunctor<RealType>>(cur, true);
       }
       else
         return createJ2<BsplineFunctor<RealType>>(cur);
