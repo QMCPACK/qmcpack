@@ -37,8 +37,7 @@ namespace qmcplusplus
 
 /**BsplineFunctor class for the Jastrows
  * REAL is the real type used by offload target, it is the correct type for the mw data pointers
- * and is also used to coerce/implicitly convert the Real type inherited RadialFunctor into that buffer
- * if offload is off this happens too but is just an implementation quirk.
+ * @tparam REAL precision of the functor and spline coefficient buffer
  */
 template<typename REAL>
 struct BsplineFunctor : public RadialFunctor<REAL>
@@ -91,8 +90,6 @@ struct BsplineFunctor : public RadialFunctor<REAL>
   { cutoff_radius = 0.0; }
 
   RadialFunctor<REAL>* makeClone() const override { return new BsplineFunctor(*this); }
-
-  constexpr static bool isOMPoffload() { return true; }
 
   void setCusp(Real c) override { CuspValue = c; }
 
@@ -838,7 +835,8 @@ inline void BsplineFunctor<REAL>::evaluateVGL(const int iat,
   }
 }
 
-extern template struct BsplineFunctor<QMCTraits::RealType>;
+extern template struct BsplineFunctor<float>;
+extern template struct BsplineFunctor<double>;
 
 } // namespace qmcplusplus
 #endif

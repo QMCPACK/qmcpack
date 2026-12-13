@@ -31,9 +31,10 @@ namespace qmcplusplus
 /** Base class for any functor with optimizable parameters
  *
  * Derived classes from RadialFunctor are called "functor"s and
- * can be used as a template signature for  Jastrow functions.
- * - OneBodyJastroOrbital<FUNC>
- * - TwoBodyJastroOrbital<FUNC>
+ * can be used polymorphically by Jastrow functions:
+ * - J1OrbitalSoA<T>
+ * - J1Spin<T>
+ * - TwoBodyJastrow<T>
  * Functor in qmcpack denotes any function which returns a value at a point, e.g.,
  * GTO, STO, one-dimensional splines etc. RadialFunctor is introduced for
  * optimizations. The virtual functions are intended for non-critical operations that

@@ -69,8 +69,6 @@ struct UserFunctor : public RadialFunctor<T>
   ///default constructor
   UserFunctor(const std::string& my_name) : RadialFunctor<T>(my_name) { reset(); }
 
-  constexpr static bool isOMPoffload() { return false; }
-
   void setCusp(real_type cusp) override
   {
     A     = cusp;

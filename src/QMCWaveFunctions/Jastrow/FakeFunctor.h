@@ -34,8 +34,6 @@ struct FakeFunctor : public RadialFunctor<T>
   ///default constructor
   FakeFunctor(const std::string& my_name) : RadialFunctor<T>(my_name) {}
 
-  constexpr static bool isOMPoffload() { return false; }
-
   void setCusp(real_type cusp) override {}
 
   RadialFunctor<T>* makeClone() const override { return new FakeFunctor(*this); }

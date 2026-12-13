@@ -69,8 +69,6 @@ struct PadeFunctor : public RadialFunctor<T>
       : RadialFunctor<T>(my_name), Opt_A(false), Opt_B(true), A(1.0), B0(1.0), Scale(1.0), ID_A("0"), ID_B("0")
   { reset(); }
 
-  constexpr static bool isOMPoffload() { return false; }
-
   void setCusp(real_type cusp) override
   {
     A     = cusp;
