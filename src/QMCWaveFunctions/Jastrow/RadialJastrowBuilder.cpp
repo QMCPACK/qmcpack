@@ -44,7 +44,7 @@ class JastrowTypeHelper
 {
 public:
   using J1Type     = J1OrbitalSoA<RadialJastrowBuilder::RealType>;
-  using J1SpinType = J1Spin<RadFuncType>;
+  using J1SpinType = J1Spin<RadialJastrowBuilder::RealType>;
   using J2Type     = TwoBodyJastrow<RadialJastrowBuilder::RealType>;
 };
 
