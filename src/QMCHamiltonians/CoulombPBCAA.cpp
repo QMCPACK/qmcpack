@@ -704,12 +704,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       throw std::runtime_error(msg.str());
     }
     // perform long-range Madelung sum
-    // For a self-pair (r_i - r_i = 0), |e^{i k.r}|^2 = 1 for every k.
-    const auto& kshell = Ps.getSimulationCell().getKLists().getKShell();
-    const size_t nk    = kshell[lr_aa_->MaxKshell];
-    std::vector<RealType> ones(nk, 1.0);
-    std::vector<RealType> zeros(nk, 0.0);
-    v1 = lr_aa_->evaluate_slab(0, kshell, ones.data(), zeros.data(), ones.data(), zeros.data());
+    v1 = lr_aa_->evaluate_slab_r0(Ps.getSimulationCell().getKLists().getKShell());
     if (report)
       app_log() << "   LR Madelung = " << v1 << std::endl;
     madelung_constant_ = 0.5 * (v1 - vl_r0);
@@ -923,40 +918,17 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
   if (quasi2d)
   {
     const auto& klists = P.getSimulationCell().getKLists();
-    const auto& kshell = klists.getKShell();
-    const auto& kpts   = klists.getKpts();
     const auto& lrbox  = P.getLRBox();
-    const size_t nk    = kshell[lr_aa_->MaxKshell];
-    std::vector<PhaseFactors1D<OHMMS_DIM, 1, RealType>> phase1d;
-    phase1d.reserve(NumCenters);
-    for (int i = 0; i < NumCenters; ++i)
-    {
-      phase1d.emplace_back(klists.getMMax(), klists.getTwist());
-      phase1d.back().compute(lrbox, P.R[i]);
-    }
-    std::vector<RealType> eikr_r_i(nk), eikr_i_i(nk);
-    std::vector<RealType> eikr_r_j(nk), eikr_i_j(nk);
     const auto& d_aa(P.getDistTableAA(d_aa_ID));
     DistanceTable::DistRow dist(NumCenters);
     DistanceTable::DisplRow dr(NumCenters);
+    PhaseFactors1D<OHMMS_DIM, 64, RealType> phase1d(klists.getMMax());
     // need 1/2 \sum_{i,j} v_E(r_i - r_j)
     //distance table handles jat<iat
     for (int iat = 1; iat < NumCenters; ++iat)
     {
-      for (size_t ki = 0; ki < nk; ++ki)
-        phase1d[iat].eval(kpts[ki], eikr_r_i[ki], eikr_i_i[ki]);
-      mRealType u        = 0;
-      const int slab_dir = OHMMS_DIM - 1;
       d_aa.evalRow(P, iat, dist, dr, 0, iat);
-      for (int jat = 0; jat < iat; ++jat)
-      {
-        for (size_t ki = 0; ki < nk; ++ki)
-          phase1d[jat].eval(kpts[ki], eikr_r_j[ki], eikr_i_j[ki]);
-        const RealType z = std::abs(dr[jat][slab_dir]);
-        u += Zat[jat] *
-            lr_aa_->evaluate_slab(z, kshell, eikr_r_i.data(), eikr_i_i.data(), eikr_r_j.data(), eikr_i_j.data());
-      }
-      res += Zat[iat] * u;
+      res += Zat[iat] * lr_aa_->evaluate_slab(lrbox, klists, dr, iat, Zat.data(), phase1d);
     }
   }
   else

@@ -108,13 +108,18 @@ struct LRHandlerBase
     return vk;
   }
 
-  /** Evaluate the long-range potential with the open BC for the D-1 direction */
-  virtual mRealType evaluate_slab(pRealType z,
-                                  const std::vector<int>& kshell,
-                                  const pRealType* restrict rk1_r,
-                                  const pRealType* restrict rk1_i,
-                                  const pRealType* restrict rk2_r,
-                                  const pRealType* restrict rk2_i) const
+  /** Evaluate the long-range slab self-term (z = 0) with open BC in the D-1 direction */
+  virtual mRealType evaluate_slab_r0(const std::vector<int>& kshell) const { return 0.0; }
+
+  /** Evaluate the charge-weighted long-range slab potential over a row of n_pairs minimum-image displacements dr.
+   *  Requires zero twist in klists (minimum-image lattice shifts R satisfy k.R = 2*pi*n.m only when twist == 0).
+   */
+  virtual mRealType evaluate_slab(const Lattice& lrbox,
+                                  const KContainer& klists,
+                                  const VectorSoaContainer<pRealType, OHMMS_DIM>& dr,
+                                  size_t n_pairs,
+                                  const pRealType* restrict charges,
+                                  PhaseFactors1D<OHMMS_DIM, 64, pRealType>& phase1d) const
   {
     return 0.0;
   }
