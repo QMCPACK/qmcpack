@@ -249,6 +249,7 @@ std::unique_ptr<SPOSet> EinsplineSetBuilder::createSPOSetFromXML(const xmlNodePt
   }
   else
     NewOcc = false;
+
 #if defined(MIXED_PRECISION)
   app_log() << "\t  MIXED_PRECISION=1 Overwriting the einspline storage to single precision.\n";
   spo_prec = "single"; //overwrite
