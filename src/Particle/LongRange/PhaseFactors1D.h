@@ -94,11 +94,22 @@ public:
 
     for (unsigned d = 0; d < DIM; ++d)
     {
-      const int md = mmax[d];
-      REAL* cd     = c.data(d);
-      REAL* sd     = s.data(d);
-      REAL* c_zero = cd + static_cast<size_t>(md) * MAX_BATCH;
-      REAL* s_zero = sd + static_cast<size_t>(md) * MAX_BATCH;
+      const int md          = mmax[d];
+      const FullPrecReal td = twist_[d];
+      REAL* cd              = c.data(d);
+      REAL* sd              = s.data(d);
+      REAL* c_zero          = cd + static_cast<size_t>(md) * MAX_BATCH;
+      REAL* s_zero          = sd + static_cast<size_t>(md) * MAX_BATCH;
+
+      if (md == 0 && td == FullPrecReal(0))
+      {
+        for (size_t p = 0; p < nb; ++p)
+        {
+          c_zero[p] = REAL(1);
+          s_zero[p] = REAL(0);
+        }
+        continue;
+      }
 
       for (size_t p = 0; p < nb; ++p)
         phi[p] = 0.0;
@@ -111,7 +122,6 @@ public:
           phi[p] += static_cast<FullPrecReal>(pos_a[p]) * ga;
       }
 
-      const FullPrecReal td = twist_[d];
       if (td == FullPrecReal(0))
       {
         for (size_t p = 0; p < nb; ++p)
