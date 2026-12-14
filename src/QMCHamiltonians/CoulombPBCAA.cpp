@@ -255,13 +255,12 @@ void CoulombPBCAA::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase
   auto name(o_leader.getName());
   Vector<RealType>& v_sample = o_leader.mw_res_handle_.getResource().v_sample;
   const auto& pp_consts      = o_leader.mw_res_handle_.getResource().pp_consts;
-  auto num_species           = p_leader.getSpeciesSet().getTotalNum();
   v_sample.resize(num_centers);
 
   // This lambda is mostly about getting a handle on what is being
   // touched by the per particle evaluation.
   // v_sample is updated as a side effect
-  auto evaluate_walker = [num_species, num_centers, name, &v_sample,
+  auto evaluate_walker = [num_centers, &v_sample,
                           &pp_consts](const int iw, const CoulombPBCAA& cpbcaa, const ParticleSet& pset,
                                       Matrix<RealType>& pp_sr_values) -> RealType {
     mRealType Vsr = 0.0;
