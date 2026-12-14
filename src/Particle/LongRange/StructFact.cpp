@@ -24,7 +24,7 @@ namespace qmcplusplus
 StructFact::StructFact(const KContainer& k_lists)
     : SuperCellEnum(SUPERCELL_BULK),
       k_lists_(k_lists),
-      phase1d_(k_lists_.getMMax()),
+      phase1d_(k_lists_.getMMax(), k_lists_.getTwist()),
       update_all_timer_(createGlobalTimer("StructFact::update_all_part", timer_level_fine))
 {
   if (LRCoulombSingleton::isQuasi2D())

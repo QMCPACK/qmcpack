@@ -189,4 +189,63 @@ TEST_CASE("StructFact multi-block particles", "[lrhandler]")
     }
 }
 
+TEST_CASE("StructFact and PhaseFactors1D with nonzero twist", "[lrhandler]")
+{
+  Lattice lattice;
+  lattice.BoxBConds     = true;
+  lattice.LR_dim_cutoff = 15.0;
+  lattice.R.diagonal(5.0);
+  lattice.reset();
+  lattice.SetLRCutoffs(lattice.Rv);
+
+  const SimulationCell simulation_cell(lattice);
+  const ParticleSet::SingleParticlePos twist{0.25, -0.3, 0.15};
+  KContainer klists;
+  klists.updateKLists(simulation_cell.getLRBox(), simulation_cell.getLRBox().LR_kc, 3, twist);
+
+  ParticleSet p(simulation_cell);
+  SpeciesSet& tspecies = p.getSpeciesSet();
+  tspecies.addSpecies("u");
+  tspecies.addSpecies("d");
+  p.create({4, 3});
+  for (int i = 0; i < p.getTotalNum(); ++i)
+    p.R[i] = {0.4 + 0.7 * i, 1.1 + 0.5 * i, 0.3 + 0.9 * i};
+  p.update();
+
+  // Verify batched StructFact::updateAllPart with nonzero twist
+  StructFact sk(klists);
+  sk.updateAllPart(p);
+
+  const auto& kpts_cart     = klists.getKptsCart();
+  const auto& kpts          = klists.getKpts();
+  const int nk              = klists.getNumK();
+  const auto& group_offsets = p.get_group_offsets();
+  for (int s = 0; s < p.groups(); ++s)
+    for (int ik = 0; ik < nk; ++ik)
+    {
+      double ref_r = 0.0;
+      double ref_i = 0.0;
+      for (int ip = group_offsets[s]; ip < group_offsets[s + 1]; ++ip)
+      {
+        const double phase = dot(kpts_cart[ik], p.R[ip]);
+        ref_r += std::cos(phase);
+        ref_i += std::sin(phase);
+      }
+      CHECK(sk.rhok_r[s][ik] == Approx(ref_r).margin(1e-10));
+      CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(1e-10));
+    }
+
+  // Verify single-particle PhaseFactors1D<3, 1> with nonzero twist
+  PhaseFactors1D<QMCTraits::DIM, 1> phase1d(klists.getMMax(), klists.getTwist());
+  phase1d.compute(p.getLRBox(), p.R[2]);
+  for (int ik = 0; ik < nk; ++ik)
+  {
+    QMCTraits::RealType cr, ci;
+    phase1d.eval(kpts[ik], cr, ci);
+    const double phase = dot(kpts_cart[ik], p.R[2]);
+    CHECK(cr == Approx(std::cos(phase)).margin(1e-10));
+    CHECK(ci == Approx(std::sin(phase)).margin(1e-10));
+  }
+}
+
 } // namespace qmcplusplus

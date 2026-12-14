@@ -26,17 +26,17 @@ namespace qmcplusplus
 /** @ingroup longrange
  *  @brief 1D-factorized plane-wave phase tables for one or a block of particle positions.
  *
- *  For a reciprocal lattice vector \f${\bf k} = \sum_d n_d {\bf b}_d\f$ with integer Miller
- *  indices \f$n_d \in [-m_{\max,d}, m_{\max,d}]\f$ and a particle \f$p\f$ at Cartesian position
- *  \f${\bf r}_p\f$ with fractional coordinates \f${\bf u}_p = \text{LRBox.toUnit}({\bf r}_p)\f$
+ *  For a reciprocal lattice vector \f${\bf k} = \sum_d (n_d + t_d) {\bf b}_d\f$ with integer Miller
+ *  indices \f$n_d \in [-m_{\max,d}, m_{\max,d}]\f$, optional twist \f${\bf t}\f$, and a particle \f$p\f$
+ *  at Cartesian position \f${\bf r}_p\f$ with fractional coordinates \f${\bf u}_p = \text{LRBox.toUnit}({\bf r}_p)\f$
  *  and fundamental angles \f$\phi_{p,d} = 2\pi u_{p,d}\f$:
  *  \f[
- *    e^{i {\bf k}\cdot{\bf r}_p} = \prod_{d=0}^{\text{DIM}-1} e^{i n_d \phi_{p,d}}
+ *    e^{i {\bf k}\cdot{\bf r}_p} = \prod_{d=0}^{\text{DIM}-1} e^{i (n_d + t_d) \phi_{p,d}}
  *  \f]
  *  Each 1D table is stored in a VectorSoaContainer with particle index \f$p\f$ innermost:
  *  @code
- *    c.data(d)[(n + mmax[d]) * MAX_BATCH + p] = cos(n * phi_{p,d})
- *    s.data(d)[(n + mmax[d]) * MAX_BATCH + p] = sin(n * phi_{p,d})
+ *    c.data(d)[(n + mmax[d]) * MAX_BATCH + p] = cos((n + t_d) * phi_{p,d})
+ *    s.data(d)[(n + mmax[d]) * MAX_BATCH + p] = sin((n + t_d) * phi_{p,d})
  *  @endcode
  *  This reduces trig evaluations from \f$O(N_p N_k)\f$ to \f$O(D N_p)\f$, keeps temporary memory
  *  at \f$O(D m_{\max} \cdot \text{MAX\_BATCH})\f$, and enables gather-free contiguous SIMD over
@@ -59,36 +59,22 @@ class PhaseFactors1D
   using FullPrecReal = QMCTraits::FullPrecRealType;
 
 public:
-  PhaseFactors1D() = default;
-
-  /** Construct and allocate 1D tables for the given per-dimension Miller bounds.
-   *  @param mmax_in  Container providing mmax_in[d] for d = 0..DIM-1 (e.g. KContainer::getMMax()).
+  /** Construct and allocate 1D tables for the given per-dimension Miller bounds and optional twist.
+   *  @param mmax_in   Container providing mmax_in[d] for d = 0..DIM-1 (e.g. KContainer::getMMax()).
+   *  @param twist_in  Optional twist vector in reduced reciprocal coordinates (default zero).
    */
-  template<typename MVec>
-  explicit PhaseFactors1D(const MVec& mmax_in)
+  template<typename MVec, typename TwistVec = std::array<FullPrecReal, DIM>>
+  explicit PhaseFactors1D(const MVec& mmax_in, const TwistVec& twist_in = {})
+      : mmax(makeArray<int>(mmax_in)), twist_(makeArray<FullPrecReal>(twist_in))
   {
-    resize(mmax_in);
-  }
-
-  /// Return the compile-time maximum particle block size.
-  static constexpr size_t getMaxBatchSize() { return MAX_BATCH; }
-
-  /** Allocate 1D tables for the given per-dimension Miller bounds.
-   *  @param mmax_in  Container providing mmax_in[d] for d = 0..DIM-1.
-   */
-  template<typename MVec>
-  void resize(const MVec& mmax_in)
-  {
-    int max_m = 0;
-    for (unsigned d = 0; d < DIM; ++d)
-    {
-      mmax[d] = mmax_in[d];
-      max_m   = std::max(max_m, mmax[d]);
-    }
+    const int max_m  = *std::max_element(mmax.begin(), mmax.end());
     const size_t len = static_cast<size_t>(2 * max_m + 1) * MAX_BATCH;
     c.resize(len);
     s.resize(len);
   }
+
+  /// Return the compile-time maximum particle block size.
+  static constexpr size_t getMaxBatchSize() { return MAX_BATCH; }
 
   /** Populate 1D phase tables for a single particle position (requires MAX_BATCH == 1).
    *  @param lrbox  Long-range simulation box whose reciprocal lattice defines k_cart.
@@ -101,15 +87,17 @@ public:
     const auto u = lrbox.toUnit(pos);
     for (unsigned d = 0; d < DIM; ++d)
     {
-      const int md = mmax[d];
-      REAL* cd     = c.data(d);
-      REAL* sd     = s.data(d);
-      cd[md]       = REAL(1);
-      sd[md]       = REAL(0);
+      const int md           = mmax[d];
+      REAL* cd               = c.data(d);
+      REAL* sd               = s.data(d);
+      const FullPrecReal phi = TWOPI * static_cast<FullPrecReal>(u[d]);
+      FullPrecReal ct, st;
+      qmcplusplus::sincos(twist_[d] * phi, &st, &ct);
+      cd[md] = static_cast<REAL>(ct);
+      sd[md] = static_cast<REAL>(st);
       if (md == 0)
         continue;
 
-      const FullPrecReal phi = TWOPI * static_cast<FullPrecReal>(u[d]);
       FullPrecReal s1, c1;
       qmcplusplus::sincos(phi, &s1, &c1);
 
@@ -121,10 +109,10 @@ public:
         const FullPrecReal sn_next = cn * s1 + sn * c1;
         cn                         = cn_next;
         sn                         = sn_next;
-        cd[md + n]                 = static_cast<REAL>(cn);
-        sd[md + n]                 = static_cast<REAL>(sn);
-        cd[md - n]                 = static_cast<REAL>(cn);
-        sd[md - n]                 = static_cast<REAL>(-sn);
+        cd[md + n]                 = static_cast<REAL>(cn * ct - sn * st);
+        sd[md + n]                 = static_cast<REAL>(cn * st + sn * ct);
+        cd[md - n]                 = static_cast<REAL>(cn * ct + sn * st);
+        sd[md - n]                 = static_cast<REAL>(cn * st - sn * ct);
       }
     }
   }
@@ -143,6 +131,8 @@ public:
     alignas(QMC_SIMD_ALIGNMENT) FullPrecReal s1[MAX_BATCH];
     alignas(QMC_SIMD_ALIGNMENT) FullPrecReal cn[MAX_BATCH];
     alignas(QMC_SIMD_ALIGNMENT) FullPrecReal sn[MAX_BATCH];
+    alignas(QMC_SIMD_ALIGNMENT) FullPrecReal ct[MAX_BATCH];
+    alignas(QMC_SIMD_ALIGNMENT) FullPrecReal st[MAX_BATCH];
 
     for (unsigned d = 0; d < DIM; ++d)
     {
@@ -151,13 +141,6 @@ public:
       REAL* sd     = s.data(d);
       REAL* c_zero = cd + static_cast<size_t>(md) * MAX_BATCH;
       REAL* s_zero = sd + static_cast<size_t>(md) * MAX_BATCH;
-      for (size_t p = 0; p < nb; ++p)
-      {
-        c_zero[p] = REAL(1);
-        s_zero[p] = REAL(0);
-      }
-      if (md == 0)
-        continue;
 
       for (size_t p = 0; p < nb; ++p)
         phi[p] = 0.0;
@@ -169,6 +152,19 @@ public:
         for (size_t p = 0; p < nb; ++p)
           phi[p] += static_cast<FullPrecReal>(pos_a[p]) * ga;
       }
+
+      const FullPrecReal td = twist_[d];
+      for (size_t p = 0; p < nb; ++p)
+        cn[p] = td * phi[p];
+      eval_e2iphi(static_cast<int>(nb), cn, ct, st);
+      for (size_t p = 0; p < nb; ++p)
+      {
+        c_zero[p] = static_cast<REAL>(ct[p]);
+        s_zero[p] = static_cast<REAL>(st[p]);
+      }
+      if (md == 0)
+        continue;
+
       eval_e2iphi(static_cast<int>(nb), phi, c1, s1);
 
       for (size_t p = 0; p < nb; ++p)
@@ -190,10 +186,10 @@ public:
           const FullPrecReal sn_next = cn[p] * s1[p] + sn[p] * c1[p];
           cn[p]                      = cn_next;
           sn[p]                      = sn_next;
-          c_pos[p]                   = static_cast<REAL>(cn_next);
-          s_pos[p]                   = static_cast<REAL>(sn_next);
-          c_neg[p]                   = static_cast<REAL>(cn_next);
-          s_neg[p]                   = static_cast<REAL>(-sn_next);
+          c_pos[p]                   = static_cast<REAL>(cn_next * ct[p] - sn_next * st[p]);
+          s_pos[p]                   = static_cast<REAL>(cn_next * st[p] + sn_next * ct[p]);
+          c_neg[p]                   = static_cast<REAL>(cn_next * ct[p] + sn_next * st[p]);
+          s_neg[p]                   = static_cast<REAL>(cn_next * st[p] - sn_next * ct[p]);
         }
       }
     }
@@ -296,8 +292,19 @@ public:
   }
 
 private:
+  template<typename T, typename Vec>
+  static std::array<T, DIM> makeArray(const Vec& v)
+  {
+    std::array<T, DIM> arr{};
+    for (unsigned d = 0; d < DIM; ++d)
+      arr[d] = static_cast<T>(v[d]);
+    return arr;
+  }
+
   /// Maximum integer Miller index |n_d| along each dimension.
-  std::array<int, DIM> mmax{};
+  const std::array<int, DIM> mmax;
+  /// Twist vector in reduced reciprocal coordinates.
+  const std::array<FullPrecReal, DIM> twist_;
   /// Cosine tables: c.data(d)[(n + mmax[d]) * MAX_BATCH + p] = cos(n * phi_{p,d}).
   VectorSoaContainer<REAL, DIM> c;
   /// Sine tables: s.data(d)[(n + mmax[d]) * MAX_BATCH + p] = sin(n * phi_{p,d}).

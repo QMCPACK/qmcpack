@@ -160,7 +160,7 @@ struct LRHandlerBase
     const auto& pos_soa         = A.getCoordinates().getAllParticlePos();
     const size_t num_ptcls_A    = chargeA.size();
     constexpr size_t block_size = 64;
-    PhaseFactors1D<OHMMS_DIM, block_size, pRealType> phase1d(klists.getMMax());
+    PhaseFactors1D<OHMMS_DIM, block_size, pRealType> phase1d(klists.getMMax(), klists.getTwist());
     alignas(QMC_SIMD_ALIGNMENT) pRealType cr[block_size];
     alignas(QMC_SIMD_ALIGNMENT) pRealType ci[block_size];
     alignas(QMC_SIMD_ALIGNMENT) mRealType v_block[block_size];
@@ -215,7 +215,7 @@ struct LRHandlerBase
     const auto& pos_soa                   = A.getCoordinates().getAllParticlePos();
     const size_t num_ptcls_A              = Zat.size();
     constexpr size_t block_size           = 64;
-    PhaseFactors1D<OHMMS_DIM, block_size, pRealType> phase1d(klists.getMMax());
+    PhaseFactors1D<OHMMS_DIM, block_size, pRealType> phase1d(klists.getMMax(), klists.getTwist());
     alignas(QMC_SIMD_ALIGNMENT) pRealType cr[block_size];
     alignas(QMC_SIMD_ALIGNMENT) pRealType ci[block_size];
     alignas(QMC_SIMD_ALIGNMENT) mRealType g_block[OHMMS_DIM][block_size];

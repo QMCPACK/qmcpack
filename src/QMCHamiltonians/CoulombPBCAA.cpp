@@ -927,11 +927,12 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
     const auto& kpts   = klists.getKpts();
     const auto& lrbox  = P.getLRBox();
     const size_t nk    = kshell[lr_aa_->MaxKshell];
-    std::vector<PhaseFactors1D<OHMMS_DIM, 1, RealType>> phase1d(NumCenters);
+    std::vector<PhaseFactors1D<OHMMS_DIM, 1, RealType>> phase1d;
+    phase1d.reserve(NumCenters);
     for (int i = 0; i < NumCenters; ++i)
     {
-      phase1d[i].resize(klists.getMMax());
-      phase1d[i].compute(lrbox, P.R[i]);
+      phase1d.emplace_back(klists.getMMax(), klists.getTwist());
+      phase1d.back().compute(lrbox, P.R[i]);
     }
     std::vector<RealType> eikr_r_i(nk), eikr_i_i(nk);
     std::vector<RealType> eikr_r_j(nk), eikr_i_j(nk);

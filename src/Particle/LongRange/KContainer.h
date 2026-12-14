@@ -54,6 +54,8 @@ public:
 
   const TinyVector<int, DIM + 1>& getMMax() const { return mmax; }
 
+  const Position& getTwist() const { return twist_; }
+
   int getMinusK(int k) const;
 
   int getNumK() const { return numk; }
@@ -74,11 +76,10 @@ private:
   ///number of k-points
   int numk;
 
-  /** maximum integer translations of reciprocal cell within kc.
-   *
-   * Last index is max. of first dimension+1
-   */
+  /// Maximum integer translations of reciprocal cell within kc.
   TinyVector<int, DIM + 1> mmax;
+  /// Twist vector (in reduced reciprocal coordinates) used to generate k-vectors.
+  Position twist_{};
 
   /** k-vector in reduced coordinates
    */
