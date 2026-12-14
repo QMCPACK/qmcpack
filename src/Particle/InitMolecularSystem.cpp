@@ -100,7 +100,6 @@ void InitMolecularSystem::initMolecule(ParticleSet* ions, ParticleSet* els)
 
   std::ostream null_out(nullptr);
   auto ii_dt = createDistanceTableAA(*ions, null_out);
-  ii_dt->evaluate(*ions);
 
   const ParticleSet::ParticleIndex& grID(ions->GroupID);
   SpeciesSet& Species(ions->getSpeciesSet());
@@ -127,14 +126,16 @@ void InitMolecularSystem::initMolecule(ParticleSet* ions, ParticleSet* els)
   RealType rmin = cutoff;
   ParticleSet::SingleParticlePos cm;
 
-  const auto& dist = ii_dt->getDistances();
+  DistanceTable::DistRow dist(Centers);
+  DistanceTable::DisplRow displ(Centers);
   // Step 1. Distribute even Q[iat] of atomic center iat. If Q[iat] is odd, put Q[iat]-1 and save the lone electron.
   for (size_t iat = 0; iat < Centers; iat++)
   {
     cm += ions->R[iat];
+    ii_dt->evalRow(*ions, iat, dist, displ, iat + 1, Centers);
     for (size_t jat = iat + 1; jat < Centers; ++jat)
     {
-      rmin = std::min(rmin, dist[jat][iat]);
+      rmin = std::min(rmin, dist[jat]);
     }
     //use 40% of the minimum bond
     RealType sep = rmin * 0.4;
@@ -230,24 +231,17 @@ void InitMolecularSystem::initWithVolume(ParticleSet* ions, ParticleSet* els)
   RealType buffer = 2.0; //buffer 2 bohr
   for (int idim = 0; idim < OHMMS_DIM; ++idim)
   {
-    //if(ions->getLattice().BoxBConds[idim])
-    //{
-    //  start[idim]=0.0;
-    //  end[idim]=1.0;
-    //  shift[idim]=0.0;
-    //}
-    //else
     {
       RealType buffer_r = buffer * ions->getLattice().OneOverLength[idim];
       start[idim]       = std::max((RealType)0.0, (start[idim] - buffer_r));
       end[idim]         = std::min((RealType)1.0, (end[idim] + buffer_r));
-      shift[idim]       = start[idim] * ions->getLattice().Length[idim];
-      if (std::abs(end[idim] = start[idim]) < buffer)
+      if (end[idim] - start[idim] < buffer_r)
       { //handle singular case
         start[idim] = std::max(0.0, start[idim] - buffer_r / 2.0);
         end[idim]   = std::min(1.0, end[idim] + buffer_r / 2.0);
       }
 
+      shift[idim]        = start[idim] * ions->getLattice().Length[idim];
       newbox(idim, idim) = (end[idim] - start[idim]) * ions->getLattice().Length[idim];
     }
   }

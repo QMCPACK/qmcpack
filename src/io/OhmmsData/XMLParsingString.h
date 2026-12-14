@@ -52,7 +52,7 @@ public:
   void setXMLNodeContent(xmlNodePtr cur) const { xmlNodeSetContent(cur, (const xmlChar*)(this->c_str())); }
 };
 
-/** get the value string for attribute name
+/** get the value string for an attribute name, which need not be null-terminated
  *  if name is unfound in cur you get an empty string back
  *  this is the same behavior XMLAttrString provides. Without the complication
  *  of a composite type you don't need.

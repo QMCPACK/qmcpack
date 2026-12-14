@@ -39,6 +39,7 @@ protected:
 
 public:
   OptimizableObject(const std::string& name) : name_(name) {}
+  virtual ~OptimizableObject() = default;
 
   const std::string& getName() const { return name_; }
   bool isOptimized() const { return is_optimized_; }

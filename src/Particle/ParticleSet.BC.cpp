@@ -55,15 +55,6 @@ void ParticleSet::createSK()
   coordinates_->setAllParticlePos(R);
 }
 
-void ParticleSet::turnOnPerParticleSK()
-{
-  if (structure_factor_)
-    structure_factor_->turnOnStorePerParticle(*this);
-  else
-    throw std::runtime_error("ParticleSet::turnOnPerParticleSK trying to turn on per particle storage in "
-                             "structure_factor_ but structure_factor_ has not been created.");
-}
-
 
 void ParticleSet::convert(const ParticlePos& pin, ParticlePos& pout)
 {

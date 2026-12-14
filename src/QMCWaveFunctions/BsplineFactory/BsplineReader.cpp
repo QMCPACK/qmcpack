@@ -21,10 +21,10 @@
 #include "BsplineReader.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Message/CommOperators.h"
+#include "Utilities/ModernStringUtils.hpp"
 #include <PlatformSelector.hpp>
 #include "einspline_helper.hpp"
 
-#include <array>
 #include <filesystem>
 
 namespace qmcplusplus
@@ -94,7 +94,7 @@ void BsplineReader::setCommon(xmlNodePtr cur)
 
 std::unique_ptr<SPOSet> BsplineReader::create_spline_set(const std::string& spo_name,
                                                          int spin,
-                                                         const std::pair<int, int>& distributed_and_shared_ranks,
+                                                         const SplineMemDistribution& mem_dist,
                                                          const size_t size)
 {
   if (spo2band.empty())
@@ -116,7 +116,7 @@ std::unique_ptr<SPOSet> BsplineReader::create_spline_set(const std::string& spo_
   vals.myName  = make_bandgroup_name(spo_name, spin, mybuilder->twist_num_, mybuilder->TileMatrix, 0, size);
   vals.selectBands(fullband, 0, size);
 
-  return create_spline_set(spo_name, spin, distributed_and_shared_ranks, vals);
+  return create_spline_set(spo_name, spin, mem_dist, vals);
 }
 
 bool BsplineReader::lookforSplineDataDumpFile(const BandInfoGroup& bandgroup,
@@ -169,7 +169,7 @@ void BsplineReader::readOneOrbitalCoefs(const std::string& s, hdf_archive& h5f, 
 
 std::unique_ptr<SPOSet> BsplineReader::create_spline_set(const std::string& spo_name,
                                                          int spin,
-                                                         const std::pair<int, int>& distributed_and_shared_ranks,
+                                                         const SplineMemDistribution& mem_dist,
                                                          SPOSetInputInfo& input_info)
 {
   if (spo2band.empty())
@@ -192,7 +192,7 @@ std::unique_ptr<SPOSet> BsplineReader::create_spline_set(const std::string& spo_
                                      input_info.min_index(), input_info.max_index());
   vals.selectBands(fullband, spo2band[spin][input_info.min_index()], input_info.max_index() - input_info.min_index());
 
-  return create_spline_set(spo_name, spin, distributed_and_shared_ranks, vals);
+  return create_spline_set(spo_name, spin, mem_dist, vals);
 }
 
 /** build index tables to map a state to band with k-point folidng
@@ -234,7 +234,6 @@ void BsplineReader::initialize_spo2band(const std::string& spo_name,
   aname += ".bandinfo.dat";
 
   std::ofstream o(aname.c_str());
-  std::array<char, 1024> s;
   ns            = 0;
   using PosType = QMCTraits::PosType;
   o << "#  Band    State   TwistIndex BandIndex Energy      Kx      Ky      Kz      K1      K2      K3    KmK "
@@ -246,12 +245,9 @@ void BsplineReader::initialize_spo2band(const std::string& spo_name,
     double e   = bigspace[i].Energy;
     int nd     = (bigspace[i].MakeTwoCopies) ? 2 : 1;
     PosType k  = mybuilder->PrimCell.k_cart(mybuilder->primcell_kpoints[ti]);
-    int s_size = std::snprintf(s.data(), s.size(), "%8d %8d %8d %8d %12.6f %7.4f %7.4f %7.4f %7.4f %7.4f %7.4f %6d\n",
-                               i, ns, ti, bi, e, k[0], k[1], k[2], mybuilder->primcell_kpoints[ti][0],
-                               mybuilder->primcell_kpoints[ti][1], mybuilder->primcell_kpoints[ti][2], nd);
-    if (s_size < 0)
-      throw std::runtime_error("Error generating bandinfo");
-    o << s.data();
+    o << formatString("%8d %8d %8d %8d %12.6f %7.4f %7.4f %7.4f %7.4f %7.4f %7.4f %6d\n", i, ns, ti, bi, e, k[0], k[1],
+                      k[2], mybuilder->primcell_kpoints[ti][0], mybuilder->primcell_kpoints[ti][1],
+                      mybuilder->primcell_kpoints[ti][2], nd);
     ns += nd;
   }
 }

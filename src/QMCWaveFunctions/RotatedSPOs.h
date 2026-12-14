@@ -300,14 +300,13 @@ public:
                          std::vector<ValueType>& ratios) override
   { Phi_->evaluateDetRatios(VP, psi, psiinv, ratios); }
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           ValueVector& psi,
-                           const ValueVector& psiinv,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios,
-                           int FirstIndex,
-                           int LastIndex) override;
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi,
+                                   int FirstIndex,
+                                   int LastIndex) override;
 
   void evaluateVGH(const ParticleSet& P,
                    int iat,

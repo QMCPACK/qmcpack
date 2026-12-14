@@ -19,7 +19,7 @@ endif()
 project(
   qmcpack
   VERSION 4.4.9
-  LANGUAGES C CXX)
+  LANGUAGES CXX)
 
 #--------------------------------------------------------------------
 # Directory where customize cmake files reside
@@ -243,20 +243,25 @@ else(CMAKE_TOOLCHAIN_FILE)
   # On Cray's machine
   #------------------------
   get_filename_component(BASE_CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME)
-  if($ENV{CRAYPE_VERSION} MATCHES "." AND NOT BASE_CXX_COMPILER_NAME STREQUAL "CC")
-    message(WARNING "Cray Programming Environment has been detected but C++ compiler wrapper CC is not used! "
-                    "Please use cc/CC as the C/C++ compiler to ensure correct cross-compiling for the compute nodes "
-                    "unless you understand cross-compiling and intend not to use Cray compiler wrappers.")
+  if(NOT "$ENV{CRAYPE_VERSION}" STREQUAL "")
+    if(BASE_CXX_COMPILER_NAME STREQUAL "CC")
+      message(WARNING
+        "Cray compiler wrapper CC is used (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Cray compiler wrappers can cause issues with include and library paths. "
+        "Please avoid using CC: unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection), "
+        "and specify the underlying C++ compiler directly as CMAKE_CXX_COMPILER.")
+    else()
+      message(WARNING
+        "Cray Programming Environment (craype) is loaded (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Please unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection).")
+    endif()
   endif()
 
   include(inspectCompiler)
   TestCXXMainCompiles("After_Customization")
 endif(CMAKE_TOOLCHAIN_FILE)
-
-if(NOT CMAKE_CXX_COMPILER_ID STREQUAL CMAKE_C_COMPILER_ID)
-  message(FATAL_ERROR "Mixing C and C++ compilers from different vendors is not permitted. Current "
-                      "C compiler is ${CMAKE_C_COMPILER_ID} but C++ compiler is ${CMAKE_CXX_COMPILER_ID}.")
-endif()
 
 #-----------------------------------------------------------------------
 # SETUP SANITIZERS FLAGS
@@ -407,7 +412,8 @@ if(QMC_MPI)
   if(NOT MPI_FOUND)
     message(
       FATAL_ERROR
-        "MPI support not found! Provide MPI compiler wrappers or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
+        "MPI support not found! Provide MPI via MPI_HOME, CMAKE_PREFIX_PATH, or MPI_CXX_COMPILER, "
+        "or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
     )
   endif(NOT MPI_FOUND)
 
@@ -447,13 +453,13 @@ if(QMC_MPI)
     endif(NOT MPIEXEC_PREFLAGS)
   endif()
 
-  if(NOT ${CMAKE_CXX_COMPILER} STREQUAL ${MPI_CXX_COMPILER})
-    set(MPI_WARNING_LIST
-        "Building MPI version without using MPI compiler wrappers.\n"
-        "This may not build qmcpack correctly. To ensure the correct version, specify the compiler wrappers to cmake.\n"
-        "For example: cmake -DCMAKE_C_COMPILER=mpicc -DCMAKE_CXX_COMPILER=mpic++\n"
-        "To build without MPI, pass '-DQMC_MPI=OFF' to cmake")
-    message(WARNING ${MPI_WARNING_LIST})
+  if("${CMAKE_CXX_COMPILER}" STREQUAL "${MPI_CXX_COMPILER}")
+    message(
+      WARNING
+        "Using an MPI compiler wrapper (${CMAKE_CXX_COMPILER}) as CMAKE_CXX_COMPILER is discouraged.\n"
+        "Please specify the underlying C++ compiler directly via -DCMAKE_CXX_COMPILER=<compiler> "
+        "(e.g., g++, clang++, icpx) and let CMake's FindMPI locate MPI "
+        "(optionally passing -DMPI_CXX_COMPILER=<wrapper> or setting MPI_HOME / CMAKE_PREFIX_PATH).")
   endif()
 
   message(STATUS "MPI runner MPIEXEC_EXECUTABLE : ${MPIEXEC_EXECUTABLE}")
@@ -474,8 +480,8 @@ endif(QMC_MPI)
 #-------------------------------------------------------------------
 # check OS related libraries
 #-------------------------------------------------------------------
-include(CheckFunctionExists)
-check_function_exists(posix_memalign HAVE_POSIX_MEMALIGN)
+include(CheckCXXSymbolExists)
+check_cxx_symbol_exists(posix_memalign "cstdlib" HAVE_POSIX_MEMALIGN)
 
 #-------------------------------------------------------------------
 # Check LAPACK/BLAS
@@ -770,7 +776,9 @@ if(ENABLE_ROCM)
     target_link_libraries(ROCM::libraries INTERFACE roc::rocsolver roc::rocrand)
   endif()
   message("Project HIP_FLAGS: ${CMAKE_HIP_FLAGS}")
-  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" OFF)
+  # Default ON to work around ROCm/KFD SVM memory access faults when mixing
+  # hipHostRegister with OpenMP offload transfers (see issue #6503).
+  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" ON)
   if(QMC_DISABLE_HIP_HOST_REGISTER)
     message(STATUS "Use of hipHostRegister disabled")
   endif()
@@ -830,6 +838,47 @@ if(ENABLE_SYCL)
     target_link_libraries(MKL::sycl INTERFACE OneAPI::DPCPP-host)
   endif()
 endif(ENABLE_SYCL)
+
+#-------------------------------------------------------------------
+#  set up GPU collective communication libraries
+#-------------------------------------------------------------------
+set(CCL_FOUND OFF)
+if(QMC_MPI AND ENABLE_OFFLOAD AND (NOT DEFINED QMC_CCL OR QMC_CCL))
+  if(ENABLE_CUDA AND NOT QMC_CUDA2HIP)
+    find_package(NCCL 2.29.0)
+    set(CCL_FOUND ${NCCL_FOUND})
+  elseif(ENABLE_ROCM)
+    find_package(rccl 2.30.7 CONFIG)
+    set(CCL_FOUND ${rccl_FOUND})
+  elseif(ENABLE_SYCL)
+    find_package(oneCCL 2022.2.0 CONFIG)
+    set(CCL_FOUND ${oneCCL_FOUND})
+  endif()
+endif()
+
+cmake_dependent_option(QMC_CCL "Enable collective communication library for GPU" ${CCL_FOUND}
+                       "QMC_MPI;ENABLE_OFFLOAD;ENABLE_CUDA OR ENABLE_SYCL" OFF)
+
+if(QMC_CCL)
+  if(NOT CCL_FOUND)
+    message(FATAL_ERROR "QMC_CCL=ON requested, but a compatible GPU collective communication library "
+                        "(NCCL >= 2.29.0, RCCL >= 2.30.7, or oneCCL >= 2022.2.0) was not found! "
+                        "Please provide a compatible library or set QMC_CCL=OFF.")
+  endif()
+  add_library(Platform::CCL INTERFACE IMPORTED)
+  if(ENABLE_CUDA AND NOT QMC_CUDA2HIP)
+    target_link_libraries(Platform::CCL INTERFACE NCCL::NCCL)
+  elseif(ENABLE_ROCM)
+    target_link_libraries(Platform::CCL INTERFACE roc::rccl)
+  elseif(ENABLE_SYCL)
+    target_link_libraries(Platform::CCL INTERFACE oneCCL)
+  else()
+    message(FATAL_ERROR "QMC_CCL requires a supported GPU vendor backend (CUDA, ROCm, or SYCL).")
+  endif()
+  message(STATUS "QMC_CCL is enabled")
+else()
+  message(STATUS "QMC_CCL is disabled")
+endif()
 
 #-----------------------------------------------------
 #  Resolve Vendor and OpenMP runtime incompatibilities
@@ -905,12 +954,12 @@ install(FILES ${qmcpack_BINARY_DIR}/bin/qmcpack.settings DESTINATION bin)
 #this might be redundant but maybe not in all CMake versions.
 string(TOUPPER "${CMAKE_BUILD_TYPE}" THIS_CONFIG)
 
-foreach(lang IN ITEMS C CXX)
+foreach(lang IN ITEMS CXX)
   set(PROJECT_CMAKE_${lang}_FLAGS ${CMAKE_${lang}_FLAGS})
   #pre 3.0 cmake does not have string CONCAT
   set(TMP_PROJECT_CMAKE_${lang}_FLAGS "${PROJECT_CMAKE_${lang}_FLAGS} ${CMAKE_${lang}_FLAGS_${THIS_CONFIG}}")
   message("Project ${lang}_FLAGS: ${TMP_PROJECT_CMAKE_${lang}_FLAGS}")
-endforeach(lang IN ITEMS C CXX)
+endforeach(lang IN ITEMS CXX)
 
 get_directory_property(TMP_PROJECT_INCLUDE_DIRECTORIES INCLUDE_DIRECTORIES)
 message("Project INCLUDE_DIRECTORIES: ${TMP_PROJECT_INCLUDE_DIRECTORIES}")

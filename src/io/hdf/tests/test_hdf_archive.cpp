@@ -577,6 +577,56 @@ TEST_CASE("hdf_archive_string", "[hdf]")
   REQUIRE(o.str() == o2);
 }
 
+TEST_CASE("hdf_archive_string validates dataset type and element count", "[hdf]")
+{
+  hdf_archive hd;
+  REQUIRE(hd.create("test_string_layouts.hdf"));
+
+  auto write_dataset = [&](const char* name, hid_t type, hid_t space, const void* data) {
+    REQUIRE(space >= 0);
+    hid_t dataset = H5Dcreate2(hd.getFileID(), name, type, space, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+    REQUIRE(dataset >= 0);
+    if (data)
+      REQUIRE(H5Dwrite(dataset, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, data) >= 0);
+    REQUIRE(H5Dclose(dataset) >= 0);
+    REQUIRE(H5Sclose(space) >= 0);
+  };
+
+  hid_t fixed_string = H5Tcopy(H5T_C_S1);
+  REQUIRE(fixed_string >= 0);
+  REQUIRE(H5Tset_size(fixed_string, 4) >= 0);
+
+  const hsize_t two = 2;
+  const hsize_t four = 4;
+  const int integer = 42;
+  write_dataset("scalar", fixed_string, H5Screate(H5S_SCALAR), "abcd");
+  write_dataset("integer", H5T_NATIVE_INT, H5Screate(H5S_SCALAR), &integer);
+  write_dataset("multiple", fixed_string, H5Screate_simple(1, &two, nullptr), "abcdefgh");
+  write_dataset("empty", fixed_string, H5Screate(H5S_NULL), nullptr);
+  write_dataset("characters", H5T_NATIVE_CHAR, H5Screate_simple(1, &four, nullptr), "abcd");
+  REQUIRE(H5Tclose(fixed_string) >= 0);
+
+  hid_t variable_string = H5Tcopy(H5T_C_S1);
+  REQUIRE(variable_string >= 0);
+  REQUIRE(H5Tset_size(variable_string, H5T_VARIABLE) >= 0);
+  const char* text = "abcd";
+  write_dataset("variable", variable_string, H5Screate(H5S_SCALAR), &text);
+  REQUIRE(H5Tclose(variable_string) >= 0);
+
+  std::string value;
+  REQUIRE(hd.readEntry(value, "scalar"));
+  CHECK(value == "abcd");
+  value.clear();
+  REQUIRE(hd.readEntry(value, "characters"));
+  CHECK(value == "abcd");
+  for (const char* name : {"integer", "multiple", "empty", "variable"})
+  {
+    CAPTURE(name);
+    CHECK_FALSE(hd.readEntry(value, name));
+    CHECK(value == "abcd");
+  }
+}
+
 TEST_CASE("hdf_archive_string_vector", "[hdf]")
 {
   hdf_archive hd;
@@ -590,6 +640,20 @@ TEST_CASE("hdf_archive_string_vector", "[hdf]")
 
   bool okay = hd.writeEntry(strings, "string_vector");
   REQUIRE(okay);
+  REQUIRE(hd.writeEntry(std::vector<std::string>{}, "empty_vector"));
+
+  hid_t variable_type = H5Tcopy(H5T_C_S1);
+  REQUIRE(variable_type >= 0);
+  REQUIRE(H5Tset_size(variable_type, H5T_VARIABLE) >= 0);
+  const hsize_t dims[] = {2, 2};
+  hid_t matrix_space   = H5Screate_simple(2, dims, nullptr);
+  REQUIRE(matrix_space >= 0);
+  hid_t matrix =
+      H5Dcreate2(hd.getFileID(), "string_matrix", variable_type, matrix_space, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+  REQUIRE(matrix >= 0);
+  REQUIRE(H5Dclose(matrix) >= 0);
+  REQUIRE(H5Sclose(matrix_space) >= 0);
+  REQUIRE(H5Tclose(variable_type) >= 0);
 
   hd.close();
 
@@ -604,6 +668,11 @@ TEST_CASE("hdf_archive_string_vector", "[hdf]")
   REQUIRE(strings2.size() == 2);
   REQUIRE(strings2[0] == "first");
   REQUIRE(strings2[1] == "really long string");
+
+  strings2.clear();
+  CHECK(hd2.readEntry(strings2, "empty_vector"));
+  CHECK_FALSE(hd2.readEntry(strings2, "string_matrix"));
+  CHECK(strings2.empty());
 }
 
 TEST_CASE("hdf_archive_dataset_existence_checking", "[hdf]")

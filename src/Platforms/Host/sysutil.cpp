@@ -14,9 +14,10 @@
 
 
 #include "sysutil.h"
+#include <iomanip>
 #include <string>
 #include <sstream>
-#include <iostream>
+#include <stdexcept>
 using std::string;
 #include <time.h>
 #include <sys/utsname.h>
@@ -39,10 +40,13 @@ string getDateAndTime(const char* format)
 {
   time_t now;
   time(&now);
-  tm* now_c = localtime(&now);
-  char d[32];
-  strftime(d, 32, format, now_c);
-  return std::string(d);
+  tm now_c;
+  if (!localtime_r(&now, &now_c))
+    throw std::runtime_error("Could not determine local time");
+  std::ostringstream result;
+  if (!(result << std::put_time(&now_c, format)))
+    throw std::runtime_error("Could not format local time");
+  return result.str();
 }
 
 #ifdef __linux__
