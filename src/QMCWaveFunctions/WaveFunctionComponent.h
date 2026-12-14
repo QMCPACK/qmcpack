@@ -20,14 +20,10 @@
 
 #include <memory>
 #include <array>
-#include "Message/Communicate.h"
 #include "Configuration.h"
 #include "Particle/ParticleSet.h"
-#include "Particle/VirtualParticleSet.h"
-#include "OhmmsData/RecordProperty.h"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 #include "OptimizableObject.h"
-#include "Particle/MCWalkerConfiguration.h"
 #include "type_traits/template_types.hpp"
 #include "TWFGrads.hpp"
 
@@ -38,6 +34,7 @@ namespace qmcplusplus
 {
 ///forward declaration
 class WaveFunctionComponent;
+class VirtualParticleSet;
 class ResourceCollection;
 class TWFFastDerivWrapper;
 /**@defgroup WaveFunctionComponent group
@@ -200,10 +197,7 @@ public:
   //   APP_ABORT("WaveFunctionComponent::evaluateHessian is not implemented");
   // }
 
-  virtual void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all)
-  {
-    APP_ABORT("WaveFunctionComponent::evaluateHessian is not implemented in " + getClassName() + " class.");
-  }
+  virtual void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all);
 
   /** Prepare internal data for updating WFC correspond to a particle group
    * It should be called before moving particles of a given group.
@@ -224,11 +218,7 @@ public:
    * @param iat particle index
    * @return the gradient of the iat-th particle
    */
-  virtual GradType evalGrad(ParticleSet& P, int iat)
-  {
-    APP_ABORT("WaveFunctionComponent::evalGradient is not implemented in " + getClassName() + " class.");
-    return GradType();
-  }
+  virtual GradType evalGrad(ParticleSet& P, int iat);
 
 
   /** return the current spin gradient for the iat-th particle
@@ -567,15 +557,6 @@ public:
                                        const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
                                        std::vector<std::vector<ValueType>>& ratios) const;
 
-  /** evaluate ratios to evaluate the non-local PP
-   * @param VP VirtualParticleSet
-   * @param ratios ratios with new positions VP.R[k] the VP.refPtcl
-   * @param dratios Nq x Num_param matrix. \f$\partial_{\alpha}(\ln \Psi ({\bf R}^{\prime}) - \ln \Psi ({\bf R})) \f$
-   */
-  virtual void evaluateDerivRatios(const VirtualParticleSet& VP,
-                                   const OptVariables& optvars,
-                                   std::vector<ValueType>& ratios,
-                                   Matrix<ValueType>& dratios);
   /** evaluate ratios and pure strain derivatives of ratios for virtual moves
    *
    *  For each virtual move in VP, computes
@@ -622,7 +603,7 @@ public:
    * @param dhpsioverpsi accumulator for
    *        \f$ \sum_q w_q^{\text{other}} r_i(q) \partial_\alpha(\ln Z_i({\bf R}_q) - \ln Z_i({\bf R})) \f$
    *
-   * Default fallback delegates to evaluateDerivRatios and contracts with weights[q] * comp_ratios[q].
+   * Throws std::runtime_error if not overridden by a derived class.
    */
   virtual void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                            const OptVariables& optvars,

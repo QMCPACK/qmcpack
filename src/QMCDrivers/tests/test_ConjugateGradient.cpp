@@ -10,6 +10,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
+#include "Particle/MCWalkerConfiguration.h"
 #include "QMCDrivers/WFOpt/ConjugateGradient.h"
 #include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
 

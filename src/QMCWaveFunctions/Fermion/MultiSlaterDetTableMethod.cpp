@@ -1034,12 +1034,12 @@ const std::vector<WaveFunctionComponent::ValueType>& MultiSlaterDetTableMethod::
 
 
 void MultiSlaterDetTableMethod::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
-                                                       std::optional<std::pair<unsigned, PsiValue>> move) const
+                                                       std::optional<unsigned> move_det_id) const
 {
   // when not using a new position, the result doesn't get affected by det_id, thus choose 0.
-  const unsigned det_id  = move ? move->first : 0;
-  const auto& detValues0 = move ? Dets[det_id]->getNewRatiosToRefDet() : Dets[det_id]->getRatiosToRefDet();
-  const ValueType psiinv = static_cast<ValueType>(PsiValue(1.0) / (move ? move->second : psi_ratio_to_ref_det_));
+  const unsigned det_id  = move_det_id.value_or(0);
+  const auto& detValues0 = move_det_id ? Dets[det_id]->getNewRatiosToRefDet() : Dets[det_id]->getRatiosToRefDet();
+  const ValueType psiinv = static_cast<ValueType>(PsiValue(1.0) / psi_ratio_to_ref_det_);
 
   if (csf_data_) // CSF
   {
@@ -1107,15 +1107,25 @@ void MultiSlaterDetTableMethod::evaluateWeightedDerivRatios(const VirtualParticl
   evaluateDerivativesMSD(dlogpsi_ref);
 
   const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
+  assert(dlogpsi_ref.size() == nparams);
+
+  ValueType w_sum(0);
+  for (size_t iat = 0; iat < nq; ++iat)
+    w_sum += weights[iat] * comp_ratios[iat];
+
+  for (int i = 0; i < nparams; i++)
+  {
+    int kk = myVars->where(i);
+    if (kk < 0)
+      continue;
+    dhpsioverpsi[kk] -= w_sum * dlogpsi_ref[i];
+  }
 
   for (size_t iat = 0; iat < nq; ++iat)
   {
-    const ValueType wq = weights[iat] * comp_ratios[iat];
-
     Dets[det_id]->evaluateDetsForPtclMove(VP, iat, VP.refPtcl);
-
-    PsiValue psiNew = computeRatio_NewMultiDet_to_NewRefDet(det_id);
-    evaluateDerivativesMSD(dlogpsi_vp, std::make_pair(det_id, psiNew));
+    const ValueType wq_ref = weights[iat] * static_cast<ValueType>(Dets[det_id]->getRefDetRatio());
+    evaluateDerivativesMSD(dlogpsi_vp, det_id);
     assert(dlogpsi_vp.size() == nparams);
 
     for (int i = 0; i < nparams; i++)
@@ -1123,7 +1133,7 @@ void MultiSlaterDetTableMethod::evaluateWeightedDerivRatios(const VirtualParticl
       int kk = myVars->where(i);
       if (kk < 0)
         continue;
-      dhpsioverpsi[kk] += wq * (dlogpsi_vp[i] - dlogpsi_ref[i]);
+      dhpsioverpsi[kk] += wq_ref * dlogpsi_vp[i];
     }
   }
 }

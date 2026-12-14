@@ -20,6 +20,7 @@
 #include "Configuration.h"
 #include <ResourceHandle.h>
 #include "Particle/DistanceTable.h"
+#include "Particle/VirtualParticleSet.h"
 #include "CPU/VectorOps.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "Utilities/qmc_common.h"
@@ -27,11 +28,7 @@
 #include "CPU/SIMD/aligned_allocator.hpp"
 #include "CPU/SIMD/algorithm.hpp"
 
-#include "BsplineFunctor.h"
-#include "SplineFunctors.h"
-#include "UserFunctor.h"
-#include "ShortRangeCuspFunctor.h"
-#include "PadeFunctors.h"
+#include "RadialFunctor.h"
 
 namespace qmcplusplus
 {
@@ -42,13 +39,11 @@ struct J1OrbitalSoAMultiWalkerMem;
 /** @ingroup WaveFunctionComponent
  *  @brief Specialization for one-body Jastrow function using multiple functors
  */
-template<class FT>
+template<typename T>
 class J1OrbitalSoA : public WaveFunctionComponent
 {
-  ///alias FuncType
-  using FuncType = FT;
   ///type of each component U, dU, d2U;
-  using valT = typename FT::real_type;
+  using valT = T;
   ///element position type
   using posT = TinyVector<valT, OHMMS_DIM>;
   ///use the same container
@@ -89,13 +84,13 @@ class J1OrbitalSoA : public WaveFunctionComponent
   Vector<posT> Grad;
   Vector<valT> Lap;
   ///Container for \f$F[ig*NIons+jg]\f$
-  std::vector<FT*> J1Functors;
+  std::vector<RadialFunctor<T>*> J1Functors;
   /** functor for each ion group
    * Conceptually, this is different from unique functions.
    * In a spin polarized system, two species may share the same J1 functor.
    * FIXME However this is not supported right now. Each species needs its dedicated function.
    */
-  std::vector<FT*> GroupFunctors;
+  std::vector<RadialFunctor<T>*> GroupFunctors;
 
   std::vector<std::pair<int, int>> OffSet;
   Vector<RealType> dLogPsi;
@@ -185,7 +180,7 @@ class J1OrbitalSoA : public WaveFunctionComponent
 
 protected:
   ///container for the unique Jastrow functions
-  std::vector<std::unique_ptr<FT>> J1UniqueFunctors;
+  std::vector<std::unique_ptr<RadialFunctor<T>>> J1UniqueFunctors;
 
 public:
   J1OrbitalSoA(const std::string& obj_name, const ParticleSet& ions, ParticleSet& els, bool use_offload);
@@ -214,7 +209,7 @@ public:
     DistIndice.resize(Nions);
   }
 
-  void addFunc(int source_type, std::unique_ptr<FT> afunc, int target_type = -1)
+  void addFunc(int source_type, std::unique_ptr<RadialFunctor<T>> afunc, int target_type = -1)
   {
     for (int i = 0; i < J1Functors.size(); i++)
       if (Ions.getGroupID(i) == source_type)
@@ -368,7 +363,7 @@ public:
 
       for (size_t i = 0; i < ns; ++i)
       {
-        FT* func = J1Functors[i];
+        RadialFunctor<T>* func = J1Functors[i];
         if (func == nullptr)
           continue;
         int first(OffSet[i].first);
@@ -502,12 +497,12 @@ public:
 
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override
   {
-    auto j1copy = std::make_unique<J1OrbitalSoA<FT>>(my_name_, Ions, tqp, use_offload_);
+    auto j1copy = std::make_unique<J1OrbitalSoA<T>>(my_name_, Ions, tqp, use_offload_);
     for (size_t i = 0, n = J1UniqueFunctors.size(); i < n; ++i)
     {
       if (J1UniqueFunctors[i] != nullptr)
       {
-        auto fc = std::make_unique<FT>(*J1UniqueFunctors[i].get());
+        auto fc = std::unique_ptr<RadialFunctor<T>>(J1UniqueFunctors[i]->makeClone());
         j1copy->addFunc(i, std::move(fc));
       }
     }
@@ -600,7 +595,7 @@ public:
 
       for (size_t i = 0; i < ns; ++i)
       {
-        FT* func = J1Functors[i];
+        RadialFunctor<T>* func = J1Functors[i];
         if (func == nullptr)
           continue;
         int first(OffSet[i].first);
@@ -885,12 +880,6 @@ public:
   }
 };
 
-extern template class J1OrbitalSoA<BsplineFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<
-    CubicSplineSingle<QMCTraits::RealType, CubicBspline<QMCTraits::RealType, LINEAR_1DGRID, FIRSTDERIV_CONSTRAINTS>>>;
-extern template class J1OrbitalSoA<UserFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<ShortRangeCuspFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<PadeFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<Pade2ndOrderFunctor<QMCTraits::RealType>>;
+extern template class J1OrbitalSoA<QMCTraits::RealType>;
 } // namespace qmcplusplus
 #endif

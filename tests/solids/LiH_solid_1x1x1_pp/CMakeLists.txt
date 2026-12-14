@@ -360,7 +360,7 @@ qmc_run_and_check(
 # No check on results
 # Arrange for "imbalanced" ensemble and assume will crash or hang/timeout on major error
 # Should abort if number of MPI tasks is smaller than ensemble
-simple_run_and_check(
+qmc_run_and_check(
   BASE_NAME deterministic-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc_ensemble_blocks
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
   INPUT_FILE det_ensemble_blocks_hf_vmc_LiH-gamma.txt
@@ -376,7 +376,7 @@ qmc_run_and_check(
   PROCS 3
   SHOULD_SUCCEED FALSE)
 
-simple_run_and_check(
+qmc_run_and_check(
   BASE_NAME deterministic-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc_ensemble_blocks
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
   INPUT_FILE det_ensemble_blocks_hf_vmc_LiH-gamma.txt
