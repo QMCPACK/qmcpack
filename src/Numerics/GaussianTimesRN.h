@@ -15,17 +15,18 @@
 #ifndef QMCPLUSPLUS_RADIALGRIDFUNCTOR_GAUSSIANTIMESRN_H
 #define QMCPLUSPLUS_RADIALGRIDFUNCTOR_GAUSSIANTIMESRN_H
 
-// this reference to OptimizableFunctorBase.h in QMCWaveFunctions is ugly
-#include "QMCWaveFunctions/OptimizableFunctorBase.h"
+#include "OhmmsData/OhmmsElementBase.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
+#include <vector>
 
 namespace qmcplusplus
 {
 template<class T>
-struct GaussianTimesRN : public OptimizableFunctorBase
+struct GaussianTimesRN
 {
   using value_type = T;
+  using real_type  = T;
   real_type Y, dY, d2Y;
 
   struct BasicGaussian
@@ -116,24 +117,15 @@ struct GaussianTimesRN : public OptimizableFunctorBase
       : basePower(0), nodeName(node_name), expName(exp_name), coeffName(c_name), powerName(p_name)
   {}
 
-  ~GaussianTimesRN() override {}
+  ~GaussianTimesRN() = default;
 
-  OptimizableFunctorBase* makeClone() const override { return new GaussianTimesRN<T>(*this); }
-
-  void reset() override;
-
-  void checkInVariablesExclusive(OptVariables& active) override {}
-  void checkOutVariables(const OptVariables& active) override {}
-  void resetParametersExclusive(const OptVariables& active) override
-  {
-    ///DO NOTHING FOR NOW
-  }
+  void reset();
 
   /** return the number Gaussians
    */
   inline int size() const { return gset.size(); }
 
-  inline real_type f(real_type r) override
+  inline real_type f(real_type r)
   {
     real_type res = 0;
     real_type r2  = r * r;
@@ -147,7 +139,7 @@ struct GaussianTimesRN : public OptimizableFunctorBase
     return res;
   }
 
-  inline real_type df(real_type r) override
+  inline real_type df(real_type r)
   {
     real_type res = 0;
     real_type r2  = r * r;
@@ -188,7 +180,7 @@ struct GaussianTimesRN : public OptimizableFunctorBase
     }
   }
 
-  bool put(xmlNodePtr cur) override;
+  bool put(xmlNodePtr cur);
 
   /** process cur xmlnode
    * @param cur root node

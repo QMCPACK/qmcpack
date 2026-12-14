@@ -75,7 +75,7 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
 
   RadialJastrowBuilder jastrow(c, elec_);
 
-  using J2Type = TwoBodyJastrow<BsplineFunctor<RealType>>;
+  using J2Type = TwoBodyJastrow<RealType>;
   auto j2_uptr = jastrow.buildComponent(jas1);
   J2Type* j2   = dynamic_cast<J2Type*>(j2_uptr.get());
   REQUIRE(j2);
@@ -167,7 +167,8 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
                      {11.40, 0, 0, 0}};
 
 
-  BsplineFunctor<RealType>* bf = j2->getPairFunctions()[0];
+  auto* bf = dynamic_cast<BsplineFunctor<RealType>*>(j2->getPairFunctions()[0]);
+  REQUIRE(bf);
 
   for (int i = 0; i < N; i++)
   {

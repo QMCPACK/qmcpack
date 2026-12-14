@@ -776,7 +776,9 @@ if(ENABLE_ROCM)
     target_link_libraries(ROCM::libraries INTERFACE roc::rocsolver roc::rocrand)
   endif()
   message("Project HIP_FLAGS: ${CMAKE_HIP_FLAGS}")
-  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" OFF)
+  # Default ON to work around ROCm/KFD SVM memory access faults when mixing
+  # hipHostRegister with OpenMP offload transfers (see issue #6503).
+  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" ON)
   if(QMC_DISABLE_HIP_HOST_REGISTER)
     message(STATUS "Use of hipHostRegister disabled")
   endif()

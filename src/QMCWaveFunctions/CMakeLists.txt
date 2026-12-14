@@ -22,7 +22,8 @@
 add_subdirectory(detail)
 
 set(WFBASE_SRCS
-    OptimizableFunctorBase.cpp
+    CorrelationsBuilder.cpp
+    RadialFunctor.cpp
     VariableSet.cpp
     NaNguard.cpp
     WaveFunctionPool.cpp
@@ -73,7 +74,8 @@ set(FERMION_SRCS ${FERMION_SRCS} ElectronGas/FreeOrbital.cpp ElectronGas/FreeOrb
 # wavefunctions only availbale to 3-dim problems
 if(OHMMS_DIM MATCHES 3)
 
-  set(JASTROW_SRCS ${JASTROW_SRCS} Jastrow/eeI_JastrowBuilder.cpp Jastrow/CountingJastrowBuilder.cpp)
+  set(JASTROW_SRCS ${JASTROW_SRCS} Jastrow/eeI_JastrowBuilder.cpp Jastrow/JeeIOrbitalSoA.cpp
+                   Jastrow/PolynomialFunctor3D.cpp Jastrow/CountingJastrowBuilder.cpp)
 
   set(FERMION_SRCS ${FERMION_SRCS} LCAO/LCAOrbitalSet.cpp LCAO/LCAOrbitalBuilder.cpp LCAO/MultiQuinticSpline1D.cpp
                    LCAO/AOBasisBuilder.cpp LCAO/SoaLocalizedBasisSet.cpp)

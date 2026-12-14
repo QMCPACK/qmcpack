@@ -51,8 +51,6 @@ CoulombPBCAB::CoulombPBCAB(ParticleSet& ions, ParticleSet& elns, bool computeFor
   ReportEngine PRE("CoulombPBCAB", "CoulombPBCAB");
   setEnergyDomain(POTENTIAL);
   twoBodyQuantumDomain(ions, elns);
-  if (ComputeForces)
-    pset_ions_.turnOnPerParticleSK();
   initBreakup(elns);
   prefix_ = "Flocal";
   app_log() << "  Rcut                " << myRcut << std::endl;
@@ -80,8 +78,6 @@ void CoulombPBCAB::checkoutParticleQuantities(TraceManager& tm)
   streaming_particles_ = request_.streaming_array(name_);
   if (streaming_particles_)
   {
-    pset_ions_.turnOnPerParticleSK();
-    Peln.turnOnPerParticleSK();
     Ve_sample = tm.checkout_real<1>(name_, Peln);
     Vi_sample = tm.checkout_real<1>(name_, pset_ions_);
   }
@@ -99,9 +95,6 @@ void CoulombPBCAB::deleteParticleQuantities()
 
 void CoulombPBCAB::informOfPerParticleListener()
 {
-  // This is written so it can be called again and again.
-  pset_ions_.turnOnPerParticleSK();
-  Peln.turnOnPerParticleSK();
   OperatorBase::informOfPerParticleListener();
 }
 
@@ -169,40 +162,14 @@ CoulombPBCAB::Return_t CoulombPBCAB::evaluate_sp(ParticleSet& P)
   {
     //LR
     const StructFact& RhoKA(pset_ions_.getSK());
-    const StructFact& RhoKB(P.getSK());
     if (RhoKA.SuperCellEnum == SUPERCELL_SLAB)
     {
       APP_ABORT("CoulombPBCAB::evaluate_sp single particle traces have not been implemented for slab geometry");
     }
     else
     {
-      assert(RhoKA.isStorePerParticle()); // ensure this so we know eikr_r has been allocated
-      assert(RhoKB.isStorePerParticle());
-      //jtk mark: needs optimizations. will likely require new function definitions
-      RealType v1; //single particle energy
-      RealType q;
-      for (int i = 0; i < P.getTotalNum(); ++i)
-      {
-        q  = .5 * Qat[i];
-        v1 = 0.0;
-        for (int s = 0; s < NumSpeciesA; s++)
-          v1 += Zspec[s] * q *
-              AB->evaluate(pset_ions_.getSimulationCell().getKLists().getKShell(), RhoKA.rhok_r[s], RhoKA.rhok_i[s],
-                           RhoKB.eikr_r[i], RhoKB.eikr_i[i]);
-        Ve_samp(i) += v1;
-        Vlr += v1;
-      }
-      for (int i = 0; i < pset_ions_.getTotalNum(); ++i)
-      {
-        q  = .5 * Zat[i];
-        v1 = 0.0;
-        for (int s = 0; s < NumSpeciesB; s++)
-          v1 += Qspec[s] * q *
-              AB->evaluate(P.getSimulationCell().getKLists().getKShell(), RhoKB.rhok_r[s], RhoKB.rhok_i[s],
-                           RhoKA.eikr_r[i], RhoKA.eikr_i[i]);
-        Vi_samp(i) += v1;
-        Vlr += v1;
-      }
+      Vlr += AB->evaluatePerParticle(P, pset_ions_, Qat, Zspec, Ve_samp.data());
+      Vlr += AB->evaluatePerParticle(pset_ions_, P, Zat, Qspec, Vi_samp.data());
     }
   }
   for (int i = 0; i < Ve_samp.size(); ++i)
@@ -307,42 +274,14 @@ void CoulombPBCAB::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase
       //LR
       // pset_ions_ is a smelly reference to the ion particle set.
       const StructFact& RhoKA(pset_source.getSK());
-      const StructFact& RhoKB(pset.getSK());
       if (RhoKA.SuperCellEnum == SUPERCELL_SLAB)
       {
         APP_ABORT("CoulombPBCAB::evaluate_sp single particle traces have not been implemented for slab geometry");
       }
       else
       {
-        assert(RhoKA.isStorePerParticle()); // ensure this so we know eikr_r has been allocated
-        assert(RhoKB.isStorePerParticle());
-        //jtk mark: needs optimizations. will likely require new function definitions
-        RealType v1; //single particle energy
-        RealType q;
-        int num_species_source = pset_source.getSpeciesSet().size();
-        for (int i = 0; i < pset.getTotalNum(); ++i)
-        {
-          q  = .5 * cpbcab.Qat[i];
-          v1 = 0.0;
-          for (int s = 0; s < num_species_source; s++)
-            v1 += cpbcab.Zspec[s] * q *
-                cpbcab.AB->evaluate(pset_source.getSimulationCell().getKLists().getKShell(), RhoKA.rhok_r[s],
-                                    RhoKA.rhok_i[s], RhoKB.eikr_r[i], RhoKB.eikr_i[i]);
-          ve_sample[i] += v1;
-          Vlr += v1;
-        }
-        int num_species_target = pset.getSpeciesSet().size();
-        for (int i = 0; i < pset_source.getTotalNum(); ++i)
-        {
-          q  = .5 * cpbcab.Zat[i];
-          v1 = 0.0;
-          for (int s = 0; s < num_species_target; s++)
-            v1 += cpbcab.Qspec[s] * q *
-                cpbcab.AB->evaluate(pset.getSimulationCell().getKLists().getKShell(), RhoKB.rhok_r[s], RhoKB.rhok_i[s],
-                                    RhoKA.eikr_r[i], RhoKA.eikr_i[i]);
-          vi_sample[i] += v1;
-          Vlr += v1;
-        }
+        Vlr += cpbcab.AB->evaluatePerParticle(pset, pset_source, cpbcab.Qat, cpbcab.Zspec, ve_sample.data());
+        Vlr += cpbcab.AB->evaluatePerParticle(pset_source, pset, cpbcab.Zat, cpbcab.Qspec, vi_sample.data());
       }
     }
     for (int i = 0; i < ve_sample.size(); ++i)

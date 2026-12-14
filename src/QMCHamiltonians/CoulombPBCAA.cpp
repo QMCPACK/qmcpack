@@ -78,9 +78,6 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
   twoBodyQuantumDomain(ref);
   PtclRefName = ref.getDistTable(d_aa_ID).getName();
 
-  if (ComputeForces || quasi2d)
-    ref.turnOnPerParticleSK();
-
   initBreakup(ref);
 
   if (ComputeForces)
@@ -179,7 +176,6 @@ void CoulombPBCAA::checkoutParticleQuantities(TraceManager& tm)
   streaming_particles_ = request_.streaming_array(name_);
   if (streaming_particles_)
   {
-    Ps.turnOnPerParticleSK();
     V_sample = tm.checkout_real<1>(name_, Ps);
     if (!is_active)
       evaluate_sp(Ps);
@@ -195,11 +191,9 @@ void CoulombPBCAA::deleteParticleQuantities()
 
 void CoulombPBCAA::informOfPerParticleListener()
 {
-  // turnOnParticleSK is written so it can be called again and again.
   if (use_offload_)
     throw UniformCommunicateError(
         "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
-  Ps.turnOnPerParticleSK();
   OperatorBase::informOfPerParticleListener();
 }
 
@@ -282,25 +276,14 @@ void CoulombPBCAA::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase
       }
       else
       {
-        assert(PtclRhoK.isStorePerParticle()); // ensure this so we know eikr_r has been allocated
-        //jtk mark: needs optimizations
-        RealType v1; //single particle energy
-        RealType z;
         for (int i = 0; i < num_centers; i++)
         {
           // per particle short range already done for all particles
           // and walkers.
           v_sample[i] += pp_sr_values(i, iw);
           Vsr += pp_sr_values(i, iw);
-          z  = .5 * cpbcaa.Zat[i];
-          v1 = 0.0;
-          for (int s = 0; s < num_species; ++s)
-            v1 += z * cpbcaa.Zspec[s] *
-                cpbcaa.lr_aa_->evaluate(pset.getSimulationCell().getKLists().getKShell(), PtclRhoK.rhok_r[s],
-                                        PtclRhoK.rhok_i[s], PtclRhoK.eikr_r[i], PtclRhoK.eikr_i[i]);
-          v_sample[i] += v1;
-          Vlr += v1;
         }
+        Vlr = cpbcaa.lr_aa_->evaluatePerParticle(pset, pset, cpbcaa.Zat, cpbcaa.Zspec, v_sample.data());
       }
     }
 
@@ -524,21 +507,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evaluate_sp(ParticleSet& P)
     }
     else
     {
-      assert(PtclRhoK.isStorePerParticle()); // ensure this so we know eikr_r has been allocated
-      //jtk mark: needs optimizations
-      RealType v1; //single particle energy
-      RealType z;
-      for (int i = 0; i < NumCenters; i++)
-      {
-        z  = .5 * Zat[i];
-        v1 = 0.0;
-        for (int s = 0; s < NumSpecies; ++s)
-          v1 += z * Zspec[s] *
-              lr_aa_->evaluate(P.getSimulationCell().getKLists().getKShell(), PtclRhoK.rhok_r[s], PtclRhoK.rhok_i[s],
-                               PtclRhoK.eikr_r[i], PtclRhoK.eikr_i[i]);
-        V_samp(i) += v1;
-        Vlr += v1;
-      }
+      Vlr = lr_aa_->evaluatePerParticle(P, P, Zat, Zspec, V_samp.data());
     }
   }
   for (int i = 0; i < V_samp.size(); ++i)
@@ -736,9 +705,12 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       throw std::runtime_error(msg.str());
     }
     // perform long-range Madelung sum
-    const StructFact& PtclRhoK(Ps.getSK());
-    v1 = lr_aa_->evaluate_slab(0, Ps.getSimulationCell().getKLists().getKShell(), PtclRhoK.eikr_r[0],
-                               PtclRhoK.eikr_i[0], PtclRhoK.eikr_r[0], PtclRhoK.eikr_i[0]);
+    // For a self-pair (r_i - r_i = 0), |e^{i k.r}|^2 = 1 for every k.
+    const auto& kshell = Ps.getSimulationCell().getKLists().getKShell();
+    const size_t nk    = kshell[lr_aa_->MaxKshell];
+    std::vector<RealType> ones(nk, 1.0);
+    std::vector<RealType> zeros(nk, 0.0);
+    v1 = lr_aa_->evaluate_slab(0, kshell, ones.data(), zeros.data(), ones.data(), zeros.data());
     if (report)
       app_log() << "   LR Madelung = " << v1 << std::endl;
     madelung_constant_ = 0.5 * (v1 - vl_r0);
@@ -881,8 +853,8 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
             if (irow == jcol || (irow * 2 + 1 == total_num && jcol > irow))
               continue;
 
-            const size_t i = irow > jcol ? irow : total_num - 1 - irow;
-            const size_t j = irow > jcol ? jcol : total_num - 1 - jcol;
+            const size_t i = irow < jcol ? irow : total_num - 1 - irow;
+            const size_t j = irow < jcol ? jcol : total_num - 1 - jcol;
 
             SR += Zat[i] * Zat[j] *
                 OffloadSpline::splint(r_min, r_max, X, delta_inv, m_Y, m_Y2, first_deriv, const_value, dist) / dist;
@@ -951,6 +923,20 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
   const StructFact& PtclRhoK(P.getSK());
   if (quasi2d)
   {
+    const auto& klists = P.getSimulationCell().getKLists();
+    const auto& kshell = klists.getKShell();
+    const auto& kpts   = klists.getKptsCart();
+    const size_t nk    = kshell[lr_aa_->MaxKshell];
+    Matrix<RealType> eikr_r(NumCenters, nk);
+    Matrix<RealType> eikr_i(NumCenters, nk);
+    std::vector<RealType> phiV(nk);
+    for (int i = 0; i < NumCenters; ++i)
+    {
+      const auto& pos = P.R[i];
+      for (size_t ki = 0; ki < nk; ++ki)
+        phiV[ki] = dot(kpts[ki], pos);
+      eval_e2iphi(nk, phiV.data(), eikr_r[i], eikr_i[i]);
+    }
     const auto& d_aa(P.getDistTableAA(d_aa_ID));
     DistanceTable::DistRow dist(NumCenters);
     DistanceTable::DisplRow dr(NumCenters);
@@ -964,9 +950,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
       for (int jat = 0; jat < iat; ++jat)
       {
         const RealType z = std::abs(dr[jat][slab_dir]);
-        u += Zat[jat] *
-            lr_aa_->evaluate_slab(z, P.getSimulationCell().getKLists().getKShell(), PtclRhoK.eikr_r[iat],
-                                  PtclRhoK.eikr_i[iat], PtclRhoK.eikr_r[jat], PtclRhoK.eikr_i[jat]);
+        u += Zat[jat] * lr_aa_->evaluate_slab(z, kshell, eikr_r[iat], eikr_i[iat], eikr_r[jat], eikr_i[jat]);
       }
       res += Zat[iat] * u;
     }
