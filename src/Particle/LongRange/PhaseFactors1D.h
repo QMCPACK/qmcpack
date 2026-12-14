@@ -40,7 +40,7 @@ namespace qmcplusplus
  *  @endcode
  *  This reduces trig evaluations from \f$O(N_p N_k)\f$ to \f$O(D N_p)\f$, keeps temporary memory
  *  at \f$O(D m_{\max} \cdot \text{MAX\_BATCH})\f$, and enables gather-free contiguous SIMD over
- *  \f$p\f$ in both table construction and \f$k\f$-vector accumulation.
+ *  \f$p\f$ in both table construction and \f$k\f$-vector evaluation.
  *
  *  Table construction uses FullPrecReal internally to prevent phase-wrapping loss on unwrapped
  *  coordinates and recurrence drift over \f$n = 1 \dots m_{\max}\f$ in mixed-precision builds.
@@ -199,7 +199,7 @@ public:
     }
   }
 
-  /** Reconstruct exp(i k.r) = cr + i*ci for a single particle (MAX_BATCH == 1).
+  /** Reconstruct exp(i k.r) = cr + i*ci for a single particle (requires MAX_BATCH == 1).
    *  @param kvec  Integer Miller indices (n_0, ..., n_{DIM-1}) with |n_d| <= mmax[d].
    *  @param cr    Output real part cos(k.r).
    *  @param ci    Output imaginary part sin(k.r).
@@ -217,6 +217,43 @@ public:
       const REAL nc = cr * cd - ci * sd;
       ci            = cr * sd + ci * cd;
       cr            = nc;
+    }
+  }
+
+  /** Reconstruct exp(i k.r_p) = cr_out[p] + i*ci_out[p] for p = 0..nb-1, SIMD-vectorized over p.
+   *  @param kvec    Integer Miller indices (n_0, ..., n_{DIM-1}) with |n_d| <= mmax[d].
+   *  @param nb      Number of particles in the current block (nb <= MAX_BATCH).
+   *  @param cr_out  Output array of cos(k.r_p) (length >= nb).
+   *  @param ci_out  Output array of sin(k.r_p) (length >= nb).
+   */
+  inline void evalBatch(const TinyVector<int, DIM>& kvec,
+                        size_t nb,
+                        REAL* restrict cr_out,
+                        REAL* restrict ci_out) const
+  {
+    std::array<const REAL*, DIM> cp;
+    std::array<const REAL*, DIM> sp;
+    for (unsigned d = 0; d < DIM; ++d)
+    {
+      const size_t offset = static_cast<size_t>(kvec[d] + mmax[d]) * MAX_BATCH;
+      cp[d]               = c.data(d) + offset;
+      sp[d]               = s.data(d) + offset;
+    }
+#pragma omp simd
+    for (size_t p = 0; p < nb; ++p)
+    {
+      REAL cr = REAL(1);
+      REAL ci = REAL(0);
+      for (unsigned d = 0; d < DIM; ++d)
+      {
+        const REAL cd = cp[d][p];
+        const REAL sd = sp[d][p];
+        const REAL nc = cr * cd - ci * sd;
+        ci            = cr * sd + ci * cd;
+        cr            = nc;
+      }
+      cr_out[p] = cr;
+      ci_out[p] = ci;
     }
   }
 
