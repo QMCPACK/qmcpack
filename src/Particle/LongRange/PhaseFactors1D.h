@@ -16,7 +16,6 @@
 #include <array>
 #include <cassert>
 #include "Configuration.h"
-#include "CPU/math.hpp"
 #include "CPU/e2iphi.h"
 #include "OhmmsSoA/VectorSoaContainer.h"
 #include "Particle/Lattice/CrystalLattice.h"
@@ -46,15 +45,15 @@ namespace qmcplusplus
  *  coordinates and recurrence drift over \f$n = 1 \dots m_{\max}\f$ in mixed-precision builds.
  *
  *  @tparam DIM        Spatial dimension (typically QMCTraits::DIM).
- *  @tparam MAX_BATCH  Compile-time maximum particle block size; must be 1 or a multiple of
+ *  @tparam MAX_BATCH  Compile-time maximum particle block size; must be a multiple of
  *                     QMC_SIMD_ALIGNMENT / sizeof(REAL) so every row is SIMD-aligned.
  *  @tparam REAL       Stored floating-point precision (default QMCTraits::RealType).
  */
-template<unsigned DIM, size_t MAX_BATCH = 1, typename REAL = QMCTraits::RealType>
+template<unsigned DIM, size_t MAX_BATCH = 64, typename REAL = QMCTraits::RealType>
 class PhaseFactors1D
 {
-  static_assert(MAX_BATCH == 1 || (MAX_BATCH * sizeof(REAL)) % QMC_SIMD_ALIGNMENT == 0,
-                "MAX_BATCH must be 1 or a multiple of QMC_SIMD_ALIGNMENT / sizeof(REAL)");
+  static_assert(MAX_BATCH > 0 && (MAX_BATCH * sizeof(REAL)) % QMC_SIMD_ALIGNMENT == 0,
+                "MAX_BATCH must be a positive multiple of QMC_SIMD_ALIGNMENT / sizeof(REAL)");
 
   using FullPrecReal = QMCTraits::FullPrecRealType;
 
@@ -75,47 +74,6 @@ public:
 
   /// Return the compile-time maximum particle block size.
   static constexpr size_t getMaxBatchSize() { return MAX_BATCH; }
-
-  /** Populate 1D phase tables for a single particle position (requires MAX_BATCH == 1).
-   *  @param lrbox  Long-range simulation box whose reciprocal lattice defines k_cart.
-   *  @param pos    Cartesian position of the particle.
-   */
-  template<typename PosType>
-  void compute(const Lattice& lrbox, const PosType& pos)
-  {
-    static_assert(MAX_BATCH == 1, "Single-particle compute requires MAX_BATCH == 1");
-    const auto u = lrbox.toUnit(pos);
-    for (unsigned d = 0; d < DIM; ++d)
-    {
-      const int md           = mmax[d];
-      REAL* cd               = c.data(d);
-      REAL* sd               = s.data(d);
-      const FullPrecReal phi = TWOPI * static_cast<FullPrecReal>(u[d]);
-      FullPrecReal ct, st;
-      qmcplusplus::sincos(twist_[d] * phi, &st, &ct);
-      cd[md] = static_cast<REAL>(ct);
-      sd[md] = static_cast<REAL>(st);
-      if (md == 0)
-        continue;
-
-      FullPrecReal s1, c1;
-      qmcplusplus::sincos(phi, &s1, &c1);
-
-      FullPrecReal cn = 1.0;
-      FullPrecReal sn = 0.0;
-      for (int n = 1; n <= md; ++n)
-      {
-        const FullPrecReal cn_next = cn * c1 - sn * s1;
-        const FullPrecReal sn_next = cn * s1 + sn * c1;
-        cn                         = cn_next;
-        sn                         = sn_next;
-        cd[md + n]                 = static_cast<REAL>(cn * ct - sn * st);
-        sd[md + n]                 = static_cast<REAL>(cn * st + sn * ct);
-        cd[md - n]                 = static_cast<REAL>(cn * ct + sn * st);
-        sd[md - n]                 = static_cast<REAL>(cn * st - sn * ct);
-      }
-    }
-  }
 
   /** Populate 1D phase tables for a contiguous block of nb <= MAX_BATCH particles from an SoA buffer.
    *  @param lrbox    Long-range simulation box whose reciprocal lattice defines k_cart.
@@ -192,27 +150,6 @@ public:
           s_neg[p]                   = static_cast<REAL>(cn_next * st[p] - sn_next * ct[p]);
         }
       }
-    }
-  }
-
-  /** Reconstruct exp(i k.r) = cr + i*ci for a single particle (requires MAX_BATCH == 1).
-   *  @param kvec  Integer Miller indices (n_0, ..., n_{DIM-1}) with |n_d| <= mmax[d].
-   *  @param cr    Output real part cos(k.r).
-   *  @param ci    Output imaginary part sin(k.r).
-   */
-  inline void eval(const TinyVector<int, DIM>& kvec, REAL& cr, REAL& ci) const
-  {
-    static_assert(MAX_BATCH == 1, "Single-particle eval requires MAX_BATCH == 1");
-    cr = REAL(1);
-    ci = REAL(0);
-    for (unsigned d = 0; d < DIM; ++d)
-    {
-      const int idx = kvec[d] + mmax[d];
-      const REAL cd = c.data(d)[idx];
-      const REAL sd = s.data(d)[idx];
-      const REAL nc = cr * cd - ci * sd;
-      ci            = cr * sd + ci * cd;
-      cr            = nc;
     }
   }
 

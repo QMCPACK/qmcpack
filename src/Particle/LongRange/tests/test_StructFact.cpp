@@ -240,16 +240,20 @@ TEST_CASE("StructFact and PhaseFactors1D with nonzero twist", "[lrhandler]")
       CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(tol));
     }
 
-  // Verify single-particle PhaseFactors1D<3, 1> with nonzero twist
-  PhaseFactors1D<QMCTraits::DIM, 1> phase1d(klists.getMMax(), klists.getTwist());
-  phase1d.compute(p.getLRBox(), p.R[2]);
+  // Verify batched PhaseFactors1D::evalBatch with nonzero twist
+  PhaseFactors1D<QMCTraits::DIM, 64> phase1d(klists.getMMax(), klists.getTwist());
+  const size_t nptcl = p.getTotalNum();
+  phase1d.compute(p.getLRBox(), p.getCoordinates().getAllParticlePos(), 0, nptcl);
+  std::vector<QMCTraits::RealType> cr(nptcl), ci(nptcl);
   for (int ik = 0; ik < nk; ++ik)
   {
-    QMCTraits::RealType cr, ci;
-    phase1d.eval(kpts[ik], cr, ci);
-    const double phase = dot(kpts_cart[ik], p.R[2]);
-    CHECK(cr == Approx(std::cos(phase)).margin(tol));
-    CHECK(ci == Approx(std::sin(phase)).margin(tol));
+    phase1d.evalBatch(kpts[ik], nptcl, cr.data(), ci.data());
+    for (size_t ip = 0; ip < nptcl; ++ip)
+    {
+      const double phase = dot(kpts_cart[ik], p.R[ip]);
+      CHECK(cr[ip] == Approx(std::cos(phase)).margin(tol));
+      CHECK(ci[ip] == Approx(std::sin(phase)).margin(tol));
+    }
   }
 }
 
