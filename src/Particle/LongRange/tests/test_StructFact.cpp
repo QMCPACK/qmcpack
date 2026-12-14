@@ -166,12 +166,15 @@ TEST_CASE("StructFact multi-block particles", "[lrhandler]")
   // Exceed block_size = 128 in both species to cover multi-block + remainder
   p.create({140, 130});
   for (int i = 0; i < p.getTotalNum(); ++i)
-    p.R[i] = {std::fmod(0.37 * i, 5.0), std::fmod(0.73 * i + 0.2, 5.0), std::fmod(1.13 * i + 0.5, 5.0)};
+    p.R[i] = {static_cast<QMCTraits::RealType>(std::fmod(0.37 * i, 5.0)),
+              static_cast<QMCTraits::RealType>(std::fmod(0.73 * i + 0.2, 5.0)),
+              static_cast<QMCTraits::RealType>(std::fmod(1.13 * i + 0.5, 5.0))};
 
   p.update();
   StructFact sk(klists);
   sk.updateAllPart(p);
 
+  constexpr double tol      = std::is_same_v<QMCTraits::RealType, float> ? 1e-4 : 1e-10;
   const auto& group_offsets = p.get_group_offsets();
   for (int s = 0; s < p.groups(); ++s)
     for (int ik = 0; ik < nk; ++ik)
@@ -184,8 +187,8 @@ TEST_CASE("StructFact multi-block particles", "[lrhandler]")
         ref_r += std::cos(phase);
         ref_i += std::sin(phase);
       }
-      CHECK(sk.rhok_r[s][ik] == Approx(ref_r).margin(1e-10));
-      CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(1e-10));
+      CHECK(sk.rhok_r[s][ik] == Approx(ref_r).margin(tol));
+      CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(tol));
     }
 }
 
@@ -209,7 +212,8 @@ TEST_CASE("StructFact and PhaseFactors1D with nonzero twist", "[lrhandler]")
   tspecies.addSpecies("d");
   p.create({4, 3});
   for (int i = 0; i < p.getTotalNum(); ++i)
-    p.R[i] = {0.4 + 0.7 * i, 1.1 + 0.5 * i, 0.3 + 0.9 * i};
+    p.R[i] = {static_cast<QMCTraits::RealType>(0.4 + 0.7 * i), static_cast<QMCTraits::RealType>(1.1 + 0.5 * i),
+              static_cast<QMCTraits::RealType>(0.3 + 0.9 * i)};
   p.update();
 
   // Verify batched StructFact::updateAllPart with nonzero twist
@@ -219,6 +223,7 @@ TEST_CASE("StructFact and PhaseFactors1D with nonzero twist", "[lrhandler]")
   const auto& kpts_cart     = klists.getKptsCart();
   const auto& kpts          = klists.getKpts();
   const int nk              = klists.getNumK();
+  constexpr double tol      = std::is_same_v<QMCTraits::RealType, float> ? 1e-4 : 1e-10;
   const auto& group_offsets = p.get_group_offsets();
   for (int s = 0; s < p.groups(); ++s)
     for (int ik = 0; ik < nk; ++ik)
@@ -231,8 +236,8 @@ TEST_CASE("StructFact and PhaseFactors1D with nonzero twist", "[lrhandler]")
         ref_r += std::cos(phase);
         ref_i += std::sin(phase);
       }
-      CHECK(sk.rhok_r[s][ik] == Approx(ref_r).margin(1e-10));
-      CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(1e-10));
+      CHECK(sk.rhok_r[s][ik] == Approx(ref_r).margin(tol));
+      CHECK(sk.rhok_i[s][ik] == Approx(ref_i).margin(tol));
     }
 
   // Verify single-particle PhaseFactors1D<3, 1> with nonzero twist
@@ -243,8 +248,8 @@ TEST_CASE("StructFact and PhaseFactors1D with nonzero twist", "[lrhandler]")
     QMCTraits::RealType cr, ci;
     phase1d.eval(kpts[ik], cr, ci);
     const double phase = dot(kpts_cart[ik], p.R[2]);
-    CHECK(cr == Approx(std::cos(phase)).margin(1e-10));
-    CHECK(ci == Approx(std::sin(phase)).margin(1e-10));
+    CHECK(cr == Approx(std::cos(phase)).margin(tol));
+    CHECK(ci == Approx(std::sin(phase)).margin(tol));
   }
 }
 
