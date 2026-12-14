@@ -396,7 +396,7 @@ Additionally, you may see a number of warnings appear; some of these may be warn
 In general it is safe to ignore these warnings as they likely do not affect the functionality of Nexus.
 
 Additional tests that run real workflows are available by using ``pytest -m real_run``.
-These require that you have a ``pw.x`` executable reachable from your ``$PATH``, and will run short, single-core workflows from start to finish to further ensure your Nexus installation is working properly.
+These require that you have a ``pw.x`` executable (QE version 7.1 or greater) reachable from your ``$PATH``, and will run short, single-core workflows from start to finish to further ensure your Nexus installation is working properly.
 
 Developer Topics
 ----------------

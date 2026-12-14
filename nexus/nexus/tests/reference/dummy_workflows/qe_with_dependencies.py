@@ -80,6 +80,11 @@ scf = generate_pwscf(
 
 run_project()
 
+for sim in (relax, scf):
+    if sim.failed or not sim.finished:
+        msg = f"{sim.identifier} failed. See {sim.locdir}."
+        raise RuntimeError(msg)
+
 relax_analyzer = analyze_output(relax)
 initial_structure = relax_analyzer.initial_structure()
 relaxed_structure = relax_analyzer.relaxed_structure()

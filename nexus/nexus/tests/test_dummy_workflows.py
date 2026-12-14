@@ -3,7 +3,8 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from subprocess import PIPE, Popen
+from signal import SIGKILL
+from subprocess import PIPE, Popen, TimeoutExpired
 
 import numpy as np
 import pytest
@@ -30,10 +31,29 @@ def run_example_script(script: Path, test_path: Path) -> tuple[bool, str]:
         "--disable-logging "
         f"--pseudo-dir={EXAMPLE_ROOT / 'qmcpack/pseudopotentials'}"
     )
-    process = Popen(script_command, shell=True, stdout=PIPE, stderr=PIPE, close_fds=True)
-    out, err = process.communicate()
-    returncode = process.returncode
-    os.chdir(old_cwd) # Reset us back to the old cwd
+    # Wrap in try except to prevent stalls
+    try:
+        process = Popen(
+            script_command,
+            shell=True,
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+        try:
+            out, err = process.communicate(timeout=30)
+        except TimeoutExpired:
+            try:
+                os.killpg(process.pid, SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.stdout.close()
+            process.stderr.close()
+            process.wait(timeout=5)
+            return False, f"Workflow exceeded 30 seconds: {script}"
+        returncode = process.returncode
+    finally:
+        os.chdir(old_cwd)  # Reset us back to the old cwd
+
     if returncode != 0:
         msg = (
             "Executed system command failed.\n"

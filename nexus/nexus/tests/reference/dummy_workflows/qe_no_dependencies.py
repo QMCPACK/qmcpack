@@ -46,6 +46,10 @@ scf = generate_pwscf(
 
 run_project()
 
+if scf.failed or not scf.finished:
+    msg = f"{scf.identifier} failed. See {scf.locdir}."
+    raise RuntimeError(msg)
+
 analyzer = analyze_output(scf)
 analyzer_data = {
     "energy": analyzer.energy(),
