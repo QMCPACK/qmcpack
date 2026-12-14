@@ -30,20 +30,15 @@ import os
 import pickle
 import sys
 import textwrap
-from collections.abc import Collection
 from enum import Flag, auto
 from logging.handlers import RotatingFileHandler
-from os import PathLike
 from pathlib import Path
 from pickle import UnpicklingError
-from typing import Literal, TypeAlias
 
 from .basisset import BasisSets
 from .developer import DevBase, nxs_print, obj
 from .nexus_version import nexus_version
 from .utilities import path_string
-
-StrPath: TypeAlias = str
 
 class ShowStatusMode(Flag):
     """Flags for controlling the output of a status report.
@@ -72,9 +67,11 @@ class SimStage(Flag):
     get_output  = auto()
     analyze     = auto()
     all         = setup | submit | get_output | analyze
-
     @classmethod
-    def from_list(cls, items: Collection[str]) -> SimStage:
+    def from_list(
+        cls,
+        items : list[str] | tuple[str, ...] | set[str] | frozenset[str],
+        ) -> SimStage:
         """Join a collection of strings into a union of :class:`SimStage`."""
         if not all(isinstance(item, str) for item in items):
             msg = f"Expected a collection of strs, but got {items}"
@@ -145,19 +142,19 @@ class NexusConfig:
     See :meth:`~.project_manager.ProjectManager.run_project`.
     """
 
-    timeout: int
+    timeout: float
     """Number of seconds to wait for output and error files after a job exits the queue before marking the simulation as failed.
 
     See :meth:`~.simulation.Simulation.check_status`.
     """
 
-    runs: StrPath
+    runs: str
     """Name of the directory that Nexus runs should be placed in.
 
     See :meth:`~.simulation.Simulation.set_directories`.
     """
 
-    results: StrPath
+    results: str
     """Name of the directory that results from Nexus runs should be copied to.
 
     If not set (empty string), results will not be stored outside of the runs directory.
@@ -165,16 +162,16 @@ class NexusConfig:
     See :meth:`~.simulation.Simulation.set_directories`.
     """
 
-    local_directory: StrPath
+    local_directory: str
     """Directory that Nexus will create files relative to.
 
     See :meth:`~.simulation.Simulation.set_directories`.
     """
 
-    remote_directory: StrPath
+    remote_directory: str
     """Unknown purpose."""
 
-    file_locations: list[StrPath]
+    file_locations: list[str]
     """List of paths to directories that Nexus will look in for files.
 
     See :meth:`~.simulation.Simulation.send_files`.
@@ -257,7 +254,7 @@ class NexusConfig:
     :func:`~.project_manager.workflow_manager`.
     """
 
-    basis_dir: StrPath | None
+    basis_dir: str | None
     """Directory that basis sets are stored in.
 
     See :attr:`~.basissets`.
@@ -269,7 +266,7 @@ class NexusConfig:
     See :func:`~.gamess_input.generate_any_gamess_input`.
     """
 
-    pseudo_dir: StrPath | None
+    pseudo_dir: str | None
     """Directory that pseudopotentials are stored in.
 
     See :attr:`~.pseudoset.PseudoSet.pseudo_files`,
@@ -279,7 +276,7 @@ class NexusConfig:
     generate_only: bool
     """(LEGACY) Toggle only generating inputs and sending files."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.restore_defaults()
 
     def restore_defaults(self) -> None:
@@ -336,7 +333,7 @@ class NexusUnpickler(pickle.Unpickler):
     before Nexus was packaged (PR #5700, December 20, 2025).
     It shouldn't touch anything but old Nexus pickles.
     """
-    def find_class(self, module, name):
+    def find_class(self, module: str, name: str) -> object:
         if module in nexus_modules and "nexus." not in module:
             module = "nexus." + module
         if module == "nexus.generic":
@@ -348,7 +345,7 @@ class NexusUnpickler(pickle.Unpickler):
         return super().find_class(module, name)
 
 
-def write_splash():
+def write_splash() -> None:
     if not hasattr(write_splash, "wrote_splash"):
         splash_text = '''
 _____________________________________________________
@@ -375,7 +372,12 @@ class NexusCore(DevBase):
     wrote_something   = False # for pretty printing
     working_directory = None
 
-    def nxs_print(self, *texts: str, n: int = 0, progress: bool = False):
+    def nxs_print(
+        self,
+        *texts   : str,
+        n        : int  = 0,
+        progress : bool = False,
+        ) -> None:
         """Write text to standard output.
 
         Parameters
@@ -405,16 +407,16 @@ class NexusCore(DevBase):
 
     def enter(
         self,
-        directory: PathLike,
+        directory : str | Path,
         *,
-        changedir: bool = True,
-        msg: str = '',
-        ) -> Literal['      ']:
+        changedir : bool      = True,
+        msg       : int | str = '',
+        ) -> str:
         """Have Nexus enter a directory and change its current working directory.
 
         Parameters
         ----------
-        directory : PathLike
+        directory : str or Path
             Directory to enter. Can be a ``str`` or ``pathlib.Path``
             object.
         changedir : bool, default=True
@@ -434,11 +436,11 @@ class NexusCore(DevBase):
         return pad
     #end def enter
 
-    def leave(self):
+    def leave(self) -> None:
         os.chdir(NexusCore.working_directory)
     #end def leave
 
-    def load(self, fpath: PathLike | None = None):
+    def load(self, fpath: str | Path | None = None) -> None:
         if fpath is None:
             fpath = f'./{type(self).__name__}.p'
 

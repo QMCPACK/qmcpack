@@ -17,9 +17,12 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 import os
 import shutil
 from copy import deepcopy
+from pathlib import Path
 
 import numpy as np
 
@@ -32,6 +35,7 @@ from .pseudoset import PseudoSet
 from .pwscf_analyzer import PwscfAnalyzer
 from .pwscf_input import PwscfInput, generate_pwscf_input
 from .simulation import DynamicProcess, Simulation
+from .structure import Structure
 
 unique_vdw_functionals = (
     'optb86b-vdw',
@@ -103,8 +107,7 @@ class Pwscf(Simulation):
     #    self.input.control.prefix = self.identifier
     ##end def propagate_identifier
 
-
-    def __init__(self,**sim_args):
+    def __init__(self, **sim_args: object) -> None:
         group_atoms   = sim_args.pop('group_atoms',False)
         sync_from_scf = sim_args.pop('sync_from_scf',True)
         Simulation.__init__(self,**sim_args)
@@ -123,7 +126,7 @@ class Pwscf(Simulation):
     #end def __init__
 
 
-    def write_prep(self):
+    def write_prep(self) -> None:
         #make sure the output directory exists
         outdir = os.path.join(self.locdir,self.input.control.outdir)
         if not os.path.exists(outdir):
@@ -137,7 +140,7 @@ class Pwscf(Simulation):
     #end def write_prep
 
 
-    def check_result(self,result_name,sim):
+    def check_result(self, result_name: str, sim: Simulation) -> bool:
         input = self.input
         control = input.control
         if result_name=='charge_density' or result_name=='restart':
@@ -153,7 +156,7 @@ class Pwscf(Simulation):
     #end def check_result
 
 
-    def get_result(self,result_name,sim):
+    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
         result = obj()
         input = self.input
         control = input.control
@@ -214,7 +217,12 @@ class Pwscf(Simulation):
     #end def get_result
 
 
-    def incorporate_result(self,result_name,result,sim):
+    def incorporate_result(
+        self,
+        result_name : str,
+        result      : obj,
+        sim         : Simulation,
+        ) -> None:
         if result_name=='charge_density':
             c = self.input.control
             res_path = os.path.abspath(result.locdir)
@@ -321,7 +329,7 @@ class Pwscf(Simulation):
     #end def incorporate_result
 
 
-    def check_sim_status(self):
+    def check_sim_status(self) -> None:
         output_text = self.outfile_text()
         errfile = os.path.join(self.locdir, self.errfile)
         out_err_found, out_err_lines = find_error_keys(
@@ -386,20 +394,20 @@ class Pwscf(Simulation):
     #end def check_sim_status
 
 
-    def get_output_files(self):
+    def get_output_files(self) -> list:
         output_files = []
         return output_files
     #end def get_output_files
 
 
-    def app_command(self):
+    def app_command(self) -> str:
         return self.app_name+' -input '+self.infile
     #end def app_command
 
 
     # dynamic workflow support
 
-    def fill_produces(self):
+    def fill_produces(self) -> None:
         calc = 'scf'
         if 'calculation' in self.input.control:
             calc = self.input.control.calculation.lower()
@@ -432,7 +440,7 @@ class Pwscf(Simulation):
     #end def fill_produces
 
 
-    def fill_products(self):
+    def fill_products(self) -> None:
         if not self.filled_products:
             self.filled_products = True
         else:
@@ -476,7 +484,7 @@ class Pwscf(Simulation):
     #end def fill_products
 
 
-    def receive_charge_density(self,charge_density_path):
+    def receive_charge_density(self, charge_density_path: str | Path) -> None:
         if not os.path.isdir(charge_density_path):
             msg = (
                 'charge density path is not a directory.\n'
@@ -505,8 +513,7 @@ class Pwscf(Simulation):
                 f.write('\n')
     #end def recieve_charge_density
 
-
-    def receive_structure(self,struct):
+    def receive_structure(self, struct: Structure) -> None:
         struct.change_units('B')
         self.system.structure = struct
         self.system.remove_folded()
@@ -522,8 +529,7 @@ class Pwscf(Simulation):
 #end class Pwscf
 
 
-
-def generate_pwscf(**kwargs):
+def generate_pwscf(**kwargs: object) -> Pwscf | DynamicProcess | None:
 
     if nexus_config.dynamic:
         dp,dyn_args = DynamicProcess.check_first_gen(kwargs)

@@ -10,7 +10,7 @@ from fnmatch import fnmatchcase
 from os import PathLike
 from pathlib import Path
 from types import MappingProxyType
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from .developer import DevBase, FileFormatError, warn
 from .generic import nxs_deprecate
@@ -20,9 +20,29 @@ from .physical_system import PhysicalSystem
 from .utilities import is_valid_filename
 
 
+type Strs       = list[str] | tuple[str, ...] | set[str] | frozenset[str]
+type CodeMapArg = dict[str, str | Strs | None] | MappingProxyType
+type PattMapArg = dict[str, str] | MappingProxyType
+type ZeffMapArg = (
+    dict[str | Elements, int] | dict[str, dict[str | Elements, int]]
+    | MappingProxyType
+    )
+type PseudosArg = (
+    PseudoSet
+    | str
+    | Strs
+    | dict[str, PseudoSet | str | Path]
+    | MappingProxyType
+    | None
+    )
+
+
+
 def pp_elem_label(
-    filename: PathLike, *, guard=False,
-    ) -> tuple[str, str] | tuple[str, str, bool]:
+    filename : str | Path,
+    *,
+    guard    : bool = False,
+    ) -> tuple | None:
     """Get the label and atomic symbol of an element from a pseudopotential file name.
 
     Parameters
@@ -108,7 +128,7 @@ def pp_elem_label(
 #end def pp_elem_label
 
 
-def read_upf_z_valence(file: PathLike) -> int | float:
+def read_upf_z_valence(file: Path) -> float:
     """Read Z-valence from a UPF-compliant pseudopotential file."""
     # Bind these to the function so we only compile them once.
     if not (
@@ -197,7 +217,7 @@ def read_upf_z_valence(file: PathLike) -> int | float:
 
 
 
-def read_qmcpack_xml_z_valence(file: PathLike) -> int | float:
+def read_qmcpack_xml_z_valence(file: Path) -> float:
     """Read the Z-valence from a QMCPACK-compatible XML pseudopotential file."""
         # Bind these to the function so we only compile them once.
     if not hasattr(read_qmcpack_xml_z_valence, "zval_pattern"):
@@ -248,7 +268,7 @@ def read_qmcpack_xml_z_valence(file: PathLike) -> int | float:
 
 
 
-def read_potcar_z_valence(file: PathLike) -> int | float:
+def read_potcar_z_valence(file: Path) -> float:
     """Read the Z-valence from a POTCAR file.
 
     This function uses the format specifications from the VASP wiki, and
@@ -303,7 +323,7 @@ def read_potcar_z_valence(file: PathLike) -> int | float:
 
 
 @nxs_deprecate(since="2.4.0", replacement="generate_pseudoset (https://nexus-workflows.readthedocs.io/en/latest/user_guide/pseudo-handling.html#migrating-from-ppset)")
-def ppset(label: str, **codes_pps: Collection[str]):
+def ppset(label: str, **codes_pps: object) -> None:
     """Register pseudopotentials for codes with a label.
 
     .. deprecated:: 2.4.0
@@ -442,15 +462,14 @@ class PseudoSet(DevBase):
 
     pseudo_files      : ClassVar[dict[str, str]] = {}
     labeled_pseudosets: ClassVar[dict[str, dict[str, PseudoSet]]] = {}
-
     def __init__(
         self,
-        pseudos : Collection[PathLike] | Mapping[Elements | str, PathLike],
-        codes   : str | Collection[str] = "detect",
-        Zeff_map: Mapping[PathLike, int] | None = None,
+        pseudos      : PseudosArg,
+        codes        : str | Strs            = "detect",
+        Zeff_map     : dict[str, int] | None = None,
         *,
-        skip_invalid: bool = False,
-        ):
+        skip_invalid : bool                  = False,
+        ) -> None:
         self.pseudos: dict[str, Path] = {}
         if isinstance(pseudos, Mapping):
             for label, psp in pseudos.items():
@@ -546,11 +565,10 @@ class PseudoSet(DevBase):
                 self.pseudo_dirs.add(pseudo.parent)
     #end def __init__
 
-
     @staticmethod
     def _detect_pseudo_code(
-        pseudos: Mapping[str, PathLike] | Collection[PathLike]
-        ) -> set[Literal["espresso", "gamess", "vasp", "qmcpack", "rmg", "pyscf"]]:
+        pseudos : Mapping[str, str | Path] | Collection[str | Path],
+        ) -> set[str]:
         """Detect the code based on the suffix of the pseudos."""
         codes = set()
         suffixes = set()
@@ -585,9 +603,8 @@ class PseudoSet(DevBase):
         return codes
     #end def _detect_pseudo_code
 
-
     @staticmethod
-    def _check_code_str(code: str) -> Literal["espresso", "gamess", "vasp", "qmcpack", "rmg", "pyscf"]:
+    def _check_code_str(code: str) -> str:
         """Check to make sure a code string is in the set of known codes.
 
         Returns
@@ -613,9 +630,10 @@ class PseudoSet(DevBase):
             return clow
     #end def _check_code_str
 
-
     @staticmethod
-    def _normalize_code_map_keys(mapping: Mapping) -> dict:
+    def _normalize_code_map_keys[T](
+        mapping : Mapping[str, T],
+        ) -> dict[str, T]:
         """Take a dict with any code keys and normalize them.
 
         Normalizing in this case means checking the keys and making sure they
@@ -635,18 +653,17 @@ class PseudoSet(DevBase):
         return normalized_mapping
     #end def _normalize_code_map_keys
 
-
     @classmethod
     def from_dir(
         cls,
-        pseudo_dir: PathLike,
-        code      : str = "detect",
-        extension : str | Collection[str] | None = None,
-        include   : str | None = None,
-        exclude   : str | None = None,
-        Zeff_map  : Mapping[PathLike, int] | None = None,
+        pseudo_dir   : str | Path,
+        code         : str                              = "detect",
+        extension    : str | Strs | None                = None,
+        include      : str | None                       = None,
+        exclude      : str | None                       = None,
+        Zeff_map     : dict[str | Elements, int] | None = None,
         *,
-        skip_invalid: bool = False,
+        skip_invalid : bool                             = False,
         ) -> PseudoSet:
         """Read in pseudopotentials from a directory.
 
@@ -839,19 +856,18 @@ class PseudoSet(DevBase):
             )
     #end def from_dir
 
-
     @classmethod
     def from_mixed_dir(
         cls,
-        pseudo_dir   : PathLike,
-        codes        : str | Collection[str] | None = None,
-        extensions   : Mapping[str, set[str]] | str | None = None,
-        include      : Mapping[str, str] | str | None = None,
-        exclude      : Mapping[str, str] | str | None = None,
-        code_Zeff_map: Mapping[str, Mapping[str, int]] | Mapping[str, int] | None = None,
+        pseudo_dir    : str | Path,
+        codes         : str | Strs | None       = None,
+        extensions    : str | CodeMapArg | None = None,
+        include       : str | PattMapArg | None = None,
+        exclude       : str | PattMapArg | None = None,
+        code_Zeff_map : ZeffMapArg | None       = None,
         *,
-        skip_invalid: bool = False,
-        ) -> dict[Literal["espresso", "gamess", "vasp", "qmcpack", "rmg", "pyscf"], PseudoSet]:
+        skip_invalid  : bool                    = False,
+        ) -> dict[str, PseudoSet]:
         """Read in pseudos from a directory with pseudos for more than one code.
 
         Parameters
@@ -1105,8 +1121,8 @@ class PseudoSet(DevBase):
 
     def _get_pseudos(
         self,
-        system: PhysicalSystem | Collection[str],
-        code: Literal["espresso", "gamess", "vasp", "qmcpack", "rmg", "pyscf"],
+        system : list[str] | PhysicalSystem | None,
+        code   : str,
         ) -> dict[str, str]:
         """Private helper function for getting the pseudo files for a given system."""
         code = PseudoSet._check_code_str(code)
@@ -1143,13 +1159,12 @@ class PseudoSet(DevBase):
             }
     #end def _get_pseudos
 
-
     @staticmethod
     def get_pseudos(
-        pseudos: PseudoSet | str | Collection[str] | dict[str, Path] | None,
-        system: PhysicalSystem | Collection[str],
-        code: Literal["espresso", "gamess", "vasp", "qmcpack", "rmg", "pyscf"],
-        ) -> dict[str, str]:
+        pseudos : PseudosArg,
+        system  : PhysicalSystem | Strs | None,
+        code    : str,
+        ) -> dict[str, float | str | Path]:
         """Get the pseudopotential files for the elements in a physical system.
 
         Parameters
@@ -1328,10 +1343,10 @@ class PseudoSet(DevBase):
 
     def get_Zeff(
         self,
-        elem_labels: Collection[Elements | str] | PhysicalSystem,
+        elem_labels   : list[str],
         *,
-        missing_as_ae: bool = False,
-        ) -> dict[str, int]:
+        missing_as_ae : bool = False,
+        ) -> dict[str, int] | None:
         """Get the Z-valences for each element in the list of elements.
 
         Parameters
@@ -1428,17 +1443,16 @@ class PseudoSet(DevBase):
     #end def __repr__
 #end class PseudoSet
 
-
 def generate_pseudoset(
-    pseudo_dir: PathLike | None = None,
+    pseudo_dir   : str | Path | None       = None,
     *,
-    code     : str | Collection[str] | None = None,
-    extension: Mapping[str, str | Collection[str]] | None = None,
-    include  : Mapping[str, str] | str | None = None,
-    exclude  : Mapping[str, str] | str | None = None,
-    Zeff_map : Mapping[str, Mapping[str, int]] | Mapping[str, int] | None = None,
-    **codes_psps: Collection[PathLike] | PathLike,
-    ) -> dict[str, PseudoSet]:
+    code         : str | Strs | None       = None,
+    extension    : CodeMapArg | None       = None,
+    include      : PattMapArg | str | None = None,
+    exclude      : PattMapArg | str | None = None,
+    Zeff_map     : ZeffMapArg | None       = None,
+    **codes_psps : str | Path | list[str | Path],
+    ) -> dict[str, PseudoSet] | None:
     """Generate a dictionary of :class:`PseudoSet`.
 
     The ideal use of this function is to create a single collection of

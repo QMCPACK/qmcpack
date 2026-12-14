@@ -67,11 +67,15 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 import copy
 import os
 import re
 import sys
+from collections.abc import Iterable
 from copy import deepcopy
+from pathlib import Path
 from types import MappingProxyType
 
 import numpy as np
@@ -84,22 +88,29 @@ from .fileio import XsfFile
 from .hdfreader import HDFgroup, HDFreader
 from .numerics import equilibration_length, ndgrid, simplestats, simstats
 from .qmcpack_analyzer_base import QAanalyzer, QAdata, QAHDFdata, QAobject
+from .xmlreader import XMLelement
 
+type GridInit    = (
+    SpaceGridInitializer | SpaceGridBase | HDFgroup | XMLelement | None
+    )
 
-def first(o):
+def first(o: dict[str, np.ndarray] | obj) -> np.ndarray:
     return o[min(o.keys())]
-
-def to_tuple(o,keys):
+def to_tuple(o: dict | obj, keys: tuple[str, str]) -> tuple:
     return tuple([o[k] for k in keys])
 
 
 class QuantityAnalyzer(QAanalyzer):
-    def __init__(self,nindent=0):
+    def __init__(self, nindent: int = 0) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         self.method_info = QAanalyzer.method_info
     #end def __init__
-
-    def plot_trace(self,quantity,*args,**kwargs):
+    def plot_trace(
+        self,
+        quantity : str,
+        *args    : object,
+        **kwargs : object,
+        ) -> None:
         from matplotlib.pyplot import plot, title, xlabel, ylabel, ylim
         if 'data' in self:
             if quantity not in self.data:
@@ -127,18 +138,22 @@ class QuantityAnalyzer(QAanalyzer):
         #end if
     #end def QuantityAnalyzer
 
-    def init_sub_analyzers(self):
+    def init_sub_analyzers(self) -> None:
         pass
     #end def init_sub_analyzers
-
-    def get_nblocks_exclude(self):
+    def get_nblocks_exclude(self) -> int:
         return self.info.nblocks_exclude
     #end def get_nblocks_exclude
 #end class QuantityAnalyzer
 
 
 class DatAnalyzer(QuantityAnalyzer):
-    def __init__(self,filepath=None,equilibration=None,nindent=0):
+    def __init__(
+        self,
+        filepath      : str | None = None,
+        equilibration : str | None = None,
+        nindent       : int        = 0,
+        ) -> None:
         QuantityAnalyzer.__init__(self,nindent=nindent)
         self.info.filepath = filepath
         nbe = self.method_info.nblocks_exclude
@@ -149,15 +164,14 @@ class DatAnalyzer(QuantityAnalyzer):
             self.method_info.nblocks_exclude = nbe
         #end if
     #end def __init__
-
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         raise NotImplementedError
     #end def load_data_local
 #end class DatAnalyzer
 
 
 class ScalarsDatAnalyzer(DatAnalyzer):
-    def load_data_local(self):
+    def load_data_local(self) -> None:
         filepath = self.info.filepath
         quantities = QAanalyzer.request.quantities
 
@@ -182,7 +196,7 @@ class ScalarsDatAnalyzer(DatAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         self.info.nblocks_exclude = nbe
         data = self.data
@@ -211,7 +225,7 @@ class ScalarsDatAnalyzer(DatAnalyzer):
 
 
 class DmcDatAnalyzer(DatAnalyzer):
-    def load_data_local(self):
+    def load_data_local(self) -> None:
         filepath = self.info.filepath
 
         lt = np.loadtxt(filepath)
@@ -232,7 +246,7 @@ class DmcDatAnalyzer(DatAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         self.info.nblocks_exclude = nbe
         data = self.data
@@ -279,15 +293,14 @@ class DmcDatAnalyzer(DatAnalyzer):
         #end for
     #end def load_data_local
 
-
-    def get_nblocks_exclude(self):
+    def get_nblocks_exclude(self) -> int:
         return self.info.nsteps_exclude
     #end def get_nblocks_exclude
 #end class DmcDatAnalyzer
 
 
 class HDFAnalyzer(QuantityAnalyzer):
-    def __init__(self,nindent=0):
+    def __init__(self, nindent: int = 0) -> None:
         QuantityAnalyzer.__init__(self,nindent=nindent)
         self.info.should_remove = False
     #end def __init__
@@ -300,13 +313,13 @@ class ScalarsHDFAnalyzer(HDFAnalyzer):
         kc  = obj(KEcorr=1)
         )
 
-    def __init__(self,exclude,nindent=0):
+    def __init__(self, exclude: set[str], nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self,nindent=nindent)
         self.info.exclude = exclude
     #end def
 
 
-    def load_data_local(self,data=None):
+    def load_data_local(self, data: QAHDFdata | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -340,7 +353,7 @@ class ScalarsHDFAnalyzer(HDFAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         self.info.nblocks_exclude = nbe
         for varname,val in self.data.items():
@@ -361,8 +374,7 @@ class ScalarsHDFAnalyzer(HDFAnalyzer):
         self.correct('mpc','kc')
     #end def analyze_local
 
-
-    def correct(self,*corrections):
+    def correct(self, *corrections: str) -> None:
         corrkey=''
         for corr in corrections:
             corrkey+=corr+'_'
@@ -426,7 +438,7 @@ class ScalarsHDFAnalyzer(HDFAnalyzer):
 
 
 class EnergyDensityAnalyzer(HDFAnalyzer):
-    def __init__(self,name,nindent=0):
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self,nindent=nindent)
         self.info.update(
             name = name,
@@ -434,8 +446,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
             )
     #end def __init__
 
-
-    def load_data_local(self,data=None):
+    def load_data_local(self, data: HDFgroup | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -453,7 +464,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         self.info.nblocks_exclude = nbe
         data = self.data
@@ -579,7 +590,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
     #end def analyze_local
 
 
-    def reorder_atomic_data(self):
+    def reorder_atomic_data(self) -> None:
         input = self.run_info.input
         xml   = self.run_info.ordered_input
         ps = input.get('particlesets')
@@ -630,7 +641,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
     #end def reorder_atomic_data
 
 
-    def remove_data(self):
+    def remove_data(self) -> None:
         QAanalyzer.remove_data(self)
         if 'spacegrids' in self:
             for sg in self.spacegrids:
@@ -666,7 +677,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
 
 
 
-    def isosurface(self):
+    def isosurface(self) -> None:
         from enthought.mayavi import mlab
 
         npoints,ndim = self.points.shape
@@ -698,11 +709,11 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
 
     #end def isosurface
 
-    def mesh(self):
+    def mesh(self) -> None:
         return
     #end def mesh
 
-    def etest(self):
+    def etest(self) -> None:
         from enthought.mayavi import mlab
 
         ni=10
@@ -737,7 +748,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
     #end def test
 
 
-    def mtest(self):
+    def mtest(self) -> None:
         from enthought.mayavi import mlab
         # Create the data.
         ni = 100.0
@@ -766,7 +777,7 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
     #end def
 
 
-    def test(self):
+    def test(self) -> QAobject:
         from enthought.mayavi import mlab
 
         n=10
@@ -836,12 +847,16 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
     #end def
 
 
-    def test_structured(self):
+    def test_structured(self) -> None:
 
         from enthought.mayavi import mlab
         from enthought.tvtk.api import tvtk
 
-        def generate_annulus(r=None, theta=None, z=None):
+        def generate_annulus(
+            r     : np.ndarray | None = None,
+            theta : np.ndarray | None = None,
+            z     : np.ndarray | None = None,
+            ) -> np.ndarray:
             """ Generate points for structured grid for a cylindrical annular
                 volume.  This method is useful for generating a unstructured
                 cylindrical mesh for VTK (and perhaps other tools).
@@ -929,7 +944,11 @@ class EnergyDensityAnalyzer(HDFAnalyzer):
 
 
 class TracesFileHDF(QAobject):
-    def __init__(self,filepath=None,blocks=None):
+    def __init__(
+        self,
+        filepath : str | Path | None = None,
+        blocks   : int | None        = None,
+        ) -> None:
         self.info = obj(
             filepath    = filepath,
             loaded      = False,
@@ -938,24 +957,27 @@ class TracesFileHDF(QAobject):
             blocks      = blocks
             )
     #end def __init__
-
-    def loaded(self):
+    def loaded(self) -> bool:
         return self.info.loaded
     #end def loaded
-
-    def accumulated_scalars(self):
+    def accumulated_scalars(self) -> bool:
         return self.info.accumulated
     #end def accumulated_scalars
 
-    def checked_particle_sums(self):
+    def checked_particle_sums(self) -> bool:
         return self.info.particle_sums_valid is not None
     #end def checked_particle_sums
 
-    def formed_diagnostic_data(self):
+    def formed_diagnostic_data(self) -> bool:
         return self.accumulated_scalars() and self.checked_particle_sums()
     #end def formed_diagnostic_data
 
-    def load(self,filepath=None,*,force=False):
+    def load(
+        self,
+        filepath : str | Path | None = None,
+        *,
+        force    : bool              = False,
+        ) -> None:
         if not self.loaded() or force:
             if filepath is None:
                 if self.info.filepath is None:
@@ -982,7 +1004,7 @@ class TracesFileHDF(QAobject):
         #end if
     #end def load
 
-    def unload(self):
+    def unload(self) -> None:
         if self.loaded():
             if 'int_traces' in self:
                 del self.int_traces
@@ -993,8 +1015,7 @@ class TracesFileHDF(QAobject):
             self.info.loaded = False
         #end if
     #end def unload
-
-    def init_trace(self,name,fbuffer):
+    def init_trace(self, name: str, fbuffer: HDFgroup) -> None:
         trace = obj()
         if 'traces' in fbuffer:
             ftrace = fbuffer.traces
@@ -1025,7 +1046,12 @@ class TracesFileHDF(QAobject):
     #end def init_trace
 
 
-    def check_particle_sums(self,tol=1e-8,*,force=False):
+    def check_particle_sums(
+        self,
+        tol   : float = 1e-8,
+        *,
+        force : bool  = False,
+        ) -> bool:
         if not self.checked_particle_sums() or force:
             self.load()
             t = self.real_traces
@@ -1060,7 +1086,11 @@ class TracesFileHDF(QAobject):
     #end def check_particle_sums
 
 
-    def accumulate_scalars(self,*,force=False):
+    def accumulate_scalars(
+        self,
+        *,
+        force : bool = False,
+        ) -> None:
         if not self.accumulated_scalars() or force:
             # get block and step information for the qmc method
             blocks = self.info.blocks
@@ -1137,7 +1167,7 @@ class TracesFileHDF(QAobject):
     #end def accumulate_scalars
 
 
-    def form_diagnostic_data(self,tol=1e-8):
+    def form_diagnostic_data(self, tol: float = 1e-8) -> None:
         if not self.formed_diagnostic_data():
             self.load()
             self.accumulate_scalars()
@@ -1150,7 +1180,12 @@ class TracesFileHDF(QAobject):
 
 
 class TracesAnalyzer(QAanalyzer):
-    def __init__(self,path,files,nindent=0):
+    def __init__(
+        self,
+        path    : str | Path,
+        files   : list[str] | tuple[str, ...],
+        nindent : int = 0,
+        ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         self.info.path = path
         self.info.files = files
@@ -1159,7 +1194,7 @@ class TracesAnalyzer(QAanalyzer):
     #end def __init__
 
 
-    def load_data_local(self):
+    def load_data_local(self) -> None:
         if 'blocks' in self.method_info.method_input:
             blocks = self.method_info.method_input.blocks
         else:
@@ -1186,18 +1221,18 @@ class TracesAnalyzer(QAanalyzer):
     #end def load_data_local
 
 
-    def form_diagnostic_data(self):
+    def form_diagnostic_data(self) -> None:
         for trace_file in self.data.values():
             trace_file.form_diagnostic_data()
         #end for
     #end def form_diagnostic_data
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         pass
     #end def analyze_local
 
 
-    def check_particle_sums(self,tol=1e-8):
+    def check_particle_sums(self, tol: float = 1e-8) -> bool:
         same = True
         for trace_file in self.data.values():
             same &= trace_file.check_particle_sums(tol=tol)
@@ -1206,7 +1241,12 @@ class TracesAnalyzer(QAanalyzer):
     #end def check_particle_sums
 
 
-    def check_scalars(self,scalars=None,scalars_hdf=None,tol=1e-8):
+    def check_scalars(
+        self,
+        scalars     : dict | None = None,
+        scalars_hdf : dict | None = None,
+        tol         : float       = 1e-8,
+        ) -> tuple[bool | None, bool | None]:
         scalars_valid     = True
         scalars_hdf_valid = True
         if scalars is None:
@@ -1264,8 +1304,11 @@ class TracesAnalyzer(QAanalyzer):
         return scalars_valid,scalars_hdf_valid
     #end def check_scalars
 
-
-    def check_dmc(self,dmc,tol=1e-8):
+    def check_dmc(
+        self,
+        dmc : dict[str, np.ndarray] | QAdata | None,
+        tol : float = 1e-8,
+        ) -> bool | None:
         if dmc is None:
             dmc_valid = None
         else:
@@ -1306,7 +1349,12 @@ class TracesAnalyzer(QAanalyzer):
     #end def check_dmc
 
 
-    def check_scalars_old(self,scalars=None,scalars_hdf=None,tol=1e-8):
+    def check_scalars_old(
+        self,
+        scalars     : dict | None = None,
+        scalars_hdf : dict | None = None,
+        tol         : float       = 1e-8,
+        ) -> tuple[bool | None, bool | None]:
         blocks = None
         steps_per_block = None
         steps = None
@@ -1437,8 +1485,11 @@ class TracesAnalyzer(QAanalyzer):
         return scalars_valid,scalars_hdf_valid
     #end def check_scalars_old
 
-
-    def check_dmc_old(self,dmc,tol=1e-8):
+    def check_dmc_old(
+        self,
+        dmc : dict[str, np.ndarray] | QAdata | None,
+        tol : float = 1e-8,
+        ) -> bool | None:
         if dmc is None:
             dmc_valid = None
         else:
@@ -1485,21 +1536,21 @@ class TracesAnalyzer(QAanalyzer):
 
 
     #methods that do not apply
-    def init_sub_analyzers(self):
+    def init_sub_analyzers(self) -> None:
         pass
-    def zero_data(self):
+    def zero_data(self) -> None:
         pass
-    def minsize_data(self,other):
+    def minsize_data(self, other: QAanalyzer) -> None:
         pass
-    def accumulate_data(self,other):
+    def accumulate_data(self, other: QAanalyzer) -> None:
         pass
-    def normalize_data(self,normalization):
+    def normalize_data(self, normalization: int) -> None:
         pass
 #end class TracesAnalyzer
 
 
 class DMSettings(QAobject):
-    def __init__(self,ds):
+    def __init__(self, ds: dict[str, bool | float] | obj | None) -> None:
         self.jackknife = True
         self.diagonal  = False
         self.save_data = True
@@ -1526,14 +1577,12 @@ class DMSettings(QAobject):
 class DensityMatricesAnalyzer(HDFAnalyzer):
 
     allowed_settings = ('save_data','jackknife','diagonal','occ_tol','coup_tol','stat_tol')
-
-    def __init__(self,name,nindent=0):
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self)
         self.info.name = name
     #end def __init__
 
-
-    def load_data_local(self,data=None):
+    def load_data_local(self, data: HDFgroup | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -1570,7 +1619,7 @@ class DensityMatricesAnalyzer(HDFAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         # 1) exclude states that do not contribute to the number trace
         # 2) exclude elements that are not statistically significant (1 sigma?)
         # 3) use remaining states to form filtered number and energy matrices
@@ -1807,7 +1856,7 @@ class DensityMatricesAnalyzer(HDFAnalyzer):
     #end def analyze_local
 
 
-    def analyze_local_orig(self):
+    def analyze_local_orig(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         self.info.nblocks_exclude = nbe
         for matrix_name,matrix_data in self.data.items():
@@ -1876,11 +1925,11 @@ class DensityMatricesAnalyzer(HDFAnalyzer):
     #end def analyze_local_orig
 
 
-    def has_energy_matrix(self):
+    def has_energy_matrix(self) -> bool:
         return 'energy_matrix' in self
     #end def has_energy_matrix
 
-    def write_files(self,path='./'):
+    def write_files(self, path: str = './') -> None:
         prefix = self.method_info.file_prefix
         nm = self.number_matrix
         for gname,g in nm.items():
@@ -1901,7 +1950,7 @@ class DensityMatricesAnalyzer(HDFAnalyzer):
 
 
 class DensityAnalyzerBase(HDFAnalyzer):
-    def __init__(self,name,nindent=0):
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self)
         self.info.update(
             name        = name,
@@ -1917,8 +1966,13 @@ class DensityAnalyzerBase(HDFAnalyzer):
         #end try
     #end def __init__
 
-
-    def write_single_density(self,name,density,density_err,format='xsf'):
+    def write_single_density(
+        self,
+        name        : str,
+        density     : np.ndarray,
+        density_err : np.ndarray,
+        format      : str = 'xsf',
+        ) -> None:
         if format!='xsf':
             msg = (
                 'sorry, the density can only be written in xsf format for now\n'
@@ -1959,8 +2013,7 @@ class DensityAnalyzerBase(HDFAnalyzer):
         f.write(os.path.join(self.info.source_path,prefix+'-err.xsf'))
     #end def write_single_density
 
-
-    def write_density(self,format='xsf'):
+    def write_density(self, format: str = 'xsf') -> None:
         raise NotImplementedError
     #end def write_density
 #end class DensityAnalyzerBase
@@ -1968,7 +2021,10 @@ class DensityAnalyzerBase(HDFAnalyzer):
 
 
 class SpinDensityAnalyzer(DensityAnalyzerBase):
-    def load_data_local(self,data=None):
+    def load_data_local(
+        self,
+        data : HDFgroup | QAHDFdata | None = None,
+        ) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -2003,7 +2059,7 @@ class SpinDensityAnalyzer(DensityAnalyzerBase):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         for group,data in self.data.items():
             gdata = data.value[nbe:,...]
@@ -2017,7 +2073,7 @@ class SpinDensityAnalyzer(DensityAnalyzerBase):
     #end def analyze_local
 
 
-    def write_files(self,path='./'):
+    def write_files(self, path: str = './') -> None:
         prefix = self.method_info.file_prefix
         for gname in self.data.keys():
             filename =  f'{prefix}.spindensity_{gname}.dat'
@@ -2029,7 +2085,7 @@ class SpinDensityAnalyzer(DensityAnalyzerBase):
     #end def write_files
 
 
-    def write_density(self,format='xsf'):
+    def write_density(self, format: str = 'xsf') -> None:
         nbe = self.info.nblocks_exclude
         umean = self.u.mean
         uerr  = self.u.error
@@ -2053,13 +2109,12 @@ class SpinDensityAnalyzer(DensityAnalyzerBase):
 
 
 class StructureFactorAnalyzer(HDFAnalyzer):
-    def __init__(self,name,nindent=0):
+    def __init__(self, name: str, nindent: int = 0) -> None:
         HDFAnalyzer.__init__(self)
         self.info.name = name
     #end def __init__
 
-
-    def load_data_local(self,data=None):
+    def load_data_local(self, data: HDFgroup | None = None) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -2077,7 +2132,7 @@ class StructureFactorAnalyzer(HDFAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         for group,data in self.data.items():
             gdata = data.value[nbe:,...]
@@ -2091,7 +2146,7 @@ class StructureFactorAnalyzer(HDFAnalyzer):
     #end def analyze_local
 
 
-    def write_files(self,path='./'):
+    def write_files(self, path: str = './') -> None:
         print('  sf write files')
         prefix = self.method_info.file_prefix
         for gname in self.data.keys():
@@ -2109,8 +2164,10 @@ class StructureFactorAnalyzer(HDFAnalyzer):
 
 
 class DensityAnalyzer(DensityAnalyzerBase):
-
-    def load_data_local(self,data=None):
+    def load_data_local(
+        self,
+        data : HDFgroup | QAHDFdata | None = None,
+        ) -> None:
         if data is None:
             msg = 'attempted load without data'
             raise ValueError(msg)
@@ -2128,14 +2185,14 @@ class DensityAnalyzer(DensityAnalyzerBase):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         nbe = QAanalyzer.method_info.nblocks_exclude
         self.mean,self.error = simplestats(self.data.value[nbe:,...],dim=0)
         self.info.nblocks_exclude = nbe
     #end def analyze_local
 
 
-    def write_density(self,format='xsf'):
+    def write_density(self, format: str = 'xsf') -> None:
         self.write_single_density('density',self.mean,self.error,format)
     #end def write_density
 #end class DensityAnalyzer
@@ -2154,17 +2211,21 @@ class DensityAnalyzer(DensityAnalyzerBase):
 o2pi = 1./(2.*pi)
 
 #simple functions
-def is_integer(i):
+def is_integer(i: float) -> bool:
     return abs(np.floor(i)-i)<1e-6
 #end def is_integer
 
 
 class SpaceGridInitializer(QAobject):
-    def __init__(self):
+    def __init__(self) -> None:
         self.coord              = None # string
     #end def __init__
 
-    def check_complete(self,*,exit_on_fail=True):
+    def check_complete(
+        self,
+        *,
+        exit_on_fail : bool = True,
+        ) -> bool:
         msg = ""
         for k,v in self.items():
             if v is None:
@@ -2218,8 +2279,11 @@ class SpaceGridBase(QAobject):
     axindex = MappingProxyType({'x':0,'y':1,'z':2,'r':0,'phi':1,'theta':2})
 
     quantities=('D','T','V','E','P')
-
-    def __init__(self,initobj,options):
+    def __init__(
+        self,
+        initobj : GridInit,
+        options : QAobject | None,
+        ) -> None:
         if options is None:
             options = QAobject()
             options.wasNone = True
@@ -2289,24 +2353,26 @@ class SpaceGridBase(QAobject):
         self._register_dynamic_methods()
         return
     #end def __init__
-
-    def copy(self,other):
+    def copy(
+        self,
+        other : SpaceGridBase,
+        ) -> RectilinearGrid | VoronoiGrid | None:
         pass
     #end def copy
 
-    def init_special(self):
+    def init_special(self) -> None:
         pass
     #end def init_special
-
-    def init_from_initializer(self,init):
+    def init_from_initializer(
+        self,
+        init : SpaceGridInitializer,
+        ) -> None:
         pass
     #end def init_from_initializer
-
-    def init_from_spacegrid(self,init):
+    def init_from_spacegrid(self, init: SpaceGridBase) -> None:
         pass
     #end def init_from_spacegrid
-
-    def init_from_hdfgroup(self,init):
+    def init_from_hdfgroup(self, init: HDFgroup) -> None:
         #copy all datasets from hdf group
         value_pattern = re.compile('value')
         gmap_pattern = re.compile(r'gmap\d*')
@@ -2413,12 +2479,15 @@ class SpaceGridBase(QAobject):
         #end if
 
     #end def init_from_hdfgroup
-
-    def init_from_xmlelement(self,init):
+    def init_from_xmlelement(self, init: XMLelement) -> None:
         pass
     #end def init_from_xmlelement
 
-    def check_complete(self,*,exit_on_fail=True):
+    def check_complete(
+        self,
+        *,
+        exit_on_fail : bool = True,
+        ) -> bool:
         msg = ""
         for k,v in self.items():
             if k[0]!='_' and v is None:
@@ -2439,15 +2508,14 @@ class SpaceGridBase(QAobject):
         return len(msg) == 0
     #end def check_complete
 
-    def _reset_dynamic_methods(self):
+    def _reset_dynamic_methods(self) -> None:
         pass
     #end def _reset_dynamic_methods
 
-    def _unset_dynamic_methods(self):
+    def _unset_dynamic_methods(self) -> None:
         pass
     #end def _unset_dynamic_methods
-
-    def add_all_attributes(self,o):
+    def add_all_attributes(self, o: object) -> None:
         for k,v in o.__dict__.items():
             if not k.startswith('_'):
                 vc = copy.deepcopy(v)
@@ -2456,13 +2524,18 @@ class SpaceGridBase(QAobject):
         #end for
     #end def add_all_attributes
 
-
-    def reorder_atomic_data(self,imap):
+    def reorder_atomic_data(
+        self,
+        imap : list[int] | tuple[int, ...] | np.ndarray,
+        ) -> None:
         pass
     #end if
 
-
-    def integrate(self,quantity,domain=None):
+    def integrate(
+        self,
+        quantity : str,
+        domain   : int | slice | list[int] | np.ndarray | None = None,
+        ) -> tuple[float, float]:
         if quantity not in SpaceGridBase.quantities:
             msg = (
                 'requested integration of quantity '+quantity+'\n'
@@ -2482,8 +2555,17 @@ class SpaceGridBase(QAobject):
         #end if
         return mean,error
     #end def integrate
-
-    def integrate_data(self,quantity,*domains,**kwargs):
+    def integrate_data(
+        self,
+        quantity : str,
+        *domains : int | slice | list[int] | np.ndarray,
+        **kwargs : (
+            bool | list[int | slice | list[int] | np.ndarray] | np.ndarray
+            ),
+        ) -> (
+            tuple[float, float] | tuple[QAobject, ...]
+            | tuple[list[float], list[float]]
+            ):
         return_list = False
         if 'domains' in kwargs:
             domains = kwargs['domains']
@@ -2547,7 +2629,7 @@ class SpaceGridBase(QAobject):
 
 
 class RectilinearGridInitializer(SpaceGridInitializer):
-    def __init__(self):
+    def __init__(self) -> None:
         SpaceGridInitializer.__init__(self)
         self.origin             = None # 3x1 array
         self.axes               = None # 3x3 array
@@ -2558,11 +2640,15 @@ class RectilinearGridInitializer(SpaceGridInitializer):
 
 
 class RectilinearGrid(SpaceGridBase):
-    def __init__(self,initobj=None,options=None):
+    def __init__(
+        self,
+        initobj : GridInit        = None,
+        options : QAobject | None = None,
+        ) -> None:
         SpaceGridBase.__init__(self,initobj,options)
     #end def __init__
 
-    def init_special(self):
+    def init_special(self) -> None:
         self.origin         = None # 3x1 array
         self.axes           = None # 3x3 array
         self.axlabel        = None # 3x1 string list
@@ -2577,11 +2663,11 @@ class RectilinearGrid(SpaceGridBase):
         self.domain_uwidths = None
     #end def init_special
 
-    def copy(self):
+    def copy(self) -> RectilinearGrid:
         return RectilinearGrid(self)
     #end def copy
 
-    def _reset_dynamic_methods(self):
+    def _reset_dynamic_methods(self) -> None:
         p2d=[self.points2domains_cartesian,   \
              self.points2domains_cylindrical, \
              self.points2domains_spherical]
@@ -2593,12 +2679,14 @@ class RectilinearGrid(SpaceGridBase):
         self.point2unit = p2u[self.coordinate]
     #end def _reset_dynamic_methods
 
-    def _unset_dynamic_methods(self):
+    def _unset_dynamic_methods(self) -> None:
         self.points2domains = None
         self.point2unit     = None
     #end def _unset_dynamic_methods
-
-    def init_from_initializer(self,init):
+    def init_from_initializer(
+        self,
+        init : RectilinearGridInitializer,
+        ) -> None:
         init.check_complete()
         for k,v in init.items():
             if k[0]!='_':
@@ -2607,8 +2695,7 @@ class RectilinearGrid(SpaceGridBase):
         #end for
         self.initialize()
     #end def init_from_initializer
-
-    def init_from_spacegrid(self,init):
+    def init_from_spacegrid(self, init: RectilinearGrid) -> None:
         for q in SpaceGridBase.quantities:
             self[q].mean = init[q].mean.copy()
             self[q].error = init[q].error.copy()
@@ -2633,8 +2720,7 @@ class RectilinearGrid(SpaceGridBase):
         #end for
         self.points = init.points
     #end def init_from_spacegrid
-
-    def init_from_hdfgroup(self,init):
+    def init_from_hdfgroup(self, init: HDFgroup) -> None:
         SpaceGridBase.init_from_hdfgroup(self,init)
         self.gmap=[init.gmap1,init.gmap2,init.gmap3]
         #set axlabel strings
@@ -2649,8 +2735,7 @@ class RectilinearGrid(SpaceGridBase):
         #end for
     #end def init_from_hdfgroup
 
-
-    def init_from_xmlelement(self,init):
+    def init_from_xmlelement(self, init: XMLelement) -> None:
         DIM=self.DIM
         self.axlabel=list()
         self.axgrid =list()
@@ -2694,7 +2779,7 @@ class RectilinearGrid(SpaceGridBase):
         self.initialize()
     #end def init_from_xmlelement
 
-    def initialize(self): #like qmcpack SpaceGridBase.initialize
+    def initialize(self) -> bool: #like qmcpack SpaceGridBase.initialize
         write=False
         msg = ""
 
@@ -3071,13 +3156,11 @@ class RectilinearGrid(SpaceGridBase):
 
         return len(msg) == 0
     #end def initialize
-
-    def point2unit_cartesian(self,point):
+    def point2unit_cartesian(self, point: np.ndarray) -> np.ndarray:
         u = np.dot(self.axinv,(point-self.origin))
         return u
     #end def point2unit_cartesian
-
-    def point2unit_cylindrical(self,point):
+    def point2unit_cylindrical(self, point: np.ndarray) -> np.ndarray:
         ub = np.dot(self.axinv,(point-self.origin))
         u=np.zeros((self.DIM,))
         u[0] = sqrt(ub[0]*ub[0]+ub[1]*ub[1])
@@ -3085,8 +3168,7 @@ class RectilinearGrid(SpaceGridBase):
         u[2] = ub[2]
         return u
     #end def point2unit_cylindrical
-
-    def point2unit_spherical(self,point):
+    def point2unit_spherical(self, point: np.ndarray) -> np.ndarray:
         ub = np.dot(self.axinv,(point-self.origin))
         u=np.zeros((self.DIM,))
         u[0] = sqrt(ub[0]*ub[0]+ub[1]*ub[1]+ub[2]*ub[2])
@@ -3094,8 +3176,12 @@ class RectilinearGrid(SpaceGridBase):
         u[2] = np.arccos(ub[2]/u[0])*o2pi*2.0
         return u
     #end def point2unit_spherical
-
-    def points2domains_cartesian(self,points,domains,points_outside):
+    def points2domains_cartesian(
+        self,
+        points         : np.ndarray,
+        domains        : np.ndarray,
+        points_outside : np.ndarray,
+        ) -> int:
         u  = np.zeros((self.DIM,))
         iu = np.zeros((self.DIM,),dtype=int)
         ndomains=-1
@@ -3116,8 +3202,12 @@ class RectilinearGrid(SpaceGridBase):
         ndomains+=1
         return ndomains
     #end def points2domains_cartesian
-
-    def points2domains_cylindrical(self,points,domains,points_outside):
+    def points2domains_cylindrical(
+        self,
+        points         : np.ndarray,
+        domains        : np.ndarray,
+        points_outside : np.ndarray,
+        ) -> int:
         u  = np.zeros((self.DIM,))
         iu = np.zeros((self.DIM,),dtype=int)
         ndomains=-1
@@ -3141,8 +3231,12 @@ class RectilinearGrid(SpaceGridBase):
         ndomains+=1
         return ndomains
     #end def points2domains_cylindrical
-
-    def points2domains_spherical(self,points,domains,points_outside):
+    def points2domains_spherical(
+        self,
+        points         : np.ndarray,
+        domains        : np.ndarray,
+        points_outside : np.ndarray,
+        ) -> int:
         u  = np.zeros((self.DIM,))
         iu = np.zeros((self.DIM,),dtype=int)
         ndomains=-1
@@ -3167,21 +3261,26 @@ class RectilinearGrid(SpaceGridBase):
         return ndomains
     #end def points2domains_spherical
 
-
-    def shift_origin(self,shift):
+    def shift_origin(self, shift: np.ndarray) -> None:
         self.origin += shift
         for i in range(self.domain_centers.shape[0]):
             self.domain_centers[i,:] += shift
         #end for
     #end def shift_origin
 
-
-    def set_origin(self,origin):
+    def set_origin(self, origin: np.ndarray) -> None:
         self.shift_origin(origin-self.origin)
     #end def set_origin
 
-
-    def interpolate_across(self,quantities,spacegrids,outside,*,integration=False,warn=False):
+    def interpolate_across(
+        self,
+        quantities  : list[str] | tuple[str, ...] | set[str] | frozenset[str],
+        spacegrids  : list[RectilinearGrid] | tuple[RectilinearGrid, ...],
+        outside     : QAobject,
+        *,
+        integration : bool = False,
+        warn        : bool = False,
+        ) -> bool:
         #if the grid is to be used for integration confirm that domains
         #  of this spacegrid subdivide source spacegrid domains
         if integration:
@@ -3320,8 +3419,11 @@ class RectilinearGrid(SpaceGridBase):
         return True
     #end def interpolate_across
 
-
-    def interpolate(self,points,quantities=None):
+    def interpolate(
+        self,
+        points     : np.ndarray,
+        quantities : Iterable[str] | None = None,
+        ) -> QAobject:
         if quantities is None:
             quantities=SpaceGridBase.quantities
         #end if
@@ -3340,8 +3442,12 @@ class RectilinearGrid(SpaceGridBase):
         return result
     #end def interpolate
 
-
-    def isosurface(self,quantity,contours=5,origin=None):
+    def isosurface(
+        self,
+        quantity : str,
+        contours : int                                                 = 5,
+        origin   : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        ) -> None:
         if quantity not in SpaceGridBase.quantities:
             raise ValueError()
         #end if
@@ -3360,8 +3466,14 @@ class RectilinearGrid(SpaceGridBase):
         self.plotter.isosurface(points,scalars,contours,dimensions,name)
     #end def isosurface
 
-
-    def surface_slice(self,quantity,x,y,z,options=None):
+    def surface_slice(
+        self,
+        quantity : str,
+        x        : np.ndarray,
+        y        : np.ndarray,
+        z        : np.ndarray,
+        options  : QAobject | None = None,
+        ) -> None:
         if quantity not in SpaceGridBase.quantities:
             raise ValueError()
         #end if
@@ -3376,7 +3488,12 @@ class RectilinearGrid(SpaceGridBase):
     #end def surface_slice
 
 
-    def plot_axes(self,color=None,radius=.025,origin=None):
+    def plot_axes(
+        self,
+        color  : tuple[float, float, float] | None                   = None,
+        radius : float                                               = .025,
+        origin : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        ) -> None:
         if color is None:
             color = (0.,0,0)
         #end if
@@ -3393,7 +3510,12 @@ class RectilinearGrid(SpaceGridBase):
         #end for
     #end def plot_axes
 
-    def plot_box(self,color=None,radius=.025,origin=None):
+    def plot_box(
+        self,
+        color  : tuple[float, float, float] | None                   = None,
+        radius : float                                               = .025,
+        origin : list[float] | tuple[float, ...] | np.ndarray | None = None,
+        ) -> None:
         if color is None:
             color = (0.,0,0)
         #end if
@@ -3419,23 +3541,28 @@ class RectilinearGrid(SpaceGridBase):
 
 
 class VoronoiGridInitializer(SpaceGridInitializer):
-    def __init__(self):
+    def __init__(self) -> None:
         SpaceGridInitializer.__init__(self)
     #end def __init__
 #end class VoronoiGridInitializer
 
 
 class VoronoiGrid(SpaceGridBase):
-    def __init__(self,initobj=None,options=None):
+    def __init__(
+        self,
+        initobj : GridInit        = None,
+        options : QAobject | None = None,
+        ) -> None:
         SpaceGridBase.__init__(self,initobj,options)
     #end def __init__
-
-    def copy(self,other):
+    def copy(self, other: VoronoiGrid) -> VoronoiGrid:
         return VoronoiGrid(other)
     #end def copy
 
-
-    def reorder_atomic_data(self,imap):
+    def reorder_atomic_data(
+        self,
+        imap : list[int] | tuple[int, ...] | np.ndarray,
+        ) -> None:
         for q in self.quantities:
             qv = self[q]
             qv.mean  = qv.mean[...,imap]
@@ -3454,8 +3581,10 @@ class VoronoiGrid(SpaceGridBase):
 
 
 
-
-def SpaceGrid(init,opts=None):
+def SpaceGrid(
+    init : HDFgroup,
+    opts : QAobject | None = None,
+    ) -> SpaceGridBase:
     SpaceGrid.count+=1
 
     iname = init.__class__.__name__
@@ -3477,4 +3606,3 @@ def SpaceGrid(init,opts=None):
 SpaceGrid.count = 0
 SpaceGrid.coord_n2s = SpaceGridBase.coord_n2s
 SpaceGrid.rect = {'cartesian','cylindrical','spherical'}
-

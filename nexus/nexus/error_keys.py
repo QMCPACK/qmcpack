@@ -25,12 +25,15 @@ within the standard testing framework.  This way, if desired search literals
 are added, it will be immediately known whether or not the corresponding
 regex needs updating.
 """
+from __future__ import annotations
+
 
 import os
 import re
 from functools import cache
-from os import PathLike
-from typing import TextIO
+from io import StringIO
+from pathlib import Path
+
 
 #==========================================================#
 # Operating-system errors
@@ -1091,11 +1094,10 @@ def _literal_error_pattern(error_key: str) -> str:
         pattern += r'(?!\w)'
     return pattern
 
-
 @cache
 def _combined_error_pattern(
-        enabled_sets: tuple[str, ...],
-        ) -> re.Pattern[str] | None:
+    enabled_sets : tuple[str, ...],
+    ) -> re.Pattern | None:
     """Build the cached, case-insensitive matcher for selected error sets.
 
     Literal expressions derived from the readable keys of enabled sets and their
@@ -1132,7 +1134,7 @@ def _combined_error_pattern(
         )
 
 
-def _read_error_text(source: str | PathLike | TextIO) -> str:
+def _read_error_text(source: str | Path | StringIO) -> str:
     """Read a supported error-output source as text.
 
     Parameters
@@ -1176,56 +1178,56 @@ def _read_error_text(source: str | PathLike | TextIO) -> str:
 
 
 def find_error_keys(
-        source: str | PathLike | TextIO,
-        # select error batches
-        *,
-        all_errors         = False,
-        operating_system   = False,
-        hpc                = False,
-        code               = False,
-        code_library       = False,
-        python_module      = False,
-        # operating system errors
-        shell              = False,
-        linux_signals      = False,
-        posix              = False,
-        # hpc errors
-        infiniband         = False,
-        lustre             = False,
-        gpfs               = False,
-        slurm              = False,
-        pbs                = False,
-        mpi                = False,
-        openmp             = False,
-        # code errors
-        linking            = False,
-        fortran            = False,
-        cpp                = False,
-        cuda               = False,
-        hip                = False,
-        # python code errors
-        python             = False,
-        # code library errors
-        blas               = False,
-        lapack             = False,
-        fftw               = False,
-        hdf5               = False,
-        libxml2            = False,
-        # python module errors
-        numpy              = False,
-        scipy              = False,
-        h5py               = False,
-        # simulation code errors
-        pwscf              = False,
-        pyscf              = False,
-        quantum_package    = False,
-        rmg                = False,
-        qmcpack            = False,
-        vasp               = False,
-        gamess             = False,
-        # return lines found or not
-        return_lines       = False,
-        ) -> bool | tuple[bool, list[str]]:
+    source           : str | Path | StringIO,
+    # select error batches
+    *,
+    all_errors       : bool = False,
+    operating_system : bool = False,
+    hpc              : bool = False,
+    code             : bool = False,
+    code_library     : bool = False,
+    python_module    : bool = False,
+    # operating system errors
+    shell            : bool = False,
+    linux_signals    : bool = False,
+    posix            : bool = False,
+    # hpc errors
+    infiniband       : bool = False,
+    lustre           : bool = False,
+    gpfs             : bool = False,
+    slurm            : bool = False,
+    pbs              : bool = False,
+    mpi              : bool = False,
+    openmp           : bool = False,
+    # code errors
+    linking          : bool = False,
+    fortran          : bool = False,
+    cpp              : bool = False,
+    cuda             : bool = False,
+    hip              : bool = False,
+    # python code errors
+    python           : bool = False,
+    # code library errors
+    blas             : bool = False,
+    lapack           : bool = False,
+    fftw             : bool = False,
+    hdf5             : bool = False,
+    libxml2          : bool = False,
+    # python module errors
+    numpy            : bool = False,
+    scipy            : bool = False,
+    h5py             : bool = False,
+    # simulation code errors
+    pwscf            : bool = False,
+    pyscf            : bool = False,
+    quantum_package  : bool = False,
+    rmg              : bool = False,
+    qmcpack          : bool = False,
+    vasp             : bool = False,
+    gamess           : bool = False,
+    # return lines found or not
+    return_lines     : bool = False,
+    ) -> bool | tuple[bool, list[str]]:
     """Find likely failure diagnostics in scientific-application output.
 
     Parameters

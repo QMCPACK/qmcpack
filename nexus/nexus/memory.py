@@ -9,6 +9,8 @@
 # in the Python Cookbook by Jean Brouwers   #
 #===========================================#
 
+from __future__ import annotations
+
 import os
 
 
@@ -44,7 +46,7 @@ def _VmB(virt_mem_key: str, pid: int | None = None) -> float:
     return value
 
 
-def get_children(pid: int) -> list | list[int]:
+def get_children(pid: int) -> list[int]:
     """Read ``/proc/<pid>/task/<pid>/children`` and return a list of children"""
     proc_children = f"/proc/{pid}/task/{pid}/children"
     try:
@@ -57,7 +59,7 @@ def get_children(pid: int) -> list | list[int]:
     return children
 
 
-def all_children(pid: int | None = None) -> list | list[int]:
+def all_children(pid: int | None = None) -> list[int]:
     """Recursive function to get all children of a process."""
     if not pid:
         pid = os.getpid()
@@ -70,7 +72,11 @@ def all_children(pid: int | None = None) -> list | list[int]:
     return all_list
 
 
-def memory(since: float = 0.0, *, children: bool = False) -> tuple[float, float]:
+def memory(
+    since    : float = 0.0,
+    *,
+    children : bool  = False,
+    ) -> tuple[float, float]:
     """Return memory usage in bytes."""
     self_mem = _VmB("VmSize:") - since
     child_mem = 0.0
@@ -80,7 +86,11 @@ def memory(since: float = 0.0, *, children: bool = False) -> tuple[float, float]
     return self_mem, child_mem
 
 
-def resident(since: float = 0.0, *, children: bool = False) -> tuple[float, float]:
+def resident(
+    since    : float = 0.0,
+    *,
+    children : bool  = False,
+    ) -> tuple[float, float]:
     """Return resident memory usage in bytes."""
     self_mem = _VmB("VmRSS:") - since
     child_mem = 0.0
@@ -90,7 +100,11 @@ def resident(since: float = 0.0, *, children: bool = False) -> tuple[float, floa
     return self_mem, child_mem
 
 
-def stacksize(since: float = 0.0, *, children: bool = False) -> tuple[float, float]:
+def stacksize(
+    since    : float = 0.0,
+    *,
+    children : bool  = False,
+    ) -> tuple[float, float]:
     """Return stack size in bytes."""
     self_mem = _VmB("VmStk:") - since
     child_mem = 0.0

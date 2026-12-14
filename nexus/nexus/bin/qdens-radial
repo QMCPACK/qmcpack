@@ -1,5 +1,7 @@
 #! /usr/bin/env python3
 
+from __future__ import annotations
+
 import sys
 from copy import deepcopy
 from optparse import OptionParser
@@ -19,7 +21,7 @@ if sys.version_info[0:3] < (3, 12, 0):
 # Locate and import the closely coupled Nexus module
 search_basepath = Path(__file__).resolve().parent.parent
 nexus_library_search_path = search_basepath.parent
-def find_nexus_modules():
+def find_nexus_modules() -> None:
     import sys
 
     # "import nexus" will succeed if nexus directory exists without __init__.py in it.
@@ -71,7 +73,7 @@ from nexus.nexus_version import nexus_version
 from nexus.observables import ChargeDensity, vlog
 
 
-def comma_list(s):
+def comma_list(s: str) -> str:
     if ',' in s:
         s = s.replace(',',' ')
     #end if
@@ -93,19 +95,17 @@ class QDRBase(DevBase):
     verbose = None
     options = obj()
     parser  = None
-
-    def vlog(self,*args,**kwargs):
+    def vlog(self, *args: str | dict, **kwargs: object) -> None:
         if self.verbose:
             DevBase.nxs_print(self,*args,**kwargs)
         #end if
     #end def vlog
-
-    def vmlog(self,*args,**kwargs):
+    def vmlog(self, *args: object, **kwargs: object) -> None:
         args = list(args)+[' (memory %3.2f MB)'%(memory.resident(children=True)/1e6)]
         self.vlog(*args,**kwargs)
     #end def vmlog
 
-    def help(self):
+    def help(self) -> None:
         self.nxs_print('\n'+self.parser.format_help().strip()+'\n')
     #end def help
 
@@ -113,11 +113,11 @@ class QDRBase(DevBase):
 
 
 class QMCDensityRadialProcessor(QDRBase):
-    def __init__(self):
+    def __init__(self) -> None:
         pass
     #end def __init__
 
-    def read_command_line(self):
+    def read_command_line(self) -> None:
         usage = '''usage: %prog [options] xsf_file'''
         parser = OptionParser(usage=usage,add_help_option=False,version='%prog {}.{}.{}'.format(*nexus_version))
         parser.add_option('-h','--help',dest='help',
@@ -280,7 +280,7 @@ class QMCDensityRadialProcessor(QDRBase):
 
     #end def read_command_line(self)
 
-    def process(self):
+    def process(self) -> None:
         opt = self.options
         file = self.file_in
 

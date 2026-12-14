@@ -20,6 +20,8 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -30,15 +32,30 @@ from types import MappingProxyType
 import numpy as np
 
 from .developer import DevBase, obj
-from .pwscf_data_reader import read_qexml
+from .pwscf_data_reader import QEXML, read_qexml
 from .pwscf_input import PwscfInput
 from .simulation import Simulation, SimulationAnalyzer
 from .structure import Structure, get_kpath
 from .unit_converter import Energy, Length, convert
 from .utilities import path_string
 
+from pathlib import Path
+from typing import TYPE_CHECKING
 
-def parse_float(text):
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
+
+type ValidateQuRet = (
+    tuple[float | str, str]
+    | tuple[str | None]
+    | tuple[str, str, str]
+    | None
+    )
+
+
+
+
+def parse_float(text: str) -> float | None:
     """Return a finite floating-point value from a complete numeric token."""
     if '_' in text:
         return None
@@ -58,7 +75,7 @@ class PwscfOutData(DevBase):
 
     Parameters
     ----------
-    filepath : str or os.PathLike
+    filepath : str or Path
         Path to the PWSCF text-output file.
     calculation : str, optional
         Explicit calculation type. When omitted, the type is inferred only
@@ -118,11 +135,15 @@ class PwscfOutData(DevBase):
     be detected, every reader is attempted permissively. An attribute remains
     ``None`` when its reader is not selected or its record cannot be parsed.
     """
-
-    def __init__(self,filepath,calculation=None,*,md_only=False):
+    def __init__(
+        self,
+        filepath    : str | Path,
+        calculation : str | None = None,
+        *,
+        md_only     : bool       = False,
+        ) -> None:
         """Read a PWSCF log and initialize its accessible physical data."""
-        if isinstance(filepath,os.PathLike):
-            filepath = path_string(filepath)
+        filepath = path_string(filepath)
         self.calculation = None
         self.run_type_detected = False
 
@@ -199,7 +220,11 @@ class PwscfOutData(DevBase):
     #end def __init__
 
 
-    def read_calculation(self,lines,calculation=None):
+    def read_calculation(
+        self,
+        lines       : list[str],
+        calculation : str | None = None,
+        ) -> None:
         """Infer and bind the PWSCF calculation type from log records."""
         if calculation is not None:
             calculation = calculation.lower()
@@ -258,7 +283,7 @@ class PwscfOutData(DevBase):
     #end def read_calculation
 
 
-    def read_md(self,lines):
+    def read_md(self, lines: list[str]) -> None:
         """Read complete molecular-dynamics records from text output."""
         records = []
         record = None
@@ -313,8 +338,7 @@ class PwscfOutData(DevBase):
             self.md_stats = self.md_statistics()
     #end def read_md
 
-
-    def md_statistics(self,equil=None):
+    def md_statistics(self, equil: int | None = None) -> obj | None:
         """Return mean and standard error for each MD history."""
         if self.md_data is None:
             return None
@@ -327,7 +351,7 @@ class PwscfOutData(DevBase):
     #end def md_statistics
 
 
-    def read_fermi_energies(self,lines):
+    def read_fermi_energies(self, lines: list[str]) -> None:
         """Read and bind the sequence of reported Fermi energies.
 
         ``fermi_energies`` is a one-dimensional NumPy array containing every
@@ -360,7 +384,7 @@ class PwscfOutData(DevBase):
     #end def read_fermi_energies
 
 
-    def read_energies(self,lines):
+    def read_energies(self, lines: list[str]) -> None:
         """Read and bind completed SCF total energies.
 
         ``E`` is the final completed total energy marked with ``!`` in the
@@ -383,7 +407,7 @@ class PwscfOutData(DevBase):
     #end def read_energies
 
 
-    def read_scf_convergence(self,lines):
+    def read_scf_convergence(self, lines: list[str]) -> None:
         """Read electronic SCF iteration energies and accuracy estimates."""
         energies   = []
         accuracies = []
@@ -416,7 +440,7 @@ class PwscfOutData(DevBase):
     #end def read_scf_convergence
 
 
-    def read_bands(self,lines):
+    def read_bands(self, lines: list[str]) -> None:
         """Read and bind band data for each reported k-point.
 
         ``bands`` is an ``obj`` with ``up`` and ``down`` members.  Each member
@@ -436,7 +460,10 @@ class PwscfOutData(DevBase):
             rf'^\s*(?P<values>{number_pattern}'
             rf'(?:(?:\s+|(?=[+-])){number_pattern})*)'
             )
-        def read_values(start,markers=()):
+        def read_values(
+            start   : int,
+            markers : tuple[str, str] = (),
+            ) -> tuple[list[float], int]:
             """Read a contiguous block of numeric values."""
             values = []
             i      = start
@@ -530,7 +557,7 @@ class PwscfOutData(DevBase):
             return
         self.bands = bands
 
-        def read_band_edges():
+        def read_band_edges() -> None:
             """Add band edges, gaps, and electronic classification to bands."""
             bands      = self.bands
             vbm        = None
@@ -580,7 +607,7 @@ class PwscfOutData(DevBase):
                 )
         #end def read_band_edges
 
-        def edge_data(band,energy,band_number):
+        def edge_data(band: obj, energy: float, band_number: int) -> obj:
             """Return identifying data for a valence or conduction band edge."""
             return obj(
                 energy          = energy,
@@ -596,15 +623,14 @@ class PwscfOutData(DevBase):
     #end def read_bands
 
 
-    def read_initial_structure(self,lines):
+    def read_initial_structure(self, lines: list[str]) -> None:
         """Read QE-generated initial axes and ion positions in bohr.
 
         This is the authoritative geometry fallback for Bravais lattices
         generated by QE from a nonzero ``ibrav`` value.
         """
         number_pattern = r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?'
-
-        def numbers(text):
+        def numbers(text: str) -> list[float | None]:
             return [
                 parse_float(value)
                 for value in re.findall(number_pattern,text.lower().replace('d','e'))
@@ -683,7 +709,7 @@ class PwscfOutData(DevBase):
     #end def read_initial_structure
 
 
-    def read_structures(self,lines):
+    def read_structures(self, lines: list[str]) -> None:
         """Read and bind structures from ionic-step output blocks.
 
         ``relax_structures`` is a list of configuration objects.  Each
@@ -696,7 +722,7 @@ class PwscfOutData(DevBase):
         Fixed-cell output can omit cell blocks, while variable-cell output
         normally supplies new axes with each structure.
         """
-        def card_option(line,name):
+        def card_option(line: str, name: str) -> str | None:
             """Return the lower-case unit option from a QE card header."""
             text = line.strip()
             if not text.startswith(name):
@@ -710,7 +736,7 @@ class PwscfOutData(DevBase):
             return text.split()[0] if len(text)>0 else None
         #end def card_option
 
-        def alat_from_header(line):
+        def alat_from_header(line: str) -> float | None:
             """Return the bohr lattice parameter given in a card header."""
             tokens = line.replace('(',' ').replace(')',' ').replace('=',' = ').split()
             lower  = [token.lower() for token in tokens]
@@ -828,7 +854,7 @@ class PwscfOutData(DevBase):
     #end def read_structures
 
 
-    def read_pressure(self,lines):
+    def read_pressure(self, lines: list[str]) -> None:
         """Read the final reported pressure."""
         pressure = None
         for line in lines:
@@ -844,7 +870,7 @@ class PwscfOutData(DevBase):
     #end def read_pressure
 
 
-    def read_volume(self,lines):
+    def read_volume(self, lines: list[str]) -> None:
         """Read the final reported unit-cell volume in bohr cubed."""
         volume = None
         for line in lines:
@@ -858,7 +884,7 @@ class PwscfOutData(DevBase):
     #end def read_volume
 
 
-    def read_stress(self,lines):
+    def read_stress(self, lines: list[str]) -> None:
         """Read and bind the sequence of reported stress tensors.
 
         ``stress`` is a NumPy array containing complete stress tensors in
@@ -883,7 +909,7 @@ class PwscfOutData(DevBase):
     #end def read_stress
 
 
-    def read_forces(self,lines):
+    def read_forces(self, lines: list[str]) -> None:
         """Read and bind atomic-force histories.
         ``forces`` is a NumPy array with shape ``(nsteps, natoms, 3)`` in
         Ry/bohr. Atomic-force blocks with a known atom count are retained only
@@ -961,13 +987,13 @@ class PwscfOutData(DevBase):
     #end def read_forces
 
 
-    def read_timing(self,lines):
+    def read_timing(self, lines: list[str]) -> None:
         """Read total PWSCF CPU and wall-clock time in hours."""
         number_pattern = r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?'
         timing_value_pattern = (
             rf'(?P<value>{number_pattern})\s*(?P<unit>[hms])(?=\s|[-+.\d]|$)'
             )
-        def pwscf_time(text):
+        def pwscf_time(text: str) -> float | None:
             scales = {'h':1.0,'m':60.0,'s':3600.0}
             values = []
             for match in re.finditer(timing_value_pattern,text):
@@ -1000,7 +1026,7 @@ class PwscfOutData(DevBase):
     #end def read_timing
 
 
-    def read_kpoints(self,lines):
+    def read_kpoints(self, lines: list[str]) -> None:
         """Read and bind paired k-point tables and their weights.
 
         A complete Cartesian table and its following crystal-coordinate table
@@ -1010,7 +1036,9 @@ class PwscfOutData(DevBase):
         one-dimensional weight array.  No member is updated when either table
         is incomplete.
         """
-        def read_kpoint(line):
+        def read_kpoint(
+            line : str,
+            ) -> tuple[list[float], float] | None:
             """Parse a complete QE k-point table row."""
             tokens = line.translate(str.maketrans('(),=','    ')).split()
             if (
@@ -1091,9 +1119,8 @@ class PwscfOutData(DevBase):
 class PwscfXmlData(DevBase):
     """Read primary physical results from QE schema XML output."""
 
-    def __init__(self,filepath):
-        if isinstance(filepath,os.PathLike):
-            filepath = path_string(filepath)
+    def __init__(self, filepath: str | Path) -> None:
+        filepath = path_string(filepath)
         self.data = None
         self.parse_failed = False
         for name in ('version','calculation','total_energy','initial_atoms',
@@ -1111,16 +1138,17 @@ class PwscfXmlData(DevBase):
         self.extract_results(root)
     #end def __init__
 
-
-    def extract_results(self,root):
+    def extract_results(self, root: ET.Element) -> None:
         """Extract structures, energies, forces, and electronic arrays."""
         # Navigate XML elements and normalize their textual data.
-        def tag(element):
+        def tag(element: ET.Element) -> str:
             """Return an XML tag without its optional namespace."""
             return element.tag.rsplit('}',1)[-1]
         #end def tag
-
-        def child(element,name):
+        def child(
+            element : ET.Element | None,
+            name    : str,
+            ) -> ET.Element | None:
             """Return a named child element, or ``None`` when absent."""
             if element is None:
                 return None
@@ -1129,22 +1157,29 @@ class PwscfXmlData(DevBase):
                 None,
                 )
         #end def child
-
-        def children(element,name):
+        def children(
+            element : ET.Element | None,
+            name    : str,
+            ) -> list[ET.Element]:
             """Return all child elements with a given name."""
             if element is None:
                 return []
             return [item for item in element if tag(item)==name]
         #end def children
-
-        def element_path(element,*names):
+        def element_path(
+            element : ET.Element | None,
+            *names  : str,
+            ) -> ET.Element | None:
             """Follow a sequence of named children from an XML element."""
             for name in names:
                 element = child(element,name)
             return element
         #end def element_path
-
-        def scalar(element,*,allow_text=False):
+        def scalar(
+            element    : ET.Element | None,
+            *,
+            allow_text : bool = False,
+            ) -> bool | float | str | np.ndarray | None:
             """Return scalar text as a bool, float, array, or optional string."""
             text = '' if element is None else (element.text or '').strip()
             if len(text)==0:
@@ -1158,22 +1193,24 @@ class PwscfXmlData(DevBase):
                 return values[0]
             return np.array(values)
         #end def scalar
-
-        def number(element):
+        def number(element: ET.Element | None) -> float | None:
             """Return a numeric XML scalar, excluding booleans and arrays."""
             value = scalar(element)
             return value if isinstance(value,(float,np.floating)) else None
         #end def number
-
-        def vector(element):
+        def vector(element: ET.Element | None) -> np.ndarray | None:
             """Return numeric element text as a one-dimensional float array."""
             value = scalar(element)
             if value is None or isinstance(value,(str,bool)):
                 return None
             return np.asarray(value,dtype=float).reshape(-1)
         #end def vector
-
-        def structure(element):
+        def structure(
+            element : ET.Element,
+            ) -> (
+                tuple[np.ndarray, np.ndarray, np.ndarray | None]
+                | tuple[None, None, np.ndarray | None]
+                ):
             """Return atoms, positions, and axes from an atomic-structure node."""
             atom_nodes = children(child(element,'atomic_positions'),'atom')
             positions  = [vector(atom) for atom in atom_nodes]
@@ -1197,7 +1234,7 @@ class PwscfXmlData(DevBase):
             return atoms,positions,axes
         #end def structure
 
-        def stack(values):
+        def stack(values: list[str | obj | np.ndarray]) -> np.ndarray | None:
             """Stack finite arrays with a common shape, or return ``None``."""
             if len(values)==0 or any(value is None for value in values):
                 return None
@@ -1334,7 +1371,7 @@ class Pw2CasinoAnalyzer(DevBase):
 
     Parameters
     ----------
-    filepath : str or os.PathLike
+    filepath : str or Path
         Path to the PW2CASINO text-output file.
 
     Attributes
@@ -1343,10 +1380,8 @@ class Pw2CasinoAnalyzer(DevBase):
         Kinetic energy parsed from the last applicable ``Kinetic ... =``
         record.  It remains ``None`` when no valid record is present.
     """
-
-    def __init__(self,filepath):
-        if isinstance(filepath,os.PathLike):
-            filepath = path_string(filepath)
+    def __init__(self, filepath: str | Path) -> None:
+        filepath = path_string(filepath)
         self.K = None
         with open(filepath,'r') as fobj:
             for line in fobj:
@@ -1377,19 +1412,19 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     Parameters
     ----------
-    input : Simulation, PwscfInput, str, os.PathLike, or None, optional
+    input : Simulation, PwscfInput, str, Path, or None, optional
         PWSCF simulation, parsed input, input-file path, or directory in which
         a single ``*.in`` input can be discovered.
-    outfile : str, os.PathLike, or None, optional
+    outfile : str, Path, or None, optional
         Path to PWSCF text output. Relative paths are resolved below ``path``.
     analyze : bool, default=False
         If ``True``, parse the available log, legacy XML, and requested
         PW2CASINO output during initialization.
-    path : str, os.PathLike, or None, optional
+    path : str, Path, or None, optional
         Base directory for relative paths and file discovery.
-    xmlfile : str, os.PathLike, or None, optional
+    xmlfile : str, Path, or None, optional
         Explicit modern ``data-file-schema.xml`` path.
-    pw2c_outfile : str, os.PathLike, or None, optional
+    pw2c_outfile : str, Path, or None, optional
         Path to optional PW2CASINO text output.
     read_all : bool, default=True
         Parse all available modern XML and text output. If ``False``, parse
@@ -1540,7 +1575,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
         })
 
 
-    def initial_structure(self,units='A'):
+    def initial_structure(self, units: str = 'A') -> Structure:
         """Return the initial structure.
 
         Parameters
@@ -1615,7 +1650,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def initial_structure
 
 
-    def energy(self,units='Ha'):
+    def energy(self, units: str = 'Ha') -> float | None:
         """Return the final total energy.
 
         Parameters
@@ -1641,7 +1676,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def energy
 
 
-    def kpoints(self,units='B'):
+    def kpoints(self, units: str = 'B') -> np.ndarray | None:
         """Return Cartesian k-points.
 
         Parameters
@@ -1688,7 +1723,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def kpoints
 
 
-    def kweights(self):
+    def kweights(self) -> np.ndarray | None:
         """Return k-point integration weights.
 
         Returns
@@ -1707,7 +1742,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def kweights
 
 
-    def eigenvalues(self,units='eV'):
+    def eigenvalues(self, units: str = 'eV') -> np.ndarray | None:
         """Return Kohn--Sham eigenvalues.
 
         Parameters
@@ -1736,7 +1771,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def eigenvalues
 
 
-    def occupations(self):
+    def occupations(self) -> np.ndarray | None:
         """Return Kohn--Sham occupations.
 
         Returns
@@ -1756,7 +1791,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def occupations
 
 
-    def Ef(self,units='eV'):
+    def Ef(self, units: str = 'eV') -> float | None:
         """Return the final Fermi energy.
 
         Parameters
@@ -1782,7 +1817,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def Ef
 
 
-    def Evbm(self,units='eV'):
+    def Evbm(self, units: str = 'eV') -> float:
         """Return the valence-band maximum.
 
         Parameters
@@ -1809,7 +1844,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def Evbm
 
 
-    def Ecbm(self,units='eV'):
+    def Ecbm(self, units: str = 'eV') -> float:
         """Return the conduction-band minimum.
 
         Parameters
@@ -1836,7 +1871,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def Ecbm
 
 
-    def band_gap(self,units='eV'):
+    def band_gap(self, units: str = 'eV') -> float:
         """Return the fundamental band gap.
 
         Parameters
@@ -1864,7 +1899,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def band_gap
 
 
-    def fractional_occs(self,tol=1e-3):
+    def fractional_occs(self, tol: float = 1e-3) -> bool | None:
         """Determine whether any occupation is fractional.
 
         Parameters
@@ -1888,7 +1923,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def fractional_occs
 
 
-    def relaxed_structure(self,units='A'):
+    def relaxed_structure(self, units: str = 'A') -> Structure | None:
         """Return the final ionic structure.
 
         Parameters
@@ -1952,7 +1987,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def relaxed_structure
 
 
-    def forces(self,units='eV/A'):
+    def forces(self, units: str = 'eV/A') -> np.ndarray | None:
         """Return final ionic forces.
 
         Parameters
@@ -1992,7 +2027,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def forces
 
 
-    def stress(self,units='GPa'):
+    def stress(self, units: str = 'GPa') -> np.ndarray | None:
         """Return the final stress tensor.
 
         Parameters
@@ -2029,7 +2064,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def stress
 
 
-    def pressure(self,units='GPa'):
+    def pressure(self, units: str = 'GPa') -> float:
         """Return final hydrostatic pressure.
 
         Parameters
@@ -2056,7 +2091,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def pressure
 
 
-    def _require_analyzed(self,quantity):
+    def _require_analyzed(self, quantity: str) -> None:
         """Require completed analysis unless a private query is in progress."""
         if self._query_depth>0:
             return
@@ -2066,7 +2101,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _require_analyzed
 
 
-    def _unavailable(self,quantity,modes):
+    def _unavailable(self, quantity: str, modes: frozenset[str]) -> None:
         """Apply unsupported and required-quantity policy to absent data."""
         if self._query_depth>0:
             return
@@ -2080,7 +2115,11 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _unavailable
 
 
-    def _query_value(self,quantity,*args):
+    def _query_value(
+        self,
+        quantity : str,
+        *args    : int | str,
+        ) -> bool | float | np.ndarray | Structure | None:
         """Return a query value without applying public missing-data policy."""
         self._query_depth += 1
         try:
@@ -2090,7 +2129,14 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _query_value
 
 
-    def _validate_quantities(self,quantities):
+    def _validate_quantities(
+        self,
+        quantities : (
+            tuple[float | str, str]
+            | tuple[str | None]
+            | tuple[str, str, str]
+            ),
+        ) -> ValidateQuRet:
         """Validate quantity names atomically and return them as a tuple."""
         names = tuple(quantities)
         unknown = [
@@ -2105,7 +2151,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _validate_quantities
 
 
-    def require(self,*quantities):
+    def require(self, *quantities: float | str | None) -> None:
         """Add query quantities to the required-data policy.
 
         Parameters
@@ -2127,7 +2173,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def require
 
 
-    def available(self,*quantities):
+    def available(self, *quantities: str) -> bool | None:
         """Return whether all named query quantities are available.
 
         Parameters
@@ -2160,7 +2206,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def available
 
 
-    def _schema_results(self):
+    def _schema_results(self) -> PwscfXmlData | obj | None:
         """Return modern XML results, excluding browse-only legacy XML."""
         if 'results_xml' in self and isinstance(self.results_xml,PwscfXmlData):
             return self.results_xml
@@ -2168,7 +2214,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _schema_results
 
 
-    def _log_band_values(self,name):
+    def _log_band_values(self, name: str) -> float | np.ndarray | None:
         """Return complete k-point-major band values from text output."""
         if self.results_out is None:
             return None
@@ -2199,7 +2245,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _log_band_values
 
 
-    def _schema_band_edges(self):
+    def _schema_band_edges(self) -> tuple[float, float] | tuple[None, None]:
         """Return schema-XML valence and conduction edges in Hartree."""
         xml = self._schema_results()
         if xml is None or xml.eigenvalues is None or xml.occupations is None:
@@ -2216,7 +2262,9 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _schema_band_edges
 
 
-    def _schema_file(self):
+    def _schema_file(
+        self,
+        ) -> tuple[str | list[str] | None, str]:
         """Resolve the modern schema file and report discovery status."""
         if self.xmlfile is not None:
             filepath = path_string(self.xmlfile)
@@ -2248,7 +2296,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _schema_file
 
 
-    def _input_file(self):
+    def _input_file(self) -> tuple[str | list[str] | None, str]:
         """Resolve the PWSCF input file and report discovery status."""
         if isinstance(self.input,PwscfInput):
             return None,'parsed'
@@ -2267,7 +2315,9 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _input_file
 
 
-    def _output_file(self):
+    def _output_file(
+        self,
+        ) -> tuple[str | list[str] | None, str]:
         """Resolve the text-output file and report discovery status."""
         if self.outfile_name is not None:
             filepath = os.path.join(self.path,self.outfile_name)
@@ -2290,9 +2340,9 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _output_file
 
 
-    def _set_calculation(self):
+    def _set_calculation(self) -> None:
         """Reconcile calculation types from the input, XML, and output."""
-        def normalized(value):
+        def normalized(value: str | None) -> str | None:
             if value is None:
                 return None
             return str(value).strip().lower().replace('_','-')
@@ -2322,37 +2372,36 @@ class PwscfAnalyzer(SimulationAnalyzer):
             self.calculation = calculations
     #end def _set_calculation
 
-
     def __init__(
         self,
-        input             = None,
-        outfile           = None,
+        input        : Simulation | PwscfInput | str | Path | None     = None,
+        outfile      : str | Path | None                               = None,
         *,
-        analyze           = False,
-        path              = None,
-        xmlfile           = None,
-        pw2c_outfile      = None,
-        read_all          = True,
-        strict            = True,
-        required          = None,
-        md_only           = False,
-        ):
+        analyze      : bool                                            = False,
+        path         : str | Path | None                               = None,
+        xmlfile      : str | Path | None                               = None,
+        pw2c_outfile : str | Path | None                               = None,
+        read_all     : bool | int | str                                = True,
+        strict       : bool | int                                      = True,
+        required     : str | list[str | None] | tuple[str, str] | None = None,
+        md_only      : bool                                            = False,
+        ) -> None:
         """Initialize a PWSCF output analyzer.
 
         Parameters
         ----------
-        input : Simulation, PwscfInput, str, or os.PathLike, optional
+        input : Simulation, PwscfInput, str, or Path, optional
             PWSCF simulation, parsed input, input-file path, or directory in
             which a single ``*.in`` input can be discovered.
-        outfile : str or os.PathLike, optional
+        outfile : str or Path, optional
             Text-output path.  Relative paths are resolved below ``path``.
         analyze : bool, default=False
             Perform analysis during construction.
-        path : str or os.PathLike, optional
+        path : str or Path, optional
             Base directory for relative paths and file discovery.
-        xmlfile : str or os.PathLike, optional
+        xmlfile : str or Path, optional
             Explicit modern Quantum ESPRESSO schema-XML path.
-        pw2c_outfile : str or os.PathLike, optional
+        pw2c_outfile : str or Path, optional
             Optional PW2CASINO text-output path.
         read_all : bool, default=True
             Parse all available modern XML and text output.  If ``False``,
@@ -2367,15 +2416,15 @@ class PwscfAnalyzer(SimulationAnalyzer):
         md_only : bool, default=False
             Restrict text parsing to molecular-dynamics data.
         """
-        if isinstance(input,os.PathLike):
+        if isinstance(input,Path):
             input = path_string(input)
-        if isinstance(outfile,os.PathLike):
+        if isinstance(outfile,Path):
             outfile = path_string(outfile)
-        if isinstance(path,os.PathLike):
+        if isinstance(path,Path):
             path = path_string(path)
-        if isinstance(xmlfile,os.PathLike):
+        if isinstance(xmlfile,Path):
             xmlfile = path_string(xmlfile)
-        if isinstance(pw2c_outfile,os.PathLike):
+        if isinstance(pw2c_outfile,Path):
             pw2c_outfile = path_string(pw2c_outfile)
 
         if not isinstance(read_all,bool):
@@ -2383,7 +2432,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
         if not isinstance(strict,bool):
             raise TypeError('strict must be a bool')
         if input is not None and not isinstance(
-            input,(Simulation,PwscfInput,str,os.PathLike)
+            input,(Simulation,PwscfInput,str)
             ):
             raise TypeError(
                 'input must be a Simulation, PwscfInput, path, or None'
@@ -2394,7 +2443,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
             ('xmlfile',xmlfile),
             ('pw2c_outfile',pw2c_outfile),
             ):
-            if value is not None and not isinstance(value,(str,os.PathLike)):
+            if value is not None and not isinstance(value,str):
                 raise TypeError(f'{name} must be a path or None')
         if required is None:
             required = ()
@@ -2441,7 +2490,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
             self.simulation_structure = sim.system.structure
             self.input_requested      = True
             self.outfile_requested    = True
-        if input is not None and isinstance(input,(str,os.PathLike)):
+        if isinstance(input,(str,Path)):
             input_path = path_string(input)
             if path is not None and not os.path.isabs(input_path):
                 input_path = os.path.join(path_string(path),input_path)
@@ -2485,7 +2534,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def __init__
 
 
-    def analyze(self):
+    def analyze(self) -> None:
         """Analyze available PWSCF text, legacy XML, and PW2CASINO output."""
         self.results_out = None
         self.results_xml = None
@@ -2617,7 +2666,12 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def analyze
 
 
-    def analyze_xml(self,schema_file=None,*,discover=True):
+    def analyze_xml(
+        self,
+        schema_file : str | None = None,
+        *,
+        discover    : bool       = True,
+        ) -> None:
         """Locate schema XML first, falling back to legacy PWscf XML."""
         self.results_xml = None
 
@@ -2685,10 +2739,12 @@ class PwscfAnalyzer(SimulationAnalyzer):
             self.results_xml = None
     #end def analyze_xml
 
-
-    def analyze_legacy_xml(self,data,datadir):
+    def analyze_legacy_xml(self, data: obj, datadir: str) -> None:
         """Extract k-point and orbital data from legacy PWscf XML."""
-        def object_path(value,*names):
+        def object_path(
+            value  : obj | QEXML | None,
+            *names : str,
+            ) -> object | None:
             """Return a nested value, or None when its path is incomplete."""
             for name in names:
                 if value is None or name not in value:
@@ -2734,16 +2790,18 @@ class PwscfAnalyzer(SimulationAnalyzer):
         self.results_xml.update(data=data,kpoints=kpoints)
     #end def analyze_legacy_xml
 
-
-    def md_statistics(self,equil=None):
+    def md_statistics(self, equil: int | None = None) -> obj | None:
         """Return summary statistics for parsed molecular-dynamics histories."""
         if self.results_out is None or 'md_data' not in self.results_out:
             return None
         return self.results_out.md_statistics(equil)
     #end def md_statistics
 
-
-    def md_plots(self,*,show=True):
+    def md_plots(
+        self,
+        *,
+        show : bool = True,
+        ) -> Figure | None:
         """Plot molecular-dynamics energy, temperature, and pressure histories."""
         if self.results_out is None or 'md_data' not in self.results_out or self.results_out.md_data is None:
             return None
@@ -2760,8 +2818,11 @@ class PwscfAnalyzer(SimulationAnalyzer):
         return fig
     #end def md_plots
 
-
-    def make_movie(self,filename,filepath=None):
+    def make_movie(
+        self,
+        filename : str,
+        filepath : str | Path | None = None,
+        ) -> None:
         """Write the parsed relaxation trajectory as a tiled XYZ movie."""
         if 'results_out' not in self or self.results_out is None:
             msg = 'PWSCF output has not been analyzed'
@@ -2801,18 +2862,17 @@ class PwscfAnalyzer(SimulationAnalyzer):
             fobj.write(''.join(frames))
     #end def make_movie
 
-
     def plot_bandstructure(
         self,
-        filename     = None,
-        filepath     = None,
-        max_min_e    = None,
+        filename     : str | None                               = None,
+        filepath     : str | Path | None                        = None,
+        max_min_e    : list[float] | tuple[float, float] | None = None,
         *,
-        show         = False,
-        save         = True,
-        show_vbm_cbm = True,
-        k_labels     = None,
-        ):
+        show         : bool                                     = False,
+        save         : bool                                     = True,
+        show_vbm_cbm : bool                                     = True,
+        k_labels     : list[str] | tuple[str, ...] | None       = None,
+        ) -> None:
         """Plot the analyzed band structure along a reciprocal-space path."""
         import matplotlib.pyplot as plt
 

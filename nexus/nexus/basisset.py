@@ -3,6 +3,8 @@
 ##################################################################
 
 
+from __future__ import annotations
+
 import os
 from copy import deepcopy
 from pathlib import Path
@@ -15,10 +17,9 @@ from .fileio import TextFile
 from .periodic_table import Elements
 from .utilities import path_string, to_str
 
-
 # container class for available basis set files
 class BasisSets(DevBase):
-    def __init__(self,*basissets):
+    def __init__(self, *basissets: list[BasisFile | Path]) -> None:
         if len(basissets)==1 and isinstance(basissets[0],list):
             basissets = basissets[0]
         #end if
@@ -51,7 +52,7 @@ class BasisSets(DevBase):
     #end def __init__
 
 
-    def addbs(self,*basissets):
+    def addbs(self, *basissets: list[BasisFile | Path]) -> None:
         if len(basissets)==1 and isinstance(basissets[0],list):
             basissets = basissets[0]
         #end if
@@ -61,7 +62,7 @@ class BasisSets(DevBase):
     #end def addbs
 
 
-    def readbs(self,*bsfiles):
+    def readbs(self, *bsfiles: list[BasisFile | Path]) -> None:
         if len(bsfiles)==1 and isinstance(bsfiles[0],list):
             bsfiles = bsfiles[0]
         #end if
@@ -85,7 +86,7 @@ class BasisSets(DevBase):
 
 
     # test needed
-    def bases_by_atom(self,*bsfiles):
+    def bases_by_atom(self, *bsfiles: str) -> obj:
         bss = obj()
         for bsfile in bsfiles:
             if bsfile in self:
@@ -105,7 +106,7 @@ class BasisSets(DevBase):
 
 
 class BasisFile(DevBase):
-    def __init__(self,filepath=None):
+    def __init__(self, filepath: str | Path | None = None) -> None:
         self.element       = None
         self.element_label = None
         self.filename      = None
@@ -128,8 +129,7 @@ class BasisFile(DevBase):
             self.element_label = elem_label
         #end if
     #end def __init__
-
-    def cleaned_text(self):
+    def cleaned_text(self) -> str | None:
         raise NotImplementedError
     #end def cleaned_text
 #end class BasisFile
@@ -137,8 +137,7 @@ class BasisFile(DevBase):
 
 class gaussBasisFile(BasisFile):
     angular_terms = 'spdfghiklmn'
-
-    def __init__(self,filepath=None):
+    def __init__(self, filepath: str | Path | None = None) -> None:
         BasisFile.__init__(self,filepath)
         self.text = None
         if filepath is not None:
@@ -146,7 +145,7 @@ class gaussBasisFile(BasisFile):
         #end if
     #end def __init__
 
-    def cleaned_text(self):
+    def cleaned_text(self) -> str | None:
         if self.text is None:
             msg = (
                 'text requested prior to read\n'
@@ -157,7 +156,7 @@ class gaussBasisFile(BasisFile):
         return self.text
     #end def cleaned_text
 
-    def read(self,filepath=None):
+    def read(self, filepath: str | Path | None = None) -> None:
         if filepath is None:
             filepath = self.location
         #end if
@@ -169,15 +168,14 @@ class gaussBasisFile(BasisFile):
         self.read_file(file)
         file.close()
     #end def read
-
-    def read_file(self,file):
+    def read_file(self, file: TextFile) -> None:
         raise NotImplementedError
     #end def read_file
 #end class gaussBasisFile
 
 
 class gamessBasisFile(gaussBasisFile):
-    def read_file(self,file):
+    def read_file(self, file: TextFile) -> None:
         dstart = file.find('$DATA')
         estart = file.find('$END')
         if dstart!=-1:
@@ -217,7 +215,14 @@ class gamessBasisFile(gaussBasisFile):
 #end class gamessBasisFile
 
 
-def process_gaussian_text(text,format,*,pp=True,basis=True,preserve_spacing=False):
+def process_gaussian_text(
+    text             : str,
+    format           : str,
+    *,
+    pp               : bool = True,
+    basis            : bool = True,
+    preserve_spacing : bool = False,
+    ) -> list[str] | tuple[list[str] | None, list[str] | None] | None:
     if format=='gamess' or format=='gaussian' or format=='atomscf':
         rawlines = text.splitlines()
         sections = []
@@ -308,14 +313,16 @@ class GaussianBasisSet(DevBase):
 
     crystal_lmap = MappingProxyType({0:'s',1:'sp',2:'p',3:'d',4:'f'})
     crystal_lmap_reverse = MappingProxyType(dict(s=0,sp=1,p=2,d=3,f=4))
-
     @staticmethod
-    def process_float(s):
+    def process_float(s: str) -> float:
         return float(s.replace('D','e').replace('d','e'))
     #end def process_float
 
-
-    def __init__(self,filepath=None,format=None):
+    def __init__(
+        self,
+        filepath : str | Path | None = None,
+        format   : str | None        = None,
+        ) -> None:
         self.name  = None
         self.basis = obj()
         if filepath is not None:
@@ -323,8 +330,11 @@ class GaussianBasisSet(DevBase):
         #end if
     #end def __init__
 
-
-    def read(self,filepath,format=None):
+    def read(
+        self,
+        filepath : str | Path,
+        format   : str | None = None,
+        ) -> None:
         if format is None:
             msg = (
                 f'format keyword must be specified to read file {filepath}\n'
@@ -349,8 +359,11 @@ class GaussianBasisSet(DevBase):
         self.read_text(text,format)
     #end def read
 
-
-    def write(self,filepath=None,format=None):
+    def write(
+        self,
+        filepath : str | Path | None = None,
+        format   : str | None        = None,
+        ) -> str:
         if format is None:
             msg = (
                 f'format keyword must be specified to write file {filepath}\n'
@@ -373,13 +386,13 @@ class GaussianBasisSet(DevBase):
     #end def write
 
 
-    def read_text(self,text,format=None):
+    def read_text(self, text: str, format: str | None = None) -> None:
         basis_lines = process_gaussian_text(text,format,pp=False)
         self.read_lines(basis_lines,format)
     #end def read_text
 
 
-    def read_lines(self,basis_lines,format=None):
+    def read_lines(self, basis_lines: list[str], format: str | None = None) -> None:
         basis = self.basis
         basis.clear()
         if format=='gamess':
@@ -461,8 +474,11 @@ class GaussianBasisSet(DevBase):
         self.lsort()
     #end def read_lines
 
-
-    def write_text(self,format=None,occ=None):
+    def write_text(
+        self,
+        format : str | None                          = None,
+        occ    : dict[str, list[float]] | obj | None = None,
+        ) -> str:
         text = ''
         format = format.lower()
         if format=='gamess':
@@ -525,13 +541,13 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def size(self):
+    def size(self) -> int:
         return len(self.basis)
     #end def size
 
 
     # test needed
-    def lset(self):
+    def lset(self) -> set:
         lset = set()
         for bf in self.basis:
             lset.add(bf.l)
@@ -541,13 +557,13 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def lcount(self):
+    def lcount(self) -> int:
         return len(self.lset())
     #end def lcount
 
 
     # test needed
-    def lbasis(self):
+    def lbasis(self) -> obj:
         lbasis = obj()
         for n in range(len(self.basis)):
             bf = self.basis[n]
@@ -562,7 +578,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def lsort(self):
+    def lsort(self) -> None:
         lbasis = self.lbasis()
         self.basis.clear()
         for l in self.lset_full:
@@ -578,7 +594,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def uncontracted(self):
+    def uncontracted(self) -> bool:
         all_uncon = True
         for bf in self.basis:
             all_uncon &= len(bf.terms)==1
@@ -588,13 +604,13 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def contracted(self):
+    def contracted(self) -> bool:
         return not self.uncontracted()
     #end def contracted
 
 
     # test needed
-    def uncontract(self,tol=1e-3):
+    def uncontract(self, tol: float = 1e-3) -> None:
         if self.uncontracted():
             return
         #end if
@@ -627,7 +643,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def contracted_basis_size(self):
+    def contracted_basis_size(self) -> str:
         bcount = obj()
         for bf in self.basis:
             l = bf.l
@@ -647,7 +663,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def uncontracted_basis_size(self):
+    def uncontracted_basis_size(self) -> str:
         if self.uncontracted():
             return self.contracted_basis_size()
         #end if
@@ -658,7 +674,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def basis_size(self):
+    def basis_size(self) -> str:
         us = self.uncontracted_basis_size()
         cs = self.contracted_basis_size()
         return f'({us})/[{cs}]'
@@ -666,7 +682,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def prim_expons(self):
+    def prim_expons(self) -> obj:
         if self.contracted():
             msg = 'cannot find primitive gaussian expons because basis is contracted'
             raise NexusError(msg)
@@ -685,7 +701,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def prim_widths(self):
+    def prim_widths(self) -> obj:
         if self.contracted():
             msg = 'cannot find primitive gaussian widths because basis is contracted'
             raise NexusError(msg)
@@ -704,7 +720,12 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_prims(self,comp=None,keep=None,**lselectors):
+    def remove_prims(
+        self,
+        comp         : str | None                  = None,
+        keep         : dict[str, int] | obj | None = None,
+        **lselectors : int | float | list[int] | tuple[int, ...] | np.ndarray,
+        ) -> None:
         lbasis = self.lbasis()
         if comp is not None:
             gwidths = self.prim_widths()
@@ -789,7 +810,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_small_prims(self,**keep):
+    def remove_small_prims(self, **keep: int) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
             if l in keep:
@@ -801,7 +822,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_large_prims(self,**keep):
+    def remove_large_prims(self, **keep: int) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
             if l in keep:
@@ -813,7 +834,11 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_small_prims_rel(self,other,**keep):
+    def remove_small_prims_rel(
+        self,
+        other  : GaussianBasisSet,
+        **keep : int,
+        ) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
         for l,gw in gwidths.items():
@@ -824,7 +849,11 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_large_prims_rel(self,other,**keep):
+    def remove_large_prims_rel(
+        self,
+        other  : GaussianBasisSet,
+        **keep : int,
+        ) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
         for l,gw in gwidths.items():
@@ -835,7 +864,10 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_channels(self,llist):
+    def remove_channels(
+        self,
+        llist : list[str] | tuple[str, ...] | set[str],
+        ) -> None:
         lbasis = self.lbasis()
         for l in llist:
             if l in lbasis:
@@ -856,7 +888,13 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def incorporate(self,other,tol=1e-3,*,unique=False):
+    def incorporate(
+        self,
+        other  : GaussianBasisSet,
+        tol    : float = 1e-3,
+        *,
+        unique : bool  = False,
+        ) -> None:
         uncontracted = self.uncontracted() and other.uncontracted()
         lbasis       = self.lbasis()
         lbasis_other = other.lbasis()
@@ -911,8 +949,20 @@ class GaussianBasisSet(DevBase):
         #end if
     #end def incorporate
 
-
-    def plot(self,r=None,rmin=0.01,rmax=8.0,*,show=True,fig=True,sep=False,prim=False,style=None,fmt=None,nsub=None):
+    def plot(
+        self,
+        r     : np.ndarray | None = None,
+        rmin  : float             = 0.01,
+        rmax  : float             = 8.0,
+        *,
+        show  : bool              = True,
+        fig   : bool              = True,
+        sep   : bool              = False,
+        prim  : bool              = False,
+        style : str | None        = None,
+        fmt   : str | None        = None,
+        nsub  : int | None        = None,
+        ) -> None:
         import matplotlib.pyplot as plt
         if r is None:
             r = np.linspace(rmin,rmax,1000)
@@ -986,12 +1036,22 @@ class GaussianBasisSet(DevBase):
     #end def plot
 
 
-    def plot_primitives(self):
+    def plot_primitives(self) -> None:
         pass
     #end def plot_primitives
 
-
-    def plot_prim_widths(self,*,show=True,fig=True,sep=False,style='o',fmt=None,nsub=None,semilog=True,label=True):
+    def plot_prim_widths(
+        self,
+        *,
+        show    : bool       = True,
+        fig     : bool       = True,
+        sep     : bool       = False,
+        style   : str        = 'o',
+        fmt     : str | None = None,
+        nsub    : int | None = None,
+        semilog : bool       = True,
+        label   : bool       = True,
+        ) -> None:
         import matplotlib.pyplot as plt
         if self.contracted():
             msg = 'cannot plot primitive gaussian widths because basis is contracted'

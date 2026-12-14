@@ -12,13 +12,14 @@ The supported QE versions are v7.0.0 - v7.6.0
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
-from typing import TypeAlias
 
-"""Union of all types accepted by ``PwscfInput``."""
-PwscfInputType: TypeAlias = str | bool | int | float | Sequence | Mapping
+"""Bounds for one-dimensional or multidimensional namelist arrays."""
+NamelistShape = (
+    tuple[int, int | str]
+    | tuple[tuple[int | str, ...], tuple[int | str, ...]]
+    )
 
 
 @dataclass(frozen=True) # We generally don't want any of these to be modified
@@ -26,10 +27,10 @@ class NamelistParamDefinition:
     """Base class for all namelist variables."""
 
     input_name:      str
-    datatype:        type[PwscfInputType]
+    datatype:        type[bool | int | float | str]
     required:        bool
-    shape:           tuple | None = None
-    allowed_values:  tuple[PwscfInputType] | None = None
+    shape:           NamelistShape | None = None
+    allowed_values:  tuple[str, ...] | None = None
     version_added:   str | None = None
     version_removed: str | None = None
 #end class NamelistDefinition
@@ -42,14 +43,14 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
     """
     def __new__(
         cls,
-        input_name:      str,
-        datatype:        type[PwscfInputType],
-        required:        bool,  # noqa: FBT001
-        shape:           tuple | None = None,
-        allowed_values:  tuple[PwscfInputType] | None = None,
-        version_added:   str | None = None,
-        version_removed: str | None = None,
-    ):
+        input_name      : str,
+        datatype        : type[bool | int | float | str],
+        required        : bool,  # noqa: FBT001
+        shape           : NamelistShape | None   = None,
+        allowed_values  : tuple[str, ...] | None = None,
+        version_added   : str | None             = None,
+        version_removed : str | None             = None,
+        ) -> NamelistEnumBase:
         definition = NamelistParamDefinition.__new__(cls)
         definition._value_ = NamelistParamDefinition(
             input_name,
@@ -62,9 +63,8 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
         )
         return definition
     #end def __new__
-
     @classmethod
-    def _missing_(cls, value):
+    def _missing_(cls, value: str) -> NamelistEnumBase:
         """Strip leading/trailing whitespace, and make lowercase."""
         val = value.strip().lower()
         if val == "lambda":

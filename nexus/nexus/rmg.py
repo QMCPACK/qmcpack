@@ -3,6 +3,8 @@
 ##################################################################
 
 
+from __future__ import annotations
+
 import os
 
 from .developer import obj
@@ -24,14 +26,14 @@ class Rmg(Simulation):
     default_wave_function_file = 'Waves/wave.out'
 
 
-    def __init__(self,**sim_args):
+    def __init__(self, **sim_args: object) -> None:
         sync_from_scf = sim_args.pop('sync_from_scf',True)
         Simulation.__init__(self,**sim_args)
         self.sync_from_scf = sync_from_scf and self.input.run_mode=='nscf'
     #end def __init__
 
 
-    def wave_function_file(self,kind):
+    def wave_function_file(self, kind: str) -> str:
         """Return the input or output restart file name of this run (relative to locdir)."""
         key = kind+'_wave_function_file'
         if key in self.input:
@@ -41,7 +43,7 @@ class Rmg(Simulation):
     #end def wave_function_file
 
 
-    def check_result(self,result_name,sim):
+    def check_result(self, result_name: str, sim: Simulation) -> bool:
         input = self.input
         if result_name=='charge_density':
             calculating_result = input.run_mode in (None,'scf')
@@ -54,7 +56,7 @@ class Rmg(Simulation):
     #end def check_result
 
 
-    def get_result(self,result_name,sim):
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         outfile = self.wave_function_file('output')
         if result_name=='charge_density':
@@ -75,7 +77,12 @@ class Rmg(Simulation):
     #end def get_result
 
 
-    def incorporate_result(self,result_name,result,sim):
+    def incorporate_result(
+        self,
+        result_name : str,
+        result      : obj,
+        sim         : Simulation,
+        ) -> None:
         if result_name=='charge_density':
             input = self.input
             if input.run_mode!='nscf':
@@ -139,12 +146,12 @@ class Rmg(Simulation):
     #end def incorporate_result
 
 
-    def app_command(self):
+    def app_command(self) -> str:
         return self.app_name+' '+self.infile
     #end def app_command
 
 
-    def check_sim_status(self):
+    def check_sim_status(self) -> None:
         # assume all is well
         self.succeeded = True
         self.failed    = False
@@ -152,15 +159,14 @@ class Rmg(Simulation):
     #end def check_sim_status
 
 
-    def get_output_files(self): # returns list of output files to save
+    def get_output_files(self) -> list: # returns list of output files to save
         return []
     #end def get_output_files
 #end class Rmg
 
 
 
-
-def generate_rmg(**kwargs):
+def generate_rmg(**kwargs: object) -> Rmg:
     pseudos = kwargs.get('pseudos',None)
     if pseudos is not None:
         system = kwargs.get('system',None)

@@ -1,13 +1,20 @@
+from __future__ import annotations
+
 import copy
 import pickle
-from collections.abc import MutableMapping
+from collections.abc import (
+    Callable, Iterable, ItemsView, Iterator, KeysView, MutableMapping, ValuesView,
+    )
 from numbers import Number
+
+from pathlib import Path
+
 
 
 class Unset:
     """Sentinel type for distinguishing an omitted argument from ``None``."""
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "unset"
     #end def __repr__
 #end class Unset
@@ -21,13 +28,17 @@ unset = Unset()
 #===========================
 
 # decorator for type to function mapping special cases
-def per_type_cmp(type_):
+def per_type_cmp(
+    type_ : type[dict],
+    ) -> Callable[[Callable[[dict, dict], bool]], Callable[[dict, dict], bool]]:
     try:
         mapping = per_type_cmp.mapping
     except AttributeError:
         mapping = per_type_cmp.mapping = {}
     #end try
-    def decorator(cmpfunc):
+    def decorator(
+        cmpfunc : Callable[[dict, dict], bool],
+        ) -> Callable[[dict, dict], bool]:
         mapping[type_] = cmpfunc
         return cmpfunc
     #end def decorator
@@ -37,11 +48,11 @@ def per_type_cmp(type_):
 class python2_sort_key(object):
     _unhandled_types = frozenset({complex})
 
-    def __init__(self, ob):
+    def __init__(self, ob: int | str | tuple[int, int, int]) -> None:
        self._ob = ob
     #end def __init__
 
-    def __lt__(self, other):
+    def __lt__(self, other: python2_sort_key) -> bool:
         _unhandled_types = self._unhandled_types
         self, other = self._ob, other._ob  # we don't care about the wrapper
 
@@ -95,9 +106,12 @@ class python2_sort_key(object):
         return id(type(self)) < id(type(other))
     #end def __lt__
 #end class python2_sort_key
-
 @per_type_cmp(dict)
-def dict_cmp(a, b, _s=object()):
+def dict_cmp(
+    a  : dict,
+    b  : dict,
+    _s : object = object(),
+    ) -> bool:
     if len(a) != len(b):
         return len(a) < len(b)
     #end if
@@ -112,27 +126,24 @@ def dict_cmp(a, b, _s=object()):
     #end if
     return python2_sort_key(a[adiff]) < python2_sort_key(b[bdiff])
 #end def dict_cmp
-
-def sorted_py2(iterable):
+def sorted_py2[T](iterable: Iterable[T]) -> list[T]:
     return sorted(iterable,key=python2_sort_key)
 #end def sorted_py2
 #===========================
 
 
-
-def save(o,filepath):
+def save(o: object, filepath: str | Path) -> None:
     with open(filepath,'wb') as f:
         binary = pickle.HIGHEST_PROTOCOL
         pickle.dump(o,f,binary)
-
-def load(filepath):
+def load(filepath: str | Path) -> object:
     with open(filepath,'rb') as f:
         dl = pickle.load(f)
     return dl
 
 
 
-def _pp_repr(self):
+def _pp_repr(self) -> str:
     s=''
     for k in sorted_py2(self.keys()):
         v = self.__dict__[k]
@@ -143,7 +154,7 @@ def _pp_repr(self):
     return s
 
 
-def _pp_str(self,nindent=1):
+def _pp_str(self, nindent: int = 1) -> str:
     pad = '  '
     npad = nindent*pad
     s=''
@@ -217,12 +228,12 @@ class dotdict(dict):
     >>> data.extra
     1
     """
-    def __getattr__(self, item):
+    def __getattr__(self, item: str) -> object:
         return self[item]
     __setattr__ = dict.__setitem__
     __delattr__ = dict.__delitem__
-    def copy(self): return self.__class__(self)
-    def __deepcopy__(self, memo):
+    def copy(self) -> dotdict: return self.__class__(self)
+    def __deepcopy__(self, memo: dict) -> dotdict:
         result = self.__class__.__new__(self.__class__)
         memo[id(self)] = result
         for key, value in self.items():
@@ -298,29 +309,69 @@ class obj:
     """
     # dict interface
     @classmethod
-    def fromkeys(cls, keys, value=None):
+    def fromkeys(
+        cls,
+        keys  : Iterable[object],
+        value : object = None,
+        ) -> obj:
         return cls(dict.fromkeys(keys, value))
-
-    def __init__(self,*args,**kwargs):   self.__dict__.update(dict(*args,**kwargs))
-    def items(self):              return self.__dict__.items()
-    def clear(self):              return self.__dict__.clear()
-    def copy(self):               return self.__class__(self.__dict__)
-    def get(self,*a,**kw):        return self.__dict__.get(*a,**kw)
-    def keys(self):               return self.__dict__.keys()
-    def pop(self,*a,**kw):        return self.__dict__.pop(*a,**kw)
-    def values(self):             return self.__dict__.values()
-    def popitem(self,*a,**kw):    return self.__dict__.popitem(*a,**kw)
-    def setdefault(self,*a,**kw): return self.__dict__.setdefault(*a,**kw)
-    def update(self,*a,**kw):     return self.__dict__.update(*a,**kw)
+    def __init__(
+        self,
+        *args    : object,
+        **kwargs : object,
+        ) -> None:
+        self.__dict__.update(dict(*args,**kwargs))
+    def items(self) -> ItemsView[object, object]:
+        return self.__dict__.items()
+    def clear(self) -> None:              return self.__dict__.clear()
+    def copy(self) -> obj:
+        return self.__class__(self.__dict__)
+    def get(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> object:
+        return self.__dict__.get(*a,**kw)
+    def keys(self) -> KeysView[object]:
+        return self.__dict__.keys()
+    def pop(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> object:
+        return self.__dict__.pop(*a,**kw)
+    def values(self) -> ValuesView[object]:
+        return self.__dict__.values()
+    def popitem(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> tuple[object, object]:
+        return self.__dict__.popitem(*a,**kw)
+    def setdefault(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> object:
+        return self.__dict__.setdefault(*a,**kw)
+    def update(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> None:
+        return self.__dict__.update(*a,**kw)
 
     # basic functions, including dot access
-    def __len__(self):               return len(self.__dict__)
-    def __contains__(self,key):      return key in self.__dict__
-    def __getitem__(self,key):       return self.__dict__[key]
-    def __setitem__(self,key,value): self.__dict__[key]=value
-    def __delitem__(self,key):       del self.__dict__[key]
-    def __eq__(self,other):          return self.__dict__==other
-    def __iter__(self):              return iter(self.__dict__)
+    def __len__(self) -> int:               return len(self.__dict__)
+    def __contains__(self, key: object) -> bool:      return key in self.__dict__
+    def __getitem__(self, key: object) -> object:       return self.__dict__[key]
+    def __setitem__(self, key: object, value: object) -> None:
+        self.__dict__[key] = value
+    def __delitem__(self, key: object) -> None:
+        del self.__dict__[key]
+    def __eq__(self, other: object) -> bool:          return self.__dict__==other
+    def __iter__(self) -> Iterator[object]:
+        return iter(self.__dict__)
 
     # pretty print
     __repr__ = _pp_repr
@@ -331,19 +382,27 @@ class obj:
 
 class DevBase:
     # similar to/same as dict
-    def __len__(self):               return len(self.__dict__)
-    def __contains__(self,key):      return key in self.__dict__
-    def __getitem__(self,key):       return self.__dict__[key]
-    def __setitem__(self,key,value): self.__dict__[key]=value
-    def __delitem__(self,key):       del self.__dict__[key]
-    def keys(self):                  return self.__dict__.keys()
-    def values(self):                return self.__dict__.values()
-    def items(self):                 return self.__dict__.items()
-    def update(self,*a,**kw):        return self.__dict__.update(*a,**kw)
-    def clear(self):                 return self.__dict__.clear()
+    def __len__(self) -> int:               return len(self.__dict__)
+    def __contains__(self, key: object) -> bool:      return key in self.__dict__
+    def __getitem__(self, key: object) -> object:       return self.__dict__[key]
+    def __setitem__(self, key: object, value: object) -> None:
+        self.__dict__[key] = value
+    def __delitem__(self, key: object) -> None:       del self.__dict__[key]
+    def keys(self) -> KeysView[object]:                  return self.__dict__.keys()
+    def values(self) -> ValuesView[object]:
+        return self.__dict__.values()
+    def items(self) -> ItemsView[object, object]:
+        return self.__dict__.items()
+    def update(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> None:
+        return self.__dict__.update(*a,**kw)
+    def clear(self) -> None:                 return self.__dict__.clear()
 
     # protect against bare iteration
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         raise RuntimeError('DevBase does not support bare iteration')
 
     # pretty print
@@ -351,20 +410,27 @@ class DevBase:
     __str__  = _pp_str
 
     # protected dict interface
-    def _keys(self):               return self.__dict__.keys()
-    def _values(self):             return self.__dict__.values()
-    def _items(self):              return self.__dict__.items()
-    def _update(self,*a,**kw):     return self.__dict__.update(*a,**kw)
-    def _clear(self):              return self.__dict__.clear()
+    def _keys(self) -> KeysView[object]:               return self.__dict__.keys()
+    def _values(self) -> ValuesView[object]:
+        return self.__dict__.values()
+    def _items(self) -> ItemsView[object, object]:
+        return self.__dict__.items()
+    def _update(
+        self,
+        *a   : object,
+        **kw : object,
+        ) -> None:
+        return self.__dict__.update(*a,**kw)
+    def _clear(self) -> None:              return self.__dict__.clear()
 
 
     # save and load
-    def save(self,filepath=None):
+    def save(self, filepath: str | Path | None = None) -> None:
         if filepath is None:
             filepath='./'+self.__class__.__name__+'.p'
         save(self,filepath)
 
-    def load(self,filepath=None):
+    def load(self, filepath: str | Path | None = None) -> None:
         if filepath is None:
             filepath='./'+self.__class__.__name__+'.p'
         tmp = load(filepath)
@@ -377,7 +443,7 @@ class DevBase:
 
 
 
-def to_obj(d):
+def to_obj(d: object) -> obj:
     o = obj()
     for k,v in d.items():
         if hasattr(v,'__dict__'):

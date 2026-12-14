@@ -19,7 +19,6 @@ from types import MappingProxyType
 from typing import Self
 
 import numpy as np
-import numpy.typing as npt
 
 
 @dataclass
@@ -37,7 +36,7 @@ class UnitEnum(Unit, Enum):
         return unit
 
     @classmethod
-    def _missing_(cls, value) -> Self:
+    def _missing_(cls, value: str) -> Self | None:
         value = value.replace(" ", "_")
         if (val := cls.__members__.get(value)) is not None:
             return val
@@ -398,15 +397,11 @@ ALL_UNITS: MappingProxyType[str, UnitEnum] = MappingProxyType(
 """Mapping from all unit names to their enumeration member equivalents."""
 
 
-type Convertable = float | int | npt.NDArray[np.number]
-"""Union type of all types that can be converted."""
-type UnitStr = str
-"""Any string that represents a unit."""
-
-
-def convert[V: Convertable, U: UnitStr | UnitEnum](
-    value: V, source_unit: U, target_unit: U
-) -> V:
+def convert(
+    value       : float | np.ndarray,
+    source_unit : str | UnitEnum,
+    target_unit : str | UnitEnum,
+    ) -> float | np.ndarray:
     """Convert a value from a source unit to a target unit.
 
     Examples

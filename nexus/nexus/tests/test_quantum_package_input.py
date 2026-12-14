@@ -314,3 +314,36 @@ def test_generate(tmp_path):
 #end def test_generate
 
 
+def test_generate_section_inputs(tmp_path):
+    from ..developer import obj
+    from ..physical_system import generate_physical_system
+    from ..quantum_package_input import Section, generate_quantum_package_input
+
+    xyz_path = tmp_path / 'H2O.xyz'
+    xyz_path.write_text(h2o_xyz)
+    system = generate_physical_system(structure=xyz_path)
+    basis = Section()
+    basis.ao_basis = 'cc-pvtz'
+
+    qi = generate_quantum_package_input(
+        system       = system,
+        prefix       = 'h2o',
+        run_type     = 'scf',
+        sleep        = 0.5,
+        thresh_scf   = 1e-8,
+        ao_basis     = basis,
+        davidson     = {'threshold_davidson': 1e-7},
+        perturbation = obj(do_pt2=False),
+        postprocess  = ['save_for_qmcpack'],
+        )
+
+    assert qi.is_valid()
+    assert qi.ao_basis is basis
+    assert qi.davidson.threshold_davidson == 1e-7
+    assert qi.perturbation.do_pt2 is False
+    assert qi.scf_utils.thresh_scf == 1e-8
+    assert qi.run_control.sleep == 0.5
+    assert qi.run_control.postprocess == ['save_for_qmcpack']
+#end def test_generate_section_inputs
+
+

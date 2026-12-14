@@ -466,23 +466,22 @@ If you have a dynamic class variable, annotate it with ``typing.ClassVar`` to ma
 Type hints
 ----------
 
-Type hints are not encouraged, but are allowed in new code with the
-following stipulations:
+In Nexus, type hints are both allowed and encouraged at the level of function signatures.  At present, they are not used in code bodies.  Function-level type hints in Nexus follows the modern style, available from Python 3.12 an onwards. The specific style of type hints in Nexus seeks to balance in-code readability and the needs of linters. Here are distinctions specific to Nexus:
 
-#. They appear only in function argument lists and not in code bodies.
 
-#. If a specific type (or types) is actually required by a type-hinted argument, then explicit runtime checking is required (e.g. via ``isinstance``).
+#. The listed types tend toward those most used or those envisioned as the primary use types by the developer. This expresses both clear intent and clear usage. 
 
-#. If the actually allowed types are significantly broader or narrower than a type hint suggests, then documentation for that argument must appear in a docstring.
+#. The listed types should toward basic or built-in types.  These are the most common: ``bool, int, float, complex, str, None, list, tuple, set, frozenset, dict, np.ndarray``.  When two conceptually similar types can be used, the basic type is preferred, e.g. list ``int`` alone when both ``int`` and ``np.int64`` are permissible; similarly ``list`` alone is often given when both ``list`` and ``tuple`` obviously work.
 
-In Nexus, the meaning of type hints is explicitly as loose documentation. In and of themselves, they do not represent strict requirements.
+#. Type hints themselves follow columnar alignment. Multiple broken lines are allowed. The line limit is 80 characters, with the vast majority of type annotations falling on a single line.
 
-Given the limited nature of documentation that type hints provide, docstrings
-are generally preferred. This follows the philosophy:
+#. Type definitions are allowed (e.g. ``Val = bool | int | float | complex | str``), but should be used extremely sparingly since they intrinsically obscure human-readability and the nature of the types themselves.
 
-* "If you need documentation, write it."
+Outside type-hinting, which aids comprehension at-a-glance and supports partial correctness checks by linters and other tools, the following are encouraged:
 
-* "If you need specific types, enforce them."
+#. If a specific type (or types) is actually required by a type-hinted argument, then explicit runtime checking is preferred (e.g. via ``isinstance``) in addition to the hints themselves.
+
+#. The use of docstrings is strongly encouraged. These aid both clear and complete usage as well as test development.
 
 
 .. _type-enforcement:
