@@ -8,8 +8,8 @@
 /
 
 &SYSTEM
-   ecutrho         = 400
-   ecutwfc         = 100
+   ecutrho         = 80
+   ecutwfc         = 20
    ibrav           = 0
    input_dft       = 'pbe'
    nat             = 2
