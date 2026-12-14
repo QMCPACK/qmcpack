@@ -57,8 +57,6 @@ struct RadialFunctor : public OptimizableObject
   real_type cutoff_radius = 0.0;
   ///default constructor
   inline RadialFunctor(const std::string& name = "") : OptimizableObject(name) {}
-  ///virtual destrutor
-  virtual ~RadialFunctor() = default;
 
   /** check in variational parameters to the global list of parameters used by the optimizer.
    * @param active a super set of optimizable variables
