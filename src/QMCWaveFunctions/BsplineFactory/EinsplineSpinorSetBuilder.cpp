@@ -98,7 +98,6 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
   ///////////////////////////////////////////////
   const std::vector<int> last_occ(Occ);
   Occ.resize(0, 0); // correspond to ground
-  bool NewOcc(false);
 
   xmlNodePtr spo_cur = cur;
   cur                = cur->children;
@@ -125,13 +124,6 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
     cur = cur->next;
   }
 
-  if (Occ != last_occ)
-  {
-    NewOcc = true;
-  }
-  else
-    NewOcc = false;
-
 #if defined(MIXED_PRECISION)
   app_log() << "\t  MIXED_PRECISION=1 Overwriting the einspline storage to single precision.\n";
   spo_prec = "single"; //overwrite
@@ -139,7 +131,7 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
 
   H5OrbSet aset(H5FileName, spinSet, numOrbs);
   const auto iter = SPOSetMap.find(aset);
-  if ((iter != SPOSetMap.end()) && (!NewOcc))
+  if ((iter != SPOSetMap.end()) && (Occ == last_occ))
     app_warning() << "!!!!!!! Identical SPOSets are detected by EinsplineSpinorSetBuilder! "
                      "Implicit sharing one SPOSet for spin-up and spin-down electrons has been removed. "
                      "Each determinant creates its own SPOSet with dedicated memory for spline coefficients. "
