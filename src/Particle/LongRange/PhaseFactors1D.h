@@ -112,13 +112,24 @@ public:
       }
 
       const FullPrecReal td = twist_[d];
-      for (size_t p = 0; p < nb; ++p)
-        cn[p] = td * phi[p];
-      eval_e2iphi(static_cast<int>(nb), cn, ct, st);
-      for (size_t p = 0; p < nb; ++p)
+      if (td == FullPrecReal(0))
       {
-        c_zero[p] = static_cast<REAL>(ct[p]);
-        s_zero[p] = static_cast<REAL>(st[p]);
+        for (size_t p = 0; p < nb; ++p)
+        {
+          c_zero[p] = REAL(1);
+          s_zero[p] = REAL(0);
+        }
+      }
+      else
+      {
+        for (size_t p = 0; p < nb; ++p)
+          cn[p] = td * phi[p];
+        eval_e2iphi(static_cast<int>(nb), cn, ct, st);
+        for (size_t p = 0; p < nb; ++p)
+        {
+          c_zero[p] = static_cast<REAL>(ct[p]);
+          s_zero[p] = static_cast<REAL>(st[p]);
+        }
       }
       if (md == 0)
         continue;
@@ -131,23 +142,48 @@ public:
         sn[p] = 0.0;
       }
 
-      for (int n = 1; n <= md; ++n)
+      if (td == FullPrecReal(0))
       {
-        REAL* restrict c_pos = cd + static_cast<size_t>(md + n) * MAX_BATCH;
-        REAL* restrict s_pos = sd + static_cast<size_t>(md + n) * MAX_BATCH;
-        REAL* restrict c_neg = cd + static_cast<size_t>(md - n) * MAX_BATCH;
-        REAL* restrict s_neg = sd + static_cast<size_t>(md - n) * MAX_BATCH;
-#pragma omp simd
-        for (size_t p = 0; p < nb; ++p)
+        for (int n = 1; n <= md; ++n)
         {
-          const FullPrecReal cn_next = cn[p] * c1[p] - sn[p] * s1[p];
-          const FullPrecReal sn_next = cn[p] * s1[p] + sn[p] * c1[p];
-          cn[p]                      = cn_next;
-          sn[p]                      = sn_next;
-          c_pos[p]                   = static_cast<REAL>(cn_next * ct[p] - sn_next * st[p]);
-          s_pos[p]                   = static_cast<REAL>(cn_next * st[p] + sn_next * ct[p]);
-          c_neg[p]                   = static_cast<REAL>(cn_next * ct[p] + sn_next * st[p]);
-          s_neg[p]                   = static_cast<REAL>(cn_next * st[p] - sn_next * ct[p]);
+          REAL* restrict c_pos = cd + static_cast<size_t>(md + n) * MAX_BATCH;
+          REAL* restrict s_pos = sd + static_cast<size_t>(md + n) * MAX_BATCH;
+          REAL* restrict c_neg = cd + static_cast<size_t>(md - n) * MAX_BATCH;
+          REAL* restrict s_neg = sd + static_cast<size_t>(md - n) * MAX_BATCH;
+#pragma omp simd
+          for (size_t p = 0; p < nb; ++p)
+          {
+            const FullPrecReal cn_next = cn[p] * c1[p] - sn[p] * s1[p];
+            const FullPrecReal sn_next = cn[p] * s1[p] + sn[p] * c1[p];
+            cn[p]                      = cn_next;
+            sn[p]                      = sn_next;
+            c_pos[p]                   = static_cast<REAL>(cn_next);
+            s_pos[p]                   = static_cast<REAL>(sn_next);
+            c_neg[p]                   = static_cast<REAL>(cn_next);
+            s_neg[p]                   = static_cast<REAL>(-sn_next);
+          }
+        }
+      }
+      else
+      {
+        for (int n = 1; n <= md; ++n)
+        {
+          REAL* restrict c_pos = cd + static_cast<size_t>(md + n) * MAX_BATCH;
+          REAL* restrict s_pos = sd + static_cast<size_t>(md + n) * MAX_BATCH;
+          REAL* restrict c_neg = cd + static_cast<size_t>(md - n) * MAX_BATCH;
+          REAL* restrict s_neg = sd + static_cast<size_t>(md - n) * MAX_BATCH;
+#pragma omp simd
+          for (size_t p = 0; p < nb; ++p)
+          {
+            const FullPrecReal cn_next = cn[p] * c1[p] - sn[p] * s1[p];
+            const FullPrecReal sn_next = cn[p] * s1[p] + sn[p] * c1[p];
+            cn[p]                      = cn_next;
+            sn[p]                      = sn_next;
+            c_pos[p]                   = static_cast<REAL>(cn_next * ct[p] - sn_next * st[p]);
+            s_pos[p]                   = static_cast<REAL>(cn_next * st[p] + sn_next * ct[p]);
+            c_neg[p]                   = static_cast<REAL>(cn_next * ct[p] + sn_next * st[p]);
+            s_neg[p]                   = static_cast<REAL>(cn_next * st[p] - sn_next * ct[p]);
+          }
         }
       }
     }
