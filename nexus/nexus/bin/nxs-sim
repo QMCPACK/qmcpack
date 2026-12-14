@@ -90,7 +90,7 @@ class SimTool(obj):
     #end def load
 
 
-    def write_state(self, fields: tuple[()] = ()) -> None:
+    def write_state(self, fields: list[str] | tuple[str, ...] = ()) -> None:
         if len(fields)==0:
             fields = self.indicators
         #end if
@@ -113,7 +113,7 @@ class SimTool(obj):
     #end def write_state
 
 
-    def write_state_all(self, fields: tuple[()] = ()) -> None:
+    def write_state_all(self, fields: list[str] | tuple[str, ...] = ()) -> None:
         if len(fields)==0:
             fields = self.indicators
         #end if

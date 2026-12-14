@@ -156,7 +156,7 @@ class SimulationInput(NexusCore):
         ) -> str | None:
         raise NotImplementedError
     #end def write_text
-    def incorporate_system(self, system: PhysicalSystem) -> None:
+    def incorporate_system(self, system: PhysicalSystem) -> list[str] | None:
         #take information from a physical system object and fill in input file
         raise NotImplementedError
     #end def incorporate_system

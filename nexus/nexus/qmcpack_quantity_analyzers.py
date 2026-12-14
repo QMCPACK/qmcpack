@@ -2353,7 +2353,10 @@ class SpaceGridBase(QAobject):
         self._register_dynamic_methods()
         return
     #end def __init__
-    def copy(self, other: SpaceGridBase) -> None:
+    def copy(
+        self,
+        other : SpaceGridBase,
+        ) -> RectilinearGrid | VoronoiGrid | None:
         pass
     #end def copy
 
