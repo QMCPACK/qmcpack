@@ -527,7 +527,7 @@ void DescentEngine::mpi_unbiased_ratio_of_means(int numSamples,
 }
 
 // Function for updating parameters during descent optimization
-void DescentEngine::updateParameters()
+void DescentEngine::updateParameters(RandomBase<FullPrecRealType>& rng)
 {
   app_log() << "Number of Parameters: " << num_params_ << std::endl;
   app_log() << "Descent Number: " << descent_num_ << std::endl;
@@ -660,29 +660,15 @@ void DescentEngine::updateParameters()
   {
     app_log() << "Using Random" << std::endl;
 
-    for (int i = 0; i < num_params_; i++)
-    {
-      denom           = 1;
-      ValueType alpha = (static_cast<ValueType>(rand() / RAND_MAX));
-      ValueType sign  = std::abs(cur_deriv_set[i]) / cur_deriv_set[i];
-      if (qmcplusplus::isnan(std::real(sign)))
+    if (my_comm_.rank() == 0)
+      for (int i = 0; i < num_params_; i++)
       {
-        app_log() << "Got a nan, choosing sign randomly with 50-50 probability" << std::endl;
-
-        ValueType t = (static_cast<ValueType>(rand() / RAND_MAX));
-        if (std::real(t) > std::real(.5))
-        {
-          sign = 1;
-        }
-        else
-        {
-          sign = -1;
-        }
+        const RealType magnitude = std::abs(cur_deriv_set[i]);
+        const RealType alpha     = static_cast<RealType>(rng());
+        const ValueType sign     = magnitude == 0 ? ValueType(rng() < 0.5 ? -1 : 1) : magnitude / cur_deriv_set[i];
+        current_params_[i] -= setStepSize(i) * alpha * sign;
       }
-      app_log() << "This is random alpha: " << alpha << " with sign: " << sign << std::endl;
-
-      current_params_.at(i) = current_params_.at(i) - tau * alpha * sign;
-    }
+    my_comm_.bcast(current_params_);
   }
 
   else

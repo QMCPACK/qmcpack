@@ -170,6 +170,32 @@ void OperatorBase::evaluateIonDerivs(ParticleSet& P,
                                      ParticleSet::ParticlePos& pulay_term)
 {}
 
+void OperatorBase::evaluateStressDerivs(ParticleSet& P,
+                                        const int mu,
+                                        const int nu,
+                                        TrialWaveFunction& psi,
+                                        ValueType& hf_term,
+                                        ValueType& pulay_term)
+{
+  hf_term    = ValueType(0.0);
+  pulay_term = ValueType(0.0);
+}
+
+void OperatorBase::evaluateStressDerivsTensor(ParticleSet& P,
+                                              TrialWaveFunction& psi,
+                                              Tensor<RealType, OHMMS_DIM>& hf_term,
+                                              Tensor<RealType, OHMMS_DIM>& pulay_term)
+{
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      ValueType hf_tmp(0.0), pulay_tmp(0.0);
+      evaluateStressDerivs(P, mu, nu, psi, hf_tmp, pulay_tmp);
+      hf_term(mu, nu)    = std::real(hf_tmp);
+      pulay_term(mu, nu) = std::real(pulay_tmp);
+    }
+}
+
 void OperatorBase::updateSource(ParticleSet& s) {}
 
 OperatorBase::Return_t OperatorBase::getEnsembleAverage() { return 0.0; }

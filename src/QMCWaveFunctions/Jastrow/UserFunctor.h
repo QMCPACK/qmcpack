@@ -28,7 +28,7 @@
  */
 #ifndef QMCPLUSPLUS_USERFUNCTOR_H
 #define QMCPLUSPLUS_USERFUNCTOR_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 // #include <vector>
@@ -44,8 +44,12 @@ namespace qmcplusplus
  *
  */
 template<class T>
-struct UserFunctor : public OptimizableFunctorBase
+struct UserFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   /// Is optimizable
   bool Opt_A;
   /// Value
@@ -63,9 +67,7 @@ struct UserFunctor : public OptimizableFunctorBase
 
 
   ///default constructor
-  UserFunctor(const std::string& my_name) : OptimizableFunctorBase(my_name) { reset(); }
-
-  constexpr static bool isOMPoffload() { return false; }
+  UserFunctor(const std::string& my_name) : RadialFunctor<T>(my_name) { reset(); }
 
   void setCusp(real_type cusp) override
   {
@@ -75,19 +77,19 @@ struct UserFunctor : public OptimizableFunctorBase
   }
 
 
-  OptimizableFunctorBase* makeClone() const override { return new UserFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new UserFunctor(*this); }
 
   void reset() override {}
 
 
   // inline real_type evaluate(real_type r) const
 
-  inline real_type evaluate(real_type r) const { return A * r / (B * r + 1) - A / B; }
+  inline real_type evaluate(real_type r) const override { return A * r / (B * r + 1) - A / B; }
 
 
   // const inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     dudr   = -A * B * r / ((B * r + 1) * (B * r + 1)) + A / (B * r + 1);
     d2udr2 = 2 * A * B * (B * r / (B * r + 1) - 1) / ((B * r + 1) * (B * r + 1));
@@ -97,7 +99,7 @@ struct UserFunctor : public OptimizableFunctorBase
 
   // inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     dudr   = -A * B * r / ((B * r + 1) * (B * r + 1)) + A / (B * r + 1);
     d2udr2 = 2 * A * B * (B * r / (B * r + 1) - 1) / ((B * r + 1) * (B * r + 1));
@@ -109,8 +111,8 @@ struct UserFunctor : public OptimizableFunctorBase
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     // specialized evaluation loop?
     real_type sum(0);
@@ -123,16 +125,16 @@ struct UserFunctor : public OptimizableFunctorBase
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const UserFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {
@@ -150,12 +152,12 @@ struct UserFunctor : public OptimizableFunctorBase
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {
     // specialized evaluation loop?
     for (int idx = iStart; idx < iEnd; idx++)
@@ -164,21 +166,8 @@ struct UserFunctor : public OptimizableFunctorBase
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
-
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const UserFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             T* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const T* mw_dist, // [nw][DIM+1][n_padded]
-                             T* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("UserFunctor mw_evaluateVGL not implemented!"); }
 
   inline real_type f(real_type r) override { return evaluate(r); }
 
@@ -188,21 +177,6 @@ struct UserFunctor : public OptimizableFunctorBase
     real_type res = evaluate(r, dudr, d2udr2);
     return dudr;
   }
-
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const UserFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           T* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const T* mw_dist, // [nw][DIM+1][n_padded]
-                           T* mw_allUat,     // [nw][DIM+2][n_padded]
-                           T* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("UserFunctor mw_updateVGL not implemented!"); }
 
   // inline bool evaluateDerivatives(real_type r, std::vector<TinyVector<real_type, 3>>& derivs)
 

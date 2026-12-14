@@ -224,9 +224,13 @@ void ECPComponentBuilder::printECPTable()
     return;
   if (!outputManager.isActive(Verbosity::DEBUG))
     return;
-  std::array<char, 12> fname;
-  std::snprintf(fname.data(), fname.size(), "%s.pp.dat", Species.c_str());
-  std::ofstream fout(fname.data());
+  const std::string filename = Species + ".pp.dat";
+  std::ofstream fout(filename);
+  if (!fout)
+  {
+    app_warning() << "Could not open pseudopotential table " << filename << '\n';
+    return;
+  }
   fout.setf(std::ios::scientific, std::ios::floatfield);
   fout.precision(12);
   int nl      = pp_nonloc ? pp_nonloc->nlpp_m.size() : 0;
