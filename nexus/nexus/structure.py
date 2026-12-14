@@ -162,7 +162,6 @@ type ReadCifRet    = (
     | tuple[np.ndarray, list[str], np.ndarray, str]
     | None
     )
-type CifCell = CellData
 type TilingArg = (
     list[int | float | list[int]] | np.ndarray | tuple[int, int, int]
     )
@@ -188,7 +187,7 @@ def read_cif_celldata(
     *,
     block    : str | None = None,
     grammar  : str        = '1.1',
-    ) -> CifCell:
+    ) -> CellData:
     from cif2cell.uctools import CellData
     from CifFile import CifFile
     # read cif file with PyCifRW
@@ -239,7 +238,7 @@ def read_cif_cell(
     block    : str | None = None,
     grammar  : str        = '1.1',
     cell     : str        = 'prim',
-    ) -> CifCell:
+    ) -> CellData:
     cd = read_cif_celldata(filepath,block=block,grammar=grammar)
 
     if cell.startswith('prim'):
@@ -259,7 +258,7 @@ def read_cif_cell(
 
 
 def read_cif(
-    filepath  : str | CifCell,
+    filepath  : str | CellData,
     *,
     block     : str | None = None,
     grammar   : str        = '1.1',
