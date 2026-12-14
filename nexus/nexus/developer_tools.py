@@ -5,7 +5,6 @@ import pickle
 from collections.abc import (
     Callable, Iterable, ItemsView, Iterator, KeysView, MutableMapping, ValuesView,
     )
-from typing import NoReturn
 from numbers import Number
 
 from pathlib import Path
@@ -403,7 +402,7 @@ class DevBase:
     def clear(self) -> None:                 return self.__dict__.clear()
 
     # protect against bare iteration
-    def __iter__(self) -> NoReturn:
+    def __iter__(self) -> Iterator[str]:
         raise RuntimeError('DevBase does not support bare iteration')
 
     # pretty print
