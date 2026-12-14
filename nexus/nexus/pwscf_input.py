@@ -623,8 +623,8 @@ class Card(Element):
     #end def change_specifier
     def change_option(
         self,
-        *args    : bool | PwscfInput | Elements,
-        **kwargs : object,
+        *args    : str | PwscfInput,
+        **kwargs : str | PwscfInput,
         ) -> None:
         self.change_specifier(*args,**kwargs)
     #end def change_option
@@ -1809,7 +1809,7 @@ class PwscfInput(SimulationInput):
         self,
         *,
         structure_only : bool = False,
-        **valency      : object,
+        **valency      : float,
         ) -> PhysicalSystem | Structure:
         ibrav = self.system.ibrav
         if ibrav!=0:

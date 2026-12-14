@@ -118,7 +118,7 @@ def read_eshdf_nofk_data(
     from numpy import array, dot, pi, sqrt, zeros
     from numpy.linalg import inv
 
-    def h5int(i: object) -> int:
+    def h5int(i: h5py.Dataset) -> int:
         return array(i,dtype=int)[0]
     #end def h5int
 

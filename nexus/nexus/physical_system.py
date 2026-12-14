@@ -235,7 +235,11 @@ class PhysicalSystem(DevBase):
         #end if
     #end def load
 
-    def tile(self, *td: list[list[int]], **kwargs: object) -> PhysicalSystem:
+    def tile(
+        self,
+        *td      : list[list[int]],
+        **kwargs : bool | float | str | None,
+        ) -> PhysicalSystem:
         extensive = True
         net_spin  = None
         if 'extensive' in kwargs:

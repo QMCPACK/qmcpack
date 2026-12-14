@@ -1057,7 +1057,7 @@ def check_jackknife_inputs(
 #"""
 def ndgrid(
     *args    : list[int | float] | tuple[int | float, ...] | np.ndarray,
-    **kwargs : object,
+    **kwargs : bool,
     ) -> list[np.ndarray] | np.ndarray:
     """n-dimensional gridding like Matlab's NDGRID
 

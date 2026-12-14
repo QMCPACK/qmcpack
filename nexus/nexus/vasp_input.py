@@ -2484,7 +2484,7 @@ class VaspInput(SimulationInput,Vobj):
         self,
         *,
         structure_only : bool = False,
-        **valency      : object,
+        **valency      : float,
         ) -> PhysicalSystem | Structure:
         if 'poscar' not in self:
             self.error('POSCAR is required to generate a physical system')
@@ -2731,7 +2731,7 @@ class VaspInput(SimulationInput,Vobj):
             Structure | PhysicalSystem
             | list[Structure | PhysicalSystem]
             ),
-        **interp_args : object,
+        **interp_args : bool | int,
         ) -> None:
         # check input types
         if len(structures)==1 and isinstance(structures[0],(list,tuple)):

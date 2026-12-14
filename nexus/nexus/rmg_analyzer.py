@@ -1119,7 +1119,7 @@ class RmgOutData(DevBase):
         lines : list of str
             Complete RMG log split into lines.
         """
-        def assigned_value(text: str, lower: str, *labels: object) -> float | None:
+        def assigned_value(text: str, lower: str, *labels: str) -> float | None:
             """Return a numeric value following a labeled assignment."""
             for label in labels:
                 index = lower.find(label)

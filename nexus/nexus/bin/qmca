@@ -201,7 +201,7 @@ class QBase(DevBase):
         # AFQMC
         el = 'EnergyEstim__nume_real'
         )
-    def log(self, *texts: str, **kwargs: object) -> None:
+    def log(self, *texts: str, **kwargs: int) -> None:
         if len(kwargs)>0:
             n = kwargs['n']
         else:

@@ -304,7 +304,7 @@ def print_diff(
 
 
 # check for value equality and if different, print the difference
-def check_value_eq(v1: object, v2: object, **kwargs: object) -> bool:
+def check_value_eq(v1: object, v2: object, **kwargs: bool | float) -> bool:
     verbose = kwargs.pop('verbose',False)
     same = value_eq(v1,v2,**kwargs)
     if not same and (verbose or global_data['verbose']):
@@ -326,7 +326,7 @@ def check_value_eq(v1: object, v2: object, **kwargs: object) -> bool:
 def check_object_eq(
     o1       : dict | obj,
     o2       : dict | obj,
-    **kwargs : object,
+    **kwargs : bool | float,
     ) -> bool:
     verbose = kwargs.pop('verbose',False)
     same = object_eq(o1,o2,**kwargs)
@@ -353,7 +353,10 @@ def value_eq(
 #end def value_eq
 
 object_neq = object_diff
-def object_eq(*args: object, **kwargs: object) -> bool:
+def object_eq(
+    *args    : dict | obj | float,
+    **kwargs : dict | obj | bool | float,
+    ) -> bool:
     return not object_neq(*args,**kwargs)
 #end def object_eq
 

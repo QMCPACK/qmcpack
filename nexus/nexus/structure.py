@@ -2020,7 +2020,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def rwigner_cube(self, *args: object, **kwargs: object) -> float:
+    def rwigner_cube(self, *args: int, **kwargs: int) -> float:
         cube = Structure()
         a = self.volume()**(1./3)
         cube.set_axes([[a,0,0],[0,a,0],[0,0,a]])
@@ -3710,7 +3710,11 @@ class Structure(Sobj):
     # returns connected graphs that are rings up to the requested order
     #   rings are constructed by pairing lines that share endpoints
     #   all vertices of a ring have degree two
-    def ring_graphs(self, order: int, **kwargs: object) -> obj:
+    def ring_graphs(
+        self,
+        order    : int,
+        **kwargs : bool | float | np.ndarray | None,
+        ) -> obj:
         # get all half order connected graphs
         line_order = order//2+order%2+1
         cgraphs = self.connected_graphs(line_order,degree=True,site_maps=False,**kwargs)
@@ -4478,7 +4482,7 @@ class Structure(Sobj):
     def tile(
         self,
         *td      : int | TilingArg,
-        **kwargs : object,
+        **kwargs : bool,
         ) -> Structure:
         in_place = kwargs.pop('in_place',False)
         check    = kwargs.pop('check',False)

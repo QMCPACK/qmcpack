@@ -458,7 +458,7 @@ class QAanalyzer(QAobject):
     #        cls.__dict__[func_name](self,**kwargs)
     #    #end if
     ##end def traverse
-    def propagate_indicators(self, **kwargs: object) -> None:
+    def propagate_indicators(self, **kwargs: bool | None) -> None:
         self.reset_indicators(**kwargs)
         for value in self.values():
             if isinstance(value,QAanalyzer):

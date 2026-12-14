@@ -817,7 +817,7 @@ def make_collection(elements: Iterable[QIxml]) -> collection:
 
 
 class classcollection(QIobj):
-    def __init__(self, *classes: object) -> None:
+    def __init__(self, *classes: type[QIxml] | list[type[QIxml]]) -> None:
         if len(classes)==1 and isinstance(classes[0],list):
             classes = classes[0]
         #end if
@@ -1751,7 +1751,7 @@ class QIxml(Names):
         #end for
     #end def combine
 
-    def move(self, **elemdests: object) -> None:
+    def move(self, **elemdests: str) -> None:
         names = list(elemdests.keys())
         hosts = self.get_host(names)
         dests = self.get(list(elemdests.values()))
@@ -3954,7 +3954,7 @@ class QmcpackInput(SimulationInput,Names):
         base = self.get_base()
         base.replace(*args,**kwargs)
     #end def replace
-    def move(self, **elemdests: object) -> None:
+    def move(self, **elemdests: str) -> None:
         base = self.get_base()
         base.move(**elemdests)
     #end def move
@@ -5072,7 +5072,10 @@ class QmcpackInput(SimulationInput,Names):
         assert 'detlist' in md
         md.detlist.optimize = opt
     #end def optimize_multidet
-    def set_multidet_params(self, **kwargs: object) -> None:
+    def set_multidet_params(
+        self,
+        **kwargs : bool | int | float | str | Path,
+        ) -> None:
         md = self.get_multidet()
         if md is None:
             msg = 'input file has no multideterminant'
@@ -5106,7 +5109,7 @@ class QmcpackInput(SimulationInput,Names):
         self.set_multidet_params(href=filepath)
     #end def set_multidet_h5
 
-    def set_pseudo_files(self, **pseudo_files: object) -> None:
+    def set_pseudo_files(self, **pseudo_files: str | Path) -> None:
         pps = self.get('pseudo')
         assert pps is not None
         species = list(pps.keys())

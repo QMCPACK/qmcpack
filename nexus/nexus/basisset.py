@@ -810,7 +810,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_small_prims(self, **keep: object) -> None:
+    def remove_small_prims(self, **keep: int) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
             if l in keep:
@@ -822,7 +822,7 @@ class GaussianBasisSet(DevBase):
 
 
     # test needed
-    def remove_large_prims(self, **keep: object) -> None:
+    def remove_large_prims(self, **keep: int) -> None:
         lsel = obj()
         for l,lbas in self.lbasis().items():
             if l in keep:
@@ -837,7 +837,7 @@ class GaussianBasisSet(DevBase):
     def remove_small_prims_rel(
         self,
         other  : GaussianBasisSet,
-        **keep : object,
+        **keep : int,
         ) -> None:
         gwidths = other.prim_widths()
         lsel = obj()
@@ -852,7 +852,7 @@ class GaussianBasisSet(DevBase):
     def remove_large_prims_rel(
         self,
         other  : GaussianBasisSet,
-        **keep : object,
+        **keep : int,
         ) -> None:
         gwidths = other.prim_widths()
         lsel = obj()

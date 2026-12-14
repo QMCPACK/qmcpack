@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import gc
-from collections.abc import Iterable
+from collections.abc import ItemsView
 import os
 import sys
 from copy import deepcopy
@@ -77,8 +77,9 @@ from nexus.fileio import ChgcarFile, XsfFile
 from nexus.hdfreader import HDFreader
 from nexus.nexus_version import nexus_version
 from nexus.numerics import simplestats, simstats
-from nexus.qmcpack_input import QmcpackInput
+from nexus.qmcpack_input import QIxml, QmcpackInput, collection
 from nexus.qmcpack_input import density as density_xml
+from nexus.qmcpack_input import estimators as estimators_xml
 from nexus.qmcpack_input import spindensity as spindensity_xml
 from nexus.structure import Structure, read_structure
 from nexus.unit_converter import convert
@@ -953,8 +954,8 @@ class QMCDensityProcessor(QDBase):
 
     def estimator_children(
         self,
-        estimators : object | None,
-        ) -> Iterable[tuple[str, object]]:
+        estimators : estimators_xml | collection | None,
+        ) -> ItemsView[int | str, QIxml] | list[tuple[int | str, QIxml]]:
         """Return estimator-name/XML pairs from a pluralized container.
 
         A pluralized ``<estimators>`` element retains its ``estimators``
@@ -985,10 +986,10 @@ class QMCDensityProcessor(QDBase):
 
     def add_density_metadata(
         self,
-        estimators     : object | None,
+        estimators     : estimators_xml | collection | None,
         metadata       : obj,
         structure      : Structure,
-        bconds         : tuple[str, str, str],
+        bconds         : tuple[str, str, str] | None,
         metadata_scope : str,
         ) -> None:
         for name,xml in self.estimator_children(estimators):

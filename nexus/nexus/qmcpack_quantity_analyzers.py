@@ -374,7 +374,7 @@ class ScalarsHDFAnalyzer(HDFAnalyzer):
         self.correct('mpc','kc')
     #end def analyze_local
 
-    def correct(self, *corrections: object) -> None:
+    def correct(self, *corrections: str) -> None:
         corrkey=''
         for corr in corrections:
             corrkey+=corr+'_'
@@ -2558,8 +2558,10 @@ class SpaceGridBase(QAobject):
     def integrate_data(
         self,
         quantity : str,
-        *domains : object,
-        **kwargs : object,
+        *domains : int | slice | list[int] | np.ndarray,
+        **kwargs : (
+            bool | list[int | slice | list[int] | np.ndarray] | np.ndarray
+            ),
         ) -> (
             tuple[float, float] | tuple[QAobject, ...]
             | tuple[list[float], list[float]]

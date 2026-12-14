@@ -126,7 +126,7 @@ def dict_cmp(
     #end if
     return python2_sort_key(a[adiff]) < python2_sort_key(b[bdiff])
 #end def dict_cmp
-def sorted_py2(iterable: Iterable[object]) -> list[object]:
+def sorted_py2[T](iterable: Iterable[T]) -> list[T]:
     return sorted(iterable,key=python2_sort_key)
 #end def sorted_py2
 #===========================

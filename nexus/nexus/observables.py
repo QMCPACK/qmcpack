@@ -182,7 +182,7 @@ class DefinedAttributeBase(DevBase):
     @classmethod
     def define_attributes(
         cls,
-        *other_cls             : object,
+        *other_cls             : type[DefinedAttributeBase],
         **attribute_properties : dict,
         ) -> None:
         if len(other_cls)==1 and issubclass(other_cls[0],DefinedAttributeBase):
@@ -1669,7 +1669,7 @@ class StatFile(DevBase):
     def __init__(
         self,
         filepath      : str | Path | None = None,
-        **read_kwargs : object,
+        **read_kwargs : str | list[str],
         ) -> None:
         self.filepath = None
 
@@ -1680,7 +1680,11 @@ class StatFile(DevBase):
     #end def __init__
 
 
-    def read(self, filepath: str | Path, observables: str = 'all') -> None:
+    def read(
+        self,
+        filepath    : str | Path,
+        observables : str | list[str] = 'all',
+        ) -> None:
         import h5py
         if not os.path.exists(filepath):
             msg = (
