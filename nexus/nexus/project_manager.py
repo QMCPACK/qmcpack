@@ -75,7 +75,10 @@ class ProjectManager(NexusCore):
         self.progressing_cascades = obj()
     #end def __init__
 
-    def add_simulations(self, *simulations: object) -> None:
+    def add_simulations(
+        self,
+        *simulations : Simulation | list[Simulation],
+        ) -> None:
         if len(simulations)==0:
             self.add_simulations(Simulation.all_sims)
         #end if

@@ -393,7 +393,7 @@ def morse_rDw_fit(
 #    pf,pmean,perror = morse_fit(r,E,jackknife=True)  returns jackknife estimates of parameters
 def morse_fit(
     r         : np.ndarray,
-    E         : np.ndarray,
+    E         : np.ndarray | list[float] | list[list[float]],
     p0        : tuple[float, float, float, float] | None = None,
     *,
     jackknife : bool                                     = False,
@@ -675,8 +675,8 @@ def eos_param(
 #end def eos_param
 
 def eos_fit(
-    V         : np.ndarray,
-    E         : np.ndarray,
+    V         : np.ndarray | list[float],
+    E         : np.ndarray | list[float] | list[list[float]],
     type      : str            = 'vinet',
     p0        : tuple[float, float, float, float] | None  = None,
     cost      : str | CostFunc = 'least_squares',

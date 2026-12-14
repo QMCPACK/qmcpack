@@ -219,7 +219,7 @@ fit_functions = obj()
 
 def qmcfit(
     q         : np.ndarray,
-    E         : np.ndarray,
+    E         : np.ndarray | list[float] | list[list[float]],
     fname     : str                       = 'linear',
     minimizer : Callable[..., np.ndarray] = least_squares,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, obj]:

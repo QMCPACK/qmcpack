@@ -83,7 +83,10 @@ if Machine.exists(hostmachine):
 
 
 # test needed
-def run_project(*args: object, **kwargs: object) -> ProjectManager:
+def run_project(
+    *args    : Simulation | list[Simulation],
+    **kwargs : object,
+    ) -> ProjectManager:
     if nexus_config.graph_sims:
         graph_sims()
     #end if

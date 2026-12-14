@@ -124,7 +124,7 @@ def readval(s: str) -> int | float | str | list[str] | None:
 
 
 
-def read_qexml(inp: str) -> QEXML | None:
+def read_qexml(inp: str | list[str]) -> QEXML | None:
     if isinstance(inp,list):
         rawlines = inp
     elif isinstance(inp,str):# and os.path.exists(inp):

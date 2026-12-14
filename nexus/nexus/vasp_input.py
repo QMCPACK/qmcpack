@@ -2725,7 +2725,14 @@ class VaspInput(SimulationInput,Vobj):
         self.potcar = Potcar(nexus_config.pseudo_dir,ordered_pseudos)
     #end def set_potcar
 
-    def setup_neb(self, *structures: object, **interp_args: object) -> None:
+    def setup_neb(
+        self,
+        *structures   : (
+            Structure | PhysicalSystem
+            | list[Structure | PhysicalSystem]
+            ),
+        **interp_args : object,
+        ) -> None:
         # check input types
         if len(structures)==1 and isinstance(structures[0],(list,tuple)):
             structures = structures[0]

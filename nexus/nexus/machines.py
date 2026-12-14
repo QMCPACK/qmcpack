@@ -133,7 +133,7 @@ class Options(DevBase):
             self[k] = v
     #end def add
 
-    def read(self, options: str) -> None:
+    def read(self, options: str | list[str] | dict[str, object] | obj) -> None:
         if isinstance(options,(dict,obj)):
             self.add(**options)
         elif isinstance(options,list):

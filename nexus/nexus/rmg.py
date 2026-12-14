@@ -80,7 +80,7 @@ class Rmg(Simulation):
     def incorporate_result(
         self,
         result_name : str,
-        result      : object,
+        result      : obj,
         sim         : Simulation,
         ) -> None:
         if result_name=='charge_density':

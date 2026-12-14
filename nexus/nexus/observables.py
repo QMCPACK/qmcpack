@@ -1184,7 +1184,7 @@ MomentumDistributionDFT.define_attributes(
 class MomentumDistributionQMC(MomentumDistribution):
     def read_stat_h5(
         self,
-        *files   : object,
+        *files   : str | Path | StatFile | list[str | Path | StatFile],
         equil    : int               = 0,
         savefile : str | Path | None = None,
         ) -> None:

@@ -669,7 +669,7 @@ class section(QIobj):
 
 
 class collection(hidden):
-    def __init__(self, *elements: object) -> None:
+    def __init__(self, *elements: QIxml | list[QIxml]) -> None:
         hidden.__init__(self)
         if len(elements)==1 and isinstance(elements[0],list):
             elements = elements[0]
@@ -3679,8 +3679,8 @@ class QmcpackInput(SimulationInput,Names):
 
     def __init__(
         self,
-        arg0 : str | Path | meta | simulation | None = None,
-        arg1 : simulation | None                     = None,
+        arg0 : str | Path | meta | QIxml | None = None,
+        arg1 : QIxml | None                    = None,
         ) -> None:
         Param.metadata = None
         filepath = None

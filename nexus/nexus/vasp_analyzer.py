@@ -786,10 +786,10 @@ class OutcarData(DevBase):
 class VaspAnalyzer(SimulationAnalyzer):
     def __init__(
         self,
-        arg0    : Path | None = None,
+        arg0    : str | Path | Simulation | None = None,
         *,
-        xml     : bool        = False,
-        analyze : bool        = False,
+        xml     : bool                           = False,
+        analyze : bool                           = False,
         ) -> None:
         path     = None
         prefix   = None

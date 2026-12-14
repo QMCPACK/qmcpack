@@ -2920,13 +2920,13 @@ class RmgAnalyzer(SimulationAnalyzer):
 
     def __init__(
         self,
-        input    : str | RmgInput | None = None,
-        outfile  : str | Path | None     = None,
+        input    : str | Path | RmgInput | Simulation | None = None,
+        outfile  : str | Path | None                        = None,
         *,
-        analyze  : bool                  = False,
-        path     : str | Path | None     = None,
-        strict   : bool | int            = True,
-        required : int | str | None      = None,
+        analyze  : bool                                     = False,
+        path     : str | Path | None                        = None,
+        strict   : bool                                     = True,
+        required : str | list[str] | None                   = None,
         ) -> None:
         """Initialize an RMG output analyzer.
 

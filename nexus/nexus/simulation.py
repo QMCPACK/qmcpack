@@ -836,7 +836,14 @@ class Simulation(NexusCore):
         self.created_directories = True
     #end def create_directories
 
-    def depends(self, *dependencies: object) -> None:
+    def depends(
+        self,
+        *dependencies : (
+            Simulation | str
+            | tuple[Simulation, *tuple[str, ...]]
+            | list[Simulation | str]
+            ),
+        ) -> None:
         if nexus_config.dynamic:
             msg = 'dynamic workflows do not allow explicit dependencies between simulations'
             raise ValueError(msg)

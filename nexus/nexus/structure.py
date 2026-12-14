@@ -3823,11 +3823,11 @@ class Structure(Sobj):
 
     def min_image_vectors(
         self,
-        points  : np.ndarray | None = None,
-        points2 : np.ndarray | None = None,
-        axes    : np.ndarray | None = None,
+        points  : np.ndarray | Structure | None = None,
+        points2 : np.ndarray | Structure | None = None,
+        axes    : np.ndarray | None             = None,
         *,
-        pairs   : bool              = True,
+        pairs   : bool                          = True,
         ) -> np.ndarray:
         if points is None:
             points = self.pos
@@ -4475,7 +4475,11 @@ class Structure(Sobj):
         #end if
     #end def inside
 
-    def tile(self, *td: object, **kwargs: object) -> Structure:
+    def tile(
+        self,
+        *td      : int | TilingArg,
+        **kwargs : object,
+        ) -> Structure:
         in_place = kwargs.pop('in_place',False)
         check    = kwargs.pop('check',False)
 
@@ -4768,7 +4772,7 @@ class Structure(Sobj):
     # test needed
     def kfold(
         self,
-        tiling   : np.ndarray,
+        tiling   : int | TilingArg,
         kpoints  : np.ndarray,
         kweights : np.ndarray,
         ) -> tuple[np.ndarray, np.ndarray]:
@@ -7715,7 +7719,7 @@ def structure_animation(
 
 
 class DefectStructure(Structure):
-    def __init__(self, *args: object, **kwargs: object) -> None:
+    def __init__(self, *args: Structure, **kwargs: object) -> None:
         if len(args)>0 and isinstance(args[0],Structure):
             self.update(**deepcopy(args[0]))
         else:
