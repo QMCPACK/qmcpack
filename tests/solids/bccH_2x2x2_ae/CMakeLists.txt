@@ -25,21 +25,28 @@ if(NOT MIXED_PRECISION)
     CHECK_SCRIPT check_deriv.py)
 
   # Batched backflow is supported by the batched optimization and VMC drivers.
-  if(NOT QMC_COMPLEX)
-    list(APPEND DET_BCCH_OPTBATCH_SCALARS "totenergy" "1461.54801160 0.001")
-    list(APPEND DET_BCCH_OPTBATCH_SCALARS "kinetic" "1478.96433570 0.001")
-    list(APPEND DET_BCCH_OPTBATCH_SCALARS "potential" "-17.41632404 0.0001")
-    list(APPEND DET_BCCH_OPTBATCH_SCALARS "eeenergy" "-5.08357686 0.0001")
+  if(QMC_COMPLEX)
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "totenergy" "-7.62121181 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "kinetic" "11.22340468 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "potential" "-18.84461649 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "eeenergy" "-6.40735757 0.0001")
     list(APPEND DET_BCCH_OPTBATCH_SCALARS "ionion" "-10.94265701 0.00001")
     list(APPEND DET_BCCH_OPTBATCH_SCALARS "samples" "9 0.0")
-    set(DET_BCCH_OPTBATCH_SCALAR_ARGS SERIES 2 SCALAR_VALUES DET_BCCH_OPTBATCH_SCALARS)
+  else()
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "totenergy" "-3.96816375 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "kinetic" "11.05092299 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "potential" "-15.01908674 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "eeenergy" "-4.70764480 0.0001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "ionion" "-10.94265701 0.00001")
+    list(APPEND DET_BCCH_OPTBATCH_SCALARS "samples" "9 0.0")
   endif()
 
   qmc_run_and_check(
     BASE_NAME deterministic-bccH_2x2x2_ae-sd_bf_jas-optbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_2x2x2_ae"
     INPUT_FILE det_qmc-bf-optbatch.in.xml
-    ${DET_BCCH_OPTBATCH_SCALAR_ARGS}
+    SERIES 2
+    SCALAR_VALUES DET_BCCH_OPTBATCH_SCALARS # VMC
     CHECK_SCRIPT check_opt.py
     CHECK_ARGS -s 1 -p det_qmc-bf-optbatch -r ./qmc-ref/ref_det_qmc-bf-optbatch${OFEXT}.s001.opt.xml)
 
