@@ -247,7 +247,7 @@ void HamiltonianFactory::addForceHam(xmlNodePtr cur)
     app_log() << "Adding Assaraf-Caffarel Stress Estimator.\n";
     if (!psi_optional_)
       throw UniformCommunicateError(
-          "Self-heading overlap estimator requires an explicitly associated wavefunction. Please specify the "
+          "Assaraf-Caffarel stress estimator requires an explicitly associated wavefunction. Please specify the "
           "wavefunction attribute of the hamiltonian node in the xml input.");
     else
     {

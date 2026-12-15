@@ -108,10 +108,17 @@ if(add_tests)
   endif()
 endif()
 
-# ACStress (zero-variance zero-bias stress). Needs the complex-only strained plane-wave data, and like
-# acforce it is skipped in mixed precision.  The orbital file and the pseudopotential are shared with
-# tests/solids and tests/pseudopotentials_for_tests to avoid copies.
-if(QMC_COMPLEX AND NOT QMC_MIXED_PRECISION)
+# ACStress (zero-variance zero-bias stress).  Complex builds use the twisted strained plane-wave orbitals, real builds
+# the Gamma point ones; like acforce it is skipped in mixed precision.  The orbital file and the pseudopotential are
+# shared with tests/solids and tests/pseudopotentials_for_tests to avoid copies.
+if(NOT QMC_MIXED_PRECISION)
+  if(QMC_COMPLEX)
+    set(acstress_build complex)
+    set(acstress_orbitals "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp_strained_cplx/pwscf.pwscf.h5")
+  else()
+    set(acstress_build real)
+    set(acstress_orbitals "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp_strained_gamma/pwscf.pwscf.h5")
+  endif()
   foreach(acstress_driver legacy batch)
     set(acstress_name deterministic-estimator-acstress-${acstress_driver})
     qmc_run_and_check(
@@ -120,13 +127,12 @@ if(QMC_COMPLEX AND NOT QMC_MIXED_PRECISION)
       INPUT_FILE vmc.${acstress_driver}.in.xml
       THREADS 2
       CHECK_SCRIPT check_stress.py
-      CHECK_ARGS ${acstress_driver})
-    symlink_list_of_files(
-      "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp_strained_cplx/pwscf.pwscf.h5;${qmcpack_SOURCE_DIR}/tests/pseudopotentials_for_tests/C.ccECP.xml"
-      "${CMAKE_CURRENT_BINARY_DIR}/${acstress_name}-r1-t2")
+      CHECK_ARGS ${acstress_driver} ${acstress_build})
+    symlink_list_of_files("${acstress_orbitals};${qmcpack_SOURCE_DIR}/tests/pseudopotentials_for_tests/C.ccECP.xml"
+                          "${CMAKE_CURRENT_BINARY_DIR}/${acstress_name}-r1-t2")
   endforeach()
 else()
-  message(VERBOSE "Skipping deterministic-estimator-acstress tests (needs QMC_COMPLEX, not QMC_MIXED_PRECISION)")
+  message(VERBOSE "Skipping deterministic-estimator-acstress tests (not supported in mixed precision)")
 endif()
 
 get_property(CURRENT_TESTS DIRECTORY PROPERTY TESTS)
