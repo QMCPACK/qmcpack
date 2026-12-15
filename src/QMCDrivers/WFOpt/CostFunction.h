@@ -14,30 +14,36 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-#ifndef QMCPLUSPLUS_COSTFUNCTIONBASE_H
-#define QMCPLUSPLUS_COSTFUNCTIONBASE_H
+#ifndef QMCPLUSPLUS_COSTFUNCTION_H
+#define QMCPLUSPLUS_COSTFUNCTION_H
 
 #include "Configuration.h"
 #include "QMCHamiltonians/QMCHamiltonian.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
+#include "QMCWaveFunctions/OrbitalSetTraits.h"
 #include "Message/MPIObjectBase.h"
 #include "libxml/xpath.h"
-
-
 #include "EngineHandle.h"
 
 #include <memory>
 
 namespace qmcplusplus
 {
+class CostFunctionCrowdData;
+class SampleStack;
+
+namespace testing
+{
+class LinearMethodTestSupport;
+}
+
 /** @ingroup QMCDrivers
  * @brief Implements wave-function optimization
  *
  * Optimization by correlated sampling method with configurations
- * generated from VMC.
+ * generated from batched VMC.
  */
-
-class QMCCostFunctionBase : public MPIObjectBase
+class CostFunction : public MPIObjectBase, public QMCTraits
 {
 public:
   enum FieldIndex_OPT
@@ -67,11 +73,17 @@ public:
 
   using EffectiveWeight  = QMCTraits::QTFull::RealType;
   using FullPrecRealType = QMCTraits::FullPrecRealType;
+
   ///Constructor.
-  QMCCostFunctionBase(ParticleSet& w, TrialWaveFunction& psi, QMCHamiltonian& h, Communicate& comm);
+  CostFunction(ParticleSet& w,
+                  TrialWaveFunction& psi,
+                  QMCHamiltonian& h,
+                  SampleStack& samples,
+                  const std::vector<int>& walkers_per_crowd,
+                  Communicate& comm);
 
   ///Destructor
-  virtual ~QMCCostFunctionBase();
+  virtual ~CostFunction();
 
   ///process xml node
   bool put(xmlNodePtr cur);
@@ -97,30 +109,29 @@ public:
    */
   virtual void GradCost(std::vector<Return_rt>& PGradient,
                         const std::vector<Return_rt>& PM,
-                        Return_rt FiniteDiff = 0) = 0;
+                        Return_rt FiniteDiff = 0);
   ///return the number of optimizable parameters
   inline int getNumParams() const { return opt_vars.size(); }
   ///return the global number of samples
   inline int getNumSamples() const { return NumSamples; }
   inline void setNumSamples(int newNumSamples) { NumSamples = newNumSamples; }
   ///reset the wavefunction
-  virtual void resetPsi(bool final_reset = false) = 0;
+  virtual void resetPsi(bool final_reset = false);
 
   /** run correlated sampling
    * return effective walkers (\sum_i w_i)^2/(Nw * \sum_i w^2_i)
    */
-  virtual EffectiveWeight correlatedSampling(bool needGrad = true) = 0;
+  virtual EffectiveWeight correlatedSampling(bool needGrad = true);
 
   /// check the validity of the effective weight calculated by correlatedSampling
   bool isEffectiveWeightValid(EffectiveWeight effective_weight) const;
 
   inline void getParameterTypes(std::vector<int>& types) const { return opt_vars.getParameterTypeList(types); }
 
-
-  ///report  parameters at the end
+  ///report parameters at the end
   void reportParameters();
 
-  ///report  parameters in HDF5 at the end
+  ///report parameters in HDF5 at the end
   void reportParametersH5();
 
   void setWaveFunctionNode(xmlNodePtr cur) { m_wfPtr = cur; }
@@ -137,17 +148,14 @@ public:
 
   void addCJParams(xmlXPathContextPtr acontext, const char* cname);
 
-  virtual Return_rt fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left, Matrix<Return_rt>& Right) = 0;
+  virtual Return_rt fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left, Matrix<Return_rt>& Right);
 
   virtual Return_rt fillHamVec(std::vector<Return_rt>& ham);
   virtual void calcOvlParmVec(const std::vector<Return_rt>& param, std::vector<Return_rt>& ovlParmVec);
 
+  virtual void getConfigurations(const std::string& aroot);
 
-  virtual void getConfigurations(const std::string& aroot) = 0;
-
-  //Legacy drivers currently use both checkConfigurations and engine_checkConfigurations with duplicated code
-  //Providing an EngineHandle object to the batched drivers allows both cases to be handled in one function
-  virtual void checkConfigurations(EngineHandle& handle) = 0;
+  virtual void checkConfigurations(EngineHandle& handle);
   //for SR method
   virtual void checkConfigurationsSR(EngineHandle& handle);
 
@@ -156,7 +164,6 @@ public:
   inline bool getneedGrads() const { return needGrads; }
 
   inline void setneedGrads(bool tf) { needGrads = tf; }
-
 
   inline const OptVariables& getOptVariables() const { return opt_vars; }
 
@@ -228,7 +235,7 @@ protected:
   xmlNodePtr m_wfPtr;
   ///document node to be dumped
   xmlDocPtr m_doc_out;
-  ///parameters to be updated`
+  ///parameters to be updated
   std::map<std::string, xmlNodePtr> paramNodes;
   ///coefficients to be updated
   std::map<std::string, xmlNodePtr> coeffNodes;
@@ -255,18 +262,32 @@ protected:
    * field_id is one of FieldIndex_opt
    */
   Matrix<Return_rt> Records;
-  ///** Saved derivative properties and Hderivative properties of all the walkers
-  //*/
-  //vector<std::vector<vector<Return_t> >* > DerivRecords;
-  //vector<std::vector<vector<Return_t> >* > HDerivRecords;
+
+  Matrix<Return_rt> RecordsOnNode_;
+
+  /** Temp derivative properties and Hderivative properties of all the walkers
+  */
+  Matrix<Return_t> DerivRecords_;
+  Matrix<Return_rt> HDerivRecords_;
+
+  SampleStack& samples_;
+
+  // Number of samples local to each MPI rank
+  int rank_local_num_samples_;
+
+  // Positive batch capacities of active optimization crowds; empty sampling crowds are omitted.
+  std::vector<int> walkers_per_crowd_;
+
+  NewTimer& check_config_timer_;
+  NewTimer& corr_sampling_timer_;
+  NewTimer& fill_timer_;
 
   using ParticleGradient  = ParticleSet::ParticleGradient;
   using ParticleLaplacian = ParticleSet::ParticleLaplacian;
-  ///** Fixed  Gradients , \f$\nabla\ln\Psi\f$, components */
+  /** Fixed Gradients, \f$\nabla\ln\Psi\f$, components */
   std::vector<ParticleGradient*> dLogPsi;
-  ///** Fixed  Laplacian , \f$\nabla^2\ln\Psi\f$, components */
+  /** Fixed Laplacian, \f$\nabla^2\ln\Psi\f$, components */
   std::vector<ParticleLaplacian*> d2LogPsi;
-
 
   void updateXmlNodes();
 
@@ -277,6 +298,8 @@ protected:
   UniqueOptObjRefs extractOptimizableObjects(TrialWaveFunction& psi) const;
 
   void resetOptimizableObjects(TrialWaveFunction& psi, const OptVariables& opt_variables) const;
+
+  friend testing::LinearMethodTestSupport;
 };
 } // namespace qmcplusplus
 #endif

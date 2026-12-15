@@ -16,12 +16,12 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-#include "QMCFixedSampleLinearOptimizeBatched.h"
+#include "WFOptDriver.h"
 #include "Particle/HDFWalkerIO.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Message/CommOperators.h"
-#include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
-#include "QMCDrivers/WFOpt/QMCCostFunctionBatched.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
 #include "QMCDrivers/WFOpt/GradientTest.h"
 #include "QMCDrivers/VMC/VMCBatched.h"
 #include "QMCDrivers/WFOpt/ConjugateGradient.h"
@@ -43,7 +43,7 @@ namespace qmcplusplus
 using MatrixOperators::product;
 
 
-QMCFixedSampleLinearOptimizeBatched::QMCFixedSampleLinearOptimizeBatched(
+WFOptDriver::WFOptDriver(
     const ProjectData& project_data,
     QMCDriverInput&& qmcdriver_input,
     VMCDriverInput&& vmcdriver_input,
@@ -59,9 +59,9 @@ QMCFixedSampleLinearOptimizeBatched::QMCFixedSampleLinearOptimizeBatched(
           wc,
           std::move(population),
           rng_refs,
-          "QMCLinearOptimizeBatched::",
+          "WFOptDriver::",
           comm,
-          "QMCLinearOptimizeBatched"),
+          "WFOptDriver"),
       Max_iterations(1),
       param_tol(1e-4),
       nstabilizers(3),
@@ -83,14 +83,14 @@ QMCFixedSampleLinearOptimizeBatched::QMCFixedSampleLinearOptimizeBatched(
       output_matrices_initialized_(false),
       freeze_parameters_(false),
       use_line_search_(false),
-      initialize_timer_(createGlobalTimer("QMCLinearOptimizeBatched::Initialize", timer_level_medium)),
-      generate_samples_timer_(createGlobalTimer("QMCLinearOptimizeBatched::generateSamples", timer_level_medium)),
-      build_olv_ham_timer_(createGlobalTimer("QMCLinearOptimizedBatched::build_ovl_ham_matrix", timer_level_medium)),
-      invert_olvmat_timer_(createGlobalTimer("QMCLinearOptimizedBatched::invert_ovlMat", timer_level_medium)),
-      eigenvalue_timer_(createGlobalTimer("QMCLinearOptimizeBatched::Eigenvalue", timer_level_medium)),
-      line_min_timer_(createGlobalTimer("QMCLinearOptimizeBatched::Line_Minimization", timer_level_medium)),
-      cost_function_timer_(createGlobalTimer("QMCLinearOptimizeBatched::CostFunction", timer_level_medium)),
-      sr_solver_timer_(createGlobalTimer("QMCLinearOptimizeBatched::StochasticReconfiguration", timer_level_medium)),
+      initialize_timer_(createGlobalTimer("WFOptDriver::Initialize", timer_level_medium)),
+      generate_samples_timer_(createGlobalTimer("WFOptDriver::generateSamples", timer_level_medium)),
+      build_olv_ham_timer_(createGlobalTimer("WFOptDriver::build_ovl_ham_matrix", timer_level_medium)),
+      invert_olvmat_timer_(createGlobalTimer("WFOptDriver::invert_ovlMat", timer_level_medium)),
+      eigenvalue_timer_(createGlobalTimer("WFOptDriver::Eigenvalue", timer_level_medium)),
+      line_min_timer_(createGlobalTimer("WFOptDriver::Line_Minimization", timer_level_medium)),
+      cost_function_timer_(createGlobalTimer("WFOptDriver::CostFunction", timer_level_medium)),
+      sr_solver_timer_(createGlobalTimer("WFOptDriver::StochasticReconfiguration", timer_level_medium)),
       wfNode(NULL),
       vmcdriver_input_(vmcdriver_input),
       samples_(samples)
@@ -113,9 +113,9 @@ QMCFixedSampleLinearOptimizeBatched::QMCFixedSampleLinearOptimizeBatched(
 }
 
 /** Clean up the vector */
-QMCFixedSampleLinearOptimizeBatched::~QMCFixedSampleLinearOptimizeBatched() = default;
+WFOptDriver::~WFOptDriver() = default;
 
-void QMCFixedSampleLinearOptimizeBatched::start()
+void WFOptDriver::start()
 {
   generateSamples();
 
@@ -140,7 +140,7 @@ void QMCFixedSampleLinearOptimizeBatched::start()
   }
 }
 
-void QMCFixedSampleLinearOptimizeBatched::descent_start()
+void WFOptDriver::descent_start()
 {
   app_log() << "entering descent_start function" << std::endl;
   DescentEngineHandle handle(*descentEngineObj);
@@ -173,14 +173,14 @@ void QMCFixedSampleLinearOptimizeBatched::descent_start()
 }
 
 
-void QMCFixedSampleLinearOptimizeBatched::finish()
+void WFOptDriver::finish()
 {
   if (optTarget->reportH5)
     optTarget->reportParametersH5();
   optTarget->reportParameters();
 }
 
-void QMCFixedSampleLinearOptimizeBatched::generateSamples()
+void WFOptDriver::generateSamples()
 {
   ScopedTimer local(generate_samples_timer_);
   app_log() << std::endl
@@ -199,7 +199,7 @@ void QMCFixedSampleLinearOptimizeBatched::generateSamples()
   optTarget->setRootName(get_root_name());
 }
 
-void QMCFixedSampleLinearOptimizeBatched::run()
+void WFOptDriver::run()
 {
   if (do_output_matrices_csv_ && !output_matrices_initialized_)
   {
@@ -225,7 +225,7 @@ void QMCFixedSampleLinearOptimizeBatched::run()
     previous_linear_methods_run();
 }
 
-void QMCFixedSampleLinearOptimizeBatched::test_run()
+void WFOptDriver::test_run()
 {
   // generate samples and compute weights, local energies, and derivative vectors
   start();
@@ -235,7 +235,7 @@ void QMCFixedSampleLinearOptimizeBatched::test_run()
   finish();
 }
 
-void QMCFixedSampleLinearOptimizeBatched::previous_linear_methods_run()
+void WFOptDriver::previous_linear_methods_run()
 {
   start();
   bool Valid(true);
@@ -262,7 +262,7 @@ void QMCFixedSampleLinearOptimizeBatched::previous_linear_methods_run()
   };
 
   LoopTimer<> cycle_timer;
-  LoopRunTimeControl<> runtime_control(run_time_manager, project_data_, "QMCFixedSampleLinearOptimizeBatched",
+  LoopRunTimeControl<> runtime_control(run_time_manager, project_data_, "WFOptDriver",
                                        "optimization iteration", myComm);
   while (Total_iterations < Max_iterations)
   {
@@ -454,7 +454,7 @@ void QMCFixedSampleLinearOptimizeBatched::previous_linear_methods_run()
       app_log().flush();
       if (failedTries > 20)
         break;
-      //APP_ABORT("QMCFixedSampleLinearOptimizeBatched::run TOO MANY FAILURES");
+      //APP_ABORT("WFOptDriver::run TOO MANY FAILURES");
     }
 
     if (acceptedOneMove)
@@ -480,7 +480,7 @@ void QMCFixedSampleLinearOptimizeBatched::previous_linear_methods_run()
 * @param q current xmlNode
 * @return true if successful
 */
-void QMCFixedSampleLinearOptimizeBatched::process(xmlNodePtr q)
+void WFOptDriver::process(xmlNodePtr q)
 {
   std::string vmcMove("pbyp");
   std::string ReportToH5("no");
@@ -551,7 +551,7 @@ void QMCFixedSampleLinearOptimizeBatched::process(xmlNodePtr q)
   processOptXML(q, vmcMove, ReportToH5 == "yes");
 }
 
-bool QMCFixedSampleLinearOptimizeBatched::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
+bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
 {
   m_param.put(opt_xml);
 
@@ -565,9 +565,9 @@ bool QMCFixedSampleLinearOptimizeBatched::processOptXML(xmlNodePtr opt_xml, cons
 
   // check shift sanity
   if (shift_i_input <= 0.0)
-    throw std::runtime_error("shift_i must be positive in QMCFixedSampleLinearOptimizeBatched::put");
+    throw std::runtime_error("shift_i must be positive in WFOptDriver::put");
   if (shift_s_input <= 0.0)
-    throw std::runtime_error("shift_s must be positive in QMCFixedSampleLinearOptimizeBatched::put");
+    throw std::runtime_error("shift_s must be positive in WFOptDriver::put");
 
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
@@ -625,7 +625,7 @@ bool QMCFixedSampleLinearOptimizeBatched::processOptXML(xmlNodePtr opt_xml, cons
 
   bool success = true;
   //allways reset optTarget
-  optTarget = std::make_unique<QMCCostFunctionBatched>(population_.get_golden_electrons(), population_.get_golden_twf(),
+  optTarget = std::make_unique<CostFunction>(population_.get_golden_electrons(), population_.get_golden_twf(),
                                                        population_.get_golden_hamiltonian(), samples_,
                                                        awc.walkers_per_crowd, myComm);
   optTarget->setStream(&app_log());
@@ -635,7 +635,7 @@ bool QMCFixedSampleLinearOptimizeBatched::processOptXML(xmlNodePtr opt_xml, cons
 
   return success;
 }
-void QMCFixedSampleLinearOptimizeBatched::one_shift_run()
+void WFOptDriver::one_shift_run()
 {
   // ensure the cost function is set to compute derivative vectors
   optTarget->setneedGrads(true);
@@ -841,7 +841,7 @@ void QMCFixedSampleLinearOptimizeBatched::one_shift_run()
   finish();
 }
 
-void QMCFixedSampleLinearOptimizeBatched::stochastic_reconfiguration_conjugate_gradient()
+void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
 {
   app_log() << std::endl
             << "*****************************************************************************" << std::endl
@@ -994,7 +994,7 @@ void QMCFixedSampleLinearOptimizeBatched::stochastic_reconfiguration_conjugate_g
 }
 
 //Function for optimizing using gradient descent
-void QMCFixedSampleLinearOptimizeBatched::descent_run()
+void WFOptDriver::descent_run()
 {
   descent_start();
 

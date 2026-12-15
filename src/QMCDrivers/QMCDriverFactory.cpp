@@ -38,7 +38,7 @@
 #include "VMC/VMCBatched.h"
 #include "DMC/DMCDriverInput.h"
 #include "DMC/DMCBatched.h"
-#include "QMCDrivers/WFOpt/QMCFixedSampleLinearOptimizeBatched.h"
+#include "QMCDrivers/WFOpt/WFOptDriver.h"
 #include "QMCDrivers/WaveFunctionTester.h"
 #include "OhmmsData/AttributeSet.h"
 #include "OhmmsData/ParameterSet.h"
@@ -348,7 +348,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
       if (emi)
         app_warning() << "The batched wavefunction optimization driver ignores global estimator input.";
 
-      auto opt = std::make_unique<QMCFixedSampleLinearOptimizeBatched>(project_data_, std::move(qmcdriver_input),
+      auto opt = std::make_unique<WFOptDriver>(project_data_, std::move(qmcdriver_input),
                                                                        std::move(vmcdriver_input), qmc_system,
                                                                        MCPopulation(comm.size(), comm.rank(),
                                                                                     qmc_system, primaryPsi, primaryH),
