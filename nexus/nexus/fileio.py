@@ -188,7 +188,7 @@ class TextFile(DevBase):
         #end if
         return to_str(self.mm.readline())
     #end def readline
-    def read(self, num: int | None = None) -> str | None:
+    def read(self, num: int | None = None) -> str:
         if num is None:
             return to_str(self.mm[:])
         else:

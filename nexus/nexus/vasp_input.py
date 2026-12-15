@@ -45,7 +45,7 @@ def remove_comment(sval: str) -> str:
 #end def remove_comment
 
 
-def expand_array(sval: str) -> list[str] | None:
+def expand_array(sval: str) -> list[str]:
     sarr = []
     for v in sval.split():
         if '*' in v:
@@ -64,20 +64,20 @@ def expand_array(sval: str) -> list[str] | None:
 #end def expand_array
 
 
-def read_int(sval: str) -> int | None:
+def read_int(sval: str) -> int:
     sval = remove_comment(sval)
     return int(sval)
 #end def read_int
 
 
-def read_real(sval: str) -> float | None:
+def read_real(sval: str) -> float:
     sval = remove_comment(sval)
     return float(sval.lower().replace('d','e'))
 #end def read_real
 
 
 bool_dict = dict(true=True,false=False,t=True,f=False)
-def read_bool(sval: str) -> bool | None:
+def read_bool(sval: str) -> bool:
     sval = remove_comment(sval)
     return bool_dict[sval.lower().strip('.')]
 #end def read_bool
@@ -93,7 +93,7 @@ def read_int_array(sval: str) -> np.ndarray:
 #end def read_int_array
 
 
-def read_real_array(sval: str) -> np.ndarray | None:
+def read_real_array(sval: str) -> np.ndarray:
     values = [v.lower().replace('d','e') for v in expand_array(sval)]
     return np.array(values,dtype=float)
 #end def read_real_array
@@ -215,7 +215,7 @@ def write_bool_array(a: np.ndarray) -> str:
 #end def write_bool_array
 
 
-def assign_bool(v: bool | int) -> bool | None:
+def assign_bool(v: bool | int) -> bool:
     if v in {True, False}: # 1 and 0 hash to the same value as True and False
         return bool(v)
     else:
@@ -368,7 +368,7 @@ block_type_names = MappingProxyType({
 def mixed_type_matches(
     value      : bool | int | float | str,
     value_type : str,
-    ) -> bool | None:
+    ) -> bool:
     if value_type=='strings':
         return isinstance(value,str)
     elif value_type=='bools':
@@ -394,7 +394,7 @@ def assign_mixed(
     value : bool | int | float | str,
     *,
     types : tuple[str, str] | tuple[str],
-    ) -> bool | int | float | str | None:
+    ) -> bool | int | float | str:
     errors = []
     for value_type in types:
         if mixed_type_matches(value,value_type):
@@ -419,7 +419,7 @@ def read_mixed(
     sval  : str,
     *,
     types : tuple[str, str],
-    ) -> bool | int | float | str | np.ndarray | None:
+    ) -> bool | int | float | str | np.ndarray:
     scalar_types = {'ints','reals','bools'}
     array_types = {'int_arrays','real_arrays','bool_arrays'}
     try:
@@ -503,7 +503,7 @@ class VFile(Vobj):
     #end def __init__
 
 
-    def read(self, filepath: str | Path) -> str | None:
+    def read(self, filepath: str | Path) -> str:
         if not os.path.exists(filepath):
             self.error(f'file {filepath} does not exist')
         #end if
@@ -556,7 +556,7 @@ class VFile(Vobj):
     def preprocess_multiline_strings(
         self,
         text : str,
-        ) -> tuple[str | set[str], obj | set[str]] | None:
+        ) -> tuple[str, obj]:
         mvals = obj()
         if '"' in text:
             text_in = text
@@ -717,7 +717,7 @@ class VKeywordFile(VFile):
     #end def is_block_name
 
 
-    def extract_block_constructs(self, text: str) -> tuple | None:
+    def extract_block_constructs(self, text: str) -> tuple:
         block_names = [
             re.escape(name) for name in self.block_constructs
             if name!='image_*'
@@ -769,7 +769,7 @@ class VKeywordFile(VFile):
         block_name : str,
         field      : str,
         schema     : dict[str, str] | obj | str,
-        ) -> str | tuple[str, str] | None:
+        ) -> str | tuple[str, str]:
         if schema=='keywords':
             if field not in self.keywords:
                 msg = f'{field.upper()} is not an INCAR keyword'
@@ -790,7 +790,7 @@ class VKeywordFile(VFile):
         name             : str,
         text             : str,
         multiline_values : obj,
-        ) -> obj | None:
+        ) -> obj:
         schema = self.block_schema(name)
         value = obj()
         expression = ''
@@ -837,8 +837,8 @@ class VKeywordFile(VFile):
     def assign_block_construct(
         self,
         name  : str,
-        value : obj | dict[str, bool | int | float | str] | list,
-        ) -> obj | None:
+        value : obj | dict[str, bool | int | float | str],
+        ) -> obj:
         if not isinstance(value,Mapping):
             msg = (
                 f'block construct value should be a mapping, but is {type(value).__name__}'
@@ -2832,7 +2832,7 @@ class VaspInput(SimulationInput,Vobj):
         *,
         runnable : bool = True,
         exit     : bool = True,
-        ) -> bool | None:
+        ) -> bool:
         """Check VASP input completeness and cross-file consistency."""
         messages = []
         required = ('incar','poscar','potcar') if runnable else ()
@@ -3086,7 +3086,7 @@ class VaspInput(SimulationInput,Vobj):
 #end class VaspInput
 
 
-def generate_vasp_input(**kwargs: object) -> VaspInput | None:
+def generate_vasp_input(**kwargs: object) -> VaspInput:
     if 'input_type' in kwargs:
         input_type = kwargs['input_type']
         del kwargs['input_type']
@@ -3124,7 +3124,7 @@ generate_any_defaults = obj(
     coord      = 'cartesian',
     set_nelect = True,
     )
-def generate_any_vasp_input(**kwargs: object) -> VaspInput | None:
+def generate_any_vasp_input(**kwargs: object) -> VaspInput:
     # handle 'system' name collision
     system_str = kwargs.pop('title',None)
 

@@ -2002,7 +2002,7 @@ class GaussianPP(SemilocalPP):
         self,
         filepath : str | Path | None = None,
         format   : str | None        = None,
-        ) -> str | None:
+        ) -> str:
         basis = self.get_basis()
         text = ''
         if basis is not None:

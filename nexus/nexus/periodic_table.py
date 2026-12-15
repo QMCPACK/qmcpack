@@ -202,7 +202,7 @@ class Elements(ElementData, Enum):
             f"group={self.group}>"
             )
 
-    def __str__(self) -> str | None:
+    def __str__(self) -> str:
         return self.symbol
 
     @classmethod

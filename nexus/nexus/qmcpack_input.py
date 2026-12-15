@@ -263,7 +263,7 @@ def yesno(var: bool | str) -> str:
     return render_bool(var,'yes','no')
 #end def yesno
 
-def yesnostr(var: bool | str) -> bool | str:
+def yesnostr(var: bool | str) -> str:
     if isinstance(var,str):
         return var
     else:
@@ -277,7 +277,7 @@ def truefalse(var: bool | int | str) -> str:
     return render_bool(var,'true','false')
 #end def onezero
 
-def render_bool(var: bool | str, T: str, F: str) -> bool | str:
+def render_bool(var: bool | str, T: str, F: str) -> str:
     if isinstance(var,bool) or var in {1,0}:
         if var:
             return T
@@ -437,7 +437,7 @@ class hobj(obj):
         return s
     #end def __repr__
 
-    def __str__(self, nindent: int = 1) -> int | str:
+    def __str__(self, nindent: int = 1) -> str:
         pad = '  '
         npad = nindent*pad
         normal = []
@@ -713,7 +713,7 @@ class collection(hidden):
         *,
         strict  : bool       = True,
         key     : int | str | None = None,
-        ) -> bool | None:
+        ) -> bool:
         if not isinstance(element,QIxml):
             msg = (
                 'collection cannot be formed\n'
@@ -2088,8 +2088,8 @@ class Param(Names):
 
     def read(
         self,
-        xml : XMLelement | None,
-        ) -> int | float | str | QmcpackInput | np.ndarray:
+        xml : XMLelement,
+        ) -> int | float | str | np.ndarray:
         val = None
         attr = set(xml._attributes.keys())
         other_attr = attr-{'name'}
@@ -2152,7 +2152,7 @@ class Param(Names):
         write_type  : Callable[[ParamVal], str] | None = None,
         *,
         normal_elem : bool                             = False,
-        ) -> str | None:
+        ) -> str:
         c = ''
         attr_mode = mode=='attr'
         elem_mode = mode=='elem'
@@ -3765,7 +3765,7 @@ class QmcpackInput(SimulationInput,Names):
         self,
         filepath : str | None        = None,
         xml      : XMLelement | None = None,
-        ) -> int | float | str | QmcpackInput | np.ndarray | None:
+        ) -> QmcpackInput:
         if xml is not None or os.path.exists(filepath):
             element_joins=['qmcsystem']
             element_aliases=dict(loop='qmc')
@@ -4915,7 +4915,7 @@ class QmcpackInput(SimulationInput,Names):
     #end def cusp_correction
 
 
-    def get_driver(self) -> str | list | None:
+    def get_driver(self) -> str:
         driver = self.get('driver_version')
         if driver is None or driver.startswith('batch'):
             driver = 'batched'
@@ -7151,7 +7151,7 @@ def generate_hamiltonian(
     wf_elem      : wavefunction | None = None,
     interactions : str = 'default',
     nrule        : int | dict[str, int] | dotdict | obj | None = None,
-    ) -> hamiltonian | None:
+    ) -> hamiltonian:
     if system is None:
         msg = 'generate_hamiltonian argument system must not be None'
         raise ValueError(msg)
@@ -9594,7 +9594,7 @@ def generate_batched_dmc_calculations(
 #end def generate_batched_dmc_calculations
 
 
-def generate_qmcpack_input(**kwargs: object) -> QmcpackInput | None:
+def generate_qmcpack_input(**kwargs: object) -> QmcpackInput:
     QIcollections.clear()
     selector = kwargs.pop('input_type','basic')
     if selector=='basic':
@@ -9707,7 +9707,7 @@ gen_basic_input_defaults = obj(
     gpusharing        = None,
     qmc               = None,     # opt,vmc,vmc_test,dmc,dmc_test
     )
-def generate_basic_input(**kwargs: object) -> QmcpackInput | None:
+def generate_basic_input(**kwargs: object) -> QmcpackInput:
     # capture inputs
     kw = obj(kwargs)
     # apply general defaults

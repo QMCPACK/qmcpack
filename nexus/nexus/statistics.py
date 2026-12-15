@@ -271,7 +271,7 @@ def reblocked_autocorr_time(
     *,
     plot       : bool = False,
     show       : bool = False,
-    ) -> float | None:
+    ) -> float:
     """Estimate autocorrelation time from the growth of blocked errors.
 
     This estimator currently overestimates the autocorrelation times in a
@@ -1024,7 +1024,7 @@ def plot_interval_dist(
 def interval_dist_peak(
     xi             : np.ndarray,
     ci             : list[float] | np.ndarray,
-    method         : int | str = 'interval_mid',
+    method         : str       = 'interval_mid',
     peak_frac      : float     = 0.5,
     *,
     height         : bool      = False,
@@ -1454,7 +1454,7 @@ def lcd_smooth(
     method         : str               = 'interval_rand',
     peak_frac      : float             = 0.5,
     quad_weighting : str               = 'endpoint',
-    ) -> np.ndarray | tuple[np.ndarray, np.ndarray] | None:
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     """Return rolling line-crossing-distribution peaks for a time series.
 
     Parameters
@@ -1495,7 +1495,7 @@ def lcd_smooth(
 def pair_expand_ts_intervals(
     x      : np.ndarray,
     t      : list[float] | np.ndarray | None = None,
-    expand : bool | int                      = 10,
+    expand : int                             = 10,
     ) -> tuple[np.ndarray, np.ndarray | None]:
     """Return sorted pairs between samples in a bounded local neighborhood.
 
@@ -2174,7 +2174,7 @@ def poly_smooth(
     x         : np.ndarray,
     m         : int | None = None,
     *,
-    post_mean : bool | str = False,
+    post_mean : bool       = False,
     ) -> np.ndarray:
     """Smooth a sequence by evaluating local polynomial fits.
 

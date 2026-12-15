@@ -160,7 +160,6 @@ type GetKpathRet   = (
 type ReadCifRet    = (
     Structure
     | tuple[np.ndarray, list[str], np.ndarray, str]
-    | None
     )
 type TilingArg = (
     list[int | float | list[int]] | np.ndarray | tuple[int, int, int]
@@ -2849,7 +2848,7 @@ class Structure(Sobj):
     #end def freeze
 
 
-    def is_frozen(self) -> bool | np.ndarray:
+    def is_frozen(self) -> np.ndarray:
         if self.frozen is None:
             return np.zeros((len(self.pos),),dtype=bool)
         else:
@@ -4249,7 +4248,7 @@ class Structure(Sobj):
 
 
     # test needed
-    def rcore_max(self, units: str | None = None) -> float | None:
+    def rcore_max(self, units: str | None = None) -> float:
         nt,dt = self.neighbor_table(self.pos,distances=True)
         d = dt[:,1]
         rcm = d.min()/2
@@ -7287,7 +7286,7 @@ def get_band_tiling(
     max_volfac     : int               = 20,
     min_volfac     : int | None        = 0,
     target_volfac  : int | None        = None,
-    ) -> obj | None:
+    ) -> obj:
     def cube_deviation(axes: np.ndarray) -> float:
         a = axes
         volume = np.abs(dot(cross(axes[0,:], axes[1,:]), axes[2,:]))
@@ -7404,7 +7403,7 @@ def get_band_tiling(
         max_volfac    : int,
         target_volfac : int | None,
         use_ktol      : bool,
-        ) -> tuple[list[list[int]], int] | None:
+        ) -> tuple[list[list[int]], int]:
         '''
         Find variables to generate possible smallest matrices in the Upper Triangular Hermite Normal Form, from PHYSICAL REVIEW B 92, 184301 (2015)
         For target or min/max volumes, it returns vol_mul, which is the smallest volume multiplier to be used on the volfac here

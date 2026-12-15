@@ -53,7 +53,7 @@ class Pyscf(Simulation):
     #end def check_result
 
 
-    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         if result_name=='orbitals':
             inp = self.input

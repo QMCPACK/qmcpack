@@ -657,7 +657,7 @@ class StatFile(QDBase):
     #end def normalize
 
 
-    def get_density_metadata(self, name: str) -> obj | None:
+    def get_density_metadata(self, name: str) -> obj:
         opt = self.options
         metadata = None
         if opt.input_metadata is not None:
@@ -1122,7 +1122,7 @@ class QMCDensityProcessor(QDBase):
         self,
         qi        : QmcpackInput,
         structure : Structure,
-        ) -> obj | None:
+        ) -> obj:
         qi.pluralize()
         metadata = obj(static=obj(),series=obj())
         bconds = self.get_input_bconds(qi)

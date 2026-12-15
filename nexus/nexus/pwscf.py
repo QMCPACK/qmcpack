@@ -156,7 +156,7 @@ class Pwscf(Simulation):
     #end def check_result
 
 
-    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         input = self.input
         control = input.control
@@ -529,7 +529,7 @@ class Pwscf(Simulation):
 #end class Pwscf
 
 
-def generate_pwscf(**kwargs: object) -> Pwscf | DynamicProcess | None:
+def generate_pwscf(**kwargs: object) -> Pwscf | DynamicProcess:
 
     if nexus_config.dynamic:
         dp,dyn_args = DynamicProcess.check_first_gen(kwargs)

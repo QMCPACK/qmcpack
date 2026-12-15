@@ -42,7 +42,7 @@ def pp_elem_label(
     filename : str | Path,
     *,
     guard    : bool = False,
-    ) -> tuple | None:
+    ) -> tuple:
     """Get the label and atomic symbol of an element from a pseudopotential file name.
 
     Parameters
@@ -1346,7 +1346,7 @@ class PseudoSet(DevBase):
         elem_labels   : list[str],
         *,
         missing_as_ae : bool = False,
-        ) -> dict[str, int] | None:
+        ) -> dict[str, int]:
         """Get the Z-valences for each element in the list of elements.
 
         Parameters
@@ -1452,7 +1452,7 @@ def generate_pseudoset(
     exclude      : PattMapArg | str | None = None,
     Zeff_map     : ZeffMapArg | None       = None,
     **codes_psps : str | Path | list[str | Path],
-    ) -> dict[str, PseudoSet] | None:
+    ) -> dict[str, PseudoSet]:
     """Generate a dictionary of :class:`PseudoSet`.
 
     The ideal use of this function is to create a single collection of

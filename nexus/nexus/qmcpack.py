@@ -499,7 +499,7 @@ class GCTA(DevBase):
         self.nelecs_at_twist = nelecs_at_twist
     #end set_gcta_occupation
 
-    def sum_charge_twists(self) -> int | None:
+    def sum_charge_twists(self) -> int:
         '''
         Returns the net charge of a system with multiple twists (not averaged)
         '''
@@ -750,7 +750,7 @@ class Qmcpack(Simulation):
         input    : QmcpackInput,
         group    : int | None = None,
         twistnum : int | None = None,
-        ) -> obj | None:
+        ) -> obj:
         qmc = input.get_output_info('qmc')
         if len(qmc)==0:
             msg = 'cannot obtain a restart from a QMCPACK input without QMC calculation sections'
@@ -831,7 +831,7 @@ class Qmcpack(Simulation):
     #end def check_result
 
 
-    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         if result_name=='jastrow' or result_name=='wavefunction':
             analyzer = self.load_analyzer_image()

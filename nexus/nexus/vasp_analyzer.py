@@ -484,7 +484,7 @@ class VaspLines(DevBase):
         self.pointer += amount
     #end def advance
 
-    def remainder(self) -> str | list[str]:
+    def remainder(self) -> list[str]:
         return self.lines[self.pointer:]
     #end def remainder
 
@@ -586,7 +586,7 @@ def read_outcar_charge_mag(
     vlines : VaspLines,
     odata  : OutcarData,
     token  : str,
-    ) -> tuple[obj, obj] | None:
+    ) -> tuple[obj, obj]:
     ion   = obj(s=[],p=[],d=[],tot=[])
     total = obj()
     vlines.advance_token(token)

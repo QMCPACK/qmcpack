@@ -2368,7 +2368,7 @@ class RmgAnalyzer(SimulationAnalyzer):
     def _validate_quantities(
         self,
         quantities : tuple[str | None] | tuple[str, str],
-        ) -> tuple[str | None] | tuple[str, str] | None:
+        ) -> tuple[str] | tuple[str, str]:
         """Validate quantity names atomically and return them as a tuple."""
         names = tuple(quantities)
         unknown = [
@@ -2405,7 +2405,7 @@ class RmgAnalyzer(SimulationAnalyzer):
     #end def require
 
 
-    def available(self, *quantities: str | None) -> bool | None:
+    def available(self, *quantities: str) -> bool:
         """Return whether all named query quantities are available.
 
         Parameters

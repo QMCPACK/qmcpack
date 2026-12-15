@@ -178,7 +178,7 @@ class QuantumPackage(Simulation):
     #end def check_result
 
 
-    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         rc = self.input.run_control
         if result_name=='orbitals':

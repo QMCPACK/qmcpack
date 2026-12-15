@@ -340,7 +340,7 @@ class Pw2qmcpack(Simulation):
     #end def check_result
 
 
-    def get_result(self, result_name: str, sim: Simulation) -> obj | None:
+    def get_result(self, result_name: str, sim: Simulation) -> obj:
         result = obj()
         inputpp = self.input.inputpp
         prefix = 'pwscf'
@@ -828,7 +828,7 @@ class Convert4qmcInput(SimulationInput):
     #end def read
 
 
-    def write_text(self, filepath: str | Path | None = None) -> str | None:
+    def write_text(self, filepath: str | Path | None = None) -> str:
         return self.app_command()
     #end def write_text
 
@@ -1042,7 +1042,7 @@ class Convert4qmc(Simulation):
     #end def get_output_files
 
 
-    def app_command(self) -> str | None:
+    def app_command(self) -> str:
         return self.input.app_command()
     #end def app_command
 #end class Convert4qmc
@@ -1438,7 +1438,7 @@ class PyscfToAfqmcInput(SimulationInput):
     #end def read
 
 
-    def write_text(self, filepath: str | Path | None = None) -> str | None:
+    def write_text(self, filepath: str | Path | None = None) -> str:
         return self.app_command()
     #end def write_text
 #end class PyscfToAfqmcInput
@@ -1555,7 +1555,7 @@ class PyscfToAfqmc(Simulation):
     #end def get_output_files
 
 
-    def app_command(self) -> str | None:
+    def app_command(self) -> str:
         return self.input.app_command()
     #end def app_command
 #end class PyscfToAfqmc

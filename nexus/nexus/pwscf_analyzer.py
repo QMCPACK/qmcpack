@@ -46,10 +46,9 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
 type ValidateQuRet = (
-    tuple[float | str, str]
-    | tuple[str | None]
+    tuple[str, str]
+    | tuple[str]
     | tuple[str, str, str]
-    | None
     )
 
 
@@ -2132,8 +2131,8 @@ class PwscfAnalyzer(SimulationAnalyzer):
     def _validate_quantities(
         self,
         quantities : (
-            tuple[float | str, str]
-            | tuple[str | None]
+            tuple[str, str]
+            | tuple[str]
             | tuple[str, str, str]
             ),
         ) -> ValidateQuRet:
@@ -2151,7 +2150,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def _validate_quantities
 
 
-    def require(self, *quantities: float | str | None) -> None:
+    def require(self, *quantities: str) -> None:
         """Add query quantities to the required-data policy.
 
         Parameters
@@ -2173,7 +2172,7 @@ class PwscfAnalyzer(SimulationAnalyzer):
     #end def require
 
 
-    def available(self, *quantities: str) -> bool | None:
+    def available(self, *quantities: str) -> bool:
         """Return whether all named query quantities are available.
 
         Parameters

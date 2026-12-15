@@ -2807,7 +2807,7 @@ class SpheroidGrid(StructuredGridWithAxes):
     #end def radius
 
 
-    def volume(self) -> float | None:
+    def volume(self) -> float:
         """
         (`External API`) Compute the volume of the spheroid bounding the grid.
 
@@ -4517,7 +4517,7 @@ def grid(
     type     : str = 'parallelotope',
     loc      : str = 'grid',
     **kwargs : object,
-    ) -> StructuredGridWithAxes | None:
+    ) -> StructuredGridWithAxes:
     filepath = kwargs.pop('filepath',None)
     if filepath is not None:
         return read_grid(filepath,loc=loc)

@@ -800,15 +800,15 @@ class Simulation(NexusCore):
         return isinstance(self.input,GenericSimulationInput)
     #end def has_generic_input
 
-    def outfile_text(self) -> str | None:
+    def outfile_text(self) -> str:
         return self._file_text('outfile')
     #end def outfile_text
 
-    def errfile_text(self) -> str | None:
+    def errfile_text(self) -> str:
         return self._file_text('errfile')
     #end def errfile_text
 
-    def _file_text(self, filename: str) -> str | None:
+    def _file_text(self, filename: str) -> str:
         filepath = os.path.join(self.locdir,self[filename])
         with open(filepath,'r') as fobj:
             text = fobj.read()

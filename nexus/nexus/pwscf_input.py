@@ -1120,7 +1120,7 @@ class cell_parameters(Card):
         self.vectors = array_from_lines(lines)
     #end def read_text
 
-    def write_text(self) -> str | None:
+    def write_text(self) -> str:
         return array_to_string(self.vectors)
     #end def write_text
 
@@ -1263,7 +1263,7 @@ class occupations(Card):
         self.occupations = array_from_lines(lines)
     #end def read_text
 
-    def write_text(self) -> str | None:
+    def write_text(self) -> str:
         return array_to_string(self.occupations)
     #end def write_text
 #end class occupations
@@ -1921,7 +1921,7 @@ class PwscfInput(SimulationInput):
 #end class PwscfInput
 
 
-def generate_pwscf_input(selector: str, **kwargs: object) -> PwscfInput | None:
+def generate_pwscf_input(selector: str, **kwargs: object) -> PwscfInput:
     if selector=='generic':
         return generate_any_pwscf_input(**kwargs)
     if selector=='scf':
@@ -2003,7 +2003,7 @@ generate_any_defaults = obj(
         use_folded        = False,
         ),
     )
-def generate_any_pwscf_input(**kwargs: object) -> PwscfInput | None:
+def generate_any_pwscf_input(**kwargs: object) -> PwscfInput:
     #move values into a more convenient representation
     #kwargs = obj(**kwargs)
     # enforce lowercase internally, but remain case insensitive to user input

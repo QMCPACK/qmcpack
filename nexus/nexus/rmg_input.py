@@ -3282,7 +3282,7 @@ class RmgKeyword(DevBase):
         value   : ValT,
         *,
         message : bool = False,
-        ) -> bool | tuple[bool | RmgInput, str | RmgInput]:
+        ) -> bool | tuple[bool, str]:
         msg   = ''
         if not isinstance(value,self.value_type):
             msg += f'Keyword "{self.key_name}" has the wrong type.\n  Type expected: {self.key_type}\n  Type provided: {value.__class__.__name__}\n'
@@ -3418,7 +3418,7 @@ class PseudopotentialKeyword(FormattedTableRmgKeyword):
     def read(
         self,
         value : str,
-        ) -> ValT | None:
+        ) -> ValT:
         d = np.array(value.split(),dtype=str)
         npe.reshape_inplace(d, (len(d)//2, 2))
         species = d[:,0].flatten()
@@ -3451,7 +3451,7 @@ class KpointsKeyword(FormattedTableRmgKeyword):
     def read(
         self,
         value : str,
-        ) -> ValT | None:
+        ) -> ValT:
         d = np.array(value.split(),dtype=float)
         npe.reshape_inplace(d, (len(d)//4, 4))
         kpoints = d[:,:3]
@@ -3485,7 +3485,7 @@ class KpointsBandstructureKeyword(FormattedTableRmgKeyword):
     def read(
         self,
         value : str,
-        ) -> ValT | None:
+        ) -> ValT:
         d = np.array(value.split(),dtype=str)
         npe.reshape_inplace(d, (len(d)//5, 5))
         kpoints = np.array(d[:,:3],dtype=float)
@@ -3702,7 +3702,7 @@ class HubbardUKeyword(RmgKeyword):
         return v
     #end def read
 
-    def write(self, value: ValT) -> str | None:
+    def write(self, value: ValT) -> str:
         lines = []
         for a in sorted(value.keys()):
             v = value[a]
