@@ -368,6 +368,11 @@ the path to the source directory.
     QMC_INCLUDE            Add extra include paths
     QMC_EXTRA_LIBS         Add extra link libraries
     QMC_BUILD_STATIC       ON/OFF(default). Add -static flags to build
+    QMC_VECLIB             AUTO(default)/none/libmvec or compiler-specific vector math library
+                           (e.g. SVML, AMDLIBM, ArmPL, SLEEF, Accelerate, MASSV for Clang -fveclib=;
+                           svml, aocl, acml for GCC -mveclibabi=).
+                           With AUTO on Linux, enables -fveclib=libmvec for Clang when supported
+                           and uses glibc default libmvec for GCC.
     QMC_SYMLINK_TEST_FILES Set to zero to require test files to be copied. Avoids space
                            saving default use of symbolic links for test files. Useful
                            if the build is on a separate filesystem from the source, as
