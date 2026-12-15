@@ -6,6 +6,7 @@ import json
 import shutil
 import sys
 import textwrap
+import traceback
 from argparse import ArgumentParser
 from collections.abc import Sequence
 from pathlib import Path
@@ -86,6 +87,8 @@ class SimTool:
     )
 
     fields = frozenset(indicators)
+    required_keys = frozenset({"locdir", "infile", "outfile", "sim_image"})
+
     paths: list[Path]
     verbose: bool
     sims: list[dict]
@@ -95,19 +98,46 @@ class SimTool:
         if self.verbose:
             print(msg)
 
-    def __init__(self, paths: list[Path], *, verbose: bool) -> None:
+    def __init__(
+        self,
+        paths: list[Path],
+        *,
+        verbose: bool,
+        disable_load: bool = False,
+    ) -> None:
         self.paths = paths
         self.verbose = verbose
+        self.sims = []
+        if disable_load:
+            self.vprint("Skipping image loading.")
+            return
         self.vprint("Loading sim images:")
 
-        self.sims = []
         for path in self.paths:
             self.vprint(f"  ./{path.relative_to(Path.cwd(), walk_up=True)}")
-            sim = load(path)
+            try:
+                sim = load(path)
+            except Exception as exc:
+                if verbose:
+                    traceback.print_exception(exc)
+                    print()
+                print(
+                    f"Failed to load image at path {path}\n"
+                    "Use `--verbose/-v` to get a complete traceback."
+                )
+                sys.exit(1)
             if isinstance(sim, SimulationImage):
                 # After PR #6394, we no longer use SimulationImage to store sims,
                 # so we want to just grab the attributes inside its internal dict.
                 sim = vars(sim)
+            if not set(sim.keys()).issuperset(SimTool.required_keys):
+                print(
+                    f"File ./{path.relative_to(Path.cwd(), walk_up=True)} "
+                    "does not appear to be a simulation pickle!\n"
+                    f"It is missing the following fields: {sorted(SimTool.required_keys)}"
+                )
+                sys.exit(1)
+
             self.sims.append(sim)
         self.vprint("Done!")
     #end def __init__
@@ -136,7 +166,8 @@ class SimTool:
                 if isinstance(val, dict):
                     # Pretty-print dicts and nested dicts.
                     val = textwrap.indent(json.dumps(val, indent=4), "  ").lstrip()
-
+                else:
+                    val = repr(val)
                 print(f"  {key + ':':<{field_len}} {val}")
             print()
     #end def write_state_all
@@ -154,7 +185,11 @@ class SimTool:
 
     def restore(self) -> None:
         for path in self.paths:
-            backup_file = path.parent / f"backup_{path.name}"
+            if path.name == "backup_sim.p":
+                backup_file = path
+                path = path.with_name("sim.p")
+            else:
+                backup_file = path.parent / f"backup_{path.name}"
             self.vprint(
                 f"Restoring backup of ./{path.relative_to(Path.cwd(), walk_up=True)}"
             )
@@ -202,8 +237,8 @@ if __name__ == "__main__":
             `reset`:    Reset all simulation status flags.
             `set`:      Set the specified simulation status flags to `True`.
             `unset`:    Set the specified simulation status flags to `False`.
-            `backup`:   Make a backup of the specified simulation pickle at `sim_backup.p`.
-            `restore`:  Take a backup of the specified simulation pickle at `sim_backup.p`
+            `backup`:   Make a backup of the specified simulation pickle at `backup_sim.p`.
+            `restore`:  Take a backup of the specified simulation pickle at `backup_sim.p`
                       and rename it back to `sim.p`.
         """),
         epilog=(
@@ -235,7 +270,7 @@ if __name__ == "__main__":
             f"Available indicators are {{{',\xa0'.join(SimTool.indicators)}}}"
             # \xa0 is non-breaking space
         ),
-        default=Path("./sim.p"),
+        default=[Path("./sim.p")],
     )
     parser.add_argument(
         "--verbose",
@@ -243,18 +278,38 @@ if __name__ == "__main__":
         action="store_true",
         help="Print detailed information. (default: %(default)s)"
     )
+    parser.add_argument(
+        "--permissive",
+        "-p",
+        action="store_true",
+        help=(
+            "Accept files not labeled `sim.p`. Only allowed when `command='show'`"
+            " (default: %(default)s)"
+        )
+    )
 
     args = parser.parse_args()
 
     command: str = args.command
     paths_or_inds: list[str] = args.paths_or_inds
     verbose: bool = args.verbose
+    permissive: bool = args.permissive
+
+    if permissive and command not in {"show", "showall"}:
+        msg = "Cannot use `--permissive/-p` when `command` is not 'show'.\n"
+        parser.exit(1, message=msg)
 
     paths: list[Path] = []
     indicators: list[str] = []
     unrecognized_args = []
     for item in paths_or_inds:
-        if (path := Path(item)).exists() and path.name == "sim.p":
+        if (
+            (path := Path(item)).exists()
+            and (
+                (permissive or path.name == "sim.p")
+                or (command == "restore" and path.name == "backup_sim.p")
+            )
+        ):
             paths.append(path.resolve())
         elif item in SimTool.fields:
             indicators.append(item)
@@ -276,15 +331,19 @@ if __name__ == "__main__":
     if command in {"set", "unset"} and len(indicators) == 0:
         msg = (
             f"No indicators specified for command `{command}`, see "
-            "`nxs-sim --help` for available indicators."
+            "`nxs-sim --help` for available indicators.\n"
         )
         parser.exit(1, message=msg)
 
     if len(paths) == 0:
-        msg = "No simulation images found!"
-        parser.exit(1, message=msg)
+        if (loc_path := Path("sim.p").resolve()).exists():
+            paths.append(loc_path)
+        else:
+            msg = "No simulation images found!\n"
+            parser.exit(1, message=msg)
 
-    st = SimTool(paths, verbose=verbose)
+    # Don't load if we are restoring a backup. Prevents crashing for corrupted images.
+    st = SimTool(paths, verbose=verbose, disable_load=(command == "restore"))
 
     match command:
         case "show":
