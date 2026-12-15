@@ -451,6 +451,130 @@ void BareKineticEnergy::evaluateOneBodyOpMatrixForceDeriv(ParticleSet& P,
     }
 }
 
+void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                            const TWFFastDerivWrapper& psi,
+                                                            StrainBMatrices& Bstrain)
+{
+  const IndexType ngroups = P.groups();
+  const IndexType nelec   = P.getTotalNum();
+
+  // Jastrow gradient/laplacian
+  ParticleSet::ParticleGradient G;
+  ParticleSet::ParticleLaplacian L;
+  G.resize(nelec);
+  L.resize(nelec);
+
+  // Strain derivatives of Jastrow gradient and laplacian
+  ParticleSet::ParticleGradient dG;
+  ParticleSet::ParticleLaplacian dL;
+  dG.resize(nelec);
+  dL.resize(nelec);
+
+  // Orbital quantities and their strain derivatives
+  std::vector<ValueMatrix> M, lapl_M;
+  std::vector<GradMatrix> grad_M;
+
+  for (int ig = 0; ig < ngroups; ig++)
+  {
+    const IndexType sid    = psi.getTWFGroupIndex(ig);
+    const IndexType norbs  = psi.numOrbitals(sid);
+    const IndexType nptcls = P.last(ig) - P.first(ig);
+
+    ValueMatrix zeromat;
+    GradMatrix zerogradmat;
+
+    zeromat.resize(nptcls, norbs);
+    zerogradmat.resize(nptcls, norbs);
+
+    M.push_back(zeromat);
+    grad_M.push_back(zerogradmat);
+    lapl_M.push_back(zeromat);
+  }
+
+  // Orbital strain derivatives for every component, [group][mu * OHMMS_DIM + nu]
+  std::vector<SPOSet::StrainValueMatrices> dM(ngroups), dlapl_M(ngroups);
+  std::vector<SPOSet::StrainGradMatrices> dgrad_M(ngroups);
+  for (int ig = 0; ig < ngroups; ig++)
+  {
+    const IndexType sid    = psi.getTWFGroupIndex(ig);
+    const IndexType norbs  = psi.numOrbitals(sid);
+    const IndexType nptcls = P.last(ig) - P.first(ig);
+    for (int c = 0; c < OHMMS_DIM * OHMMS_DIM; ++c)
+    {
+      dM[sid][c].resize(nptcls, norbs);
+      dlapl_M[sid][c].resize(nptcls, norbs);
+      dgrad_M[sid][c].resize(nptcls, norbs);
+    }
+  }
+
+  // The ordinary orbital matrices and Jastrow VGL do not depend on (mu,nu): build them once.
+  psi.getEGradELaplM(P, M, grad_M, lapl_M);
+  psi.evaluateJastrowVGL(P, G, L);
+
+  // Orbital strain derivatives for all components from one orbital evaluation per electron.
+  psi.getStrainGradMAll(P, dM, dgrad_M, dlapl_M);
+
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      const int c = mu * OHMMS_DIM + nu;
+      auto& Bcomp = Bstrain[c];
+
+      // Strain derivatives of Jastrow gradient/laplacian (accumulated into zeroed dG, dL)
+      dG = 0.0;
+      dL = 0.0;
+      ValueType dJ(0.0);
+      psi.getStrainGradJ(P, mu, nu, dJ, dG, dL);
+
+      for (int ig = 0; ig < ngroups; ig++)
+      {
+        const IndexType sid   = psi.getTWFGroupIndex(ig);
+        const IndexType norbs = psi.numOrbitals(sid);
+        const IndexType first = P.first(ig);
+        const IndexType last  = P.last(ig);
+
+        for (int iel = first; iel < last; iel++)
+        {
+          const int ip = iel - first;
+
+          const ValueType jlap_term = ValueType(dL[iel] + 2.0 * dot(dG[iel], G[iel]));
+          const ValueType jval_term = ValueType(L[iel] + dot(G[iel], G[iel]));
+
+          for (int iorb = 0; iorb < norbs; iorb++)
+          {
+            Bcomp[sid][ip][iorb] = RealType(minus_over_2m_[ig]) *
+                (dlapl_M[sid][c][ip][iorb] +
+                 RealType(2.0) *
+                     (dot(GradType(dG[iel]), grad_M[sid][ip][iorb]) +
+                      dot(GradType(G[iel]), dgrad_M[sid][c][ip][iorb])) +
+                 jlap_term * M[sid][ip][iorb] + jval_term * dM[sid][c][ip][iorb]);
+          }
+        }
+      }
+    }
+}
+
+void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
+                                                           const TWFFastDerivWrapper& psi,
+                                                           const int mu,
+                                                           const int nu,
+                                                           std::vector<ValueMatrix>& Bstrain)
+{
+  // Single-component entry point: evaluate every component into scratch matrices shaped like Bstrain,
+  // then copy the requested one (this operator defines, not accumulates, the matrix).
+  StrainBMatrices scratch;
+  for (auto& comp : scratch)
+  {
+    comp.resize(Bstrain.size());
+    for (size_t ig = 0; ig < Bstrain.size(); ++ig)
+      comp[ig].resize(Bstrain[ig].rows(), Bstrain[ig].cols());
+  }
+  evaluateOneBodyOpMatrixStrainDerivs(P, psi, scratch);
+  const auto& mine = scratch[mu * OHMMS_DIM + nu];
+  for (size_t ig = 0; ig < Bstrain.size(); ++ig)
+    Bstrain[ig] = mine[ig];
+}
+
 void BareKineticEnergy::createResource(ResourceCollection& collection) const
 {
   auto new_res        = std::make_unique<MultiWalkerResource>();
