@@ -24,7 +24,6 @@
 #include "QMCDrivers/WFOpt/QMCCostFunctionBatched.h"
 #include "QMCDrivers/WFOpt/GradientTest.h"
 #include "QMCDrivers/VMC/VMCBatched.h"
-#include "QMCDrivers/WFOpt/QMCCostFunction.h"
 #include "QMCDrivers/WFOpt/ConjugateGradient.h"
 #include "Concurrency/Info.hpp"
 #include "Numerics/MatrixOperators.h"

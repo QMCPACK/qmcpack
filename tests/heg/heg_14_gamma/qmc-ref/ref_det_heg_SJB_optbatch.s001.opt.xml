@@ -1,14 +1,21 @@
 <?xml version="1.0"?>
 <qmcsystem>
   <wavefunction name="psi0" target="e">
-<determinantset type="electron-gas" shell="1" shell2="1" randomize="true">
+    <sposet_collection type="free">
+      <sposet name="spo-ud" size="7"/>
+    </sposet_collection>
+<determinantset>
+    <slaterdeterminant>
+      <determinant id="updet" sposet="spo-ud"/>
+      <determinant id="dndet" sposet="spo-ud"/>
+    </slaterdeterminant>
 <backflow optimize="yes">
 <transformation name="eeB" type="e-e" function="Bspline">
 <correlation cusp="0.0" speciesA="u" speciesB="u" size="2" type="shortrange" init="no">
-<coefficients id="eeuu" type="Array" optimize="yes"> -0.2980932131 0.09450732415</coefficients>
+<coefficients id="eeuu" type="Array" optimize="yes"> -0.298093217 0.09450732024</coefficients>
 </correlation>
 <correlation cusp="0.0" speciesA="u" speciesB="d" size="2" type="shortrange" init="no">
-<coefficients id="eeud" type="Array" optimize="yes"> 0.6479432273 0.09608016613</coefficients>
+<coefficients id="eeud" type="Array" optimize="yes"> 0.6479432218 0.09608016149</coefficients>
 </correlation>
 </transformation>
 </backflow>
@@ -21,5 +28,5 @@
 <coefficients id="ud" type="Array" optimize="no"> 1.668843146 0.6688577517</coefficients>
 </correlation>
 </jastrow>
-</wavefunction>
+<override_variational_parameters href="det_heg_SJB_optbatch.s001.vp.h5"/></wavefunction>
 </qmcsystem>

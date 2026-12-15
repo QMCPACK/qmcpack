@@ -35,7 +35,6 @@ set(QMCDRIVERS
     WFOpt/LinearMethod.cpp
     WFOpt/ConjugateGradient.cpp
     WFOpt/Eigensolver.cpp
-    WFOpt/QMCFixedSampleLinearOptimize.cpp
     WFOpt/QMCFixedSampleLinearOptimizeBatched.cpp
     WFOpt/NRCOptimization.cpp
     WFOpt/OutputMatrix.cpp
@@ -44,7 +43,6 @@ set(QMCDRIVERS
     WFOpt/GradientTest.cpp
     Optimizers/DescentEngine.cpp
     WFOpt/QMCCostFunctionBase.cpp
-    WFOpt/HamiltonianRef.cpp
     WFOpt/CostFunctionCrowdData.cpp
     WaveFunctionTester.cpp
     WalkerControlBase.cpp
@@ -80,7 +78,7 @@ set(QMCDRIVERS
     CorrelatedSampling/CSVMCUpdatePbyP.cpp
     CorrelatedSampling/CSUpdateBase.cpp)
 
-set(QMCDRIVERS ${QMCDRIVERS} VMC/VMC.cpp VMC/VMCBatched.cpp WFOpt/QMCCostFunction.cpp WFOpt/QMCCostFunctionBatched.cpp)
+set(QMCDRIVERS ${QMCDRIVERS} VMC/VMC.cpp VMC/VMCBatched.cpp WFOpt/QMCCostFunctionBatched.cpp)
 
 if(HAVE_MPI)
   set(QMCDRIVERS ${QMCDRIVERS} DMC/WalkerControlMPI.cpp DMC/WalkerReconfigurationMPI.cpp)

@@ -38,7 +38,6 @@
 #include "VMC/VMCBatched.h"
 #include "DMC/DMCDriverInput.h"
 #include "DMC/DMCBatched.h"
-#include "QMCDrivers/WFOpt/QMCFixedSampleLinearOptimize.h"
 #include "QMCDrivers/WFOpt/QMCFixedSampleLinearOptimizeBatched.h"
 #include "QMCDrivers/WaveFunctionTester.h"
 #include "OhmmsData/AttributeSet.h"
@@ -142,7 +141,9 @@ QMCDriverFactory::DriverAssemblyState QMCDriverFactory::readSection(xmlNodePtr c
     if (qmc_mode.find("linear_batch") < nchars) // order matters here
       das.new_run_type = QMCRunType::LINEAR_OPTIMIZE_BATCH;
     else if (qmc_mode.find("linear") < nchars)
-      das.new_run_type = QMCRunType::LINEAR_OPTIMIZE;
+      throw UniformCommunicateError(
+          "The legacy wavefunction optimization driver has been removed. Use the batched driver "
+          "(driver_version=\"batch\" or method=\"linear_batch\").");
     else if (qmc_mode.find("rmc") < nchars)
       das.new_run_type = QMCRunType::RMC;
     else if (qmc_mode.find("csvmc") < nchars)
@@ -318,19 +319,6 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
     {
       RMCFactory fac(das.what_to_do[UPDATE_MODE], cur);
       new_driver = fac.create(project_data_, qmc_system, primaryPsi, primaryH, comm);
-    }
-    else if (das.new_run_type == QMCRunType::LINEAR_OPTIMIZE)
-    {
-#ifdef MIXED_PRECISION
-      APP_ABORT(
-          "QMCDriverFactory::createQMCDriver : method=\"linear\" is not safe with CPU mixed precision. Please use "
-          "full precision build instead.");
-#endif
-      QMCFixedSampleLinearOptimize* opt =
-          new QMCFixedSampleLinearOptimize(project_data_, qmc_system, primaryPsi, primaryH, comm);
-      //ZeroVarianceOptimize *opt = new ZeroVarianceOptimize(qmc_system,primaryPsi,primaryH );
-      opt->setWaveFunctionNode(wavefunction_pool.getWaveFunctionNode("psi0"));
-      new_driver.reset(opt);
     }
     else if (das.new_run_type == QMCRunType::LINEAR_OPTIMIZE_BATCH)
     {
