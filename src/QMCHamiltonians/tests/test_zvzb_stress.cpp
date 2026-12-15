@@ -1378,14 +1378,20 @@ void move_electrons(ParticleSet& P)
 }
 
 // The columns written by ACStress and the reference assembled from evaluateStrainDerivsFast run the same code on the
-// same walker and differ only in rounding.  Largest deviations observed (Clang): 2e-16 relative and 4e-18 absolute in
-// double precision; 4.8e-8 relative and 7.1e-10 absolute in mixed precision.  The tolerances are 10x that or more.
+// same walker and differ only in rounding.  Deviations observed locally (Clang): 2e-16 relative in double precision and
+// 4.8e-8 relative (7.1e-10 absolute) in mixed precision.  CI builds show larger rounding level differences in mixed
+// precision, so the mixed precision tolerances are 1e-5 relative and 1e-7 absolute.  acstress_store_eps is the
+// tolerance for comparing a value stored in the full precision walker property list with the same value read back
+// through QMCHamiltonian::getObservable, which returns RealType: float rounding in mixed precision, exact in double
+// precision.
 #if defined(MIXED_PRECISION)
-constexpr double acstress_eps = 1e-6;
-constexpr double acstress_mar = 1e-8;
+constexpr double acstress_eps       = 1e-5;
+constexpr double acstress_mar       = 1e-7;
+constexpr double acstress_store_eps = 1e-6;
 #else
-constexpr double acstress_eps = 1e-12;
-constexpr double acstress_mar = 1e-14;
+constexpr double acstress_eps       = 1e-12;
+constexpr double acstress_mar       = 1e-14;
+constexpr double acstress_store_eps = 0.0;
 #endif
 
 void check_acstress_columns(const std::vector<double>& observed, const std::vector<double>& expected)
@@ -1494,7 +1500,7 @@ TEST_CASE("ACStress estimator columns", "[hamiltonian]")
       const auto& names    = P.PropertyList.Names;
       const auto it        = std::find(names.begin(), names.end(), acstress_column_name(i % 4, mu, nu));
       REQUIRE(it != names.end());
-      CHECK(P.PropertyList[it - names.begin()] == observed[i]);
+      CHECK(P.PropertyList[it - names.begin()] == Approx(observed[i]).epsilon(acstress_store_eps).margin(0.0));
     }
 
     const double f = ACStress::compute_regularizer_f(psi.G, epsilon);
@@ -1514,8 +1520,8 @@ TEST_CASE("ACStress estimator columns", "[hamiltonian]")
     for (int i = 0; i < 24; i += 4)
     {
       CHECK(observed[i] != 0.0);
-      CHECK(observed[i + 2] == 0.0);
-      CHECK(observed[i + 3] == 0.0);
+      CHECK(observed[i + 2] == Approx(0.0).margin(acstress_mar));
+      CHECK(observed[i + 3] == Approx(0.0).margin(acstress_mar));
     }
   }
 
