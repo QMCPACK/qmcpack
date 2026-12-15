@@ -191,37 +191,37 @@ Subcommands
               ./runs/water_scf/sim_water_scf/sim.p
             Done!
             ./runs/water_scf/sim_water_scf/sim.p
-              analyzed        = True
-              analyzer_image  = analyzer.p
-              app_name        = pw.x
-              app_props       = ['mpi', 'serial']
-              block           = False
-              block_subcascade = False
-              errfile         = water_scf.err
-              failed          = True
-              files           = {...}
-              finished        = True
-              got_output      = False
-              identifier      = water_scf
-              image_dir       = sim_water_scf
-              imlocdir        = ./runs/water_scf/sim_water_scf
-              imremdir        = ./runs/water_scf/sim_water_scf
-              imresdir        = ./runs/water_scf/sim_water_scf
-              infile          = water_scf.in
-              input_image     = input.p
-              locdir          = ./runs/water_scf
-              outfile         = water_scf.out
-              outputs         = None
-              path            = water_scf
-              process_id      = None
-              remdir          = ./runs/water_scf
-              resdir          = ./runs/water_scf
-              sent_files      = True
-              setup           = True
-              sim_image       = sim.p
-              subcascade_finished = False
-              submitted       = False
-              timestamps      = {...}
+              analyzed:            True
+              analyzer_image:      analyzer.p
+              app_name:            pw.x
+              app_props:           ['serial', 'mpi']
+              block:               False
+              block_subcascade:    False
+              errfile:             water_scf.err
+              failed:              False
+              files:               {...}
+              finished:            True
+              got_output:          True
+              identifier:          water_scf
+              image_dir:           sim_water_scf
+              imlocdir:            ./runs/water_scf/sim_water_scf
+              imremdir:            ./runs/water_scf/sim_water_scf
+              imresdir:            ./runs/water_scf/sim_water_scf
+              infile:              water_scf.in
+              input_image:         input.p
+              locdir:              ./runs/water_scf
+              outfile:             water_scf.out
+              outputs:             None
+              path:                water_scf
+              process_id:          664125
+              remdir:              ./runs/water_scf
+              resdir:              ./runs/water_scf
+              sent_files:          True
+              setup:               True
+              sim_image:           sim.p
+              subcascade_finished: False
+              submitted:           True
+              timestamps:          {...}
 
 ``complete``
     Set simulation status flags to indicate it is completed.

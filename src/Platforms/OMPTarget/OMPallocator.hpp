@@ -81,10 +81,14 @@ struct OMPallocator : public HostAllocator
   value_type* allocate(std::size_t n)
   {
     static_assert(std::is_same<T, value_type>::value, "OMPallocator and HostAllocator data types must agree!");
+#if defined(QMC_OFFLOAD_MEM_ASSOCIATED)
+    const int device_num = omp_get_default_device();
+    compute::MemManage<VendorKind>::setDevice(device_num);
+#endif
     value_type* pt = HostAllocator::allocate(n);
 #if defined(QMC_OFFLOAD_MEM_ASSOCIATED)
-    compute::MemManage<VendorKind>::mallocDevice((void **)&device_ptr_, n * sizeof(T));
-    const int status = omp_target_associate_ptr(pt, device_ptr_, n * sizeof(T), 0, omp_get_default_device());
+    compute::MemManage<VendorKind>::mallocDevice((void**)&device_ptr_, n * sizeof(T));
+    const int status = omp_target_associate_ptr(pt, device_ptr_, n * sizeof(T), 0, device_num);
     if (status != 0)
       throw std::runtime_error("omp_target_associate_ptr failed in OMPallocator!");
 #else
@@ -99,10 +103,12 @@ struct OMPallocator : public HostAllocator
   {
     omptarget_mem_usage.debitUsage(n * sizeof(T));
 #if defined(QMC_OFFLOAD_MEM_ASSOCIATED)
+    const int device_num   = omp_get_default_device();
     T* device_ptr_from_omp = getOffloadDevicePtr(pt);
-    const int status       = omp_target_disassociate_ptr(pt, omp_get_default_device());
+    const int status       = omp_target_disassociate_ptr(pt, device_num);
     if (status != 0)
       throw std::runtime_error("omp_target_disassociate_ptr failed in OMPallocator!");
+    compute::MemManage<VendorKind>::setDevice(device_num);
     compute::MemManage<VendorKind>::freeDevice(device_ptr_from_omp);
 #else
     PRAGMA_OFFLOAD("omp target exit data map(delete:pt[0:n])")

@@ -2,6 +2,7 @@
 
 import argparse
 import difflib
+import json
 import shutil
 import sys
 import textwrap
@@ -23,7 +24,7 @@ if sys.version_info[0:3] < (3, 12, 0):  # pragma: no cover
 # Locate and import the closely coupled Nexus module
 search_basepath = Path(__file__).resolve().parent.parent
 nexus_library_search_path = search_basepath.parent
-def find_nexus_modules():  # pragma: no cover
+def find_nexus_modules() -> None:  # pragma: no cover
     import sys
 
     # "import nexus" will succeed if nexus directory exists without __init__.py in it.
@@ -69,6 +70,7 @@ find_nexus_modules()
 
 from nexus import nexus_version
 from nexus.developer import load, save
+from nexus.simulation import SimulationImage
 
 
 class SimTool:
@@ -84,23 +86,34 @@ class SimTool:
     )
 
     fields = frozenset(indicators)
+    paths: list[Path]
+    verbose: bool
+    sims: list[dict]
 
-    def vprint(self, msg: str):
+    def vprint(self, msg: str) -> None:
+        """Print a message only if :attr:`verbose` is ``True``."""
         if self.verbose:
             print(msg)
 
-    def __init__(self, paths: list[Path], *, verbose: bool):
+    def __init__(self, paths: list[Path], *, verbose: bool) -> None:
         self.paths = paths
         self.verbose = verbose
         self.vprint("Loading sim images:")
-        for pth in self.paths:
-            self.vprint(f"  ./{pth.relative_to(Path.cwd(), walk_up=True)}")
-        self.sims = [load(path) for path in self.paths]
+
+        self.sims = []
+        for path in self.paths:
+            self.vprint(f"  ./{path.relative_to(Path.cwd(), walk_up=True)}")
+            sim = load(path)
+            if isinstance(sim, SimulationImage):
+                # After PR #6394, we no longer use SimulationImage to store sims,
+                # so we want to just grab the attributes inside its internal dict.
+                sim = vars(sim)
+            self.sims.append(sim)
         self.vprint("Done!")
     #end def __init__
 
 
-    def write_state(self, fields: Sequence[str] = ()):
+    def write_state(self, fields: Sequence[str] = ()) -> None:
         if len(fields) == 0:
             fields = self.indicators
 
@@ -114,16 +127,22 @@ class SimTool:
     #end def write_state
 
 
-    def write_state_all(self):
+    def write_state_all(self) -> None:
         for i, path in enumerate(self.paths):
             sim = self.sims[i]
             print(path)
-            print(sim)
+            field_len = max(map(len, sim.keys())) + 1
+            for key, val in sorted(sim.items(), key=lambda x: x[0]):
+                if isinstance(val, dict):
+                    # Pretty-print dicts and nested dicts.
+                    val = textwrap.indent(json.dumps(val, indent=4), "  ").lstrip()
+
+                print(f"  {key + ':':<{field_len}} {val}")
             print()
     #end def write_state_all
 
 
-    def backup(self):
+    def backup(self) -> None:
         for path in self.paths:
             backup_file = path.parent / f"backup_{path.name}"
             self.vprint(
@@ -133,7 +152,7 @@ class SimTool:
     #end def backup
 
 
-    def restore(self):
+    def restore(self) -> None:
         for path in self.paths:
             backup_file = path.parent / f"backup_{path.name}"
             self.vprint(
@@ -143,7 +162,7 @@ class SimTool:
     #end def restore
 
 
-    def set_indicators(self, inds: Sequence[str], *, val: bool = True):
+    def set_indicators(self, inds: Sequence[str], *, val: bool = True) -> None:
         for i, path in enumerate(self.paths):
             self.vprint(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             sim = self.sims[i]
@@ -154,7 +173,7 @@ class SimTool:
                         f"  {ind + ':':<{spacing}} {sim[ind]} -> {val} "
                         "(and setting sim.process_id to None)"
                     )
-                    sim.process_id = None
+                    sim["process_id"] = None
                 else:
                     self.vprint(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
 
@@ -176,8 +195,9 @@ if __name__ == "__main__":
 
             Commands
             --------
-            `show`:     Show the selected simulation status indicators.
-            `showall`:  Show all simulation properties.
+            `show`:     Show the selected simulation status indicators, or all
+                      indicators if none are provided.
+            `showall`:  Show all simulation properties, not just status indicators.
             `complete`: Set simulation status flags to indicate it is completed.
             `reset`:    Reset all simulation status flags.
             `set`:      Set the specified simulation status flags to `True`.
@@ -188,7 +208,11 @@ if __name__ == "__main__":
         """),
         epilog=(
             "Indicators are required in `set`, `unset`, and are optional in `show`. "
-            "Other subcommands do not accept indicators."
+            "Other subcommands do not accept indicators.\n"
+            "If you are modifying a pickle created with a version of Nexus that "
+            "predates PR #6394, this will convert the pickle from a pickle of "
+            "an instance of `SimulationImage` to a pickle of a `dict`. "
+            "This may result in the image no longer working on legacy Nexus versions."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
