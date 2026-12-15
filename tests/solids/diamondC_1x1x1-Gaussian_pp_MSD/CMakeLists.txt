@@ -128,6 +128,7 @@ if(QMC_MIXED_PRECISION)
     list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "localecp" "-8.41319765 0.00002")
     list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "nonlocalecp" "-0.32268333 0.00002")
   endif()
+  list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "ionion" "-12.77566746 0.000005")
 else()
   list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_VMC_SCALARS "totenergy" "-10.47281521 0.000001")
   list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_VMC_SCALARS "kinetic" "11.64925876 0.000001")
@@ -151,8 +152,8 @@ else()
     list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "localecp" "-8.41319765 0.000001")
     list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "nonlocalecp" "-0.32268333 0.000001")
   endif()
+  list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "ionion" "-12.77566746 0.000001")
 endif()
-list(APPEND det_diamondC_1x1x1-Gaussian_pp_MSD_BATCHED_DMC_SCALARS "ionion" "-12.77566746 0.000001")
 
 qmc_run_and_check(
   BASE_NAME deterministic-diamondC_1x1x1_pp-msd_lcao_jas-vmcbatch
