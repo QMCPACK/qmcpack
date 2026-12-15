@@ -34,6 +34,7 @@ from enum import Flag, auto
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from pickle import UnpicklingError
+from typing import Literal
 
 from .basisset import BasisSets
 from .developer import DevBase, nxs_print, obj
@@ -411,7 +412,7 @@ class NexusCore(DevBase):
         *,
         changedir : bool      = True,
         msg       : int | str = '',
-        ) -> str:
+        ) -> Literal['      ']:
         """Have Nexus enter a directory and change its current working directory.
 
         Parameters

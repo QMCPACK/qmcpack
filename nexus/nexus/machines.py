@@ -1206,7 +1206,7 @@ class Machine(NexusCore):
     allowed_user_info = frozenset({'account','local_directory','app_directory','app_directories'})
     def incorporate_user_info(
         self,
-        infoin : dict[dict,obj], obj,
+        infoin : dict[str, object] | obj,
         ) -> None:
         info = obj(**infoin)
         vars = set(info.keys())

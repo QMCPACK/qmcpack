@@ -291,7 +291,7 @@ class PhysicalSystem(DevBase):
     #end def remove_folded
 
 
-    def get_smallest(self) -> PhysicalSystem | None:
+    def get_smallest(self) -> PhysicalSystem:
         if self.has_folded():
             return self.folded_system
         else:

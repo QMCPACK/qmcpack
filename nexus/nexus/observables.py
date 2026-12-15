@@ -33,7 +33,7 @@ from .structure import Structure, get_seekpath_full
 from .unit_converter import convert
 
 type Vec  = list[float] | tuple[float, ...] | np.ndarray
-type Rmax = float | list[float] | dict[str, float] | obj | None
+type Rmax = float | list[float] | dict[str, float] | obj
 
 
 def get_path(
@@ -1366,7 +1366,7 @@ class Density(ObservableWithComponents):
         component     : str | None                     = None,
         dr            : float                          = 0.01,
         ntheta        : int                            = 100,
-        rmax          : Rmax                           = None,
+        rmax          : Rmax | None                    = None,
         *,
         single        : bool                           = False,
         interp_kwargs : dict[str, object] | obj | None = None,

@@ -190,7 +190,7 @@ def get_total_dict(
 #end def get_total_dict
 
 
-NamelistShape = (
+type NamelistShape = (
     tuple[int, int | str]
     | tuple[tuple[int | str, ...], tuple[int | str, ...]]
     )
@@ -707,7 +707,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 """Bounds for one-dimensional or multidimensional namelist arrays."""
-NamelistShape = (
+type NamelistShape = (
     tuple[int, int | str]
     | tuple[tuple[int | str, ...], tuple[int | str, ...]]
     )
@@ -734,14 +734,14 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
     """
     def __new__(
         cls,
-        input_name:      str,
-        datatype:        type[bool | int | float | str],
-        required:        bool,  # noqa: FBT001
-        shape:           NamelistShape | None = None,
-        allowed_values:  tuple[str, ...] | None = None,
-        version_added:   str | None = None,
-        version_removed: str | None = None,
-    ):
+        input_name      : str,
+        datatype        : type[bool | int | float | str],
+        required        : bool,  # noqa: FBT001
+        shape           : NamelistShape | None   = None,
+        allowed_values  : tuple[str, ...] | None = None,
+        version_added   : str | None             = None,
+        version_removed : str | None             = None,
+        ) -> NamelistEnumBase:
         definition = NamelistParamDefinition.__new__(cls)
         definition._value_ = NamelistParamDefinition(
             input_name,
@@ -754,9 +754,8 @@ class NamelistEnumBase(NamelistParamDefinition, Enum):
         )
         return definition
     #end def __new__
-
     @classmethod
-    def _missing_(cls, value):
+    def _missing_(cls, value: str) -> NamelistEnumBase:
         """Strip leading/trailing whitespace, and make lowercase."""
         val = value.strip().lower()
         if val == "lambda":

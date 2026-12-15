@@ -26,7 +26,8 @@ from collections.abc import Iterator
 from typing import NoReturn
 
 from .debug import ci, interact  # noqa: F401
-from .developer_tools import DevBase, _pp_repr, _pp_str, dotdict, load, obj, save  # noqa: F401
+from .developer_tools import DevBase as _DevBase
+from .developer_tools import _pp_repr, _pp_str, dotdict, load, obj, save  # noqa: F401
 from .developer_tools import sorted_py2 as sorted_generic  # noqa: F401
 from .generic import FileFormatError, NexusError, NotAnElementError, error, message, nxs_print, warn  # noqa: F401  # noqa: F401
 
@@ -47,7 +48,7 @@ def deprecation_error() -> NoReturn:
 #end def deprecation_error
 
 
-class DevBaseNexus(DevBase):
+class DevBaseNexus(_DevBase):
 
     # change from default iteration over values to keys, blow up
     def __iter__(self) -> Iterator[str]: deprecation_error()
@@ -80,7 +81,7 @@ class DevBaseNexus(DevBase):
 
 
 
-def to_obj(d: dict) -> obj:
+def to_obj(d: dict | obj | _DevBase) -> obj:
     o = obj()
     for k,v in d.items():
         if hasattr(v,'__dict__'):

@@ -50,11 +50,11 @@ class ElementData:
         mass_number = list(self.isotopes.keys())[0]
         return mass_number, self.isotopes[mass_number]
 
-    def protons(self) -> int | None:
+    def protons(self) -> int:
         """Alias for ``self.atomic_number``."""
         return self.atomic_number
 
-    def neutrons(self, mass_number: int | None = None) -> int | None:
+    def neutrons(self, mass_number: int | None = None) -> int:
         """Get the number of neutrons for the isotope with the given mass number.
 
         If no mass number is provided, this defaults to the most common isotope.

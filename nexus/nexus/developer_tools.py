@@ -443,7 +443,7 @@ class DevBase:
 
 
 
-def to_obj(d: object) -> obj:
+def to_obj(d: dict | obj | DevBase) -> obj:
     o = obj()
     for k,v in d.items():
         if hasattr(v,'__dict__'):

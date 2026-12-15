@@ -7,6 +7,10 @@ Unit Converters Module
 
 .. autofunction:: nexus.unit_converter.convert
 
+.. autotype:: nexus.unit_converter.Convertable
+
+.. autotype:: nexus.unit_converter.UnitStr
+
 .. autoclass:: nexus.unit_converter.Constant
     :show-inheritance:
 

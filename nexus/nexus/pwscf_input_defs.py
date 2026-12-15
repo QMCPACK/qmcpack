@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 """Bounds for one-dimensional or multidimensional namelist arrays."""
-NamelistShape = (
+type NamelistShape = (
     tuple[int, int | str]
     | tuple[tuple[int | str, ...], tuple[int | str, ...]]
     )

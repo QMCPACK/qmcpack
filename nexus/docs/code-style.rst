@@ -475,7 +475,7 @@ In Nexus, type hints are both allowed and encouraged at the level of function si
 
 #. Type hints themselves follow columnar alignment. Multiple broken lines are allowed. The line limit is 80 characters, with the vast majority of type annotations falling on a single line.
 
-#. Type definitions are allowed (e.g. ``Val = bool | int | float | complex | str``), but should be used extremely sparingly since they intrinsically obscure human-readability and the nature of the types themselves.
+#. Type definitions are allowed (e.g. ``type Val = bool | int | float | complex | str``), but should be used extremely sparingly since they intrinsically obscure human-readability and the nature of the types themselves.
 
 Outside type-hinting, which aids comprehension at-a-glance and supports partial correctness checks by linters and other tools, the following are encouraged:
 
