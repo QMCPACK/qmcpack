@@ -24,7 +24,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
-from typing import ClassVar, TextIO
+from typing import ClassVar, Literal, TextIO
 
 from . import memory
 from .developer import NexusError, obj
@@ -32,7 +32,10 @@ from .machines import Job, Machine
 from .nexus_base import NexusCore, ShowStatusMode, dynamic_storage, nexus_config
 from .simulation import Simulation, sim_err_handler, sim_log_handler
 
-def color_status_result(result: str, logfile: TextIO) -> str:
+def color_status_result(
+    result  : Literal['SUCCESS','FAILURE'] | str,
+    logfile : TextIO,
+    ) -> str:
     """Apply a green or red background to terminal status results."""
     if result not in {'SUCCESS','FAILURE'}:
         return result

@@ -38,7 +38,7 @@ class PhysicalSystem(DevBase):
         structure  : Structure | None  = None,
         net_charge : float             = 0,
         net_spin   : int | float | str = 0,
-        **valency  : bool | int | float | str,
+        **valency  : int,
         ) -> None:
         self.pseudized = False
         if structure is None:
@@ -101,7 +101,7 @@ class PhysicalSystem(DevBase):
     #end def __init__
 
 
-    def pseudize(self, **valency: bool | int | float | str) -> None:
+    def pseudize(self, **valency: int) -> None:
         for ion in valency.keys():
             if ion not in self.ion_labels:
                 msg = ion+' is not in the physical system'
@@ -379,12 +379,10 @@ class PhysicalSystem(DevBase):
         return len(self.structure.elem)
 
     @property
-    def ion_labels(self) -> set[str | tuple[int, int, int]]:
+    def ion_labels(self) -> set[str | Elements]:
         return set(self.structure.elem)
     @property
-    def Zeff(
-        self,
-        ) -> dict[str | tuple[int, int, int], int] | obj:
+    def Zeff(self) -> dict[str | Elements, int] | obj:
         if self.valency is not None:
             return self.valency
 

@@ -71,7 +71,7 @@ class SimStage(Flag):
     @classmethod
     def from_list(
         cls,
-        items : list[str] | tuple[str, ...] | set[str] | frozenset[str],
+        items : list[str],
         ) -> SimStage:
         """Join a collection of strings into a union of :class:`SimStage`."""
         if not all(isinstance(item, str) for item in items):

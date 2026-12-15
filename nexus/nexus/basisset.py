@@ -19,7 +19,10 @@ from .utilities import path_string, to_str
 
 # container class for available basis set files
 class BasisSets(DevBase):
-    def __init__(self, *basissets: list[BasisFile | Path]) -> None:
+    def __init__(
+        self,
+        *basissets : BasisFile | str | Path | list[BasisFile | str | Path],
+        ) -> None:
         if len(basissets)==1 and isinstance(basissets[0],list):
             basissets = basissets[0]
         #end if
@@ -52,7 +55,7 @@ class BasisSets(DevBase):
     #end def __init__
 
 
-    def addbs(self, *basissets: list[BasisFile | Path]) -> None:
+    def addbs(self, *basissets: BasisFile | list[BasisFile]) -> None:
         if len(basissets)==1 and isinstance(basissets[0],list):
             basissets = basissets[0]
         #end if
@@ -62,7 +65,7 @@ class BasisSets(DevBase):
     #end def addbs
 
 
-    def readbs(self, *bsfiles: list[BasisFile | Path]) -> None:
+    def readbs(self, *bsfiles: str | Path | list[str | Path]) -> None:
         if len(bsfiles)==1 and isinstance(bsfiles[0],list):
             bsfiles = bsfiles[0]
         #end if
