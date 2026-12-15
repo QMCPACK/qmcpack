@@ -165,6 +165,23 @@ public:
                    const int iat,
                    std::vector<std::vector<ValueMatrix>>& dmvec) const;
 
+  /** @brief Returns mu,nu components of the strain gradient of J, grad(J), and lapl(J).
+   *
+   *  @param[in] P particle set.
+   *  @param[in] mu,nu  the strain_mu,nu indices the derivatives are taken w.r.t.
+   *  @param[in,out] dval d/dstrain J 
+   *  @param[in,out] dG d/dstrain grad(J)
+   *  @param[in,out] dL d/dstrain lapl(J)
+   *
+   *  @return Void
+   */
+  void getStrainGradJ(const ParticleSet& P,
+                      const int mu,
+                      const int nu,
+                      ValueType& dval,
+                      ParticleSet::ParticleGradient& dG,
+                      ParticleSet::ParticleLaplacian& dL) const;
+
   /** @brief Returns x,y,z components of ion gradient of slater matrices and their laplacians..
    *
    *  @param[in] P particle set.
@@ -213,6 +230,45 @@ public:
     */
   RealType calcJastrowRatioGrad(ParticleSet& P, const int iel, GradType& grad) const;
 
+  /** @brief Evaluate the Jastrow ratios and pure strain derivatives of those ratios
+   *         for a set of virtual moves.
+   *
+   *  For each virtual move in VP, this computes the total Jastrow ratio
+   *  \f[
+   *    \mathrm{ratios}[k] = \frac{\Psi_J(q_k)}{\Psi_J(r)}
+   *  \f]
+   *  and the pure strain derivative
+   *  \f[
+   *    \mathrm{dratios}[k]
+   *    =
+   *    \frac{\partial}{\partial \epsilon_{\mu\nu}}
+   *    \left(
+   *      \frac{\Psi_J(q_k)}{\Psi_J(r)}
+   *    \right),
+   *  \f]
+   *  excluding any extra geometry-specific dependence of the virtual point itself on strain.
+   *
+   *  This routine simply combines the corresponding per-component quantities from all
+   *  Jastrow WaveFunctionComponent objects by the product rule.
+   *
+   *  @param[in] VP virtual particle set
+   *  @param[in] mu first strain index
+   *  @param[in] nu second strain index
+   *  @param[out] ratios total Jastrow ratios for each virtual move
+   *  @param[out] dratios pure strain derivatives of those total Jastrow ratios
+   */
+  void evaluateJastrowStrainDerivRatios(const VirtualParticleSet& VP,
+                                        const int mu,
+                                        const int nu,
+                                        std::vector<ValueType>& ratios,
+                                        std::vector<ValueType>& dratios) const;
+
+  /** All (mu,nu) components of evaluateJastrowStrainDerivRatios in one pass: ratios as there and
+   *  dratios[mu * OHMMS_DIM + nu].  Shares the ratios and the functor evaluations of every Jastrow component
+   *  across the components; the per-component arithmetic is the same product rule. */
+  void evaluateJastrowStrainDerivRatiosAll(const VirtualParticleSet& VP,
+                                           std::vector<ValueType>& ratios,
+                                           std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios) const;
   /** @brief Return ionic gradient of J(r).
     *
     * @param[in] P electron particle set.

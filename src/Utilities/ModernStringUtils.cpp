@@ -12,11 +12,32 @@
 #include "ModernStringUtils.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdarg>
+#include <cstdio>
 
 namespace qmcplusplus
 {
 using std::size_t;
 using std::string_view;
+
+std::string formatString(const char* format, ...)
+{
+  std::va_list args;
+  va_start(args, format);
+  const int length = std::vsnprintf(nullptr, 0, format, args);
+  va_end(args);
+  if (length < 0)
+    throw std::runtime_error("Error formatting string");
+
+  std::string text(static_cast<std::size_t>(length) + 1, '\0');
+  va_start(args, format);
+  const int written = std::vsnprintf(text.data(), text.size(), format, args);
+  va_end(args);
+  if (written != length)
+    throw std::runtime_error("Error formatting string");
+  text.resize(length);
+  return text;
+}
 
 
 std::string lowerCase(const std::string_view s)

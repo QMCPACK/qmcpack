@@ -71,10 +71,38 @@ static constexpr const char* const particles_xml_spinor = R"(
          </attrib>
       </group>
    </particleset>
-   <particleset name="e" spinor="yes" random="yes">
+   <particleset name="e" spinor="yes">
       <group name="u" size="12" mass="1.0">
          <parameter name="charge"              >    -1                    </parameter>
          <parameter name="mass"                >    1.0                   </parameter>
+         <attrib name="position" datatype="posArray">
+            0.35   -0.42    1.31
+           -0.51    0.27    0.88
+            0.12    0.63    0.45
+           -0.38   -0.19    1.62
+            0.74    0.08   -0.27
+           -0.66    0.41   -0.93
+            0.29   -0.57   -1.40
+           -0.15    0.33   -0.52
+            0.48    0.71    0.19
+           -0.83   -0.36    0.07
+            0.21   -0.09   -1.15
+           -0.44    0.52    1.04
+         </attrib>
+         <attrib name="spins" datatype="scalarArray">
+            0.10
+            0.85
+            1.57
+            2.30
+            3.05
+            3.80
+            4.55
+            5.30
+            0.45
+            1.20
+            2.75
+            5.90
+         </attrib>
       </group>
    </particleset>
 </tmp>
@@ -179,6 +207,7 @@ ParticleSetPool MinimalParticlePool::make_diamondC_1x1x1(Communicate& c)
 {
   ParticleSetPool pp(c);
   parseParticleSetXML(particles_xml, pp);
+  pp.reset();
   return pp;
 }
 
@@ -186,6 +215,7 @@ ParticleSetPool MinimalParticlePool::make_O2_spinor(Communicate& c)
 {
   ParticleSetPool pp(c);
   parseParticleSetXML(particles_xml_spinor, pp);
+  pp.reset();
   return pp;
 }
 
@@ -193,6 +223,7 @@ ParticleSetPool MinimalParticlePool::make_NiO_a4(Communicate& c)
 {
   ParticleSetPool pp(c);
   parseParticleSetXML(particles_xml_NiO_a4, pp);
+  pp.reset();
   return pp;
 }
 
@@ -213,6 +244,7 @@ ParticleSetPool MinimalParticlePool::make_H2(Communicate& c)
   xmlNodePtr part_elec = xmlNextElementSibling(part_ion);
   pp.put(part_elec);
   pp.randomize();
+  pp.reset();
 
   return pp;
 }

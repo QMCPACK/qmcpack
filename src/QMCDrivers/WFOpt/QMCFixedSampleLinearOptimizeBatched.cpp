@@ -27,7 +27,6 @@
 #include "QMCDrivers/WFOpt/QMCCostFunction.h"
 #include "QMCDrivers/WFOpt/ConjugateGradient.h"
 #include "Concurrency/Info.hpp"
-#include "CPU/Blasf.h"
 #include "Numerics/MatrixOperators.h"
 #include "EstimatorInputDelegates.h"
 #include "Message/UniformCommunicateError.h"
@@ -1008,7 +1007,7 @@ void QMCFixedSampleLinearOptimizeBatched::descent_run()
   //Store the derivatives and then compute parameter updates
   descentEngineObj->storeDerivRecord();
 
-  descentEngineObj->updateParameters();
+  descentEngineObj->updateParameters(rngs_.front());
 
   std::vector<ValueType> results = descentEngineObj->retrieveNewParams();
 
