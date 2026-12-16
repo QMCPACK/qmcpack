@@ -19,7 +19,7 @@
 #ifndef QMCPLUSPLUS_LONGRANGEJASTROW_BREAKUPUTILITY_H
 #define QMCPLUSPLUS_LONGRANGEJASTROW_BREAKUPUTILITY_H
 
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 
 namespace qmcplusplus
 {
@@ -463,18 +463,20 @@ struct derivEPRPABreakup
 };
 
 template<typename T>
-struct ShortRangePartAdapter : OptimizableFunctorBase
+struct ShortRangePartAdapter : RadialFunctor<T>
 {
+  using Base        = RadialFunctor<T>;
+  using real_type   = typename Base::real_type;
   using HandlerType = LRHandlerBase;
 
   explicit ShortRangePartAdapter(HandlerType* inhandler) : Uconst(0), myHandler(inhandler) {}
 
-  OptimizableFunctorBase* makeClone() const override { return new ShortRangePartAdapter<T>(*this); }
+  RadialFunctor<T>* makeClone() const override { return new ShortRangePartAdapter<T>(*this); }
 
   inline void reset() override {}
   inline void setRmax(real_type rm) { Uconst = myHandler->evaluate(rm, 1.0 / rm); }
-  inline real_type evaluate(real_type r) { return f(r); }
-  inline real_type f(real_type r) override { return myHandler->evaluate(r, 1.0 / r) - Uconst; }
+  inline real_type evaluate(real_type r) const override { return myHandler->evaluate(r, 1.0 / r) - Uconst; }
+  inline real_type f(real_type r) override { return evaluate(r); }
   inline real_type df(real_type r) override { return myHandler->srDf(r, 1.0 / r); }
   void checkInVariablesExclusive(OptVariables& active) override {}
   void checkOutVariables(const OptVariables& active) override {}

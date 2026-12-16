@@ -14,25 +14,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LIH_SHORT "eeenergy" "3.488827 0.00088") # e-e energy
   list(APPEND LIH_SHORT "samples" "9600000 0.0") # samples
   qmc_run_and_check(
-    short-LiH_ae-sd_lcao_hf_qp_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
-    vmc_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LIH_SHORT # VMC
+    BASE_NAME short-LiH_ae-sd_lcao_hf_qp_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
+    INPUT_FILE vmc_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-LiH_ae-sd_lcao_hf_qp_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
-    vmcbatch_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LIH_SHORT # VMC
+    BASE_NAME short-LiH_ae-sd_lcao_hf_qp_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
+    INPUT_FILE vmcbatch_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_SHORT # VMC
   )
 
   list(APPEND LIH_LONG "kinetic" "7.991334 0.01") # kinetic energy
@@ -40,25 +36,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND LIH_LONG "eeenergy" "3.488827 0.00026") # e-e energy
   list(APPEND LIH_LONG "samples" "96000000 0.0") # samples
   qmc_run_and_check(
-    long-LiH_ae-sd_lcao_hf_qp_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
-    vmc_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LIH_LONG # VMC
+    BASE_NAME long-LiH_ae-sd_lcao_hf_qp_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
+    INPUT_FILE vmc_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_LONG # VMC
   )
 
   qmc_run_and_check(
-    long-LiH_ae-sd_lcao_hf_qp_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
-    vmcbatch_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LIH_LONG # VMC
+    BASE_NAME long-LiH_ae-sd_lcao_hf_qp_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_qp"
+    INPUT_FILE vmcbatch_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_LONG # VMC
   )
 
 else()

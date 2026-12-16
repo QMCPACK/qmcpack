@@ -155,12 +155,6 @@ public:
    */
   size_t sizeInByte() const;
 
-  /** Copy a single spline into the multi-spline data structure
-   * @param single source UBspline_3d_d object
-   * @param i destination index within the multi-spline structure
-   */
-  void setOneSpline(const UBspline_3d_d& single, int i);
-
 
   /** Evaluate spline values into single-precision arrays
    * @param r 3D position vector

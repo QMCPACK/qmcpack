@@ -10,25 +10,21 @@ list(APPEND DIAMOND_SCALARS "samples" "8000 0.0")
 #  LIST(APPEND DIAMOND_SCALARS "flux" "0.0 0.4")
 
 qmc_run_and_check(
-  short-diamondC_2x1x1_pp-sd_lcao_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  qmc_short.in.xml
-  1
-  16
-  TRUE
-  0
-  DIAMOND_SCALARS # VMC
+  BASE_NAME short-diamondC_2x1x1_pp-sd_lcao_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE qmc_short.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  short-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  qmc_short_vmcbatch.in.xml
-  1
-  16
-  TRUE
-  0
-  DIAMOND_SCALARS # VMC
+  BASE_NAME short-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE qmc_short_vmcbatch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
 )
 
 #
@@ -40,49 +36,41 @@ list(APPEND LONG_DIAMOND_SCALARS "totenergy" "-21.70152   0.008351")
 list(APPEND LONG_DIAMOND_SCALARS "samples" "32000 0.0")
 
 qmc_run_and_check(
-  long-diamondC_2x1x1_pp-sd_lcao_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  qmc_long.in.xml
-  1
-  16
-  TRUE
-  0
-  LONG_DIAMOND_SCALARS # VMC
+  BASE_NAME long-diamondC_2x1x1_pp-sd_lcao_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE qmc_long.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_DIAMOND_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  long-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  qmc_long_vmcbatch.in.xml
-  1
-  16
-  TRUE
-  0
-  LONG_DIAMOND_SCALARS # VMC
+  BASE_NAME long-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE qmc_long_vmcbatch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_DIAMOND_SCALARS # VMC
 )
 
 # Reference DMC run in qmc-ref "-21.84712 +/-  0.00068"
 list(APPEND LONG_DIAMOND_DMC_SCALARS "totenergy" "-21.84712 0.009024")
 qmc_run_and_check(
-  long-diamondC_2x1x1_pp-sd_lcao_jas-dmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  qmc_long_vmc_dmc.in.xml
-  1
-  16
-  TRUE
-  1
-  LONG_DIAMOND_DMC_SCALARS # DMC
+  BASE_NAME long-diamondC_2x1x1_pp-sd_lcao_jas-dmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE qmc_long_vmc_dmc.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LONG_DIAMOND_DMC_SCALARS # DMC
 )
 
 qmc_run_and_check(
-  long-diamondC_2x1x1_pp-sd_lcao_jas-dmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  qmc_long_vmcbatch_dmcbatch.in.xml
-  1
-  16
-  TRUE
-  1
-  LONG_DIAMOND_DMC_SCALARS # DMC
+  BASE_NAME long-diamondC_2x1x1_pp-sd_lcao_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE qmc_long_vmcbatch_dmcbatch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LONG_DIAMOND_DMC_SCALARS # DMC
 )
 
 # Deterministic test
@@ -107,25 +95,19 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  det_qmc.in.xml
-  1
-  1
-  TRUE
-  0
-  DET_DIAMOND_SCALARS # VMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE det_qmc.in.xml
+  SERIES 0
+  SCALAR_VALUES DET_DIAMOND_SCALARS # VMC
 )
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  det_qmc_vmcbatch.in.xml
-  1
-  1
-  TRUE
-  0
-  DET_DIAMOND_SCALARS # VMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE det_qmc_vmcbatch.in.xml
+  SERIES 0
+  SCALAR_VALUES DET_DIAMOND_SCALARS # VMC
 )
 
 if(QMC_MIXED_PRECISION)
@@ -147,14 +129,12 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch_dmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  det_qmc_vmcbatch_dmcbatch.in.xml
-  1
-  4
-  TRUE
-  1
-  DET_DIAMOND-r1-t4_SCALARS #DMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch_dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE det_qmc_vmcbatch_dmcbatch.in.xml
+  THREADS 4
+  SERIES 1
+  SCALAR_VALUES DET_DIAMOND-r1-t4_SCALARS #DMC
 )  
 
 if(QMC_MIXED_PRECISION)
@@ -186,14 +166,13 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch_dmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  det_qmc_vmcbatch_dmcbatch.in.xml
-  2
-  2
-  TRUE
-  1
-  DET_DIAMOND-r2-t2_SCALARS #DMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch_dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE det_qmc_vmcbatch_dmcbatch.in.xml
+  PROCS 2
+  THREADS 2
+  SERIES 1
+  SCALAR_VALUES DET_DIAMOND-r2-t2_SCALARS #DMC
 )
 
 if(QMC_MIXED_PRECISION)
@@ -215,14 +194,13 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch_dmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
-  det_qmc_vmcbatch_dmcbatch.in.xml
-  2
-  3
-  TRUE
-  1
-  DET_DIAMOND-r2-t3_SCALARS #DMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-sd_lcao_jas-vmcbatch_dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp"
+  INPUT_FILE det_qmc_vmcbatch_dmcbatch.in.xml
+  PROCS 2
+  THREADS 3
+  SERIES 1
+  SCALAR_VALUES DET_DIAMOND-r2-t3_SCALARS #DMC
 )
 
 

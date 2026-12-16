@@ -12,23 +12,18 @@
 # export MPICH_GPU_SUPPORT_ENABLED=0 is also required to avoid errors such as "MPIDI_CRAY_init: GPU_SUPPORT_ENABLED is requested, but GTL library is not linked"
 
 module load llvm/21.1.4
-export MPICH_CC=`which clang`
-export MPICH_CXX=`which clang++`
+export CXX=`which clang++`
+echo "**********************************"
+echo '$ clang++ -v'
+clang++ -v
+echo "**********************************"
 
 module load PrgEnv-gnu
-module load cray-libsci
-CRAY_LIBSCI_LIB=$CRAY_LIBSCI_PREFIX_DIR/lib/libsci_gnu_mp.so
-module unload PrgEnv-gnu
-module load craype cray-mpich
 module load cray-fftw
 module load cray-hdf5-parallel
+module unload craype
 module load cmake
 export BOOST_ROOT=/global/common/software/m2113/opt/boost/1_82_0
-
-echo "**********************************"
-echo '$ clang -v'
-clang -v
-echo "**********************************"
 
 TYPE=Release
 Machine=perlmutter
@@ -54,7 +49,7 @@ for name in gpu_real_MP gpu_real gpu_cplx_MP gpu_cplx \
             cpu_real_MP cpu_real cpu_cplx_MP cpu_cplx
 do
 
-CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DBLAS_LIBRARIES=$CRAY_LIBSCI_LIB"
+CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DQMC_CTEST_NUM_GPUS=4"
 
 if [[ $name == *"cplx"* ]]; then
   CMAKE_FLAGS="$CMAKE_FLAGS -DQMC_COMPLEX=ON"
@@ -83,7 +78,7 @@ mkdir $folder
 cd $folder
 
 if [ ! -f CMakeCache.txt ] ; then
-cmake $CMAKE_FLAGS -DCMAKE_C_COMPILER=mpicc -DCMAKE_CXX_COMPILER=mpicxx $source_folder
+  cmake $CMAKE_FLAGS $source_folder
 fi
 
 if [[ -v install_folder ]]; then

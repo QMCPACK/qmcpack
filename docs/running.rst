@@ -123,7 +123,7 @@ QMCPACK organizes computational resources across multiple hierarchical levels to
    A virtual node is a logical sub-partition of a uniform node into contiguous blocks of MPI ranks, configured using the ``--vnode-ranks=<int>`` command-line option. The virtual node rank count must be a positive integer and a factor of the uniform node rank count. It defines the minimum atomic unit for assigning ranks to ensemble calculations:
 
    - When multiple calculations share a physical node, each calculation is allocated an integer multiple of virtual nodes.
-   - For calculations utilizing intra-node shared-memory or distributed-memory features (such as 3D B-spline orbital sharing via ``shared_ranks`` and ``distributed_ranks``), setting ``--vnode-ranks`` to a multiple of ``shared_ranks * distributed_ranks`` guarantees that all ranks required for intra-node sharing reside entirely within the same physical node boundaries.
+   - For calculations utilizing intra-node shared-memory or distributed-memory features (such as 3D B-spline orbital sharing via ``distributed_ranks``, ``shared_ranks``, and ``device_shared_ranks``), setting ``--vnode-ranks`` to a common multiple of ``distributed_ranks * shared_ranks`` and ``distributed_ranks * device_shared_ranks`` guarantees that all ranks required for intra-node sharing reside entirely within the same physical node boundaries.
    - By default, ``--vnode-ranks`` is set to the uniform node rank count (one virtual node per physical node).
 
 5. **OpenMP Threads and Accelerators**:

@@ -14,9 +14,9 @@
 #ifndef QMCPLUSPLUS_STRUCTFACT_H
 #define QMCPLUSPLUS_STRUCTFACT_H
 
-#include "OhmmsPETE/OhmmsVector.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Configuration.h"
+#include "LongRange/PhaseFactors1D.h"
 #include <Resource.h>
 #include <NewTimer.h>
 #include <OMPTarget/OffloadAlignedAllocators.hpp>
@@ -34,8 +34,6 @@ struct SKMultiWalkerMem;
  *
  * Structure factor per species
  *   Rhok[alpha][k] \f$ \equiv \rho_{k}^{\alpha} = \sum_{i} e^{i{\bf k}\cdot{\bf r_i}}\f$
- * Structure factor per particle
- *   eikr[i][k]
  */
 class StructFact : public QMCTraits
 {
@@ -51,15 +49,13 @@ public:
   int SuperCellEnum;
   ///2-D container for the phase
   Matrix<RealType> rhok_r, rhok_i;
-  Matrix<RealType> eikr_r, eikr_i;
-  /** Constructor - copy ParticleSet and init. k-shells
-   * @param lattice long range box
-   * @param kc cutoff for k
+  /** Constructor - init from k-lists
+   * @param k_lists k-vector container from SimulationCell
    *
    * At least in the batched version Structure factor is _NOT_ valid
    * after construction.
    */
-  StructFact(const ParticleLayout& lattice, const KContainer& k_lists);
+  explicit StructFact(const KContainer& k_lists);
   /// desructor
   ~StructFact();
 
@@ -76,35 +72,17 @@ public:
                                const RefVectorWithLeader<ParticleSet>& p_list,
                                SKMultiWalkerMem& mw_mem);
 
-  /** @brief switch on the storage per particle
-   * if StorePerParticle was false, this function allocates memory and precompute data
-   * if StorePerParticle was true, this function is no-op
-   */
-  void turnOnStorePerParticle(const ParticleSet& P);
-
-  /// accessor of StorePerParticle
-  bool isStorePerParticle() const { return StorePerParticle; }
-
   /// accessor of k_lists_
   const KContainer& getKLists() const { return k_lists_; }
 
 private:
   /// Compute all rhok elements from the start
   void computeRhok(const ParticleSet& P);
-  /** resize the internal data
-   * @param nkpts
-   * @param num_species number of species
-   * @param num_ptcls number of particles
-   */
-  void resize(int nkpts, int num_species, int num_ptcls);
 
   /// K-Vector List.
   const KContainer& k_lists_;
-  /** Whether intermediate data is stored per particle. default false
-   * storing data per particle needs significant amount of memory but some calculation may request it.
-   * storing data per particle specie is more cost-effective
-   */
-  bool StorePerParticle;
+  /// 1D-factorized phase tables reused across computeRhok calls
+  PhaseFactors1D<QMCTraits::DIM, 64> phase1d_;
   /// timer for updateAllPart
   NewTimer& update_all_timer_;
 };

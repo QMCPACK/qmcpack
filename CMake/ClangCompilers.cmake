@@ -81,7 +81,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wvla")
 
 # set compiler warnings
 string(APPEND CMAKE_CXX_FLAGS
-       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef")
+       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef -Wno-unused-template")
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 11.0)
   string(APPEND CMAKE_CXX_FLAGS " -Wsuggest-override")
@@ -107,11 +107,9 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D_LIBCPP_HARDENING_MODE=_LI
 #     x86_64: -march
 #     powerpc: -mpcu
 #     arm: -mpcu
-#     default or cray: none
+#     default: none
 #--------------------------------------
-if(CMAKE_SYSTEM_NAME STREQUAL "CrayLinuxEnvironment")
-  # It's a cray machine. Don't do anything
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
   # the case for x86_64
   # check if the user has already specified -march=XXXX option for cross-compiling.
   if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")
@@ -124,6 +122,49 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ppc64" OR CMAKE_SYSTEM_PROCESSOR MATCHES 
   if(NOT CMAKE_CXX_FLAGS MATCHES "-mcpu=")
     # use -mcpu=native
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mcpu=native")
+  endif()
+endif()
+
+# Vector math library (-fveclib=...)
+if(NOT CMAKE_CXX_FLAGS MATCHES "-fveclib=")
+  if(ENABLE_OFFLOAD)
+    set(CLANG_VECLIB_PREFIX "-Xarch_host ")
+  else()
+    set(CLANG_VECLIB_PREFIX "")
+  endif()
+  if(QMC_VECLIB STREQUAL "AUTO" OR QMC_VECLIB STREQUAL "libmvec")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      set(_SAVED_CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+      set(CMAKE_CXX_FLAGS
+          "${CMAKE_CXX_FLAGS} ${OPENMP_OFFLOAD_COMPILE_OPTIONS} -O3 ${CLANG_VECLIB_PREFIX}-fveclib=libmvec")
+      try_compile(
+        PASS_CLANG_LIBMVEC ${CMAKE_BINARY_DIR} ${PROJECT_CMAKE}/try_compile_sources/check_libmvec.cpp
+        LINK_LIBRARIES m
+        OUTPUT_VARIABLE CLANG_LIBMVEC_OUTPUT)
+      set(CMAKE_CXX_FLAGS "${_SAVED_CMAKE_CXX_FLAGS}")
+      if(PASS_CLANG_LIBMVEC)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CLANG_VECLIB_PREFIX}-fveclib=libmvec")
+        message(STATUS "Clang vector math library: libmvec")
+      elseif(QMC_VECLIB STREQUAL "libmvec")
+        message(FATAL_ERROR "QMC_VECLIB=libmvec requested, but -fveclib=libmvec test failed:\n${CLANG_LIBMVEC_OUTPUT}")
+      else()
+        message(STATUS "Clang vector math library: none (libmvec not available or incompatible)")
+      endif()
+    elseif(QMC_VECLIB STREQUAL "libmvec")
+      message(FATAL_ERROR "QMC_VECLIB=libmvec is only supported on Linux with glibc")
+    else()
+      message(STATUS "Clang vector math library: none")
+    endif()
+  elseif(QMC_VECLIB STREQUAL "none")
+    message(STATUS "Clang vector math library: none")
+  else()
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag("${CLANG_VECLIB_PREFIX}-fveclib=${QMC_VECLIB}" CLANG_VECLIB_SUPPORTED)
+    if(NOT CLANG_VECLIB_SUPPORTED)
+      message(FATAL_ERROR "Unsupported Clang vector math library: -fveclib=${QMC_VECLIB}")
+    endif()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CLANG_VECLIB_PREFIX}-fveclib=${QMC_VECLIB}")
+    message(STATUS "Clang vector math library: ${QMC_VECLIB}")
   endif()
 endif()
 

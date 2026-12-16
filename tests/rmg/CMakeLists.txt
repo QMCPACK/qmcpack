@@ -50,14 +50,12 @@ else()
   #set(THIS_TEST_NAME "${RMG_TEST_NAME}-Diamond2_1x1x1-gamma-ccECP-vmc_noj")
   set(THIS_TEST_NAME "${RMG_TEST_NAME}")
   qmc_run_and_check(
-    ${THIS_TEST_NAME}
-    "${qmcpack_SOURCE_DIR}/examples/solids/rmg-inputs/${RMG_SYSTEM}"
-    rmg-Diamond2-1x1x1-gamma-ccECP.vmc.xml
-    1
-    16
-    TRUE
-    0
-    DIAMOND2_GAMMA_SCALARS # VMC
+    BASE_NAME ${THIS_TEST_NAME}
+    BASE_DIR "${qmcpack_SOURCE_DIR}/examples/solids/rmg-inputs/${RMG_SYSTEM}"
+    INPUT_FILE rmg-Diamond2-1x1x1-gamma-ccECP.vmc.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES DIAMOND2_GAMMA_SCALARS # VMC
   )
 
   if(TEST ${THIS_TEST_NAME}-r1-t16)

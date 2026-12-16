@@ -108,14 +108,6 @@ public:
    */
   Communicate split(int nparts, int multiple = 1) const;
 
-  /** create a new communicator by splitting the current communicator with stride
-   * size() == 12 ; nparts = 2; stride = 3;
-   *   | group 0 | group 1 |
-   *   |  0 1 2  |  3 4 5  |
-   *   |  6 7 8  | 9 10 11 |
-   */
-  Communicate splitByStride(int nparts, int stride) const;
-
   /** create a node/shared-memory communicator from current (parent) communicator
    *
    *  Note: the size of the node communicator may differ on different nodes.

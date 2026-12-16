@@ -10,26 +10,22 @@ maybe_symlink(${TEST_WFN_INPUT} ${CMAKE_CURRENT_BINARY_DIR}/wfn.dat)
 list(APPEND DIAMOND_AFQMC_SCALARS_CHOL "EnergyEstim__nume_real" "-10.55201 0.00332")
 
 qmc_run_and_check(
-  "short-diamondC_1x1x1-nomsd_cplx-afqmc_cholesky"
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
-  qmc_short_chol.in.xml
-  16
-  1
-  TRUE
-  0
-  DIAMOND_AFQMC_SCALARS_CHOL)
+  BASE_NAME "short-diamondC_1x1x1-nomsd_cplx-afqmc_cholesky"
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
+  INPUT_FILE qmc_short_chol.in.xml
+  PROCS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_AFQMC_SCALARS_CHOL)
 
 list(APPEND LONG_DIAMOND_AFQMC_SCALARS_CHOL "EnergyEstim__nume_real" "-10.55201 0.00109")
 
 qmc_run_and_check(
-  "long-diamondC_1x1x1-nomsd_cplx-afqmc_cholesky"
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
-  qmc_long_chol.in.xml
-  16
-  1
-  TRUE
-  0
-  LONG_DIAMOND_AFQMC_SCALARS_CHOL)
+  BASE_NAME "long-diamondC_1x1x1-nomsd_cplx-afqmc_cholesky"
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
+  INPUT_FILE qmc_long_chol.in.xml
+  PROCS 16
+  SERIES 0
+  SCALAR_VALUES LONG_DIAMOND_AFQMC_SCALARS_CHOL)
 
 # RHF ISDF/THC
 set(TEST_HDF_INPUT ${qmcpack_SOURCE_DIR}/tests/afqmc/C_1x1x1_szv/ham_thc_sc.h5)
@@ -43,26 +39,22 @@ maybe_symlink(${TEST_WFN_INPUT} ${CMAKE_CURRENT_BINARY_DIR}/wfn_thc.dat)
 list(APPEND DIAMOND_AFQMC_SCALARS_THC "EnergyEstim__nume_real" "-10.33408 0.00432")
 
 qmc_run_and_check(
-  "short-diamondC_1x1x1-nomsd_cplx-afqmc_thc"
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
-  qmc_short_thc.in.xml
-  16
-  1
-  TRUE
-  0
-  DIAMOND_AFQMC_SCALARS_THC)
+  BASE_NAME "short-diamondC_1x1x1-nomsd_cplx-afqmc_thc"
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
+  INPUT_FILE qmc_short_thc.in.xml
+  PROCS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_AFQMC_SCALARS_THC)
 
 list(APPEND LONG_DIAMOND_AFQMC_SCALARS_THC "EnergyEstim__nume_real" "-10.33408 0.00143")
 
 qmc_run_and_check(
-  "long-diamondC_1x1x1-nomsd_cplx-afqmc_thc"
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
-  qmc_long_thc.in.xml
-  16
-  1
-  TRUE
-  0
-  LONG_DIAMOND_AFQMC_SCALARS_THC)
+  BASE_NAME "long-diamondC_1x1x1-nomsd_cplx-afqmc_thc"
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_afqmc_1x1x1_complex"
+  INPUT_FILE qmc_long_thc.in.xml
+  PROCS 16
+  SERIES 0
+  SCALAR_VALUES LONG_DIAMOND_AFQMC_SCALARS_THC)
 
 # UHF CHOLESKY
 # Need to remake benchmark following change in hamiltonian/wavefunction.

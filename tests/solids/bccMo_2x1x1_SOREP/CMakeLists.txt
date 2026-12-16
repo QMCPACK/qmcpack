@@ -10,14 +10,12 @@ if(QMC_COMPLEX)
   list(APPEND BCC_MO_VMC_SCALARS "samples" "40000 0.0")
 
   qmc_run_and_check(
-    short-bccMo_2x1x1_SOREP-sd_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-    Mo-vmc-short.in.xml
-    1
-    16
-    TRUE
-    0
-    BCC_MO_VMC_SCALARS # VMC
+    BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES BCC_MO_VMC_SCALARS # VMC
   )
 
   #
@@ -28,14 +26,12 @@ if(QMC_COMPLEX)
   list(APPEND LONG_BCC_MO_VMC_SCALARS "soecp" "-0.02524410 0.000157")
   list(APPEND LONG_BCC_MO_VMC_SCALARS "samples" "1600000 0.0")
   qmc_run_and_check(
-    long-bccMo_2x1x1_SOREP-sd_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-    Mo-vmc-long.in.xml
-    1
-    16
-    TRUE
-    0
-    LONG_BCC_MO_VMC_SCALARS # VMC
+    BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LONG_BCC_MO_VMC_SCALARS # VMC
   )
 
   list(APPEND BCC_MO_DMC_SCALARS "totenergy" "-136.77956168 0.063003")
@@ -48,27 +44,23 @@ if(QMC_COMPLEX)
   list(APPEND BCC_MO_DMC_SCALARS "soecp" "-0.02551113 0.003011")
 
   qmc_run_and_check(
-    short-bccMo_2x1x1_SOREP-sd_jas-dmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-    Mo-vmc-dmc-short.in.xml
-    1
-    16
-    TRUE
-    1
-    BCC_MO_DMC_SCALARS # DMC
+    BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-dmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-dmc-short.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES BCC_MO_DMC_SCALARS # DMC
   )
 
   list(APPEND LONG_BCC_MO_DMC_SCALARS "totenergy" "-136.77956168 0.009961")
   list(APPEND LONG_BCC_MO_DMC_SCALARS "soecp" "-0.02551113 0.000476")
   qmc_run_and_check(
-    long-bccMo_2x1x1_SOREP-sd_jas-dmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-    Mo-vmc-dmc-long.in.xml
-    1
-    16
-    TRUE
-    1
-    LONG_BCC_MO_DMC_SCALARS # DMC
+    BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-dmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-dmc-long.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LONG_BCC_MO_DMC_SCALARS # DMC
   )
 
   #Deterministic test
@@ -85,14 +77,11 @@ if(QMC_COMPLEX)
     list(APPEND DET_BCC_MO_VMC_SCALARS "samples" "144 0.0")
 
     qmc_run_and_check(
-      deterministic-bccMo_2x1x1_SOREP-sd_jas-vmc
-      "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-      det_Mo-vmc.in.xml
-      1
-      1
-      TRUE
-      0
-      DET_BCC_MO_VMC_SCALARS # VMC
+      BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_jas-vmc
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+      INPUT_FILE det_Mo-vmc.in.xml
+      SERIES 0
+      SCALAR_VALUES DET_BCC_MO_VMC_SCALARS # VMC
     )
 
     list(APPEND DET_BCC_MO_VMCBATCH_SCALARS "totenergy" "-136.83168203 0.000002")
@@ -106,14 +95,11 @@ if(QMC_COMPLEX)
     list(APPEND DET_BCC_MO_VMCBATCH_SCALARS "samples" "144 0.0")
 
     qmc_run_and_check(
-      deterministic-bccMo_2x1x1_SOREP-sd_jas-vmcbatch
-      "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-      det_Mo-vmcbatch.in.xml
-      1
-      1
-      TRUE
-      0
-      DET_BCC_MO_VMCBATCH_SCALARS # VMC
+      BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_jas-vmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+      INPUT_FILE det_Mo-vmcbatch.in.xml
+      SERIES 0
+      SCALAR_VALUES DET_BCC_MO_VMCBATCH_SCALARS # VMC
     )
 
     list(APPEND DET_BCC_MO_DMC_SCALARS "totenergy" "-135.34032696 0.000002")
@@ -126,14 +112,11 @@ if(QMC_COMPLEX)
     list(APPEND DET_BCC_MO_DMC_SCALARS "soecp" "-0.01110304 0.000001")
 
     qmc_run_and_check(
-      deterministic-bccMo_2x1x1_SOREP-sd_jas-dmc
-      "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-      det_Mo-vmc-dmc.in.xml
-      1
-      1
-      TRUE
-      1
-      DET_BCC_MO_DMC_SCALARS # DMC
+      BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_jas-dmc
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+      INPUT_FILE det_Mo-vmc-dmc.in.xml
+      SERIES 1
+      SCALAR_VALUES DET_BCC_MO_DMC_SCALARS # DMC
     )
 
     list(APPEND DET_BCC_MO_DMCBATCH_SCALARS "totenergy" "-135.77458823 0.000002")
@@ -146,14 +129,11 @@ if(QMC_COMPLEX)
     list(APPEND DET_BCC_MO_DMCBATCH_SCALARS "soecp" "-0.02767779 0.000001")
 
     qmc_run_and_check(
-      deterministic-bccMo_2x1x1_SOREP-sd_jas-dmcbatch
-      "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
-      det_Mo-vmcbatch-dmcbatch.in.xml
-      1
-      1
-      TRUE
-      1
-      DET_BCC_MO_DMCBATCH_SCALARS # DMC
+      BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_jas-dmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+      INPUT_FILE det_Mo-vmcbatch-dmcbatch.in.xml
+      SERIES 1
+      SCALAR_VALUES DET_BCC_MO_DMCBATCH_SCALARS # DMC
     )
   endif()
 endif()
