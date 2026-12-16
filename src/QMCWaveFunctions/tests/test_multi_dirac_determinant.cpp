@@ -256,6 +256,109 @@ TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
     CHECK(g_after_ratio_update[d] == ValueApprox(exp_grad2[d]).epsilon(eps));
 }
 
+TEST_CASE("MultiDiracDeterminantAdjoint near reference node", "[wavefunction]")
+{
+  using ValueType = QMCTraits::ValueType;
+  using GradType  = QMCTraits::GradType;
+  using PosType   = QMCTraits::PosType;
+  using PsiValue  = MultiDiracDeterminantAdjoint::PsiValue;
+
+  // Minimal 2-orbital SPO: phi_0(r) = x, phi_1(r) = 1 => Psi(x) = x + 0.5
+  class LinearTwoOrbSPO : public SPOSet
+  {
+  public:
+    LinearTwoOrbSPO() : SPOSet("linear_two_orb", 2) {}
+    std::string getClassName() const override { return "LinearTwoOrbSPO"; }
+    std::unique_ptr<SPOSet> makeClone() const override { return std::make_unique<LinearTwoOrbSPO>(); }
+    void evaluateValue(const ParticleSet& P, int iat, ValueVector& psi) override
+    {
+      psi[0] = ValueType(P.activeR(iat)[0]);
+      psi[1] = ValueType(1);
+    }
+    void evaluateVGL(const ParticleSet& P, int iat, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi) override
+    {
+      psi[0]   = ValueType(P.activeR(iat)[0]);
+      psi[1]   = ValueType(1);
+      dpsi[0]  = GradType(ValueType(1), ValueType(0), ValueType(0));
+      dpsi[1]  = GradType(ValueType(0));
+      d2psi[0] = ValueType(0);
+      d2psi[1] = ValueType(0);
+    }
+    void evaluate_notranspose(const ParticleSet& P,
+                              int first,
+                              int last,
+                              ValueMatrix& logdet,
+                              GradMatrix& dlogdet,
+                              ValueMatrix& d2logdet) override
+    {
+      for (int i = first; i < last; ++i)
+      {
+        const int row       = i - first;
+        logdet(row, 0)      = ValueType(P.R[i][0]);
+        logdet(row, 1)      = ValueType(1);
+        dlogdet(row, 0)     = GradType(ValueType(1), ValueType(0), ValueType(0));
+        dlogdet(row, 1)     = GradType(ValueType(0));
+        d2logdet(row, 0)    = ValueType(0);
+        d2logdet(row, 1)    = ValueType(0);
+      }
+    }
+  };
+
+  SimulationCell simulation_cell;
+  ParticleSet elec(simulation_cell);
+  elec.setName("e");
+  elec.create({1});
+  elec.R[0] = {1.0, 0.0, 0.0};
+  SpeciesSet& tspecies     = elec.getSpeciesSet();
+  int upIdx                = tspecies.addSpecies("u");
+  int massIdx              = tspecies.addAttribute("mass");
+  tspecies(massIdx, upIdx) = 1.0;
+  elec.resetGroups();
+  elec.update();
+
+  std::vector<ci_configuration2> cfgs(2);
+  cfgs[0].occup = {0};
+  cfgs[1].occup = {1};
+  std::vector<size_t> C2_in = {0, 1};
+  std::vector<size_t> C2_sorted;
+
+  MultiDiracDeterminantAdjoint det(std::make_unique<LinearTwoOrbSPO>(), false, 0, 1);
+  det.createDetData(0, cfgs, C2_in, C2_sorted);
+
+  Vector<ValueType> eff_C(2);
+  eff_C[0] = ValueType(1.0);
+  eff_C[1] = ValueType(0.5);
+
+  det.evaluateForWalkerMove(elec, true);
+  det.buildAdjoint(eff_C, false);
+
+  // Move from x = 1.0 to x = 5e-7: |r0| = 5e-7 <= node_tol_ (1e-6), while Psi(5e-7) = 0.5000005 != 0
+  const double x_new   = 5e-7;
+  const double exp_rat = (x_new + 0.5) / (1.0 + 0.5);
+  const double exp_gx  = 1.0 / (x_new + 0.5);
+  const PosType disp(x_new - 1.0, 0.0, 0.0);
+
+  elec.makeMove(0, disp);
+  const PsiValue r_val = det.evalRatioFromAdjoint(elec, 0);
+  CHECK(r_val == ValueApprox(exp_rat).epsilon(1e-5));
+
+  GradType g_new(0);
+  const PsiValue r_grad = det.evalRatioGradFromAdjoint(elec, 0, g_new);
+  CHECK(r_grad == ValueApprox(exp_rat).epsilon(1e-5));
+  CHECK(g_new[0] == ValueApprox(exp_gx).epsilon(1e-5));
+  CHECK(g_new[1] == ValueApprox(0.0));
+  CHECK(g_new[2] == ValueApprox(0.0));
+
+  // Accept move: triggers near-node invertRefDetFromPsiM + buildFullTableMatrix fallback
+  det.acceptMove(elec, 0);
+  elec.acceptMove(0);
+  det.buildAdjoint(eff_C, true);
+  const GradType g_after = det.evalGradFromAdjoint(0);
+  CHECK(g_after[0] == ValueApprox(exp_gx).epsilon(1e-4));
+  CHECK(g_after[1] == ValueApprox(0.0));
+  CHECK(g_after[2] == ValueApprox(0.0));
+}
+
 TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wavefunction]")
 {
   using RealType = QMCTraits::RealType;

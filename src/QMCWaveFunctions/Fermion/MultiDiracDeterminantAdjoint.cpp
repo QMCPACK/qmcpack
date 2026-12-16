@@ -415,16 +415,6 @@ void MultiDiracDeterminantAdjoint::evalGradLaplAllFromAdjoint(ParticleSet::Parti
   }
 }
 
-MultiDiracDeterminantAdjoint::ValueType MultiDiracDeterminantAdjoint::computeRefDetRatio(int e) const
-{
-  const auto& occ        = *refdet_occup;
-  const ValueType* inv_e = psiMinv[e];
-  ValueType r0(0);
-  for (int I = 0; I < NumPtcls; ++I)
-    r0 += inv_e[I] * psiV[occ[I]];
-  return r0;
-}
-
 MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioFromAdjoint(const ParticleSet& P, int iat)
 {
   UpdateMode   = ORB_PBYP_RATIO;
@@ -432,9 +422,6 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioFr
   assert(WorkingIndex >= 0 && WorkingIndex < NumPtcls);
 
   Phi->evaluateValue(P, iat, psiV);
-  if (std::abs(computeRefDetRatio(WorkingIndex)) <= node_tol_)
-    return PsiValue(0);
-
   computeLinearFunctional(WorkingIndex);
 
   PsiValue psi_new(0);
@@ -453,12 +440,6 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGr
   assert(WorkingIndex >= 0 && WorkingIndex < NumPtcls);
 
   Phi->evaluateVGL(P, iat, psiV, dpsiV, d2psiV);
-  if (std::abs(computeRefDetRatio(WorkingIndex)) <= node_tol_)
-  {
-    grad_new = GradType(0);
-    return PsiValue(0);
-  }
-
   computeLinearFunctional(WorkingIndex);
 
   PsiValue psi_new(0);
@@ -500,13 +481,6 @@ MultiDiracDeterminantAdjoint::PsiValue MultiDiracDeterminantAdjoint::evalRatioGr
     Phi->evaluateVGL_spin(P, iat, psiV, dpsiV, d2psiV, dspin_psiV);
   else
     Phi->evaluateVGL(P, iat, psiV, dpsiV, d2psiV);
-
-  if (std::abs(computeRefDetRatio(WorkingIndex)) <= node_tol_)
-  {
-    grad_new     = GradType(0);
-    spingrad_new = ComplexType(0);
-    return PsiValue(0);
-  }
 
   computeLinearFunctional(WorkingIndex);
 
@@ -619,24 +593,29 @@ void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
   }
 
   if (std::abs(r0) <= node_tol_)
-    throw std::runtime_error(
-        "MultiDiracDeterminantAdjoint::acceptMove |r0| <= node_tol! Move near reference node should have been rejected.");
-
-  InverseUpdateByRow(psiMinv, psiV_occ_, workV1_, workV2_, e, r0);
-  log_value_ref_det_ += convertValueToLog(static_cast<PsiValue>(r0));
-
-  // Rank-1 update of table_matrix_: T'(I, v) = T(I, v) + (c_e[I] / r0) * (v_v - sum_{I'} v_occ[I'] T(I', v))
-  const auto& virt_cols = *unique_virt_cols_;
-  const int n_virt      = static_cast<int>(virt_cols.size());
-  if (n_virt > 0)
   {
-    for (int v = 0; v < n_virt; ++v)
-      w_virt_[v] = psiV[virt_cols[v]];
-    BLAS::gemv('N', n_virt, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, ValueType(1),
-               w_virt_.data(), 1);
-    BLAS::ger(n_virt, NumPtcls, ValueType(1) / r0, w_virt_.data(), 1, c_e_buf_.data(), 1, table_matrix_.data(), n_virt);
+    invertRefDetFromPsiM();
+    buildFullTableMatrix();
   }
-  cached_u_electron_ = -1;
+  else
+  {
+    InverseUpdateByRow(psiMinv, psiV_occ_, workV1_, workV2_, e, r0);
+    log_value_ref_det_ += convertValueToLog(static_cast<PsiValue>(r0));
+
+    // Rank-1 update of table_matrix_: T'(I, v) = T(I, v) + (c_e[I] / r0) * (v_v - sum_{I'} v_occ[I'] T(I', v))
+    const auto& virt_cols = *unique_virt_cols_;
+    const int n_virt      = static_cast<int>(virt_cols.size());
+    if (n_virt > 0)
+    {
+      for (int v = 0; v < n_virt; ++v)
+        w_virt_[v] = psiV[virt_cols[v]];
+      BLAS::gemv('N', n_virt, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, ValueType(1),
+                 w_virt_.data(), 1);
+      BLAS::ger(n_virt, NumPtcls, ValueType(1) / r0, w_virt_.data(), 1, c_e_buf_.data(), 1, table_matrix_.data(),
+                n_virt);
+    }
+    cached_u_electron_ = -1;
+  }
 }
 
 void MultiDiracDeterminantAdjoint::registerData(ParticleSet& P, WFBufferType& buf)

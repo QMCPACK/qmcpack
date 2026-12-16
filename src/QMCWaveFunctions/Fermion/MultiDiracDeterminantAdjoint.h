@@ -177,7 +177,6 @@ private:
   void buildFullTableMatrix();
   void evaluateRatiosFromTable();
   void computeLinearFunctional(int e);
-  ValueType computeRefDetRatio(int e) const;
 
   static constexpr int ReferenceDeterminant = 0;
   static constexpr RealType node_tol_       = RealType(1e-6);
