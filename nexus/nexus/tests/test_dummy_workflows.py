@@ -38,6 +38,7 @@ def run_example_script(script: Path, test_path: Path) -> tuple[bool, str]:
             shell=True,
             stdout=PIPE,
             stderr=PIPE,
+            start_new_session=True,
         )
         try:
             out, err = process.communicate(timeout=30)
