@@ -90,23 +90,23 @@ class SimTool:
     required_keys = frozenset({"locdir", "infile", "outfile", "sim_image"})
 
     paths: list[Path]
-    verbose: bool
+    quiet: bool
     sims: list[dict]
 
     def vprint(self, msg: str) -> None:
-        """Print a message only if :attr:`verbose` is ``True``."""
-        if self.verbose:
+        """Print a message only if :attr:`quiet` is ``False``."""
+        if not self.quiet:
             print(msg)
 
     def __init__(
         self,
         paths: list[Path],
         *,
-        verbose: bool,
+        quiet: bool,
         disable_load: bool = False,
     ) -> None:
         self.paths = paths
-        self.verbose = verbose
+        self.quiet = quiet
         self.sims = []
         if disable_load:
             self.vprint("Skipping image loading.")
@@ -118,13 +118,12 @@ class SimTool:
             try:
                 sim = load(path)
             except Exception as exc:
-                if verbose:
+                if not self.quiet:
                     traceback.print_exception(exc)
                     print()
-                print(
-                    f"Failed to load image at path {path}\n"
-                    "Use `--verbose/-v` to get a complete traceback."
-                )
+                print(f"Failed to load image at path {path}")
+                if self.quiet:
+                    print("Disable `--quiet/-q` to print a complete traceback.")
                 sys.exit(1)
             if isinstance(sim, SimulationImage):
                 # After PR #6394, we no longer use SimulationImage to store sims,
@@ -139,7 +138,7 @@ class SimTool:
                 sys.exit(1)
 
             self.sims.append(sim)
-        self.vprint("Done!")
+        self.vprint("Done!\n")
     #end def __init__
 
 
@@ -150,7 +149,7 @@ class SimTool:
         field_len = max(map(len, fields)) + 1
         for i, path in enumerate(self.paths):
             sim = self.sims[i]
-            print(path)
+            print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             for f in fields:
                 print(f"  {f + ':':<{field_len}} {sim[f]}")
             print()
@@ -160,7 +159,7 @@ class SimTool:
     def write_state_all(self) -> None:
         for i, path in enumerate(self.paths):
             sim = self.sims[i]
-            print(path)
+            print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             field_len = max(map(len, sim.keys())) + 1
             for key, val in sorted(sim.items(), key=lambda x: x[0]):
                 if isinstance(val, dict):
@@ -176,9 +175,7 @@ class SimTool:
     def backup(self) -> None:
         for path in self.paths:
             backup_file = path.parent / f"backup_{path.name}"
-            self.vprint(
-                f"Creating backup of ./{path.relative_to(Path.cwd(), walk_up=True)}"
-            )
+            print(f"Creating backup of ./{path.relative_to(Path.cwd(), walk_up=True)}")
             shutil.copy(path, backup_file)
     #end def backup
 
@@ -190,27 +187,25 @@ class SimTool:
                 path = path.with_name("sim.p")
             else:
                 backup_file = path.parent / f"backup_{path.name}"
-            self.vprint(
-                f"Restoring backup of ./{path.relative_to(Path.cwd(), walk_up=True)}"
-            )
+            print(f"Restoring backup of ./{path.relative_to(Path.cwd(), walk_up=True)}")
             shutil.copy(backup_file, path)
     #end def restore
 
 
     def set_indicators(self, inds: Sequence[str], *, val: bool = True) -> None:
         for i, path in enumerate(self.paths):
-            self.vprint(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
+            print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             sim = self.sims[i]
             spacing = max(map(len, inds)) + 1
             for ind in inds:
                 if ind == "submitted" and val is False:
-                    self.vprint(
+                    print(
                         f"  {ind + ':':<{spacing}} {sim[ind]} -> {val} "
                         "(and setting sim.process_id to None)"
                     )
                     sim["process_id"] = None
                 else:
-                    self.vprint(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
+                    print(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
 
                 sim[ind] = val
             save(sim, path)
@@ -273,10 +268,10 @@ if __name__ == "__main__":
         default=[Path("./sim.p")],
     )
     parser.add_argument(
-        "--verbose",
-        "-v",
+        "--quiet",
+        "-q",
         action="store_true",
-        help="Print detailed information. (default: %(default)s)"
+        help="Suppress more detailed output. (default: %(default)s)"
     )
     parser.add_argument(
         "--permissive",
@@ -292,7 +287,7 @@ if __name__ == "__main__":
 
     command: str = args.command
     paths_or_inds: list[str] = args.paths_or_inds
-    verbose: bool = args.verbose
+    quiet: bool = args.quiet
     permissive: bool = args.permissive
 
     if permissive and command not in {"show", "showall"}:
@@ -343,7 +338,7 @@ if __name__ == "__main__":
             parser.exit(1, message=msg)
 
     # Don't load if we are restoring a backup. Prevents crashing for corrupted images.
-    st = SimTool(paths, verbose=verbose, disable_load=(command == "restore"))
+    st = SimTool(paths, quiet=quiet, disable_load=(command == "restore"))
 
     match command:
         case "show":
@@ -352,7 +347,7 @@ if __name__ == "__main__":
             st.write_state_all()
         case "complete":
             indicators = SimTool.fields - {"failed"}
-            st.set_indicators(indicators)
+            st.set_indicators(indicators, val=True)
         case "reset":
             st.set_indicators(st.indicators, val=False)
         case "set":
