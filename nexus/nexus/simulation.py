@@ -1053,7 +1053,7 @@ class Simulation(NexusCore):
                     self[key] = obj()
             elif key in self.status_flags and key not in sim_img:
                 # Some status flags are not present in legacy images, see PR #6392
-                # We pass over them since they do not affect 
+                # We pass over them since they do not affect
                 pass
             else:
                 self[key] = sim_img[key]

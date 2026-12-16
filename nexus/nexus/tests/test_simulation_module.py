@@ -2818,48 +2818,7 @@ def test_graph_sims():
 #end def test_graph_sims
 
 
-def test_load_old_image():
-    """Test that old simulation images can still be loaded."""
-
-    sim = Simulation(job=Job(machine='ws1', app_command='test.x'))
-
-    sim.load_image(TEST_FILES["old_sim_image"])
-
-    assert(sim.analyzer_image      == "analyzer.p")
-    assert(sim.app_name            == "pw.x")
-    assert(sim.app_props           == ['mpi', 'serial'])
-    assert(sim.block               is False)
-    assert(sim.block_subcascade    is False)
-    assert(sim.errfile             == "scf.err")
-    assert(sim.files               == {'scf.in', 'C.BFD.upf'})
-    assert(sim.identifier          == "scf")
-    assert(sim.image_dir           == "sim_scf")
-    assert(sim.imlocdir            == "./runs/diamond/scf/sim_scf")
-    assert(sim.imremdir            == "./runs/diamond/scf/sim_scf")
-    assert(sim.imresdir            == "./runs/diamond/scf/sim_scf")
-    assert(sim.infile              == "scf.in")
-    assert(sim.input_image         == "input.p")
-    assert(sim.locdir              == "./runs/diamond/scf")
-    assert(sim.outfile             == "scf.out")
-    assert(sim.outputs             is None)
-    assert(sim.path                == "diamond/scf")
-    assert(sim.process_id          == 548572)
-    assert(sim.remdir              == "./runs/diamond/scf")
-    assert(sim.resdir              == "./runs/diamond/scf")
-    assert(sim.sim_image           == "sim.p")
-    assert(sim.subcascade_finished is False)
-
-    # Affected by legacy migration
-    assert(sim.setup      is True)
-    assert(sim.sent_files is True)
-    assert(sim.submitted  is True)
-    assert(sim.finished   is True)
-    assert(sim.failed     is False)
-    assert(sim.got_output is True)
-    assert(sim.analyzed   is True)
-#end def test_load_old_image
-
-
+@isolate_nexus_core
 def test_load_old_image():
     """Test that old simulation images can still be loaded (retain backwards-compatibility)."""
 
