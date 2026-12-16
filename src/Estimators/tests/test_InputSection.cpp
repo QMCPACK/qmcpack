@@ -293,6 +293,21 @@ TEST_CASE("InputSection rejects invalid numeric XML values", "[estimators]")
   }
 }
 
+TEST_CASE("InputSection requires whitespace between numeric components", "[estimators]")
+{
+  const char* invalid_xml[] = {
+      R"(<test full="no"><count>15</count><center>1+2+3</center></test>)",
+      R"(<test full="no"><count>15</count><density>1.2.3</density></test>)"};
+  for (const char* xml : invalid_xml)
+  {
+    CAPTURE(xml);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml));
+    TestInputSection input;
+    CHECK_THROWS_AS(input.readXML(doc.getRoot()), UniformCommunicateError);
+  }
+}
+
 TEST_CASE("InputSection::InvalidElement", "[estimators]")
 {
   std::string invalid_element{R"(<test> &lt; </test>)"};

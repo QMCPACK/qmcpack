@@ -208,6 +208,13 @@ void InputSection::setFromStream(const std::string& name, std::istringstream& sv
       invalidValue();
     assignValue(name, value);
   };
+  const auto parseRealValue = [&](const std::string& value) {
+    std::istringstream value_stream(value);
+    Real rvalue;
+    if (!(value_stream >> rvalue) || !value_stream.eof())
+      invalidValue();
+    return rvalue;
+  };
 
   if (isString(name) || isEnumString(name))
   {
@@ -225,13 +232,8 @@ void InputSection::setFromStream(const std::string& name, std::istringstream& sv
   else if (isMultiReal(name))
   {
     std::vector<Real> real_values;
-    while (!(svalue >> std::ws).eof())
-    {
-      Real value;
-      if (!(svalue >> value))
-        invalidValue();
-      real_values.push_back(value);
-    }
+    for (std::string value; svalue >> value;)
+      real_values.push_back(parseRealValue(value));
     assignValue(name, real_values);
   }
   else if (isBool(name))
@@ -246,7 +248,19 @@ void InputSection::setFromStream(const std::string& name, std::istringstream& sv
   else if (isReal(name))
     assignNumericValue(Real{});
   else if (isPosition(name))
-    assignNumericValue(Position{});
+  {
+    Position value;
+    std::string token;
+    for (Real& component : value)
+    {
+      if (!(svalue >> token))
+        invalidValue();
+      component = parseRealValue(token);
+    }
+    if (svalue >> token)
+      invalidValue();
+    assignValue(name, value);
+  }
   else
   {
     std::stringstream error;
