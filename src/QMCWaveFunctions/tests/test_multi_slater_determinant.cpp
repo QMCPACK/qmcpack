@@ -400,7 +400,8 @@ TEST_CASE("LiH multi Slater dets precomputed_table_method", "[wavefunction]")
 void test_Bi_msd(const std::string& spo_xml_string,
                  const std::string& check_sponame,
                  int check_spo_size,
-                 int check_basisset_size)
+                 int check_basisset_size,
+                 bool test_spinor_ratios = false)
 {
   Communicate& c(*OHMMS::Controller);
 
@@ -552,6 +553,44 @@ void test_Bi_msd(const std::string& spo_xml_string,
     CHECK(grads_new.grads_positions[iw][2] == ComplexApprox(ValueType(-0.073180, -0.133539)).epsilon(1e-4));
     CHECK(grads_new.grads_spins[iw] == ComplexApprox(ValueType(-0.135438, -0.6085006)).epsilon(1e-4));
   }
+
+  // Test evaluateSpinorRatios vs mw_evaluateSpinorRatios with non-trivial spinor multipliers
+  if (test_spinor_ratios)
+  {
+    ParticleSet::mw_accept_rejectMove(p_list, moved_elec_id, std::vector<bool>(num_walkers, false));
+    VirtualParticleSet vp0(elec_), vp1(elec_clone);
+    std::vector<PosType> vp_displs = {PosType(0.1, -0.05, 0.08), PosType(-0.06, 0.09, -0.04)};
+    vp0.makeMoves(elec_, 0, vp_displs);
+    vp1.makeMoves(elec_clone, 0, vp_displs);
+
+    using ValueVector = SPOSet::ValueVector;
+    std::pair<ValueVector, ValueVector> mult0{ValueVector(2), ValueVector(2)};
+    mult0.first[0]  = ValueType(1.5, 0.2);
+    mult0.first[1]  = ValueType(-0.4, 0.8);
+    mult0.second[0] = ValueType(-0.7, 0.3);
+    mult0.second[1] = ValueType(2.1, -0.5);
+    auto mult1      = mult0;
+
+    const std::vector<ValueType> expected_spinor_ratios = {ValueType(-0.27146, 0.430661),
+                                                           ValueType(1.6074, -0.462755)};
+    std::vector<ValueType> ref_spinor_ratios(2);
+    twf.evaluateSpinorRatios(vp0, mult0, ref_spinor_ratios);
+    for (int q = 0; q < 2; ++q)
+      CHECK(ref_spinor_ratios[q] == ComplexApprox(expected_spinor_ratios[q]).epsilon(1e-4));
+
+    RefVectorWithLeader<const VirtualParticleSet> vp_list(vp0, {vp0, vp1});
+    RefVector<std::pair<ValueVector, ValueVector>> mult_list{mult0, mult1};
+    std::vector<ValueType> mw_r0(2), mw_r1(2);
+    RefVector<std::vector<ValueType>> mw_ratios_list{mw_r0, mw_r1};
+    TrialWaveFunction::mw_evaluateSpinorRatios(twf_list, vp_list, mult_list, mw_ratios_list);
+    for (int q = 0; q < 2; ++q)
+    {
+      CHECK(mw_r0[q] == ComplexApprox(expected_spinor_ratios[q]).epsilon(1e-4));
+      CHECK(mw_r1[q] == ComplexApprox(expected_spinor_ratios[q]).epsilon(1e-4));
+      CHECK(mw_r0[q] == ComplexApprox(ref_spinor_ratios[q]));
+      CHECK(mw_r1[q] == ComplexApprox(ref_spinor_ratios[q]));
+    }
+  }
 }
 
 TEST_CASE("Bi-spinor multi Slater dets", "[wavefunction]")
@@ -637,7 +676,7 @@ TEST_CASE("Bi-spinor multi Slater dets", "[wavefunction]")
         </multideterminant>
     </determinantset>
 </wavefunction>)";
-  test_Bi_msd(spo_xml_string_adjoint, "myspo", 16, 123);
+  test_Bi_msd(spo_xml_string_adjoint, "myspo", 16, 123, true);
 
   const char* spo_xml_string_adjoint_h5 = R"(<wavefunction name="psi0" target="e">
     <sposet_builder name="spinorbuilder" type="molecularorbital" source="ion0" transform="yes" href="Bi.orbs.h5" precision="double">
@@ -651,7 +690,7 @@ TEST_CASE("Bi-spinor multi Slater dets", "[wavefunction]")
         </multideterminant>
     </determinantset>
 </wavefunction>)";
-  test_Bi_msd(spo_xml_string_adjoint_h5, "myspo", 16, 123);
+  test_Bi_msd(spo_xml_string_adjoint_h5, "myspo", 16, 123, true);
 }
 #endif
 
