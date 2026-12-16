@@ -237,7 +237,7 @@ Show the selected simulation status indicators.
 
     .. code-block:: bash
 
-        > nxs-sim show setup failed finished runs/*/sim_*/sim.p
+        > nxs-sim show -v setup failed finished runs/*/sim_*/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
           ./runs/water_scf/sim_water_scf/sim.p
@@ -266,7 +266,7 @@ Show all simulation properties.
 
     .. code-block:: bash
 
-        > nxs-sim showall runs/water_scf/sim_water_scf/sim.p
+        > nxs-sim showall -v runs/water_scf/sim_water_scf/sim.p
         Loading sim images:
           ./runs/water_scf/sim_water_scf/sim.p
         Done!
@@ -317,7 +317,7 @@ Set simulation status flags to indicate it is completed.
 
     .. code-block:: bash
 
-        > nxs-sim complete runs/water_relax/sim_water_relax/sim.p
+        > nxs-sim complete -v runs/water_relax/sim_water_relax/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
         Done!
@@ -343,7 +343,7 @@ Reset all simulation status flags.
 
     .. code-block:: bash
 
-        > nxs-sim reset runs/water_relax/sim_water_relax/sim.p
+        > nxs-sim reset -v runs/water_relax/sim_water_relax/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
         Done!
@@ -370,7 +370,7 @@ Set the specified simulation status flags to ``True``.
 
     .. code-block:: bash
 
-        > nxs-sim set setup sent_files submitted runs/water_*/sim_*/sim.p
+        > nxs-sim set -v setup sent_files submitted runs/water_*/sim_*/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
           ./runs/water_scf/sim_water_scf/sim.p
@@ -384,6 +384,15 @@ Set the specified simulation status flags to ``True``.
           setup:      False -> True
           sent_files: False -> True
           submitted:  False -> True
+
+    .. note::
+
+        Excluding ``-v`` only prints a very basic form of the output.
+
+        .. code-block:: bash
+
+            > nxs-sim set setup sent_files submitted runs/water_*/sim_*/sim.p
+            Changes completed. Run with `--verbose/-v` for more detailed information.
 
 .. _nxs-sim-unset:
 
@@ -398,7 +407,7 @@ Set the specified simulation status flags to ``False``. The opposite of ``set``
 
     .. code-block:: bash
 
-        > nxs-sim unset setup sent_files submitted runs/water_*/sim_*/sim.p
+        > nxs-sim unset -v setup sent_files submitted runs/water_*/sim_*/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
           ./runs/water_scf/sim_water_scf/sim.p
@@ -413,6 +422,15 @@ Set the specified simulation status flags to ``False``. The opposite of ``set``
           sent_files: True -> False
           submitted:  True -> False (and setting sim.process_id to None)
 
+    .. note::
+
+        Excluding ``-v`` only prints a very basic form of the output.
+
+        .. code-block:: bash
+
+            > nxs-sim unset setup sent_files submitted runs/water_*/sim_*/sim.p
+            Changes completed. Run with `--verbose/-v` for more detailed information.
+
 .. _nxs-sim-backup:
 
 ``backup``
@@ -426,7 +444,7 @@ Make a backup of the specified simulation pickle at ``sim_backup.p``.
 
     .. code-block:: bash
 
-        > nxs-sim backup runs/water_*/sim_*/sim.p
+        > nxs-sim backup -v runs/water_*/sim_*/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
           ./runs/water_scf/sim_water_scf/sim.p
@@ -475,7 +493,7 @@ and copy it back to ``sim.p``.
                     └── sim.p
 
         6 directories, 4 files
-        > nxs-sim restore runs/water_*/sim_*/sim.p
+        > nxs-sim restore -v runs/water_*/sim_*/sim.p
         Loading sim images:
           ./runs/water_relax/sim_water_relax/sim.p
           ./runs/water_scf/sim_water_scf/sim.p

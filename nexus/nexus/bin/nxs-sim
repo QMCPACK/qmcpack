@@ -90,23 +90,23 @@ class SimTool:
     required_keys = frozenset({"locdir", "infile", "outfile", "sim_image"})
 
     paths: list[Path]
-    quiet: bool
+    verbose: bool
     sims: list[dict]
 
     def vprint(self, msg: str) -> None:
-        """Print a message only if :attr:`quiet` is ``False``."""
-        if not self.quiet:
+        """Print a message only if :attr:`verbose` is ``True``."""
+        if self.verbose:
             print(msg)
 
     def __init__(
         self,
         paths: list[Path],
         *,
-        quiet: bool,
+        verbose: bool,
         disable_load: bool = False,
     ) -> None:
         self.paths = paths
-        self.quiet = quiet
+        self.verbose = verbose
         self.sims = []
         if disable_load:
             self.vprint("Skipping image loading.")
@@ -118,12 +118,12 @@ class SimTool:
             try:
                 sim = load(path)
             except Exception as exc:
-                if not self.quiet:
+                if self.verbose:
                     traceback.print_exception(exc)
                     print()
                 print(f"Failed to load image at path {path}")
-                if self.quiet:
-                    print("Disable `--quiet/-q` to print a complete traceback.")
+                if not self.verbose:
+                    print("Use `--verbose/-v` to print a complete traceback.")
                 sys.exit(1)
             if isinstance(sim, SimulationImage):
                 # After PR #6394, we no longer use SimulationImage to store sims,
@@ -194,21 +194,22 @@ class SimTool:
 
     def set_indicators(self, inds: Sequence[str], *, val: bool = True) -> None:
         for i, path in enumerate(self.paths):
-            print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
+            self.vprint(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             sim = self.sims[i]
             spacing = max(map(len, inds)) + 1
             for ind in inds:
                 if ind == "submitted" and val is False:
-                    print(
+                    self.vprint(
                         f"  {ind + ':':<{spacing}} {sim[ind]} -> {val} "
                         "(and setting sim.process_id to None)"
                     )
                     sim["process_id"] = None
                 else:
-                    print(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
+                    self.vprint(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
 
                 sim[ind] = val
             save(sim, path)
+        print("Changes completed. Run with `--verbose/-v` for more detailed information.")
     #end def set_indicators
 #end class SimTool
 
@@ -268,10 +269,10 @@ if __name__ == "__main__":
         default=[Path("./sim.p")],
     )
     parser.add_argument(
-        "--quiet",
-        "-q",
+        "--verbose",
+        "-v",
         action="store_true",
-        help="Suppress more detailed output. (default: %(default)s)"
+        help="Enable more detailed output. (default: %(default)s)"
     )
     parser.add_argument(
         "--permissive",
@@ -287,7 +288,7 @@ if __name__ == "__main__":
 
     command: str = args.command
     paths_or_inds: list[str] = args.paths_or_inds
-    quiet: bool = args.quiet
+    verbose: bool = args.verbose
     permissive: bool = args.permissive
 
     if permissive and command not in {"show", "showall"}:
@@ -338,7 +339,7 @@ if __name__ == "__main__":
             parser.exit(1, message=msg)
 
     # Don't load if we are restoring a backup. Prevents crashing for corrupted images.
-    st = SimTool(paths, quiet=quiet, disable_load=(command == "restore"))
+    st = SimTool(paths, verbose=verbose, disable_load=(command == "restore"))
 
     match command:
         case "show":

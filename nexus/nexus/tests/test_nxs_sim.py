@@ -33,7 +33,7 @@ def test_sim(tmp_path):
 
 
     # initial simulation state
-    command = sys.executable+f' {exe} show -q {simp_path}'
+    command = sys.executable+f' {exe} show {simp_path}'
 
     out,err,rc = execute(command)
 
@@ -52,10 +52,10 @@ def test_sim(tmp_path):
 
 
     # final simulation state
-    command = sys.executable+f' {exe} complete -q {simp_path}'
+    command = sys.executable+f' {exe} complete {simp_path}'
     out,err,rc = execute(command)
 
-    command = sys.executable+f' {exe} show -q {simp_path}'
+    command = sys.executable+f' {exe} show {simp_path}'
     out,err,rc = execute(command)
 
     out_ref = f'''
@@ -73,13 +73,13 @@ def test_sim(tmp_path):
 
 
     # intermediate simulation state 1
-    command = sys.executable+f' {exe} reset -q {simp_path}'
+    command = sys.executable+f' {exe} reset {simp_path}'
     out,err,rc = execute(command)
 
-    command = sys.executable+f' {exe} set -q setup sent_files submitted {simp_path}'
+    command = sys.executable+f' {exe} set setup sent_files submitted {simp_path}'
     out,err,rc = execute(command)
 
-    command = sys.executable+f' {exe} show -q {simp_path}'
+    command = sys.executable+f' {exe} show {simp_path}'
     out,err,rc = execute(command)
 
     out_ref = f'''
@@ -96,13 +96,13 @@ def test_sim(tmp_path):
     assert(out.strip() == out_ref.strip())
 
     # intermediate simulation state 2
-    command = sys.executable+f' {exe} complete -q {simp_path}'
+    command = sys.executable+f' {exe} complete {simp_path}'
     out,err,rc = execute(command)
 
-    command = sys.executable+f' {exe} unset -q got_output analyzed {simp_path}'
+    command = sys.executable+f' {exe} unset got_output analyzed {simp_path}'
     out,err,rc = execute(command)
 
-    command = sys.executable+f' {exe} show -q {simp_path}'
+    command = sys.executable+f' {exe} show {simp_path}'
     out,err,rc = execute(command)
 
     out_ref = f'''
