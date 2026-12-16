@@ -173,6 +173,9 @@ string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE)
 message(STATUS "CMAKE_BUILD_TYPE is ${CMAKE_BUILD_TYPE}")
 
 option(VPL_OMP "Use OpenMP threading for Vendor Performance Libraries" ${QMC_OMP})
+set(QMC_VECLIB
+    "AUTO"
+    CACHE STRING "Vector math library for compiler auto-vectorization (AUTO, none, libmvec, or compiler-specific)")
 option(QMC_BUILD_SANDBOX_ONLY "Build only applications in Sandbox directory" OFF)
 option(ENABLE_GCOV "Enable code coverage" OFF)
 option(ENABLE_PYCOV "Enable python code coverage" OFF)
