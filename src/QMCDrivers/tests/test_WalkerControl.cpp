@@ -28,6 +28,7 @@
 #include "Utilities/FairDivide.h"
 #include "Utilities/for_testing/NativeInitializerPrint.hpp"
 #include "Utilities/FakeRandom.h"
+#include "CPU/math.hpp"
 
 
 //#include "Concurrency/Info.hpp"
@@ -239,8 +240,8 @@ TEST_CASE("WalkerControl stochastic comb boundaries and offset sweep", "[drivers
 
   for (const auto& rank_weights : std::vector<std::vector<Real>>{{0},
                                                                  {-1},
-                                                                 {std::numeric_limits<Real>::infinity()},
-                                                                 {std::numeric_limits<Real>::quiet_NaN()}})
+                                                                 {qmcplusplus::numeric_limits<Real>::infinity()},
+                                                                 {qmcplusplus::numeric_limits<Real>::quiet_NaN()}})
     CHECK_THROWS_AS(Fixture::comb({1}, rank_weights, 0, 1, 0.25, counts), UniformCommunicateError);
   CHECK_THROWS_AS(Fixture::comb({1}, {1}, 0, 0, 0.25, counts), UniformCommunicateError);
   CHECK_THROWS_AS(Fixture::comb({1}, {1}, 0, 1, 1, counts), UniformCommunicateError);
@@ -423,7 +424,8 @@ TEST_CASE("WalkerControl skipped comb and coordinated errors", "[drivers][stocha
     testing::UnifiedDriverWalkerControlMPITest test;
     test.testSkippedComb(debug);
   }
-  for (double invalid : {0., -1., std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()})
+  for (double invalid :
+       {0., -1., qmcplusplus::numeric_limits<double>::infinity(), qmcplusplus::numeric_limits<double>::quiet_NaN()})
   {
     testing::UnifiedDriverWalkerControlMPITest test;
     test.testInvalidWeights(invalid);

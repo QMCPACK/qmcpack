@@ -19,7 +19,8 @@
 std::string getXMLAttributeValue(const xmlNodePtr cur, const std::string_view name)
 {
   std::string attr_value;
-  xmlChar* attr_char = xmlGetProp(cur, castCharToXMLChar(name.data()));
+  const std::string attr_name(name);
+  xmlChar* attr_char = xmlGetProp(cur, castCharToXMLChar(attr_name.c_str()));
   if (attr_char)
   {
     attr_value.assign(castXMLCharToChar(attr_char));

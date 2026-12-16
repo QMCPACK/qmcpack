@@ -9,14 +9,12 @@ list(APPEND diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS "localecp" "-13.06854246
 list(APPEND diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS "nonlocalecp" "2.05740964 0.0246666124")
 list(APPEND diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS "ionion" "-25.55132719 0.000002")
 qmc_run_and_check(
-  long-diamondC_2x1x1_pp-msd_lcao_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
-  vmc_long.in.xml
-  1
-  16
-  TRUE
-  0
-  diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS #VMC
+  BASE_NAME long-diamondC_2x1x1_pp-msd_lcao_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE vmc_long.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS #VMC
 )
 
 # VMC short run with no Jastrows
@@ -30,14 +28,12 @@ list(APPEND diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS "localecp" "-13.0685424
 list(APPEND diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS "nonlocalecp" "2.05740964 0.077946495184")
 list(APPEND diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS "ionion" "-25.55132719 0.000002")
 qmc_run_and_check(
-  short-diamondC_2x1x1_pp-msd_lcao_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
-  vmc_short.in.xml
-  1
-  16
-  TRUE
-  0
-  diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS #VMC
+  BASE_NAME short-diamondC_2x1x1_pp-msd_lcao_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE vmc_short.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS #VMC
 )
 
 # Deterministic test
@@ -116,16 +112,13 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-msd_lcao_jas-vmc
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
-  det_vmc_dmc.in.xml
-  1
-  1
-  TRUE
-  0
-  det_diamondC_2x1x1-Gaussian_pp_MSD_SHORT_VMC_SCALARS #VMC
-  1
-  det_diamondC_2x1x1-Gaussian_pp_MSD_SHORT_DMC_SCALARS #DMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-msd_lcao_jas-vmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE det_vmc_dmc.in.xml
+  SERIES 0 1
+  SCALAR_VALUES
+    det_diamondC_2x1x1-Gaussian_pp_MSD_SHORT_VMC_SCALARS #VMC
+    det_diamondC_2x1x1-Gaussian_pp_MSD_SHORT_DMC_SCALARS #DMC
 )
 
 if(QMC_MIXED_PRECISION)
@@ -315,18 +308,15 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch_dmcbatch_mwalkers
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
-  det_qmc_vmcbatch_dmcbatch_mwalkers.in.xml
-  1
-  4
-  TRUE
-  0
-  det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r1-t4_1_SCALARS # VMC without drift
-  1
-  det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r1-t4_2_SCALARS # VMC with drift
-  2
-  det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r1-t4_3_SCALARS # DMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch_dmcbatch_mwalkers
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE det_qmc_vmcbatch_dmcbatch_mwalkers.in.xml
+  THREADS 4
+  SERIES 0 1 2
+  SCALAR_VALUES
+    det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r1-t4_1_SCALARS # VMC without drift
+    det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r1-t4_2_SCALARS # VMC with drift
+    det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r1-t4_3_SCALARS # DMC
 )
 
 if(QMC_MIXED_PRECISION)
@@ -516,18 +506,16 @@ else()
 endif()
 
 qmc_run_and_check(
-  deterministic-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch_dmcbatch_mwalkers
-  "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
-  det_qmc_vmcbatch_dmcbatch_mwalkers.in.xml
-  2
-  3
-  TRUE
-  0
-  det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r2-t3_1_SCALARS # VMC without drift
-  1
-  det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r2-t3_2_SCALARS # VMC with drift
-  2
-  det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r2-t3_3_SCALARS # DMC
+  BASE_NAME deterministic-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch_dmcbatch_mwalkers
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE det_qmc_vmcbatch_dmcbatch_mwalkers.in.xml
+  PROCS 2
+  THREADS 3
+  SERIES 0 1 2
+  SCALAR_VALUES
+    det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r2-t3_1_SCALARS # VMC without drift
+    det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r2-t3_2_SCALARS # VMC with drift
+    det_diamondC_2x1x1-Gaussian_pp_MSD_VMC_DMC_BATCH_MWALKERS-r2-t3_3_SCALARS # DMC
 )
 
 get_property(CURRENT_TESTS DIRECTORY PROPERTY TESTS)

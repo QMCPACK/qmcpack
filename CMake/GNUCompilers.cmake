@@ -92,11 +92,9 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffast-math")
 #     x86_64: -march
 #     powerpc: -mpcu
 #     arm: -mpcu
-#     default or cray: none
+#     default: none
 #--------------------------------------
-if(CMAKE_SYSTEM_NAME STREQUAL "CrayLinuxEnvironment")
-  # It's a cray machine. Don't do anything
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
   # the case for x86_64
   # check if the user has already specified -march=XXXX option for cross-compiling.
   if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")
@@ -121,6 +119,29 @@ try_compile(PASS_GLIBC ${CMAKE_BINARY_DIR} ${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRE
             CMAKE_FLAGS "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}" OUTPUT_VARIABLE COMPILE_OUTPUT)
 if(NOT PASS_GLIBC)
   message(FATAL_ERROR "Test glibc compilation failed. Output:\n${COMPILE_OUTPUT}")
+endif()
+
+# Vector math library (-mveclibabi=... or glibc default libmvec)
+if(NOT CMAKE_CXX_FLAGS MATCHES "-mveclibabi=")
+  if(QMC_VECLIB STREQUAL "AUTO" OR QMC_VECLIB STREQUAL "libmvec")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      message(STATUS "GCC vector math library: libmvec (glibc default)")
+    elseif(QMC_VECLIB STREQUAL "libmvec")
+      message(FATAL_ERROR "QMC_VECLIB=libmvec is only supported on Linux with glibc")
+    else()
+      message(STATUS "GCC vector math library: none")
+    endif()
+  elseif(QMC_VECLIB STREQUAL "none")
+    message(STATUS "GCC vector math library: none")
+  else()
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag("-mveclibabi=${QMC_VECLIB}" GCC_VECLIB_SUPPORTED)
+    if(NOT GCC_VECLIB_SUPPORTED)
+      message(FATAL_ERROR "Unsupported GCC vector math library: -mveclibabi=${QMC_VECLIB}")
+    endif()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mveclibabi=${QMC_VECLIB}")
+    message(STATUS "GCC vector math library: ${QMC_VECLIB} (-mveclibabi=${QMC_VECLIB})")
+  endif()
 endif()
 
 # Add static flags if necessary

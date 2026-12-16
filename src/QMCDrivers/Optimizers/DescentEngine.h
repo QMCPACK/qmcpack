@@ -19,6 +19,7 @@
 #include "Configuration.h"
 #include "Message/Communicate.h"
 #include "VariableSet.h"
+#include "Utilities/RandomBase.h"
 #include <libxml/tree.h>
 #include <vector>
 
@@ -293,7 +294,7 @@ public:
   const std::vector<ValueType>& getAveragedDerivatives() const { return lderivs_; }
 
   /// helper method for updating parameter values with descent
-  void updateParameters();
+  void updateParameters(RandomBase<FullPrecRealType>& rng);
 
   /// helper method for seting step sizes for different parameter types in
   /// descent optimization

@@ -29,7 +29,7 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
     n_vec_[i] = elecs.last(i) - elecs.first(i);
   n_e_ = elecs.getTotalNum();
 
-  d_aa_id_ = elecs.addTable(elecs, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP);
+  d_aa_id_ = elecs.addTable(elecs, DTModes::ALL_OFF);
 
   // legacy behavior is that the input rmax wins these are overwritten by input tags for rmax
   if (elecs.getLattice().SuperCellEnum)
@@ -162,6 +162,8 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
                                           const RefVector<QMCHamiltonian>& hams,
                                           RandomBase<FullPrecReal>& rng)
 {
+  DistanceTable::DistRow dist(n_e_);
+  DistanceTable::DisplRow displ(n_e_);
   for (int iw = 0; iw < walkers.size(); ++iw)
   {
     Real weight       = walkers[iw].get().Weight;
@@ -169,8 +171,8 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
     const auto& dii(pset.getDistTableAA(d_aa_id_));
     for (int iat = 1; iat < dii.centers(); ++iat)
     {
-      const auto& dist = dii.getDistRow(iat);
-      const int ig     = pset.GroupID[iat];
+      dii.evalRow(pset, iat, dist, displ, 0, iat);
+      const int ig = pset.GroupID[iat];
       for (int j = 0; j < iat; ++j)
       {
         const Real r = dist[j];
