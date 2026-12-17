@@ -50,7 +50,6 @@ public:
   std::string getClassName() const override { return "MultiSlaterDetAdjoint"; }
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
   void checkOutVariables(const OptVariables& active) override;
-  void resetParametersExclusive(const OptVariables& active) override;
   void buildOptVariables();
 
   void calcIndividualDetRatios(Vector<ValueType>& ratios) override;
@@ -131,7 +130,6 @@ public:
 private:
   int getDetID(const int iat) const { return static_cast<int>(DetID[iat]); }
   void precomputeC_otherDs(int ig);
-  void ensureAdjointReady(int det_id);
   LogValue evaluateVGLFromDets(const ParticleSet& P,
                                ParticleSet::ParticleGradient& g_tmp,
                                ParticleSet::ParticleLaplacian& l_tmp);
@@ -155,7 +153,6 @@ private:
 
   // Precomputed cross-spin coefficients per spin group
   std::vector<ValueVector> C_otherDs;
-  std::vector<bool> adjoint_valid_;
 
   ParticleSet::ParticleGradient myG;
   ParticleSet::ParticleLaplacian myL;

@@ -27,7 +27,6 @@ MultiSlaterDetAdjoint::MultiSlaterDetAdjoint(ParticleSet& targetPtcl,
       Dets(std::move(dets)),
       DetID(targetPtcl.getTotalNum()),
       C_otherDs(Dets.size()),
-      adjoint_valid_(Dets.size(), false),
       myG(targetPtcl.getTotalNum()),
       myL(targetPtcl.getTotalNum()),
       RatioTimer_(createGlobalTimer("MultiSlaterDetAdjoint::ratio")),
@@ -55,10 +54,7 @@ void MultiSlaterDetAdjoint::initialize(std::shared_ptr<const std::vector<std::ve
   Optimizable = optimizable;
   assert(C2node->size() == Dets.size());
   for (size_t id = 0; id < Dets.size(); ++id)
-  {
     C_otherDs[id].resize(Dets[id]->getNumDets());
-    adjoint_valid_[id] = false;
-  }
 }
 
 void MultiSlaterDetAdjoint::precomputeC_otherDs(int ig)
@@ -83,16 +79,6 @@ void MultiSlaterDetAdjoint::precomputeC_otherDs(int ig)
   }
 }
 
-void MultiSlaterDetAdjoint::ensureAdjointReady(int det_id)
-{
-  if (!adjoint_valid_[det_id])
-  {
-    precomputeC_otherDs(det_id);
-    Dets[det_id]->buildAdjoint(C_otherDs[det_id], /*recompute_ratios=*/false);
-    adjoint_valid_[det_id] = true;
-  }
-}
-
 WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateVGLFromDets(const ParticleSet& P,
                                                                            ParticleSet::ParticleGradient& g_tmp,
                                                                            ParticleSet::ParticleLaplacian& l_tmp)
@@ -101,7 +87,6 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateVGLFromDets(const
   {
     precomputeC_otherDs(static_cast<int>(id));
     Dets[id]->buildAdjoint(C_otherDs[id], /*recompute_ratios=*/false);
-    adjoint_valid_[id] = true;
     Dets[id]->evalGradLaplAllFromAdjoint(g_tmp, l_tmp);
   }
 
@@ -138,15 +123,12 @@ void MultiSlaterDetAdjoint::prepareGroup(ParticleSet& /*P*/, int ig)
 {
   precomputeC_otherDs(ig);
   Dets[ig]->buildAdjoint(C_otherDs[ig], /*recompute_ratios=*/false);
-  adjoint_valid_[ig] = true;
 }
 
 WaveFunctionComponent::GradType MultiSlaterDetAdjoint::evalGrad(ParticleSet& /*P*/, int iat)
 {
   ScopedTimer local_timer(EvalGradTimer_);
-  const int det_id = getDetID(iat);
-  ensureAdjointReady(det_id);
-  return Dets[det_id]->evalGradFromAdjoint(iat);
+  return Dets[getDetID(iat)]->evalGradFromAdjoint(iat);
 }
 
 WaveFunctionComponent::GradType MultiSlaterDetAdjoint::evalGradWithSpin(ParticleSet& /*P*/,
@@ -154,10 +136,8 @@ WaveFunctionComponent::GradType MultiSlaterDetAdjoint::evalGradWithSpin(Particle
                                                                         ComplexType& spingrad)
 {
   ScopedTimer local_timer(EvalGradTimer_);
-  const int det_id = getDetID(iat);
-  ensureAdjointReady(det_id);
   ComplexType sg_iat(0);
-  GradType grad_iat = Dets[det_id]->evalGradWithSpinFromAdjoint(iat, sg_iat);
+  GradType grad_iat = Dets[getDetID(iat)]->evalGradWithSpinFromAdjoint(iat, sg_iat);
   spingrad += sg_iat;
   return grad_iat;
 }
@@ -165,19 +145,15 @@ WaveFunctionComponent::GradType MultiSlaterDetAdjoint::evalGradWithSpin(Particle
 WaveFunctionComponent::PsiValue MultiSlaterDetAdjoint::ratio(ParticleSet& P, int iat)
 {
   ScopedTimer local_timer(RatioTimer_);
-  const int det_id = getDetID(iat);
-  ensureAdjointReady(det_id);
-  curRatio = Dets[det_id]->evalRatioFromAdjoint(P, iat);
+  curRatio = Dets[getDetID(iat)]->evalRatioFromAdjoint(P, iat);
   return curRatio;
 }
 
 WaveFunctionComponent::PsiValue MultiSlaterDetAdjoint::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
 {
   ScopedTimer local_timer(RatioGradTimer_);
-  const int det_id = getDetID(iat);
-  ensureAdjointReady(det_id);
   GradType dummy;
-  curRatio = Dets[det_id]->evalRatioGradFromAdjoint(P, iat, dummy);
+  curRatio = Dets[getDetID(iat)]->evalRatioGradFromAdjoint(P, iat, dummy);
   grad_iat += dummy;
   return curRatio;
 }
@@ -188,11 +164,9 @@ WaveFunctionComponent::PsiValue MultiSlaterDetAdjoint::ratioGradWithSpin(Particl
                                                                          ComplexType& spingrad_iat)
 {
   ScopedTimer local_timer(RatioGradTimer_);
-  const int det_id = getDetID(iat);
-  ensureAdjointReady(det_id);
   GradType dummy;
   ComplexType spindummy(0);
-  curRatio = Dets[det_id]->evalRatioGradWithSpinFromAdjoint(P, iat, dummy, spindummy);
+  curRatio = Dets[getDetID(iat)]->evalRatioGradWithSpinFromAdjoint(P, iat, dummy, spindummy);
   grad_iat += dummy;
   spingrad_iat += spindummy;
   return curRatio;
@@ -201,9 +175,7 @@ WaveFunctionComponent::PsiValue MultiSlaterDetAdjoint::ratioGradWithSpin(Particl
 void MultiSlaterDetAdjoint::evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios)
 {
   ScopedTimer local_timer(RatioTimer_);
-  const int det_id = getDetID(VP.refPtcl);
-  ensureAdjointReady(det_id);
-  Dets[det_id]->evalRatiosVPFromAdjoint(VP, ratios);
+  Dets[getDetID(VP.refPtcl)]->evalRatiosVPFromAdjoint(VP, ratios);
 }
 
 void MultiSlaterDetAdjoint::evaluateSpinorRatios(const VirtualParticleSet& VP,
@@ -211,24 +183,16 @@ void MultiSlaterDetAdjoint::evaluateSpinorRatios(const VirtualParticleSet& VP,
                                                  std::vector<ValueType>& ratios)
 {
   ScopedTimer local_timer(RatioTimer_);
-  const int det_id = getDetID(VP.refPtcl);
-  ensureAdjointReady(det_id);
-  Dets[det_id]->evalSpinorRatiosVPFromAdjoint(VP, spinor_multiplier, ratios);
+  Dets[getDetID(VP.refPtcl)]->evalSpinorRatiosVPFromAdjoint(VP, spinor_multiplier, ratios);
 }
 
 void MultiSlaterDetAdjoint::acceptMove(ParticleSet& P, int iat, bool /*safe_to_delay*/)
 {
   ScopedTimer local_timer(AccRejTimer_);
   const int det_id = getDetID(iat);
-  if (!adjoint_valid_[det_id])
-    precomputeC_otherDs(det_id);
 
   Dets[det_id]->acceptMove(P, iat);
   Dets[det_id]->buildAdjoint(C_otherDs[det_id], /*recompute_ratios=*/true);
-  adjoint_valid_[det_id] = true;
-  for (size_t id = 0; id < Dets.size(); ++id)
-    if (static_cast<int>(id) != det_id)
-      adjoint_valid_[id] = false;
 
   psi_ratio_to_ref_det_ = Dets[det_id]->getRAdjoint();
   log_value_            = convertValueToLog(psi_ratio_to_ref_det_);
@@ -276,8 +240,6 @@ void MultiSlaterDetAdjoint::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
 
   buf.get(log_value_);
   buf.get(psi_ratio_to_ref_det_);
-
-  std::fill(adjoint_valid_.begin(), adjoint_valid_.end(), false);
 }
 
 std::unique_ptr<WaveFunctionComponent> MultiSlaterDetAdjoint::makeClone(ParticleSet& tqp) const
@@ -306,15 +268,6 @@ void MultiSlaterDetAdjoint::checkOutVariables(const OptVariables& active)
   for (size_t id = 0; id < Dets.size(); ++id)
     if (Dets[id]->isOptimizable())
       Dets[id]->checkOutVariables(active);
-}
-
-void MultiSlaterDetAdjoint::resetParametersExclusive(const OptVariables& active)
-{
-  if (!CI_Optimizable || !myVars)
-    return;
-
-  MultiSlaterDetBase::resetParametersExclusive(active);
-  std::fill(adjoint_valid_.begin(), adjoint_valid_.end(), false);
 }
 
 void MultiSlaterDetAdjoint::buildOptVariables()
@@ -426,10 +379,7 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
     myL_temp = ValueType(0);
 
     for (size_t id = 0; id < Dets.size(); ++id)
-    {
-      ensureAdjointReady(static_cast<int>(id));
       Dets[id]->evalGradLaplAllFromAdjoint(myG_temp, myL_temp);
-    }
 
     PsiValue lapl_sum(0);
     PsiValue gg(0);
