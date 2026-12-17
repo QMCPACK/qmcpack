@@ -3,8 +3,9 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from signal import SIGKILL
+from signal import SIGKILL, SIGTERM
 from subprocess import PIPE, Popen, TimeoutExpired
+from time import monotonic, sleep
 
 import numpy as np
 import pytest
@@ -44,6 +45,17 @@ def run_example_script(script: Path, test_path: Path) -> tuple[bool, str]:
             out, err = process.communicate(timeout=30)
         except TimeoutExpired:
             try:
+                # MPI ranks can have separate process groups. Give the launcher
+                # time to terminate them before forcing the workflow group down.
+                # Note that there SHOULD NOT be tests that spawn multiple processes,
+                # unless there is widespread developer agreement that multi-process
+                # tests are allowed.
+                os.killpg(process.pid, SIGTERM)
+                deadline = monotonic() + 5
+                while monotonic() < deadline:
+                    process.poll()
+                    os.killpg(process.pid, 0)
+                    sleep(0.05)
                 os.killpg(process.pid, SIGKILL)
             except ProcessLookupError:
                 pass
