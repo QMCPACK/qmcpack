@@ -390,21 +390,16 @@ qmc_run_and_check(
   INPUT_FILE det_heg-SJB_batched.xml)
 
 if(NOT QMC_MIXED_PRECISION)
-  list(APPEND DET_HEG14GSSJB_OPT_SCALARS "totenergy" "-0.93078813 0.000001")
-
-  qmc_run_and_check(
-    BASE_NAME deterministic-heg_14_gamma-sd_bf_jas-opt
-    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-    INPUT_FILE det_heg-SJB_opt.xml
-    SERIES 2
-    SCALAR_VALUES DET_HEG14GSSJB_OPT_SCALARS # VMC
-    CHECK_SCRIPT check_opt.py
-    CHECK_ARGS -s 1 -p det_heg_SJB -r ./qmc-ref/ref_det_heg_SJB.s001.opt.xml)
+  list(APPEND DET_HEG14GSSJB_OPTBATCH_SCALARS "totenergy" "-0.93078893 0.000001")
 
   qmc_run_and_check(
     BASE_NAME deterministic-heg_14_gamma-sd_bf_jas-optbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
-    INPUT_FILE det_heg-SJB_optbatch.xml)
+    INPUT_FILE det_heg-SJB_optbatch.xml
+    SERIES 2
+    SCALAR_VALUES DET_HEG14GSSJB_OPTBATCH_SCALARS # VMC
+    CHECK_SCRIPT check_opt.py
+    CHECK_ARGS -s 1 -p det_heg_SJB_optbatch -r ./qmc-ref/ref_det_heg_SJB_optbatch.s001.opt.xml)
 
 endif()
 

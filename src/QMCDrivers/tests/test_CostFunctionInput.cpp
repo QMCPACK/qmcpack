@@ -15,7 +15,8 @@
 #include "Message/UniformCommunicateError.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "Particle/MCWalkerConfiguration.h"
-#include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
+#include "Particle/SampleStack.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "Utilities/RuntimeOptions.h"
 
@@ -23,11 +24,11 @@
 namespace qmcplusplus
 {
 
-class QMCCostFunctionTest : public QMCCostFunctionBase
+class CostFunctionTest : public CostFunction
 {
 public:
-  QMCCostFunctionTest(MCWalkerConfiguration& w, TrialWaveFunction& psi, QMCHamiltonian& h, Communicate& c)
-      : QMCCostFunctionBase(w, psi, h, c)
+  CostFunctionTest(MCWalkerConfiguration& w, TrialWaveFunction& psi, QMCHamiltonian& h, Communicate& c)
+      : CostFunction(w, psi, h, samples_, {1}, c)
   {}
 
   void GradCost(std::vector<Return_rt>& PGradient, const std::vector<Return_rt>& PM, Return_rt FiniteDiff = 0) override
@@ -57,6 +58,9 @@ public:
   }
 
   xmlDocPtr getDoc() { return m_doc_out; }
+
+private:
+  SampleStack samples_;
 };
 
 class DummyOptimizableWFC : public WaveFunctionComponent, public OptimizableObject
@@ -100,7 +104,7 @@ TEST_CASE("updateXmlNodes", "[drivers]")
 
   Communicate& comm(*OHMMS::Controller);
 
-  QMCCostFunctionTest cost(w, psi, h, comm);
+  CostFunctionTest cost(w, psi, h, comm);
 
   cost.setRootName("tmp");
 
@@ -135,7 +139,7 @@ TEST_CASE("updateXmlNodes with existing element", "[drivers]")
 
   Communicate& comm(*OHMMS::Controller);
 
-  QMCCostFunctionTest cost(w, psi, h, comm);
+  CostFunctionTest cost(w, psi, h, comm);
   cost.setRootName("tmp2");
 
   const char* wf_xml = R"(
@@ -161,7 +165,7 @@ TEST_CASE("updateXmlNodes with existing element", "[drivers]")
   xmlXPathFreeContext(acontext);
 }
 
-TEST_CASE("QMCCostFunctionBase variational_subset", "[drivers]")
+TEST_CASE("CostFunction variational_subset", "[drivers]")
 {
   const SimulationCell simulation_cell;
   MCWalkerConfiguration w(simulation_cell);
@@ -172,7 +176,7 @@ TEST_CASE("QMCCostFunctionBase variational_subset", "[drivers]")
   psi.addComponent(std::make_unique<DummyOptimizableWFC>("ud", std::vector<std::string>{"ud_0"}));
 
   Communicate& comm(*OHMMS::Controller);
-  QMCCostFunctionTest cost(w, psi, h, comm);
+  CostFunctionTest cost(w, psi, h, comm);
 
   SECTION("invalid variational_subset throws")
   {

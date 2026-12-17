@@ -12,11 +12,11 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-/** @file QMCFixedSampleLinearOptimizeBatched.h
+/** @file WFOptDriver.h
  * @brief Definition of QMCDriver which performs VMC and optimization.
  */
-#ifndef QMCPLUSPLUS_QMCFSLINEAROPTIMIZATION_BATCHED_H
-#define QMCPLUSPLUS_QMCFSLINEAROPTIMIZATION_BATCHED_H
+#ifndef QMCPLUSPLUS_WFOPTDRIVER_H
+#define QMCPLUSPLUS_WFOPTDRIVER_H
 
 #include "QMCDrivers/QMCDriverNew.h"
 #include "QMCDrivers/QMCDriverInput.h"
@@ -37,20 +37,20 @@ namespace qmcplusplus
 
 
 ///forward declaration of a cost function
-class QMCCostFunctionBase;
+class CostFunction;
 class VMCBatched;
 class GradientTest;
 namespace testing
 {
-class QMCFixedSampleLinearOptimizeInputTest;
+class WFOptDriverInputTest;
 }
 
 
-class QMCFixedSampleLinearOptimizeBatched : public QMCDriverNew
+class WFOptDriver : public QMCDriverNew
 {
 public:
   ///Constructor.
-  QMCFixedSampleLinearOptimizeBatched(const ProjectData& project_data,
+  WFOptDriver(const ProjectData& project_data,
                                       QMCDriverInput&& qmcdriver_input,
                                       VMCDriverInput&& vmcdriver_input,
                                       WalkerConfigurations& wc,
@@ -60,7 +60,7 @@ public:
                                       Communicate& comm);
 
   ///Destructor
-  ~QMCFixedSampleLinearOptimizeBatched() override;
+  ~WFOptDriver() override;
 
   QMCRunType getRunType() override { return QMCRunType::LINEAR_OPTIMIZE; }
 
@@ -87,7 +87,7 @@ public:
 
 
 private:
-  friend class testing::QMCFixedSampleLinearOptimizeInputTest;
+  friend class testing::WFOptDriverInputTest;
 
   NRCOptimization<RealType> nrc_opt_;
 
@@ -195,7 +195,7 @@ private:
   ParameterSet m_param;
 
   ///target cost function to optimize
-  std::unique_ptr<QMCCostFunctionBase> optTarget;
+  std::unique_ptr<CostFunction> optTarget;
 
   ///vmc engine
   std::unique_ptr<VMCBatched> vmcEngine;
