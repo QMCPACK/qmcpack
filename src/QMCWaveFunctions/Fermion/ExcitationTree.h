@@ -33,10 +33,13 @@ namespace qmcplusplus
  *  Given the packed table matrix \f$ T = M_0^{-1} M_{\text{virt}} \f$, each
  *  unique excited determinant \f$ k \ge 1 \f$ of excitation level \f$ n_k \f$
  *  has ratio \f$ D_k / D_0 = s_k \det(T^{(k)}) \f$.
- *  After sorting the row indices \f$ R_k = (r_0 < \dots < r_{n_k-1}) \f$ and
- *  packed virtual column indices \f$ C_k = (c_0 < \dots < c_{n_k-1}) \f$ (folding
- *  the insertion-sort swap parities into \c det_tree_sign_[k]), each node at
- *  level \f$ l \ge 1 \f$ represents the \f$ l \times l \f$ minor
+ *  After ordering the row indices \f$ R_k = (r_0 \prec \dots \prec r_{n_k-1}) \f$
+ *  by descending excitation frequency (ties broken by ascending index, so the
+ *  most-frequently excited holes stay in shared lower-level prefixes and the
+ *  least-frequently excited hole is peeled off first) and sorting the packed
+ *  virtual column indices \f$ C_k = (c_0 < \dots < c_{n_k-1}) \f$ (folding the
+ *  insertion-sort swap parities into \c det_tree_sign_[k]), each node at level
+ *  \f$ l \ge 1 \f$ represents the \f$ l \times l \f$ minor
  *  \f$ M(R, C) = \det(T_{R, C}) \f$.
  *  Nodes at level \f$ l \ge 2 \f$ expand along their last row \f$ r = R[l - 1] \f$
  *  via division-free Laplace expansion:
@@ -93,12 +96,18 @@ public:
     det_tree_sign_.assign(ndets, RealType(0));
 
     // Find max excitation level handled by the Laplace DAG (<= MaxTreeLevel)
-    max_level_ = 0;
+    // and count per-row excitation frequencies for prefix-sharing row ordering.
+    max_level_  = 0;
+    int max_row = -1;
     for (size_t k = 0, off = 0; k < ndets; ++k)
     {
       const int n = det_data_packed[off];
-      if (n <= MaxTreeLevel)
+      if (n >= 1 && n <= MaxTreeLevel)
+      {
         max_level_ = std::max(max_level_, n);
+        for (int i = 0; i < n; ++i)
+          max_row = std::max(max_row, det_data_packed[off + 1 + i]);
+      }
       off += static_cast<size_t>(3 * n + 1);
     }
 
@@ -115,6 +124,23 @@ public:
         det_tree_sign_[0] = det_signs[0];
       return;
     }
+
+    std::vector<size_t> row_freq(static_cast<size_t>(max_row + 1), 0);
+    for (size_t k = 0, off = 0; k < ndets; ++k)
+    {
+      const int n = det_data_packed[off];
+      if (n >= 1 && n <= MaxTreeLevel)
+        for (int i = 0; i < n; ++i)
+          ++row_freq[det_data_packed[off + 1 + i]];
+      off += static_cast<size_t>(3 * n + 1);
+    }
+
+    // Order rows by descending excitation frequency (ties by ascending index) so
+    // the most common holes stay in shared lower-level prefixes and rarer holes
+    // are peeled off first at rows.back().
+    auto row_less = [&row_freq](int a, int b) {
+      return row_freq[a] > row_freq[b] || (row_freq[a] == row_freq[b] && a < b);
+    };
 
     // Key for deduplicating minors at each level: sorted (rows, cols)
     using MinorKey = std::pair<std::vector<int>, std::vector<int>>;
@@ -144,13 +170,13 @@ public:
       return local_id;
     };
 
-    auto sort_with_parity = [](std::vector<int>& v) -> RealType {
+    auto sort_with_parity = [](std::vector<int>& v, auto&& less) -> RealType {
       RealType parity(1);
       for (size_t i = 1; i < v.size(); ++i)
       {
         const int key = v[i];
         size_t j      = i;
-        while (j > 0 && v[j - 1] > key)
+        while (j > 0 && less(key, v[j - 1]))
         {
           v[j] = v[j - 1];
           --j;
@@ -176,8 +202,8 @@ public:
       {
         std::vector<int> rows(det_data_packed.begin() + off + 1, det_data_packed.begin() + off + 1 + n);
         std::vector<int> cols(det_data_packed.begin() + off + 1 + n, det_data_packed.begin() + off + 1 + 2 * n);
-        const RealType p_r = sort_with_parity(rows);
-        const RealType p_c = sort_with_parity(cols);
+        const RealType p_r = sort_with_parity(rows, row_less);
+        const RealType p_c = sort_with_parity(cols, std::less<int>{});
         det_tree_sign_[k]  = det_signs[k] * p_r * p_c;
         det_local_id[k]    = get_or_add(n, MinorKey{rows, cols});
       }

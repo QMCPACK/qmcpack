@@ -665,4 +665,73 @@ TEST_CASE("MultiDiracDeterminantAdjoint high excitation (> 6) LU fallback", "[wa
   }
 }
 
+TEST_CASE("ExcitationTree frequency-based row ordering", "[wavefunction]")
+{
+  using RealType  = QMCTraits::RealType;
+  using ValueType = QMCTraits::ValueType;
+
+  // 4 doubles sharing high-index row 5 (HOMO) with distinct lower rows 0, 1, 2, 3 and cols (0, 1).
+  // Ascending row order would peel off row 5 first -> 8 level-1 + 4 level-2 = 12 nodes.
+  // Frequency order keeps row 5 as the shared prefix -> 2 level-1 + 4 level-2 = 6 nodes.
+  std::vector<int> det_data;
+  std::vector<RealType> det_signs = {RealType(1), RealType(1), RealType(-1), RealType(1), RealType(-1)};
+  det_data.push_back(0);
+  for (int r = 0; r < 4; ++r)
+  {
+    det_data.push_back(2);
+    det_data.push_back(r);
+    det_data.push_back(5);
+    det_data.push_back(0);
+    det_data.push_back(1);
+    det_data.push_back(r);
+    det_data.push_back(5);
+  }
+
+  ExcitationTree<RealType> tree;
+  tree.build(det_data, det_signs);
+  CHECK(tree.getMaxLevel() == 2);
+  CHECK(tree.getNumNodes() == 6);
+
+  Matrix<ValueType> T(6, 2);
+  for (int r = 0; r < 6; ++r)
+  {
+    T(r, 0) = ValueType(0.3 * (r + 1) + 0.1);
+    T(r, 1) = ValueType(-0.2 * (r + 1) + 0.7);
+  }
+
+  std::vector<ValueType> node_val(tree.getNumNodes());
+  std::vector<ValueType> node_adj(tree.getNumNodes());
+  Vector<ValueType> ratios(5);
+  Vector<ValueType> eff_C(5);
+  eff_C[0] = ValueType(0.5);
+  eff_C[1] = ValueType(0.2);
+  eff_C[2] = ValueType(-0.4);
+  eff_C[3] = ValueType(0.3);
+  eff_C[4] = ValueType(0.6);
+
+  Matrix<ValueType> G(6, 2);
+  const ValueType R = tree.evaluateAdjoint(T, eff_C, true, node_val, node_adj, ratios, G);
+
+  ValueType R_ref = eff_C[0];
+  Matrix<ValueType> G_ref(6, 2);
+  G_ref = ValueType(0);
+  for (int r = 0; r < 4; ++r)
+  {
+    const int k         = r + 1;
+    const ValueType s_k = static_cast<ValueType>(det_signs[k]);
+    const ValueType det = T(r, 0) * T(5, 1) - T(r, 1) * T(5, 0);
+    CHECK(ratios[k] == ValueApprox(s_k * det));
+    R_ref += eff_C[k] * s_k * det;
+    const ValueType w = eff_C[k] * s_k;
+    G_ref(r, 0) += w * T(5, 1);
+    G_ref(r, 1) -= w * T(5, 0);
+    G_ref(5, 0) -= w * T(r, 1);
+    G_ref(5, 1) += w * T(r, 0);
+  }
+  CHECK(R == ValueApprox(R_ref));
+  for (int r = 0; r < 6; ++r)
+    for (int c = 0; c < 2; ++c)
+      CHECK(G(r, c) == ValueApprox(G_ref(r, c)));
+}
+
 } // namespace qmcplusplus
