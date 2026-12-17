@@ -662,15 +662,10 @@ void MultiDiracDeterminantAdjoint::evalRatiosVPFromAdjoint(const VirtualParticle
   computeLinearFunctional(e);
 
   const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
-  const int nq         = VP.getTotalNum();
-  for (int q = 0; q < nq; ++q)
-  {
-    Phi->evaluateValue(VP, q, psiV);
-    PsiValue psi_q(0);
-    for (int J = 0; J < NumOrbitals; ++J)
-      psi_q += static_cast<PsiValue>(u_vec_[J]) * static_cast<PsiValue>(psiV[J]);
-    ratios[q] = static_cast<ValueType>(psi_q * inv_R);
-  }
+  for (int J = 0; J < NumOrbitals; ++J)
+    vp_inv_row_[J] = static_cast<ValueType>(static_cast<PsiValue>(u_vec_[J]) * inv_R);
+
+  Phi->evaluateDetRatios(VP, psiV, vp_inv_row_, ratios);
 }
 
 void MultiDiracDeterminantAdjoint::evalSpinorRatiosVPFromAdjoint(
