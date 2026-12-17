@@ -517,8 +517,7 @@ We are continually improving our optimizers for robustness and friendliness and 
 Because of the large variation of wavefunction types carrying distinct characteristics, using several optimizers might be needed in some cases.
 We strongly suggested reading recommendations from the experts who maintain these optimizers.
 
-The batched and legacy wavefunction optimizers use the same inputs for the optimizer settings but inherit the
-input differences between the batched and legacy VMC drivers for generating the samples used for optimization. The default batched driver
+The wavefunction optimizer uses the batched VMC driver for generating the samples used for optimization. It
 can therefore make use of crowds, batching, and supports running a large number of walkers.
 
 A typical optimization block looks like the following. It starts with method="linear" and contains three blocks of parameters.

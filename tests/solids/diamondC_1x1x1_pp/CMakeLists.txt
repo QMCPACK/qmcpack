@@ -112,16 +112,6 @@ list(APPEND DIAMOND_OPT_SCALARS "nonlocalecp" "0.61540 0.0068")
 list(APPEND DIAMOND_OPT_SCALARS "samples" "128000 0.0")
 
 qmc_run_and_check(
-  BASE_NAME short-diamondC_1x1x1_pp-sd_jas-opt
-  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
-  INPUT_FILE qmc_short_opt.in.xml
-  THREADS 16
-  SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
-  SERIES 3
-  SCALAR_VALUES DIAMOND_OPT_SCALARS # VMC
-)
-
-qmc_run_and_check(
   BASE_NAME short-diamondC_1x1x1_pp-sd_jas-optbatch
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   INPUT_FILE qmc_short_optbatch.in.xml
@@ -1859,31 +1849,6 @@ if(NOT QMC_MIXED_PRECISION)
     0
     SCALAR_VALUES
     DET_DIAMOND_PARAM)
-
-  list(APPEND DET_DIAMOND_PARAM_LEGACY uu_0 1.1546e-08 0.00001)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY uu_1 5.9577e-06 0.00010)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY ud_0 0.00000051 0.00001)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY ud_1 -0.00568847 0.00001)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY eC_2 1.8608 0.00002)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY eC_3 4.7107 0.00003)
-
-  qmc_run_and_check_custom_scalar(
-    BASE_NAME
-    deterministic-diamondC_1x1x1_pp-sd_jas-opt_param_grad
-    BASE_DIR
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
-    INPUT_FILE
-    det_qmc_param_grad_legacy_driver.xml
-    PROCS
-    1
-    THREADS
-    1
-    SERIES
-    0
-    EQUILIBRATION
-    0
-    SCALAR_VALUES
-    DET_DIAMOND_PARAM_LEGACY)
 endif()
 
 #
