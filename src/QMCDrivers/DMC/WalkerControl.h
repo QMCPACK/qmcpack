@@ -53,13 +53,15 @@ public:
    *
    * Set the SwapMode to zero so that instantiation can be done
    */
-  WalkerControl(Communicate* c, RandomBase<FullPrecRealType>& rng, bool use_fixed_pop = false);
+  WalkerControl(Communicate& c, RandomBase<FullPrecRealType>& rng, bool use_fixed_pop = false);
 
   /** empty destructor to clean up the derived classes */
   ~WalkerControl();
 
-  /** start a block */
-  void start();
+  /** start a run and open the .dmc.dat file
+   * @param root_name root name for the output file
+   */
+  void start(const std::string& root_name);
 
   /** take averages and writes to a file */
   void writeDMCdat(int iter, const std::vector<FullPrecRealType>& curData);
@@ -72,7 +74,7 @@ public:
    *  **This has many side effects**
    *  pop passed in may return with different numbers of walkers
    *  pop walkers will have states altered:
-   *  walker weights set to 1.0
+   *  walker weights set to 1.0 (dynamic/variable population) or fix population and conserved total weight
    *  walker multiplicities set to 1.0
    */
   void branch(int iter, MCPopulation& pop, bool do_not_branch);
@@ -81,9 +83,7 @@ public:
 
   MCDataType<FullPrecRealType>& get_ensemble_property() { return ensemble_property_; }
   void set_ensemble_property(MCDataType<FullPrecRealType>& ensemble_property)
-  {
-    ensemble_property_ = ensemble_property;
-  }
+  { ensemble_property_ = ensemble_property; }
   IndexType get_num_contexts() const { return num_ranks_; }
   const std::vector<int>& getNumPerRank() { return num_per_rank_; }
 
@@ -94,12 +94,29 @@ private:
   /// kill dead walkers in the population
   static void killDeadWalkersOnRank(MCPopulation& pop);
 
-  static std::vector<IndexType> syncFutureWalkersPerRank(Communicate* comm, IndexType n_walkers);
+  static std::vector<IndexType> syncFutureWalkersPerRank(Communicate& comm, IndexType n_walkers);
 
   /** update the curData state buffer.
    *  weighted sum over walker properties then all reduce.  see discussion #curData
    */
-  void computeCurData(const UPtrVector<MCPWalker>& walkers, std::vector<FullPrecRealType>& curData);
+  void computeCurData(const UPtrVector<MCPWalker>& walkers, std::vector<FullPrecRealType>& curData, bool do_not_branch);
+
+  /** Assign comb intervals to walker weights.
+   * Rank endpoints are shared exactly, including empty/zero-weight ranks; offset is in [0,1).
+   * No walkers are copied here. num_per_rank gives source offspring counts for the existing balancer.
+   * \param[in,out] walkers Local walkers. Update their multiplicity fields only.
+   * \param[in] rank_weights Global weight sums indexed by MPI rank. Must be identical on every rank.
+   * \param[in] rank MPI rank whose local walkers are being assigned offspring.
+   * \param[in] population Input fixed global number of offspring, also the number of comb teeth.
+   * \param[in] offset Shared uniform draw in [0,1), expressed as a fraction of the tooth spacing.
+   * \param[out] num_per_rank Offspring counts by source rank before MPI load balancing; their sum is population.
+   */
+  static void assignStochasticComb(const UPtrVector<MCPWalker>& walkers,
+                                   const std::vector<FullPrecRealType>& rank_weights,
+                                   int rank,
+                                   int population,
+                                   FullPrecRealType offset,
+                                   std::vector<int>& num_per_rank);
 
   /** creates the distribution plan
    *

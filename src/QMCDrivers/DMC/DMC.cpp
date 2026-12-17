@@ -46,7 +46,7 @@ DMC::DMC(const ProjectData& project_data,
          TrialWaveFunction& psi,
          QMCHamiltonian& h,
          const UPtrVector<RandomBase<QMCTraits::FullPrecRealType>>& rngs,
-         Communicate* comm,
+         Communicate& comm,
          bool enable_profiling)
     : QMCDriver(project_data, w, psi, h, comm, "DMC", enable_profiling),
       rngs_(rngs),
@@ -71,10 +71,11 @@ void DMC::resetUpdateEngines()
   ReportEngine PRE("DMC", "resetUpdateEngines");
   bool fixW = (Reconfiguration == "runwhileincorrect");
   if (Reconfiguration != "no" && Reconfiguration != "runwhileincorrect")
-    throw std::runtime_error("Reconfiguration is currently broken and gives incorrect results. Use dynamic "
+    throw std::runtime_error("Reconfiguration is broken and gives incorrect results in legacy DMC. Use dynamic "
                              "population control by setting reconfiguration=\"no\" or removing the reconfiguration "
                              "option from the DMC input section. If accessing the broken reconfiguration code path "
-                             "is still desired, set reconfiguration to \"runwhileincorrect\" instead of \"yes\".");
+                             "is still desired, set reconfiguration to \"runwhileincorrect\" instead of \"yes\". "
+                             "Alternatively, switch to the batched DMC driver where reconfiguration is supported.");
   makeClones(W, Psi, H);
   Timer init_timer;
   bool spinor = false;
@@ -230,23 +231,24 @@ void DMC::run()
 
   bool variablePop = (Reconfiguration == "no");
   resetUpdateEngines();
-  //estimator does not need to collect data
-  Estimators->setCollectionMode(true);
-  Estimators->start(nBlocks);
+  branchEngine->startWalkerController(RootName);
+  Estimators->start(nBlocks, RootName);
   for (int ip = 0; ip < NumThreads; ip++)
     Movers[ip]->startRun(nBlocks, false);
 #if !defined(REMOVE_TRACEMANAGER)
   Traces->startRun(nBlocks, traceClones);
 #endif
   wlog_manager_->startRun(getWalkerLogCollectorRefs());
-  IndexType block = 0;
-  int sample      = 0;
+  int sample = 0;
 
-  RunTimeControl<> runtimeControl(run_time_manager, MaxCPUSecs, myComm->getName(), myComm->rank() == 0);
+  LoopRunTimeControl<> runtimeControl(run_time_manager, project_data_, "DMC driver", "block", myComm);
 
-  do // block
+  for (IndexType block = 0; block < nBlocks; ++block)
   {
-    dmc_loop.start();
+    if (runtimeControl.checkStop(dmc_loop, block))
+      break;
+
+    ScopeGuard<LoopTimer<>> dmc_local_timer(dmc_loop);
     Estimators->startBlock(nSteps);
     for (int ip = 0; ip < NumThreads; ip++)
       Movers[ip]->startBlock(nSteps);
@@ -277,6 +279,8 @@ void DMC::run()
           W.Collectables += wClones[ip]->Collectables;
       }
       branchEngine->branch(CurrentStep, W);
+      //accumulate collectables and energies for scalar.dat
+      Estimators->accumulate(W);
       if (variablePop)
         FairDivideLow(W.getActiveWalkers(), NumThreads, wPerRank);
       sample++;
@@ -287,25 +291,8 @@ void DMC::run()
     Traces->write_buffers(traceClones, block);
 #endif
     wlog_manager_->writeBuffers();
-    block++;
     recordBlock(block);
-    dmc_loop.stop();
-
-    bool stop_requested = false;
-    // Rank 0 decides whether the time limit was reached
-    if (!myComm->rank())
-      stop_requested = runtimeControl.checkStop(dmc_loop);
-    myComm->bcast(stop_requested);
-
-    if (stop_requested)
-    {
-      if (!myComm->rank())
-        app_log() << runtimeControl.generateStopMessage("DMC", block - 1);
-      run_time_manager.markStop();
-      break;
-    }
-
-  } while (block < nBlocks);
+  }
 
   Estimators->stop();
   for (int ip = 0; ip < NumThreads; ++ip)

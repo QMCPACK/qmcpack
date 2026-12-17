@@ -10,9 +10,11 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 
-
+#include "config.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "ProjectData.h"
+#include "Utilities/qmc_common.h"
+#include "Platforms/Host/sysutil.h"
 
 
 #include <stdio.h>
@@ -26,10 +28,6 @@ namespace qmcplusplus
 {
 TEST_CASE("ProjectData", "[ohmmsapp]")
 {
-  Communicate* c;
-  c = OHMMS::Controller;
-
-
   ProjectData proj1;
   // If no name given, it gets set to time and date
   //   and the title is set equal to the name
@@ -41,9 +39,16 @@ TEST_CASE("ProjectData", "[ohmmsapp]")
   REQUIRE(proj2.getSeriesIndex() == 1);
   REQUIRE(proj2.getTitle() == std::string("asample"));
 
-  proj2.setCommunicator(c);
   std::stringstream o2;
   proj2.get(o2);
+
+  qmc_common.setupFilenameInfixForEnsembleJobs(1, 4);
+  ProjectData proj_multi("my_group");
+  REQUIRE(proj_multi.currentMainRoot() == "my_group.g001.s000");
+
+  qmc_common.setupFilenameInfixForEnsembleJobs(0, 1);
+  ProjectData proj_single("single_group");
+  REQUIRE(proj_single.currentMainRoot() == "single_group.s000");
 }
 
 TEST_CASE("ProjectData::put no series", "[ohmmsapp]")
@@ -78,11 +83,37 @@ TEST_CASE("ProjectData::put with series", "[ohmmsapp]")
   // host and date nodes get added for output to the .cont.xml file
 }
 
+TEST_CASE("Project date formatting preserves long output", "[ohmmsapp]")
+{
+  const std::string prefix(64, 'x');
+  const std::string formatted = getDateAndTime((prefix + "%Y").c_str());
+  CHECK(formatted.substr(0, prefix.size()) == prefix);
+  CHECK(formatted.size() == prefix.size() + 4);
+}
+
+TEST_CASE("ProjectData preserves long project IDs in the output root", "[ohmmsapp]")
+{
+  for (const int length : {250, 300})
+  {
+    CAPTURE(length);
+    const std::string title(length, 'x');
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString("<project id=\"" + title + "\" series=\"12\"/>"));
+
+    ProjectData project;
+    REQUIRE(project.put(doc.getRoot()));
+    CHECK(project.currentMainRoot() == title + ".s012");
+  }
+}
+
 TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")
 {
   using DV = ProjectData::DriverVersion;
   SECTION("driver version batch")
   {
+    ProjectData proj_batch(DV::BATCH);
+    REQUIRE(proj_batch.getDriverVersion() == DV::BATCH);
+
     ProjectData proj;
     REQUIRE(proj.getDriverVersion() == DV::BATCH);
 
@@ -104,8 +135,10 @@ TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")
   }
   SECTION("driver version legacy")
   {
-    ProjectData proj;
+    ProjectData proj_legacy(DV::LEGACY);
+    REQUIRE(proj_legacy.getDriverVersion() == DV::LEGACY);
 
+    ProjectData proj;
     const char* xml_input = R"(
       <project id="test1" series="1">
         <parameter name='driver_version'>
@@ -150,6 +183,11 @@ TEST_CASE("ProjectData::TestIsComplex", "[ohmmsapp]")
   REQUIRE(proj.isComplex());
 #else
   REQUIRE(!proj.isComplex());
+#endif
+#ifdef MIXED_PRECISION
+  REQUIRE(proj.getRuntimeOptions().is_mixed_precision);
+#else
+  REQUIRE(!proj.getRuntimeOptions().is_mixed_precision);
 #endif
 }
 

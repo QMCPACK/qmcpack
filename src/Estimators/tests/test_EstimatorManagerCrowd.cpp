@@ -19,6 +19,8 @@
 #include "Estimators/ScalarEstimatorBase.h"
 #include "Estimators/tests/EstimatorManagerNewTest.h"
 #include "Estimators/EstimatorInputDelegates.h"
+#include "Estimators/PairCorrelationEstimator.h"
+#include "Utilities/FakeRandom.h"
 #include "EstimatorManagerInputTest.h"
 #include <MinimalParticlePool.h>
 #include <MinimalHamiltonianPool.h>
@@ -30,8 +32,8 @@ namespace qmcplusplus
 {
 TEST_CASE("EstimatorManagerCrowd::EstimatorManagerCrowd", "[estimators]")
 {
-  ProjectData test_project("test", ProjectData::DriverVersion::BATCH);
-  Communicate* comm = OHMMS::Controller;
+  ProjectData test_project;
+  Communicate& comm(*OHMMS::Controller);
 
   using namespace testing;
   Libxml2Document estimators_doc = createEstimatorManagerNewInputXML();
@@ -54,10 +56,44 @@ TEST_CASE("EstimatorManagerCrowd::EstimatorManagerCrowd", "[estimators]")
   EstimatorManagerCrowd emc(emn);
 }
 
+TEST_CASE("PairCorrelation uses walker weights", "[estimators]")
+{
+  const SimulationCell cell;
+  ParticleSet electrons(cell);
+  electrons.setName("e");
+  electrons.getSpeciesSet().addSpecies("u");
+  electrons.create({2});
+  electrons.R[0] = {0, 0, 0};
+  electrons.R[1] = {0.5, 0, 0};
+
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(R"(<estimator type="PairCorrelation" num_bin="2" rmax="2"/>)"));
+  PairCorrelationInput input(doc.getRoot());
+  PairCorrelationEstimator estimator(input, {}, electrons);
+  electrons.update();
+
+  ParticleSet farther(electrons);
+  farther.R[1] = {1.5, 0, 0};
+  farther.update();
+
+  OperatorEstBase::MCPWalker light(2), heavy(2);
+  light.Weight = 1;
+  heavy.Weight = 3;
+  FakeRandom<QMCTraits::FullPrecRealType> rng;
+  estimator.accumulate({light, heavy}, {electrons, farther}, {}, {}, rng);
+  estimator.normalize(1.0 / estimator.get_walkers_weight());
+
+  const auto& bins = estimator.get_data();
+  REQUIRE(bins.size() == 2);
+  const double unit_shell_volume = 4.0 * M_PI / 3;
+  CHECK(bins[0] * unit_shell_volume == Approx(0.25));
+  CHECK(bins[1] * 7 * unit_shell_volume == Approx(0.75));
+}
+
 TEST_CASE("EstimatorManagerCrowd PerParticleHamiltonianLogger integration", "[estimators]")
 {
-  ProjectData test_project("test", ProjectData::DriverVersion::BATCH);
-  Communicate* comm = OHMMS::Controller;
+  ProjectData test_project;
+  Communicate& comm(*OHMMS::Controller);
 
   using namespace testing;
   Libxml2Document estimators_doc = createEstimatorManagerNewVMCInputXML();

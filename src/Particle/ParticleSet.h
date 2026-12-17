@@ -215,10 +215,6 @@ public:
     return *structure_factor_;
   };
 
-  /** Turn on per particle storage in Structure Factor
-   */
-  void turnOnPerParticleSK();
-
 
   ///retrun the SpeciesSet of this particle set
   inline SpeciesSet& getSpeciesSet() { return my_species_; }

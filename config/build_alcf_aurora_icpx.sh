@@ -1,6 +1,6 @@
 #!/bin/bash
 # This recipe is intended for ALCF Aurora https://www.alcf.anl.gov/support-center/aurora-sunspot
-# last revision: Feb 21st 2026
+# last revision: Dec 3rd 2026
 #
 # How to invoke this script?
 # build_alcf_aurora_icpx.sh # build all the variants assuming the current directory is the source directory.
@@ -12,14 +12,13 @@ do
   if module is-loaded $module_name ; then module unload $module_name; fi
 done
 
-module load oneapi/release/2025.3.1
+module load oneapi/release/2026.1.0
 module load cmake hdf5 boost libxml2
 module list >& module_list.txt
 
 # unset the following to desensitize CMake to modules/environment variables.
 unset CPATH
 unset LIBRARY_PATH
-unset C_INCLUDE_PATH
 unset CPLUS_INCLUDE_PATH
 
 echo "**********************************"
@@ -29,7 +28,7 @@ echo "**********************************"
 
 TYPE=Release
 Machine=aurora
-Compiler=oneapi2025.3.1
+Compiler=oneapi2026.1.0
 
 if [[ $# -eq 0 ]]; then
   source_folder=`pwd`
@@ -51,7 +50,7 @@ for name in gpu_real_MP gpu_real gpu_cplx_MP gpu_cplx \
             cpu_real_MP cpu_real cpu_cplx_MP cpu_cplx
 do
 
-CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DMPIEXEC_PREFLAGS='--cpu-bind;depth;-d;8'"
+CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DMPIEXEC_PREFLAGS='--cpu-bind;depth;-d;8' -DQMC_CTEST_NUM_GPUS=12"
 
 if [[ $name == *"cplx"* ]]; then
   CMAKE_FLAGS="$CMAKE_FLAGS -DQMC_COMPLEX=ON"
@@ -80,8 +79,7 @@ mkdir $folder
 cd $folder
 
 if [ ! -f CMakeCache.txt ] ; then
-cmake -DCMAKE_C_COMPILER=mpicc -DCMAKE_CXX_COMPILER=mpicxx \
-      $CMAKE_FLAGS $source_folder
+cmake -DCMAKE_CXX_COMPILER=icpx $CMAKE_FLAGS $source_folder
 fi
 
 if [[ -v install_folder ]]; then

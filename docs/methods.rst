@@ -44,7 +44,7 @@ the particular type of QMC methods that will be run.
   +----------------+--------------+--------------+-------------+---------------------------------+
   | ``profiling``  | text         | yes/no       | no          | Activate resume/pause control   |
   +----------------+--------------+--------------+-------------+---------------------------------+
-  | ``checkpoint`` | integer      | -1, 0, n     | 0           | Checkpoint frequency            |
+  | ``checkpoint`` | integer      | <0, 0, n     | 0           | Checkpoint frequency            |
   +----------------+--------------+--------------+-------------+---------------------------------+
   | ``record``     | integer      | n            | 0           | Save configuration ever n steps |
   +----------------+--------------+--------------+-------------+---------------------------------+
@@ -77,13 +77,13 @@ Additional information:
 -  ``checkpoint``: This enables and disables checkpointing and
    specifying the frequency of output. Possible values are:
 
-   - **[-1]** No checkpoint files are written.
+   - **[<0]** No checkpoint files are written.
 
    - **[0]** Write the checkpoint files after the completion of the QMC section (default).
 
    - **[n]** Write the checkpoint files after every :math:`n` blocks, and also at the end of the QMC section.
 
-The particle configurations are written to a ``.config.h5`` file.
+The particle configurations are written to a ``.config.h5`` file, and the random number generator state is written to a ``.random.h5`` file.
 
 .. code-block:: xml
   :caption: The following is an example of running a simulation that can be restarted.
@@ -95,9 +95,9 @@ The particle configurations are written to a ``.config.h5`` file.
     <parameter name="steps">            400    </parameter>
   </qmc>
 
-The checkpoint flag instructs QMCPACK to output walker configurations.  This also
-works in VMC.  This outputs an h5 file with the name ``projectid.run-number.config.h5``.
-Check that this file exists before attempting a restart.
+The checkpoint flag instructs QMCPACK to output walker configurations and random number generator state. This also
+works in VMC. This outputs an h5 file with the name ``projectid.run-number.config.h5`` and an RNG state file ``projectid.run-number.random.h5``.
+Check that these files exist before attempting a restart.
 
 To continue a run, specify the ``mcwalkerset`` element before your VMC/DMC block:
 
@@ -222,6 +222,10 @@ Parameters:
   +--------------------------------+--------------+-------------------------+-------------+------------------------------------------------------+
   | ``usedrift``                   | text         | yes,no                  | yes         | Use the algorithm with drift                         |
   +--------------------------------+--------------+-------------------------+-------------+------------------------------------------------------+
+  | ``drift_modifier``             | text         | UNR                     | UNR         | Drift modification scheme                            |
+  +--------------------------------+--------------+-------------------------+-------------+------------------------------------------------------+
+  | ``drift_UNR_a``                | real         | :math:`> 0`             | 1.0         | Parameter :math:`a` of the UNR drift modifier        |
+  +--------------------------------+--------------+-------------------------+-------------+------------------------------------------------------+
   | ``timestep``                   | real         | :math:`> 0`             | 0.1         | Time step for each electron move                     |
   +--------------------------------+--------------+-------------------------+-------------+------------------------------------------------------+
   | ``estimator_period``           | integer      | :math:`> 0`             | 1           | Number of steps between estimator measurements       |
@@ -284,6 +288,16 @@ Additional information:
   electron is proposed with a Gaussian distribution. The standard
   deviation is chosen as the time step input. In the drift algorithm,
   electrons are moved by Langevin dynamics.
+
+- ``drift_modifier`` Specifies the scheme used to scale the drift velocity near nodal surfaces or regions of large gradient. Currently, only ``UNR`` is supported, which implements the drift scaling algorithm of Umrigar, Nightingale, and Runge (Eq. 35 in :cite:`Umrigar1993`):
+
+  .. math::
+
+     \mathbf{d} = \frac{-1 + \sqrt{1 + 2 a \tau v^2}}{a v^2} \mathbf{v}
+
+  where :math:`\mathbf{v} = \text{Re}(\nabla \Psi_T / \Psi_T)` is the drift velocity, :math:`v = |\mathbf{v}|`, :math:`\tau` is the effective time step, and :math:`a` is controlled by ``drift_UNR_a``.
+
+- ``drift_UNR_a`` The scaling parameter :math:`a` in the ``UNR`` drift modifier (Eq. 35 in :cite:`Umrigar1993`). Default is ``1.0``.
 
 - ``timestep`` The meaning of time step depends on whether or not
   the drift is used. In general, larger time steps reduce the
@@ -356,6 +370,10 @@ Parameters:
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``usedrift``                   | text         | yes,no                  | yes         | Use the algorithm with drift                  |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
+  | ``drift_modifier``             | text         | UNR                     | UNR         | Drift modification scheme                     |
+  +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
+  | ``drift_UNR_a``                | real         | :math:`> 0`             | 1.0         | Parameter :math:`a` of the UNR drift modifier |
+  +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``timestep``                   | real         | :math:`> 0`             | 0.1         | Time step for each electron move              |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``samples``                    | integer      | :math:`\geq 0`          | 0           | Number of walker samples for DMC/optimization |
@@ -404,6 +422,10 @@ Additional information:
   electron is proposed with a Gaussian distribution. The standard
   deviation is chosen as the time step input. In the drift algorithm,
   electrons are moved by Langevin dynamics.
+
+- ``drift_modifier`` See details in :ref:`vmc_batch`.
+
+- ``drift_UNR_a`` See details in :ref:`vmc_batch`.
 
 - ``timestep`` The meaning of time step depends on whether or not
   the drift is used. In general, larger time steps reduce the
@@ -850,6 +872,10 @@ Additional information and recommendations:
    sizes, but users can adjust them within the source code of the
    descent engine if they wish.
 
+-  The ``Random`` flavor scales each parameter's step size by a uniform
+   random number. The derivative determines the step direction unless it is
+   zero, in which case either direction is equally likely.
+
 -  The sampling effort for individual descent steps can be small
    compared that for linear method iterations as shown in the example
    input below. Something in the range of 10,000 to 30,000 seems
@@ -1162,6 +1188,10 @@ Parameters:
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``timestep``                   | real         | :math:`> 0`             | 0.1               | Time step for each electron move                |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
+  | ``drift_modifier``             | string       | UNR                     | UNR               | Drift modification scheme                       |
+  +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
+  | ``drift_UNR_a``                | real         | :math:`> 0`             | 1.0               | Parameter :math:`a` of the UNR drift modifier   |
+  +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``estimator_period``           | integer      | :math:`> 0`             | 1                 | Number of steps between estimator measurements  |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``nonlocalmoves``              | string       | yes, no, v0, v1, v3     | no                | Run with T-moves                                |
@@ -1174,7 +1204,7 @@ Parameters:
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``sigmaBound``                 | 10           | :math:`\geq 0`          | 10                | Parameter to cutoff large weights               |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
-  | ``reconfiguration``            | string       | yes/pure/other          | no                | Fixed population technique                      |
+  | ``reconfiguration``            | string       | yes/no                  | no                | Fixed population stochastic comb                |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
   | ``use_nonblocking``            | string       | yes/no                  | yes               | Using nonblocking send/recv                     |
   +--------------------------------+--------------+-------------------------+-------------------+-------------------------------------------------+
@@ -1207,7 +1237,15 @@ Parameters:
   and ``walkers_per_rank`` are provided, which is not recommended, ``total_walkers`` must be consistently set equal to
   ``walkers_per_rank`` times the number MPI ranks.
 
-- ``target_walkers`` The target population size. Population control algorithms work towards this target. Do not confuse it with the actual walker count during random walking. The default will be the number of walkers when a DMC calculation starts, namely ``total_walkers``.
+- ``target_walkers`` The target population size. Population control algorithms work towards this target. Do not confuse it with
+  the actual walker count during random walking. The default will be the number of walkers when a DMC calculation starts, namely
+  ``total_walkers``. With fixed population (``reconfiguration=yes``), ``target_walkers`` is not generally needed. It currently sets the
+  target total walker weight, not the walker count. For example, ``total_walkers=16`` and ``target_walkers=24`` maintain 16
+  walkers while steering their total weight towards 24.
+
+- ``drift_modifier`` See details in :ref:`vmc_batch`.
+
+- ``drift_UNR_a`` See details in :ref:`vmc_batch`.
 
 - ``estimator_period`` The period with which estimators are evaluated, measured in steps. If measurements have a significant correlation time, as is typical in DMC, this can reduce the computational cost of unnecessarily frequent estimator evaluations.
 
@@ -1220,6 +1258,8 @@ Parameters:
   which the instantaneous population average energy is used to update the trial
   energy and updates happen at every step. The aim is to rapidly equilibrate the population while avoiding overly large population fluctuations.
   Unlike VMC, these warmupsteps are included in the requested DMC step count.
+
+  The first DMC iteration skips load balancing of walker configurations in both fixed and variable-population DMC. This reduces the risk of a large fluctuation and significant load balancing on the first step.
 
 .. math::
 
@@ -1248,10 +1288,24 @@ where :math:`E_\text{ref}` is the :math:`E_\text{pop\_avg}` average over all the
   to population fluctuations when doing population control. Default value is 1. See the
   equation in ``warmupsteps`` for more details.
 
+- ``reconfiguration``: Set to ``yes`` to use stochastic-comb resampling with a
+  fixed total number of walkers. ``no`` (default) runs
+  variable-population DMC.
+  
+  Walker weights evolve multiplicatively using the usual DMC branching factor.
+  At each population-control step, a single uniformly offset comb with
+  :math:`N` equally spaced teeth selects descendants from the global cumulative
+  weight distribution. Every descendant receives weight :math:`W/N`, where
+  :math:`W` is the total propagated weight before resampling. As with variable population
+  algorithms, the stochastic comb will tend to split high weight walkers while removing
+  low weight walkers from the population.
+
 - ``refenergy_update_scheme``: choose a scheme for updating :math:`E_\text{ref}` used in calculating :math:`E_\text{trial}`.
   'unlimited_history' uses unweighted average of :math:`E_\text{pop\_avg}` of all the steps collected post warm-up.
   'limited_history' uses weighted average of :math:`E_\text{pop\_avg}` of the latest at maximum
   min(1, int(1.0 / (feedback * tau))) steps collected post warm-up. Default 'unlimited_history'.
+
+- ``debug_disable_branching=yes`` skips resampling/branching. This is useful for debugging purposes and performance profiling but note that the results will be incorrect.
 
 .. code-block:: xml
   :caption: The following is an example of a minimal DMC section using the batched ``dmc`` driver
@@ -1294,15 +1348,15 @@ Parameters:
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``timestep``                   | real         | :math:`> 0`             | 0.1         | Time step for each electron move              |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
+  | ``drift_modifier``             | string       | UNR                     | UNR         | Drift modification scheme                     |
+  +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
+  | ``drift_UNR_a``                | real         | :math:`> 0`             | 1.0         | Parameter :math:`a` of the UNR drift modifier |
+  +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``nonlocalmoves``              | string       | yes, no, v0, v1, v3     | no          | Run with T-moves                              |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``branching_cutoff_scheme``    |              |                         |             |                                               |
   |                                |              |                         |             |                                               |
   |                                | string       | classic/DRV/ZSGMA/YL    | classic     | Branch cutoff scheme                          |
-  +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
-  | ``maxcpusecs``                 | real         | :math:`\geq 0`          | 3.6e5       | Deprecated. Superseded by ``max_seconds``     |
-  +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
-  | ``max_seconds``                | real         | :math:`\geq 0`          | 3.6e5       | Maximum allowed walltime in seconds           |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | ``blocks_between_recompute``   | integer      | :math:`\geq 0`          | dep.        | Wavefunction recompute frequency              |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
@@ -1377,15 +1431,13 @@ Additional information:
    steps in which to perform time step extrapolation will typically have
    a minimum of 99% acceptance probability for each step.
 
+-  ``drift_modifier``: See details in :ref:`vmc_batch`.
+
+-  ``drift_UNR_a``: See details in :ref:`vmc_batch`.
+
 -  ``checkproperties``: When using a particle-by-particle driver, this
    variable specifies how often to reset all the variables kept in the
    buffer.
-
--  ``maxcpusecs``: Deprecated. Superseded by ``max_seconds``.
-
--  ``max_seconds``: The default is 100 hours. Once the specified time has
-   elapsed, the program will finalize the simulation even if all blocks
-   are not completed.
 
 -  ``spinMass`` This is an optional parameter to allow the user to change the rate of spin sampling. If spin sampling is on using ``spinor`` == yes in the electron ParticleSet input, the spin mass determines the rate 
    of spin sampling, resulting in an effective spin timestep :math:`\tau_s = \frac{\tau}{\mu_s}` where 
@@ -1550,10 +1602,10 @@ on diffusion Monte Carlo.
     <parameter name="steps">            400    </parameter>
   </qmc>
 
-The checkpoint flag instructs QMCPACK to output walker configurations.
+The checkpoint flag instructs QMCPACK to output walker configurations and random number generator state.
 This also works in VMC. This will output an h5 file with the name
-``projectid.run-number.config.h5``. Check that this file exists before
-attempting a restart. To read in this file for a continuation run,
+``projectid.run-number.config.h5`` and an RNG state file ``projectid.run-number.random.h5``.
+Check that these files exist before attempting a restart. To read in this file for a continuation run,
 specify the following:
 
 .. code-block:: xml

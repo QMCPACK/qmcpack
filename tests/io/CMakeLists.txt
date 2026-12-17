@@ -117,30 +117,30 @@ run_restart_and_check(
 
 if(NOT QMC_MIXED_PRECISION)  
   run_restart_and_check(
-    deterministic-restart_batch_opt
-    "${qmcpack_SOURCE_DIR}/tests/io/restart_batch_opt"
+    deterministic-restart_optbatch
+    "${qmcpack_SOURCE_DIR}/tests/io/restart_optbatch"
     1
     qmc_batch
     2
     2)
   
-  add_test_check_file_existence(deterministic-restart_batch_opt-r2-t2 qmc_batch.s000.config.h5 TRUE)
-  add_test_check_file_existence(deterministic-restart_batch_opt-r2-t2 qmc_batch.s000.random.h5 TRUE)
-  add_test_check_file_existence(deterministic-restart_batch_opt-r2-t2 qmc_batch.s001.config.h5 FALSE)
-  add_test_check_file_existence(deterministic-restart_batch_opt-r2-t2 qmc_batch.s001.random.h5 FALSE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r2-t2 qmc_batch.s000.config.h5 TRUE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r2-t2 qmc_batch.s000.random.h5 TRUE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r2-t2 qmc_batch.s001.config.h5 FALSE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r2-t2 qmc_batch.s001.random.h5 FALSE)
   
   run_restart_and_check(
-    deterministic-restart_batch_opt
-    "${qmcpack_SOURCE_DIR}/tests/io/restart_batch_opt"
+    deterministic-restart_optbatch
+    "${qmcpack_SOURCE_DIR}/tests/io/restart_optbatch"
     1
     qmc_batch
     1
     4)
   
-  add_test_check_file_existence(deterministic-restart_batch_opt-r1-t4 qmc_batch.s000.config.h5 TRUE)
-  add_test_check_file_existence(deterministic-restart_batch_opt-r1-t4 qmc_batch.s000.random.h5 TRUE)
-  add_test_check_file_existence(deterministic-restart_batch_opt-r1-t4 qmc_batch.s001.config.h5 FALSE)
-  add_test_check_file_existence(deterministic-restart_batch_opt-r1-t4 qmc_batch.s001.random.h5 FALSE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r1-t4 qmc_batch.s000.config.h5 TRUE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r1-t4 qmc_batch.s000.random.h5 TRUE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r1-t4 qmc_batch.s001.config.h5 FALSE)
+  add_test_check_file_existence(deterministic-restart_optbatch-r1-t4 qmc_batch.s001.random.h5 FALSE)
 endif()
 
 run_restart_and_check(
@@ -175,8 +175,39 @@ run_restart_and_check(
   1
   4)
 
+find_program(HDF5_DIFF_EXECUTABLE NAMES h5diff)
+foreach(PROCS 1 2)
+  math(EXPR THREADS "4 / ${PROCS}")
+  set(RECONFIG_TEST deterministic-restart_dmc_reconfig-r${PROCS}-t${THREADS})
+  run_restart_and_check(
+    deterministic-restart_dmc_reconfig
+    "${qmcpack_SOURCE_DIR}/tests/io/restart_dmc"
+    2
+    det_qmc_dmcbatch_reconfig
+    ${PROCS}
+    ${THREADS})
+  add_test_check_fixed_population(${RECONFIG_TEST} det_qmc_dmcbatch_reconfig.s001.dmc.dat 16)
+  add_test_check_fixed_population(${RECONFIG_TEST}-restart det_qmc_dmcbatch_reconfig.s003.dmc.dat 16)
+  if(TEST ${RECONFIG_TEST} AND HDF5_DIFF_EXECUTABLE)
+    foreach(DATASET walkers walker_weights)
+      add_test(
+        NAME ${RECONFIG_TEST}-hdf-${DATASET}
+        COMMAND ${HDF5_DIFF_EXECUTABLE} -d 0.000001 det_qmc_dmcbatch_reconfig.s002.config.h5
+                det_qmc_dmcbatch_reconfig.s003.config.h5 /state_0/${DATASET})
+      set_tests_properties(
+        ${RECONFIG_TEST}-hdf-${DATASET}
+        PROPERTIES DEPENDS ${RECONFIG_TEST}-restart
+                   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${RECONFIG_TEST}"
+                   LABELS "QMCPACK-checking-results")
+    endforeach()
+  endif()
+endforeach()
+if(NOT HDF5_DIFF_EXECUTABLE)
+  message(STATUS "h5diff not found: DMC restart dataset comparisons are skipped")
+endif()
+
 run_restart_and_check(
-  deterministic-save_spline_coefs-batched
+  deterministic-save_bspline_coefs-batched
   "${qmcpack_SOURCE_DIR}/tests/io/save_spline_coefs"
   1
   qmc_batched
@@ -184,7 +215,7 @@ run_restart_and_check(
   2)
 
 run_restart_and_check(
-  deterministic-save_spline_coefs-batched
+  deterministic-save_bspline_coefs-batched
   "${qmcpack_SOURCE_DIR}/tests/io/save_spline_coefs"
   1
   qmc_batched
@@ -192,7 +223,7 @@ run_restart_and_check(
   4)
 
 run_restart_and_check(
-  deterministic-save_spline_coefs_hybridrep-batched
+  deterministic-save_bspline_coefs_hybridrep-batched
   "${qmcpack_SOURCE_DIR}/tests/io/save_spline_coefs_hybridrep"
   1
   qmc_batched
@@ -200,7 +231,7 @@ run_restart_and_check(
   2)
 
 run_restart_and_check(
-  deterministic-save_spline_coefs_hybridrep-batched
+  deterministic-save_bspline_coefs_hybridrep-batched
   "${qmcpack_SOURCE_DIR}/tests/io/save_spline_coefs_hybridrep"
   1
   qmc_batched

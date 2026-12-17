@@ -15,14 +15,11 @@
 
 
 #include "ProjectData.h"
-#include "Message/Communicate.h"
 #include "Host/sysutil.h"
-#include "Utilities/qmc_common.h"
 #include "OhmmsData/ParameterSet.h"
 #include "Message/UniformCommunicateError.h"
 #include "ModernStringUtils.hpp"
-
-#include <array>
+#include "Utilities/qmc_common.h"
 
 namespace qmcplusplus
 {
@@ -42,12 +39,12 @@ ProjectData::ProjectData(const std::string& atitle, ProjectData::DriverVersion d
       driver_version_(driver_version),
       runtime_options_(RuntimeOptions())
 {
-  my_comm_ = OHMMS::Controller;
   if (title_.empty())
     title_ = getDateAndTime("%Y%m%dT%H%M");
+  reset();
 }
 
-void ProjectData::setCommunicator(Communicate* c) { my_comm_ = c; }
+ProjectData::ProjectData(ProjectData::DriverVersion driver_version) : ProjectData("", driver_version) {}
 
 bool ProjectData::get(std::ostream& os) const
 {
@@ -96,59 +93,10 @@ void ProjectData::rewind()
  */
 void ProjectData::reset()
 {
-  //int nproc_g = OHMMS::Controller->size();
-  int nproc   = my_comm_->size();
-  int nodeid  = my_comm_->rank();
-  int groupid = my_comm_->getGroupID();
-  std::array<char, 256> fileroot;
-  std::array<char, 256> nextroot;
-
-  bool no_gtag = (qmc_common.mpi_groups == 1);
-  int file_len{0};
-  if (no_gtag) //qnproc_g == nproc)
-    file_len = std::snprintf(fileroot.data(), fileroot.size(), "%s.s%03d", title_.c_str(), series_);
-  else
-    file_len = std::snprintf(fileroot.data(), fileroot.size(), "%s.g%03d.s%03d", title_.c_str(), groupid, series_);
-
-  project_main_ = std::string(fileroot.data(), file_len);
-  //set the communicator name
-  my_comm_->setName(fileroot.data(), file_len);
-  int next_len{0};
-  if (no_gtag)
-  {
-    if (nproc > 1)
-    {
-      file_len = std::snprintf(fileroot.data(), fileroot.size(), ".s%03d.p%03d", series_, nodeid);
-      next_len = std::snprintf(nextroot.data(), nextroot.size(), ".s%03d.p%03d", series_ + 1, nodeid);
-    }
-    else
-    {
-      file_len = std::snprintf(fileroot.data(), fileroot.size(), ".s%03d", series_);
-      next_len = std::snprintf(nextroot.data(), nextroot.size(), ".s%03d", series_ + 1);
-    }
-  }
-  else
-  {
-    if (nproc > 1)
-    {
-      file_len = std::snprintf(fileroot.data(), fileroot.size(), ".g%03d.s%03d.p%03d", groupid, series_, nodeid);
-      next_len = std::snprintf(nextroot.data(), nextroot.size(), ".g%03d.s%03d.p%03d", groupid, series_ + 1, nodeid);
-    }
-    else
-    {
-      file_len = std::snprintf(fileroot.data(), fileroot.size(), ".g%03d.s%03d", groupid, series_);
-      next_len = std::snprintf(nextroot.data(), nextroot.size(), ".g%03d.s%03d", groupid, series_ + 1);
-    }
-  }
-  if (file_len < 0)
-    throw std::runtime_error("Error generating project_root");
-  if (next_len < 0)
-    throw std::runtime_error("Error generating next_root");
-
-  project_root_ = title_;
-  project_root_.append(fileroot.data(), file_len);
-  next_root_ = title_;
-  next_root_.append(nextroot.data(), next_len);
+  std::string series = std::to_string(series_);
+  if (series.size() < 3)
+    series.insert(series_ < 0 ? 1 : 0, 3 - series.size(), '0');
+  project_main_ = title_ + qmc_common.get_filename_infix_for_ensemble_jobs() + ".s" + series;
   std::stringstream s;
   s << series_ + 1;
   if (cur_)
@@ -210,8 +158,6 @@ bool ProjectData::put(xmlNodePtr cur)
 const std::string& ProjectData::getTitle() const noexcept { return title_; }
 
 const std::string& ProjectData::currentMainRoot() const noexcept { return project_main_; }
-
-const std::string& ProjectData::nextRoot() const noexcept { return next_root_; }
 
 int ProjectData::getSeriesIndex() const noexcept { return series_; }
 

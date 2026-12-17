@@ -14,15 +14,12 @@ if(QMC_COMPLEX)
   list(APPEND DIAMOND_SCALARS "ionion" "-25.55132719 0.000002")
 
   qmc_run_and_check(
-    short-diamondC_2x1x1_pp_kpts-vmc_gaussian_sdj
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
-    qmc_short
-    qmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    DIAMOND_SCALARS # VMC
+    BASE_NAME short-diamondC_2x1x1_pp_kpts-sd_lcao_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES DIAMOND_SCALARS # VMC
   )
 
   #
@@ -41,15 +38,12 @@ if(QMC_COMPLEX)
   list(APPEND LONG_DIAMOND_SCALARS "nonlocalecp" "2.030854168240 0.034268032958")
   list(APPEND LONG_DIAMOND_SCALARS "ionion" "-25.55132719 0.000002")
   qmc_run_and_check(
-    long-diamondC_2x1x1_pp_kpts-vmc_gaussian_sdj
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
-    qmc_long
-    qmc_long.in.xml
-    1
-    16
-    TRUE
-    0
-    LONG_DIAMOND_SCALARS # VMC
+    BASE_NAME long-diamondC_2x1x1_pp_kpts-sd_lcao_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LONG_DIAMOND_SCALARS # VMC
   )
   #
   #  DMC Result with 1, 2 and 3Body Jastrow
@@ -63,15 +57,12 @@ if(QMC_COMPLEX)
   list(APPEND LONG_DIAMOND_DMC_SCALARS "nonlocalecp" "1.990917122865 0.045023816102")
   list(APPEND LONG_DIAMOND_DMC_SCALARS "ionion" "-25.55132719 0.000002")
   qmc_run_and_check(
-    long-diamondC_2x1x1_pp_kpts-dmc_gaussian_sdj
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
-    qmc_long_vmc_dmc
-    qmc_long_vmc_dmc.in.xml
-    1
-    16
-    TRUE
-    1
-    LONG_DIAMOND_DMC_SCALARS # DMC
+    BASE_NAME long-diamondC_2x1x1_pp_kpts-sd_lcao_jas-dmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_long_vmc_dmc.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LONG_DIAMOND_DMC_SCALARS # DMC
   )
 
 else()

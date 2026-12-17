@@ -39,6 +39,7 @@ void KContainerT<REAL>::updateKLists(const Lattice& lattice,
                                      bool useSphere)
 {
   kcutoff = kc;
+  twist_  = twist;
   if (kcutoff <= 0.0)
   {
     APP_ABORT("  Illegal cutoff for KContainer");

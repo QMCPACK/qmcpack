@@ -32,16 +32,16 @@ using namespace qmcplusplus;
 int main(int argc, char** argv)
 {
 #ifdef HAVE_MPI
-  mpi3::environment env(argc, argv);
-  OHMMS::Controller = new Communicate(env.world());
+  mpi3::environment env(argc, argv, boost::mpi3::thread_level::funneled);
+  OHMMS::Controller = std::make_unique<Communicate>(env.world());
 #endif
-  Communicate* myComm = OHMMS::Controller;
-  if (OHMMS::Controller->rank() != 0)
+  Communicate& myComm = *OHMMS::Controller;
+  if (myComm.rank() != 0)
   {
     outputManager.shutOff();
   }
 
-  bool ionode = (myComm->rank() == 0);
+  bool ionode = (myComm.rank() == 0);
   int na      = 4;
   int nb      = 4;
   int nc      = 1;
@@ -61,6 +61,7 @@ int main(int argc, char** argv)
     {
     case 'h':
       printf("[-g \"n0 n1 n2\"]\n");
+      OHMMS::Controller.reset();
       return 1;
     case 'g': //tiling1 tiling2 tiling3
       sscanf(optarg, "%d %d %d", &na, &nb, &nc);
@@ -124,13 +125,19 @@ int main(int argc, char** argv)
   //SoA check symmetry
   double sym_err = 0.0;
   int nn         = 0;
+  DistanceTable::DistRow r_i(nels), r_j(nels);
+  DistanceTable::DisplRow dr_i(nels), dr_j(nels);
   for (int iel = 0; iel < nels; ++iel)
+  {
+    d_ee.evalRow(els, iel, r_i, dr_i, 0, nels);
     for (int jel = iel + 1; jel < nels; ++jel)
     {
-      RealType dsym = std::abs(d_ee.getDistRow(jel)[iel] - d_ee.getDistRow(iel)[jel]);
+      d_ee.evalRow(els, jel, r_j, dr_j, iel, iel + 1);
+      RealType dsym = std::abs(r_j[iel] - r_i[jel]);
       sym_err += dsym;
       ++nn;
     }
+  }
   cout << "---------------------------------" << endl;
   cout << "AA SoA(upper) - SoA(lower) distances     = " << sym_err / nn << endl;
 
@@ -166,7 +173,6 @@ int main(int argc, char** argv)
     cout << "Done with the sweep. Diffusion |els.R-R0|^2/nels = " << r_err / nels << endl;
   }
 
-  OHMMS::Controller->finalize();
-
+  OHMMS::Controller.reset();
   return 0;
 }

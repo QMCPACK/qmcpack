@@ -17,9 +17,10 @@
 
 #include "Libxml2Doc.h"
 #include "Utilities/Timer.h"
-#include <array>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <stdexcept>
 
 OhmmsXPathObject::OhmmsXPathObject() : NumObjects(0), result(NULL), m_context(NULL) {}
 
@@ -30,20 +31,20 @@ OhmmsXPathObject::OhmmsXPathObject(const char* expression, xmlXPathContextPtr co
 OhmmsXPathObject::OhmmsXPathObject(const char* expression, xmlNodePtr cur)
     : NumObjects(0), result(NULL), m_context(NULL)
 {
-  m_context       = xmlXPathNewContext(cur->doc);
-  m_context->node = cur;
+  std::unique_ptr<xmlXPathContext, decltype(&xmlXPathFreeContext)> context(xmlXPathNewContext(cur->doc),
+                                                                           xmlXPathFreeContext);
+  if (!context)
+    throw std::runtime_error("Could not create XPath context");
+  context->node = cur;
 
   if (expression[0] == '.')
-  {
-    put(expression, m_context);
-  }
+    put(expression, context.get());
   else
   {
-    std::array<char, 128> local;
-    if (std::snprintf(local.data(), local.size(), ".%s", expression) < 0)
-      throw std::runtime_error("Error generating expression");
-    put(local.data(), m_context);
+    const std::string local = std::string(".") + expression;
+    put(local.c_str(), context.get());
   }
+  m_context = context.release();
 }
 
 OhmmsXPathObject::~OhmmsXPathObject()
@@ -61,10 +62,12 @@ OhmmsXPathObject::~OhmmsXPathObject()
 
 void OhmmsXPathObject::put(const char* expression, xmlXPathContextPtr context)
 {
-  //free the object if it has been used before
+  auto* evaluated = xmlXPathEvalExpression((const xmlChar*)expression, context);
+  if (!evaluated)
+    throw std::runtime_error(std::string("Could not evaluate XPath expression: ") + expression);
   if (result != NULL)
     xmlXPathFreeObject(result);
-  result = xmlXPathEvalExpression((const xmlChar*)expression, context);
+  result = evaluated;
   if (xmlXPathNodeSetIsEmpty(result->nodesetval))
   {
     NumObjects = 0;
@@ -107,11 +110,7 @@ xmlXPathContextPtr Libxml2Document::getXPathContext()
 
 void Libxml2Document::dump(const std::string& newxml) { xmlSaveFormatFile(newxml.c_str(), m_doc, 1); }
 
-void Libxml2Document::addChild(xmlNodePtr newnode)
-{
-  xmlKeepBlanksDefault(1);
-  xmlAddChild(m_root, newnode);
-}
+void Libxml2Document::addChild(xmlNodePtr newnode) { xmlAddChild(m_root, newnode); }
 
 void Libxml2Document::addChild(const std::string& expression, xmlNodePtr newnode)
 {
@@ -239,7 +238,7 @@ bool Libxml2Document::parseFromString(const std::string_view data)
 //      xmlDocDumpFormatMemory(m_doc,&xmlbuff,&buffersize,1);
 //    }
 //
-//    OHMMS::Controller()->bcast(buffersize);
+//    OHMMS::Controller.get()()->bcast(buffersize);
 //
 //    if(OHMMS::Controler()->master()) {
 //      charbuff = (char*)xmlbuff;
@@ -247,9 +246,9 @@ bool Libxml2Document::parseFromString(const std::string_view data)
 //      charbuff = new char[buffersize];
 //    }
 //
-//    OHMMS::Controller()->bcast(charbuff,buffersize);
+//    OHMMS::Controller.get()()->bcast(charbuff,buffersize);
 //
-//    if(OHMMS::Controller()->master()) {
+//    if(OHMMS::Controller.get()()->master()) {
 //      xmlFreeDoc(xmlbuff);
 //    } else {
 //      m_doc = xmlReadMemory(charbuff, buffersize,
