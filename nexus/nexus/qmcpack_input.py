@@ -4270,7 +4270,7 @@ class QmcpackInput(SimulationInput,Names):
 
     def get_output_info(
         self,
-        *requests : float | str | correlation | dmc | simulation | XMLelement,
+        *requests : str,
         ) -> list[str | obj | list[str | obj] | set[str]] | set[int | str]:
         project = self.simulation.project
         prefix = project.id
@@ -5054,7 +5054,7 @@ class QmcpackInput(SimulationInput,Names):
         return self.get_multidet() is not None
     #end def has_multidet
 
-    def get_multidet(self) -> list | None:
+    def get_multidet(self) -> multideterminant | None:
         return self.get('multideterminant')
     #end def get_multidet
 
@@ -5909,8 +5909,8 @@ class BundledQmcpackInput(SimulationInput):
 
     def get_output_info(
         self,
-        *requests : float | str | correlation | dmc | simulation | XMLelement,
-        ) -> list[str | obj | list[str | obj] | set[str]] | set[str]:
+        *requests : str,
+        ) -> list[str | list[str] | None] | None:
         outfiles = []
 
         for index,inp in self.inputs.items():
@@ -6396,7 +6396,7 @@ def generate_sposet_builder(
     type     : str,
     *args    : object,
     **kwargs : object,
-    ) -> bspline_builder:
+    ) -> bspline_builder | heg_builder:
     if type=='bspline' or type=='einspline':
         return generate_bspline_builder(type,*args,**kwargs)
     elif type=='heg':

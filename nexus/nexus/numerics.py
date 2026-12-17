@@ -825,9 +825,8 @@ def jackknife(
     position : int | str | None         = None,
     capture  : obj | None               = None,
     ) -> (
-        tuple[float, float]
-        | tuple[np.ndarray, np.ndarray]
-        | tuple[list[int | float], list[int | float]]
+        tuple[np.ndarray, np.ndarray]
+        | tuple[list[float | np.ndarray], list[float | np.ndarray]]
         ):
     capture_results = capture is not None
     if capture_results:

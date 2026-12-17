@@ -45,13 +45,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
-type ValidateQuRet = (
-    tuple[str, str]
-    | tuple[str]
-    | tuple[str, str, str]
-    )
-
-
 
 
 def parse_float(text: str) -> float | None:
@@ -461,7 +454,7 @@ class PwscfOutData(DevBase):
             )
         def read_values(
             start   : int,
-            markers : tuple[str, str] = (),
+            markers : tuple[str, ...] = (),
             ) -> tuple[list[float], int]:
             """Read a contiguous block of numeric values."""
             values = []
@@ -2130,12 +2123,8 @@ class PwscfAnalyzer(SimulationAnalyzer):
 
     def _validate_quantities(
         self,
-        quantities : (
-            tuple[str, str]
-            | tuple[str]
-            | tuple[str, str, str]
-            ),
-        ) -> ValidateQuRet:
+        quantities : tuple[str, ...],
+        ) -> tuple[str, ...]:
         """Validate quantity names atomically and return them as a tuple."""
         names = tuple(quantities)
         unknown = [

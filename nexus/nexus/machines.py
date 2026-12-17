@@ -778,7 +778,7 @@ class Job(NexusCore):
         self,
         *,
         file : bool = False,
-        ) -> str | obj | None:
+        ) -> str:
         machine = self.get_machine()
         return machine.write_job(self,file=file)
     #end def write

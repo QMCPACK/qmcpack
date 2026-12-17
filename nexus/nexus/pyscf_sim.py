@@ -40,7 +40,7 @@ class Pyscf(Simulation):
     application_results    = frozenset({'orbitals','wavefunction'})
 
 
-    def check_result(self, result_name: str, sim: Simulation) -> bool | None:
+    def check_result(self, result_name: str, sim: Simulation) -> bool | str:
         calculating_result = False
         if result_name=='orbitals':
             conv_requested  = self.input.save_qmc

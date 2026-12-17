@@ -393,8 +393,8 @@ def mixed_type_matches(
 def assign_mixed(
     value : bool | int | float | str,
     *,
-    types : tuple[str, str] | tuple[str],
-    ) -> bool | int | float | str:
+    types : tuple[str, ...],
+    ) -> bool | float | str | np.ndarray:
     errors = []
     for value_type in types:
         if mixed_type_matches(value,value_type):
@@ -418,7 +418,7 @@ def assign_mixed(
 def read_mixed(
     sval  : str,
     *,
-    types : tuple[str, str],
+    types : tuple[str, ...],
     ) -> bool | int | float | str | np.ndarray:
     scalar_types = {'ints','reals','bools'}
     array_types = {'int_arrays','real_arrays','bool_arrays'}

@@ -1558,7 +1558,7 @@ class PwscfInput(SimulationInput):
     #end def write_text
 
 
-    def get_common_vars(self, *vars: str | Path) -> list[float | str | np.ndarray]:
+    def get_common_vars(self, *vars: str) -> list[float | str | np.ndarray]:
         scale = 1.0
         axes  = None
         kaxes = None

@@ -346,7 +346,7 @@ class PhysicalSystem(DevBase):
 
 
     @property
-    def n_elec(self) -> int:
+    def n_elec(self) -> int | float:
         ions = self.structure.elem.tolist()
         tot_charge = 0
         for ion in ions:
@@ -363,11 +363,11 @@ class PhysicalSystem(DevBase):
         return tot_charge - self.net_charge
 
     @property
-    def n_up(self) -> int:
+    def n_up(self) -> int | float:
         return (self.n_elec + self.net_spin) // 2
 
     @property
-    def n_down(self) -> int:
+    def n_down(self) -> int | float:
         return (self.n_elec - self.net_spin) // 2
 
     @property

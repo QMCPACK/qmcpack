@@ -1346,7 +1346,7 @@ class PseudoSet(DevBase):
         elem_labels   : list[str],
         *,
         missing_as_ae : bool = False,
-        ) -> dict[str, int]:
+        ) -> dict[str, int | float]:
         """Get the Z-valences for each element in the list of elements.
 
         Parameters
@@ -1362,7 +1362,7 @@ class PseudoSet(DevBase):
 
         Returns
         -------
-        elem_Zeff : dict of str: int
+        elem_Zeff : dict[str, int | float]
             A dictionary mapping element labels to their effective nuclear
             charges.
 

@@ -1005,7 +1005,7 @@ class Structure(Sobj):
         kpoints           : np.ndarray | None                 = None,
         kweights          : np.ndarray | None                 = None,
         kgrid             : tuple[int, int, int] | None       = None,
-        kshift            : tuple[float, float, float]        = None,
+        kshift            : tuple[float, float, float] | None = None,
         permute           : list[str] | None                  = None,
         units             : str | None                        = None,
         tiling            : TilingArg | None                  = None,
@@ -4193,7 +4193,7 @@ class Structure(Sobj):
         self,
         indices    : np.ndarray | None = None,
         nmax       : int | None        = None,
-        rmax       : float             = None,
+        rmax       : float | None      = None,
         *,
         restrict   : bool              = False,
         voronoi    : bool              = False,
@@ -4723,7 +4723,7 @@ class Structure(Sobj):
         return optimal_tilematrix(self.axes,*args,**kwargs)
     #end def opt_tilematrix
 
-    def tile_opt(self, *args: int, **kwargs: object) -> Crystal:
+    def tile_opt(self, *args: int, **kwargs: object) -> Structure:
         Topt,ropt = self.opt_tilematrix(*args,**kwargs)
         return self.tile(Topt)
     #end def tile_opt
@@ -4945,7 +4945,7 @@ class Structure(Sobj):
         tmatrix   : bool        = False,
         add_kpath : bool        = False,
         **kwargs  : object,
-        ) -> Structure:
+        ) -> Structure | tuple[Structure, np.ndarray]:
         res = None
         allowed_sources = {'seekpath'}
         if source is None or isinstance(source,bool):
@@ -8854,7 +8854,7 @@ def generate_trimer_structure(
     axis          : str                                   = 'x',
     axis2         : str                                   = 'y',
     angular_units : str                                   = 'degrees',
-    plane_rot     : float                                 = None,
+    plane_rot     : float | None                          = None,
     ) -> Structure:
     """Create a structure with a dimer in the center of a unit cell.
 
@@ -9020,7 +9020,7 @@ def generate_crystal_structure(
     structure     : str | Structure | None                      = None,
     shape         : str | None                                  = None,
     element       : str | tuple[str, str] | None                = None,
-    scale         : float                                       = None,
+    scale         : float | None                                = None,
     ) -> Structure:
     """Generate a crystal structure.
 

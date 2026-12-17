@@ -722,14 +722,14 @@ class Simulation(NexusCore):
         self,
         result_name : str,
         sim         : Simulation,
-        ) -> bool | None:
+        ) -> bool | str:
         raise NotImplementedError
     #end def check_result
     def get_result(
         self,
         result_name : str,
         sim         : Simulation,
-        ) -> obj | None:
+        ) -> obj:
         raise NotImplementedError
     #end def get_result
     def incorporate_result(

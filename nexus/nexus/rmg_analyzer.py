@@ -2367,8 +2367,8 @@ class RmgAnalyzer(SimulationAnalyzer):
 
     def _validate_quantities(
         self,
-        quantities : tuple[str | None] | tuple[str, str],
-        ) -> tuple[str] | tuple[str, str]:
+        quantities : tuple[str, ...],
+        ) -> tuple[str, ...]:
         """Validate quantity names atomically and return them as a tuple."""
         names = tuple(quantities)
         unknown = [
