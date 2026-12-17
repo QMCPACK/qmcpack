@@ -17,8 +17,6 @@
 #define QMCPLUSPLUS_KCONTAINER_H
 
 #include "Configuration.h"
-#include "OhmmsSoA/VectorSoaContainer.h"
-#include "OMPTarget/OffloadAlignedAllocators.hpp"
 
 namespace qmcplusplus
 {
@@ -42,7 +40,6 @@ private:
   FullPrecReal kcutoff;
 
 public:
-  const auto& get_kpts_cart_soa() const { return kpts_cart_soa_; }
   const std::vector<TinyVector<int, DIM>>& getKpts() const { return kpts_; }
 
   ///get cartesian kpt representation
@@ -100,10 +97,6 @@ private:
   void findApproxMMax(const Lattice& lattice, unsigned ndim);
   /** construct the container for k-vectors */
   void BuildKLists(const Lattice& lattice, const Position& twist, bool useSphere);
-
-  /** K-vector in Cartesian coordinates in SoA layout
-   */
-  VectorSoaContainer<FullPrecReal, DIM, OffloadAllocator<FullPrecReal>> kpts_cart_soa_;
 };
 
 using KContainer = KContainerT<QMCTraits::RealType>;

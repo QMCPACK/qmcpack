@@ -134,7 +134,7 @@ In addition, a file named by the project ``id`` plus ``.STOP``, in this case ``m
 Driver version
 ~~~~~~~~~~~~~~
 The ``driver_version`` parameter selects between the current performance-portable batched drivers and the previous drivers (now referred to as the 'legacy drivers').
-The values for this parameter are ``legacy`` or ``batch`` (alternately, ``batched``). The default for this parameter is ``batch``.
+The values for this parameter are ``legacy`` or ``batch`` (alternately, ``batched``). The default for this parameter is ``batch``. Note that wavefunction optimization is only supported by the batched driver.
 
 
 Random number initialization

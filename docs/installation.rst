@@ -130,6 +130,9 @@ unsupported and untested by the developers although they may still work.
    ATLAS or other optimized open source libraries can also be used
    (http://math-atlas.sourceforge.net).
 
+-  Optimized compiler specific vector math library, e.g. SVML, AMDLIBM, ArmPL, Accelerate, libmvec. Optional
+   but highly recommended for periodic calculations.
+
 -  CMake, build utility (http://www.cmake.org).
 
 -  Libxml2, XML parser (http://xmlsoft.org).
@@ -153,26 +156,26 @@ Nightly testing currently includes at least the following software versions:
 
 * Compilers
   
-  * Clang/LLVM 22.1.1
-  * GCC 15.2.0, 13.4.0
+  * Clang/LLVM 22.1.3, 21.1.6
+  * GCC 16.2.0, 13.5.0
   * OneAPI 2025.3
 
 * Boost 1.90.0, 1.84.0
-* HDF5 1.14.5
-* FFTW 3.3.10
-* CMake 4.2.3, 3.27.9
+* HDF5 1.14.6
+* FFTW 3.3.11
+* CMake 4.5.1, 3.31.12
 * OpenMPI 5.0.10
 * CUDA 12.9
-* ROCm 7.0.1
-* Python 3.14.2
-* NumPy 2.3.5
+* ROCm 10.2.0
+* Python 3.15.2
+* NumPy 2.5.4
 
 For GPU acceleration on NVIDIA GPUs we test LLVM with CUDA using the above versions. On AMD GPUs we support using the latest ROCm
 version and its matching amdclang compiler, as listed above. On Intel GPUs we test the up-to-date OneAPI release.
 
 GitHub Actions-based tests include additional version combinations from within our two-year support window.
 
-Workflow tests are currently performed with Quantum ESPRESSO v7.5 and PySCF v2.13.0. These check trial wavefunction generation and
+Workflow tests are currently performed with Quantum ESPRESSO v7.6 and PySCF v2.14.0. These check trial wavefunction generation and
 conversion through to actual QMC runs.
 
 C++ 17 standard library
@@ -368,6 +371,11 @@ the path to the source directory.
     QMC_INCLUDE            Add extra include paths
     QMC_EXTRA_LIBS         Add extra link libraries
     QMC_BUILD_STATIC       ON/OFF(default). Add -static flags to build
+    QMC_VECLIB             AUTO(default)/none/libmvec or compiler-specific vector math library
+                           (e.g. SVML, AMDLIBM, ArmPL, SLEEF, Accelerate, MASSV for Clang -fveclib=;
+                           svml, aocl, acml for GCC -mveclibabi=).
+                           With AUTO on Linux, enables -fveclib=libmvec for Clang when supported
+                           and uses glibc default libmvec for GCC. Recommended for periodic systems of all sizes.
     QMC_SYMLINK_TEST_FILES Set to zero to require test files to be copied. Avoids space
                            saving default use of symbolic links for test files. Useful
                            if the build is on a separate filesystem from the source, as

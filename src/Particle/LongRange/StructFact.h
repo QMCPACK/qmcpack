@@ -17,9 +17,7 @@
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Configuration.h"
 #include "LongRange/PhaseFactors1D.h"
-#include <Resource.h>
 #include <NewTimer.h>
-#include <OMPTarget/OffloadAlignedAllocators.hpp>
 #include <type_traits/template_types.hpp>
 
 namespace qmcplusplus
@@ -27,7 +25,6 @@ namespace qmcplusplus
 class ParticleSet;
 template<typename T>
 class KContainerT;
-struct SKMultiWalkerMem;
 
 /** @ingroup longrange
  *\brief Calculates the structure-factor for a particle set
@@ -38,8 +35,6 @@ struct SKMultiWalkerMem;
 class StructFact : public QMCTraits
 {
 public:
-  //Typedef for the lattice-type
-  using ParticleLayout = Lattice;
   using KContainer = KContainerT<RealType>;
 
   /** enumeration for the methods to handle mixed bconds
@@ -56,24 +51,19 @@ public:
    * after construction.
    */
   explicit StructFact(const KContainer& k_lists);
-  /// desructor
+  /// destructor
   ~StructFact();
 
-  /**  Update Rhok if all particles moved
-   */
+  /// Update Rhok if all particles moved
   void updateAllPart(const ParticleSet& P);
 
-  /** Update RhoK for all particles for multiple walkers particles.
+  /** Update RhoK for all particles for multiple walkers.
    *
    *  In batched context until this is called StructFact is invalid and will cause a crash if any Hamiltonian using StructFact
    *  indirectly through ParticleSet is evaluated.
    */
   static void mw_updateAllPart(const RefVectorWithLeader<StructFact>& sk_list,
-                               const RefVectorWithLeader<ParticleSet>& p_list,
-                               SKMultiWalkerMem& mw_mem);
-
-  /// accessor of k_lists_
-  const KContainer& getKLists() const { return k_lists_; }
+                               const RefVectorWithLeader<ParticleSet>& p_list);
 
 private:
   /// Compute all rhok elements from the start
@@ -85,21 +75,6 @@ private:
   PhaseFactors1D<QMCTraits::DIM, 64> phase1d_;
   /// timer for updateAllPart
   NewTimer& update_all_timer_;
-};
-
-///multi walker shared memory buffer
-struct SKMultiWalkerMem : public Resource
-{
-  using RealType = StructFact::RealType;
-
-  ///dist displ for temporary and old pairs
-  Matrix<RealType, OffloadPinnedAllocator<RealType>> nw_rhok;
-
-  SKMultiWalkerMem() : Resource("SKMultiWalkerMem") {}
-
-  SKMultiWalkerMem(const SKMultiWalkerMem&) : SKMultiWalkerMem() {}
-
-  std::unique_ptr<Resource> makeClone() const override { return std::make_unique<SKMultiWalkerMem>(*this); }
 };
 
 } // namespace qmcplusplus

@@ -12,7 +12,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
-#include "QMCDrivers/WFOpt/QMCCostFunctionBatched.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
 #include "MinimalParticlePool.h"
 #include "MinimalWaveFunctionPool.h"
 #include "MinimalHamiltonianPool.h"
@@ -69,16 +69,16 @@ public:
   QMCHamiltonian h;
   RuntimeOptions runtime_options_;
   TrialWaveFunction psi = TrialWaveFunction(runtime_options_);
-  QMCCostFunctionBatched costFn;
+  CostFunction costFn;
 
   LinearMethodTestSupport(const std::vector<int>& walkers_per_crowd, Communicate& comm)
       : w(simulation_cell), costFn(w, psi, h, samples, walkers_per_crowd, comm)
   {}
 
-  std::vector<QMCCostFunctionBase::Return_rt>& getSumValue() { return costFn.SumValue; }
-  Matrix<QMCCostFunctionBase::Return_rt>& getRecordsOnNode() { return costFn.RecordsOnNode_; }
-  Matrix<QMCCostFunctionBase::Return_t>& getDerivRecords() { return costFn.DerivRecords_; }
-  Matrix<QMCCostFunctionBase::Return_rt>& getHDerivRecords() { return costFn.HDerivRecords_; }
+  std::vector<CostFunction::Return_rt>& getSumValue() { return costFn.SumValue; }
+  Matrix<CostFunction::Return_rt>& getRecordsOnNode() { return costFn.RecordsOnNode_; }
+  Matrix<CostFunction::Return_t>& getDerivRecords() { return costFn.DerivRecords_; }
+  Matrix<CostFunction::Return_rt>& getHDerivRecords() { return costFn.HDerivRecords_; }
   const std::vector<int>& getWalkersPerCrowd() const { return costFn.walkers_per_crowd_; }
 
   void set_samples_and_param(int nsamples, int nparam)
@@ -94,17 +94,17 @@ public:
       costFn.opt_vars.insert(varname, 1.0);
     }
 
-    getRecordsOnNode().resize(numSamples, QMCCostFunctionBase::SUM_INDEX_SIZE);
+    getRecordsOnNode().resize(numSamples, CostFunction::SUM_INDEX_SIZE);
     getDerivRecords().resize(numSamples, numParam);
     getHDerivRecords().resize(numSamples, numParam);
   }
 };
 
-class OptimizationCrowdTestCost : public QMCCostFunctionBatched
+class OptimizationCrowdTestCost : public CostFunction
 {
 public:
-  using QMCCostFunctionBatched::correlatedSampling;
-  using QMCCostFunctionBatched::QMCCostFunctionBatched;
+  using CostFunction::correlatedSampling;
+  using CostFunction::CostFunction;
 
   const auto& getSums() const { return SumValue; }
   const auto& getRecords() const { return RecordsOnNode_; }
@@ -114,7 +114,7 @@ public:
 
 } // namespace testing
 
-TEST_CASE("QMCCostFunctionBatched active crowds", "[drivers][optimization_crowds]")
+TEST_CASE("CostFunction active crowds", "[drivers][optimization_crowds]")
 {
   Communicate& comm(*OHMMS::Controller);
   for (const std::vector<int>& capacities : {std::vector<int>{1, 0}, {0, 1}, {0, 2, 0, 1, 0}, {2, 1}})
@@ -132,13 +132,13 @@ TEST_CASE("QMCCostFunctionBatched active crowds", "[drivers][optimization_crowds
   {
     CAPTURE(capacities);
     CHECK_THROWS_MATCHES(testing::LinearMethodTestSupport(capacities, comm), std::runtime_error,
-                         Catch::Matchers::Message("QMCCostFunctionBatched requires at least one active crowd."));
+                         Catch::Matchers::Message("CostFunction requires at least one active crowd."));
   }
   CHECK_THROWS_MATCHES(testing::LinearMethodTestSupport({1, -1}, comm), std::runtime_error,
-                       Catch::Matchers::Message("QMCCostFunctionBatched crowd capacities must not be negative."));
+                       Catch::Matchers::Message("CostFunction crowd capacities must not be negative."));
 }
 
-TEST_CASE("QMCCostFunctionBatched empty crowds do not discard samples", "[drivers][optimization_crowds]")
+TEST_CASE("CostFunction empty crowds do not discard samples", "[drivers][optimization_crowds]")
 {
   Communicate& comm(*OHMMS::Controller);
   const bool use_sr = GENERATE(false, true);
@@ -197,7 +197,7 @@ TEST_CASE("QMCCostFunctionBatched empty crowds do not discard samples", "[driver
       for (int sample = 0; sample < num_samples; ++sample)
       {
         CAPTURE(sample);
-        for (int field = QMCCostFunctionBase::LOGPSI_FIXED; field <= QMCCostFunctionBase::REWEIGHT; ++field)
+        for (int field = CostFunction::LOGPSI_FIXED; field <= CostFunction::REWEIGHT; ++field)
           CHECK(cost.getRecords()(sample, field) == Approx(reference.getRecords()(sample, field)));
         for (int param = 0; param < reference.getNumParams(); ++param)
         {
@@ -240,13 +240,13 @@ TEST_CASE("fillOverlapAndHamiltonianMatrices", "[drivers]")
   lin.set_samples_and_param(numSamples, numParam);
 
   std::vector<Return_rt>& SumValue           = lin.getSumValue();
-  SumValue[QMCCostFunctionBase::SUM_WGT]     = 1.0;
-  SumValue[QMCCostFunctionBase::SUM_E_WGT]   = -1.3;
-  SumValue[QMCCostFunctionBase::SUM_ESQ_WGT] = 1.69;
+  SumValue[CostFunction::SUM_WGT]     = 1.0;
+  SumValue[CostFunction::SUM_E_WGT]   = -1.3;
+  SumValue[CostFunction::SUM_ESQ_WGT] = 1.69;
 
   auto& RecordsOnNode                               = lin.getRecordsOnNode();
-  RecordsOnNode(0, QMCCostFunctionBase::REWEIGHT)   = 1.0;
-  RecordsOnNode(0, QMCCostFunctionBase::ENERGY_NEW) = -1.4;
+  RecordsOnNode(0, CostFunction::REWEIGHT)   = 1.0;
+  RecordsOnNode(0, CostFunction::ENERGY_NEW) = -1.4;
 
   auto& derivRecords = lin.getDerivRecords();
   derivRecords(0, 0) = 1.1;
@@ -272,7 +272,7 @@ TEST_CASE("fillOverlapAndHamiltonianMatrices", "[drivers]")
   CHECK(ham(1, 1) == Approx(0.0));
 }
 
-// Test QMCCostFunctionBatched::fillOverlapHamiltonianMatrices
+// Test CostFunction::fillOverlapHamiltonianMatrices
 // Inputs are the number of crowds (threads) and
 // the input/gold data (from a file created by convert_hdf_to_cpp.py)
 void fill_from_text(int num_opt_crowds, FillData& fd)
@@ -292,15 +292,15 @@ void fill_from_text(int num_opt_crowds, FillData& fd)
   lin.set_samples_and_param(numSamples, numParam);
 
   std::vector<Return_rt>& SumValue           = lin.getSumValue();
-  SumValue[QMCCostFunctionBase::SUM_WGT]     = fd.sum_wgt;
-  SumValue[QMCCostFunctionBase::SUM_E_WGT]   = fd.sum_e_wgt;
-  SumValue[QMCCostFunctionBase::SUM_ESQ_WGT] = fd.sum_esq_wgt;
+  SumValue[CostFunction::SUM_WGT]     = fd.sum_wgt;
+  SumValue[CostFunction::SUM_E_WGT]   = fd.sum_e_wgt;
+  SumValue[CostFunction::SUM_ESQ_WGT] = fd.sum_esq_wgt;
 
   auto& RecordsOnNode = lin.getRecordsOnNode();
   for (int iw = 0; iw < numSamples; iw++)
   {
-    RecordsOnNode(iw, QMCCostFunctionBase::REWEIGHT)   = fd.reweight[iw];
-    RecordsOnNode(iw, QMCCostFunctionBase::ENERGY_NEW) = fd.energy_new[iw];
+    RecordsOnNode(iw, CostFunction::REWEIGHT)   = fd.reweight[iw];
+    RecordsOnNode(iw, CostFunction::ENERGY_NEW) = fd.energy_new[iw];
   }
 
   auto& derivRecords = lin.getDerivRecords();

@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
 #include "type_traits/template_types.hpp"
@@ -18,6 +20,7 @@
 #include <MinimalWaveFunctionPool.h>
 #include "LongRange/EwaldHandler3D.h"
 #include "QMCHamiltonians/CoulombPBCAB.h"
+#include "QMCHamiltonians/ACStress.h"
 
 #include "Particle/ParticleSet.h"
 #include "Particle/DistanceTable.h"
@@ -1266,6 +1269,318 @@ TEST_CASE("ZVZB mw_evaluateStrainDerivsFast matches single walker", "[hamiltonia
   // The two walkers must actually differ, otherwise the comparison above proves little.
   CHECK(ref_wf[0](0, 0) != Approx(ref_wf[1](0, 0)));
   CHECK(ref_dE[0](0, 0) != Approx(ref_dE[1](0, 0)));
+}
+
+namespace
+{
+/// Fresh Ewald handlers for the strained cell on entry, and restored state on exit (process-wide statics).
+struct ACStressLRGuard
+{
+  const LRCoulombSingleton::lr_type saved_type = LRCoulombSingleton::this_lr_type;
+  ACStressLRGuard()
+  {
+    LRCoulombSingleton::CoulombHandler      = nullptr;
+    LRCoulombSingleton::CoulombDerivHandler = nullptr;
+    LRCoulombSingleton::this_lr_type        = LRCoulombSingleton::EWALD;
+  }
+  ~ACStressLRGuard()
+  {
+    LRCoulombSingleton::CoulombHandler      = nullptr;
+    LRCoulombSingleton::CoulombDerivHandler = nullptr;
+    LRCoulombSingleton::this_lr_type        = saved_type;
+  }
+};
+
+Lattice make_strained_diamond_lattice()
+{
+  Lattice lattice;
+  lattice.BoxBConds[0]  = 1;
+  lattice.BoxBConds[1]  = 1;
+  lattice.BoxBConds[2]  = 1;
+  lattice.R             = {3.37653431, 3.37653431, -0.00674632, -0.00674632, 3.37653431,
+                           3.37653431, 3.36304166, 0.00674632,  3.36304166};
+  lattice.LR_dim_cutoff = 30;
+  lattice.reset();
+  return lattice;
+}
+
+/// Hamiltonian of the integration tests (tests/estimator/acstress) with an ACStress estimator named "acs".
+std::string acstress_hamiltonian_xml(const std::string& estimator_attributes, bool with_pseudopotential = true)
+{
+  std::string xml = "<hamiltonian name=\"h0\" pbc=\"yes\" type=\"generic\" target=\"e\">"
+                    "<pairpot type=\"coulomb\" name=\"ElecElec\" source=\"e\" target=\"e\" forces=\"yes\"/>"
+                    "<pairpot type=\"coulomb\" name=\"IonIon\" source=\"ion0\" target=\"ion0\" forces=\"yes\"/>";
+  if (with_pseudopotential)
+    xml += "<pairpot name=\"PseudoPot\" type=\"pseudo\" source=\"ion0\" wavefunction=\"psi0\" format=\"xml\" "
+           "algorithm=\"batched\" forces=\"yes\"><pseudo elementType=\"C\" href=\"C.ccECP.xml\"/></pairpot>";
+  xml += "<estimator type=\"Force\" name=\"acs\" mode=\"acstress\" " + estimator_attributes + "/></hamiltonian>";
+  return xml;
+}
+
+/// order of the symmetric components and of the four columns per component written by ACStress
+constexpr std::array<std::pair<int, int>, 6> acstress_components = {{{0, 0}, {1, 1}, {2, 2}, {0, 1}, {0, 2}, {1, 2}}};
+const std::array<std::string, 4> acstress_columns                = {"hf", "pulay", "Ewfgrad", "wfgrad"};
+
+std::string acstress_column_name(int column, int mu, int nu)
+{ return "ACStress_" + acstress_columns[column] + "_" + std::to_string(mu) + "_" + std::to_string(nu); }
+
+/** The 24 ACStress columns of one walker, assembled independently of ACStress from
+ *  QMCHamiltonian::evaluateStrainDerivsFast: symmetric part of each tensor, E_L times d log(psi)/d(strain), and the
+ *  Pathak-Wagner factor of |grad log(psi)| applied to every column.  Call after QMCHamiltonian::evaluate.
+ */
+std::vector<double> expected_acstress_columns(QMCHamiltonian& ham,
+                                              TrialWaveFunction& psi,
+                                              ParticleSet& P,
+                                              double epsilon)
+{
+  using StrainTensor  = Tensor<QMCTraits::RealType, OHMMS_DIM>;
+  const double energy = ham.getLocalEnergy();
+  const double f      = ACStress::compute_regularizer_f(psi.G, epsilon);
+  StrainTensor dE, dwf;
+  dE  = 0.0;
+  dwf = 0.0;
+  ham.evaluateStrainDerivsFast(P, psi, psi.getOrCreateTWFFastDerivWrapper(P), dE, dwf);
+  std::vector<double> columns;
+  for (const auto& [mu, nu] : acstress_components)
+  {
+    const double hf     = 0.5 * (dE(mu, nu) + dE(nu, mu));
+    const double wfgrad = 0.5 * (dwf(mu, nu) + dwf(nu, mu));
+    columns.insert(columns.end(), {hf * f, 0.0, energy * wfgrad * f, wfgrad * f});
+  }
+  return columns;
+}
+
+/// ACStress columns as written into the Hamiltonian observables, in the order of expected_acstress_columns
+std::vector<double> observed_acstress_columns(const QMCHamiltonian& ham)
+{
+  std::vector<double> columns;
+  for (const auto& [mu, nu] : acstress_components)
+    for (int column = 0; column < 4; ++column)
+    {
+      const int index = const_cast<QMCHamiltonian&>(ham).getObservable(acstress_column_name(column, mu, nu));
+      REQUIRE(index >= 0);
+      columns.push_back(ham.getObservable(index));
+    }
+  return columns;
+}
+
+/// a few particle-by-particle moves, so that the distance tables and the structure factor are in the incrementally
+/// updated state the drivers leave them in when the auxiliary operators are evaluated
+void move_electrons(ParticleSet& P)
+{
+  const ParticleSet::SingleParticlePos delta(0.12, -0.07, 0.05);
+  for (int iel = 0; iel < P.getTotalNum(); ++iel)
+  {
+    P.makeMove(iel, delta * (1.0 + 0.1 * iel));
+    P.acceptMove(iel);
+  }
+  P.donePbyP();
+}
+
+// The columns written by ACStress and the reference assembled from evaluateStrainDerivsFast run the same code on the
+// same walker and differ only in rounding.  Deviations observed locally (Clang): 2e-16 relative in double precision and
+// 4.8e-8 relative (7.1e-10 absolute) in mixed precision.  CI builds show larger rounding level differences in mixed
+// precision, so the mixed precision tolerances are 1e-5 relative and 1e-7 absolute.  acstress_store_eps is the
+// tolerance for comparing a value stored in the full precision walker property list with the same value read back
+// through QMCHamiltonian::getObservable, which returns RealType: float rounding in mixed precision, exact in double
+// precision.
+#if defined(MIXED_PRECISION)
+constexpr double acstress_eps       = 1e-5;
+constexpr double acstress_mar       = 1e-7;
+constexpr double acstress_store_eps = 1e-6;
+#else
+constexpr double acstress_eps       = 1e-12;
+constexpr double acstress_mar       = 1e-14;
+constexpr double acstress_store_eps = 0.0;
+#endif
+
+void check_acstress_columns(const std::vector<double>& observed, const std::vector<double>& expected)
+{
+  REQUIRE(observed.size() == 24);
+  REQUIRE(expected.size() == 24);
+  for (int i = 0; i < 24; ++i)
+  {
+    const auto& [mu, nu] = acstress_components[i / 4];
+    CAPTURE(acstress_column_name(i % 4, mu, nu));
+    if (i % 4 == 1)
+      CHECK(observed[i] == 0.0); // pulay columns are always zero
+    else
+      CHECK(observed[i] == Approx(expected[i]).epsilon(acstress_eps).margin(acstress_mar));
+  }
+}
+} // namespace
+
+TEST_CASE("ACStress input and regularizer", "[hamiltonian]")
+{
+  using Real = QMCTraits::RealType;
+  Communicate& c(*OHMMS::Controller);
+  ACStressLRGuard lr_guard;
+  const SimulationCell simulation_cell(make_strained_diamond_lattice());
+
+  // Pathak-Wagner regularizer, same values as for ACForce: |G| = 1 below.
+  {
+    ParticleSet elec(simulation_cell);
+    elec.create({2});
+    ParticleSet::ParticleGradient g(elec.getTotalNum());
+    g[0][0] = std::sqrt(1.0 / 2.0);
+    g[1][2] = std::sqrt(1.0 / 2.0);
+    CHECK(ACStress::compute_regularizer_f(g, 2) == Approx(Real(1.421875)));
+    CHECK(ACStress::compute_regularizer_f(g, 0.001) == Approx(Real(1.0)));
+    CHECK(ACStress::compute_regularizer_f(g, 0.0) == Approx(Real(1.0)));
+  }
+
+  // a negative epsilon is rejected
+  {
+    auto ions_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    auto elec_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    create_C_pbc_strained_particlesets(*elec_ptr, *ions_ptr);
+    CHECK_THROWS_WITH(build_stress_test_system(std::move(ions_ptr), std::move(elec_ptr), "qmc_strained.noj.wfj.xml",
+                                               acstress_hamiltonian_xml("epsilon=\"-1.0\""), c),
+                      Catch::Matchers::ContainsSubstring("epsilon<0"));
+  }
+
+  // the estimator needs an associated wavefunction
+  {
+    HamiltonianFactory::PSetMap particle_set_map;
+    auto ions_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    auto elec_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    create_C_pbc_strained_particlesets(*elec_ptr, *ions_ptr);
+    ParticleSet& elec = *elec_ptr;
+    particle_set_map.emplace("e", std::move(elec_ptr));
+    particle_set_map.emplace("ion0", std::move(ions_ptr));
+    HamiltonianFactory hf("h0", elec, particle_set_map, std::nullopt, c);
+    Libxml2Document hdoc;
+    REQUIRE(hdoc.parseFromString(acstress_hamiltonian_xml("", false)));
+    CHECK_THROWS_WITH(hf.put(hdoc.getRoot()),
+                      Catch::Matchers::ContainsSubstring("Assaraf-Caffarel stress estimator requires an explicitly "
+                                                         "associated wavefunction"));
+  }
+}
+
+TEST_CASE("ACStress estimator columns", "[hamiltonian]")
+{
+  Communicate& c(*OHMMS::Controller);
+  ACStressLRGuard lr_guard;
+  const SimulationCell simulation_cell(make_strained_diamond_lattice());
+
+  auto run = [&](const char* wfj_xml, double epsilon) {
+    auto ions_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    auto elec_ptr = std::make_unique<ParticleSet>(simulation_cell);
+    create_C_pbc_strained_particlesets(*elec_ptr, *ions_ptr);
+    auto sys = build_stress_test_system(std::move(ions_ptr), std::move(elec_ptr), wfj_xml,
+                                        acstress_hamiltonian_xml("epsilon=\"" + std::to_string(epsilon) + "\""), c);
+    ParticleSet& P         = sys.elec();
+    TrialWaveFunction& psi = sys.psi();
+    QMCHamiltonian& ham    = sys.ham();
+
+    // The estimator registers its 24 columns, named and ordered as documented, as one contiguous block.
+    REQUIRE(ham.addObservables(P) >= 24);
+    const int first = ham.getObservable(acstress_column_name(0, 0, 0));
+    REQUIRE(first >= 0);
+    for (int i = 0; i < 24; ++i)
+    {
+      const auto& [mu, nu] = acstress_components[i / 4];
+      CHECK(ham.getObservableName(first + i) == acstress_column_name(i % 4, mu, nu));
+    }
+
+    // the nonlocal pseudopotential rotates its quadrature grid at every evaluation, as in a run
+    RandomGenerator rng;
+    ham.setRandomGenerator(&rng);
+
+    move_electrons(P);
+    psi.evaluateLog(P);
+    ham.evaluate(psi, P);
+    ham.auxHevaluate(psi, P);
+    const auto observed = observed_acstress_columns(ham);
+
+    // The same values are written into the walker property list.
+    for (int i = 0; i < 24; ++i)
+    {
+      const auto& [mu, nu] = acstress_components[i / 4];
+      const auto& names    = P.PropertyList.Names;
+      const auto it        = std::find(names.begin(), names.end(), acstress_column_name(i % 4, mu, nu));
+      REQUIRE(it != names.end());
+      CHECK(P.PropertyList[it - names.begin()] == Approx(observed[i]).epsilon(acstress_store_eps).margin(0.0));
+    }
+
+    const double f = ACStress::compute_regularizer_f(psi.G, epsilon);
+    if (epsilon > 0)
+    {
+      CHECK(f > 0.0);
+      CHECK(f != Approx(1.0)); // the regularizer is active for this configuration
+    }
+    check_acstress_columns(observed, expected_acstress_columns(ham, psi, P, epsilon));
+    return observed;
+  };
+
+  SECTION("no jastrow")
+  {
+    const auto observed = run("qmc_strained.noj.wfj.xml", 0.0);
+    // d log(psi)/d(strain) of a determinant of strained orbitals vanishes
+    for (int i = 0; i < 24; i += 4)
+    {
+      CHECK(observed[i] != 0.0);
+      CHECK(observed[i + 2] == Approx(0.0).margin(acstress_mar));
+      CHECK(observed[i + 3] == Approx(0.0).margin(acstress_mar));
+    }
+  }
+
+  SECTION("jastrow")
+  {
+    const auto observed = run("qmc_strained.wfj.xml", 0.0);
+    for (int i = 0; i < 24; i += 4)
+      CHECK(observed[i + 3] != 0.0);
+  }
+
+  SECTION("jastrow, regularized") { run("qmc_strained.wfj.xml", 10.0); }
+}
+
+TEST_CASE("ACStress clones evaluate their own walker", "[hamiltonian]")
+{
+  Communicate& c(*OHMMS::Controller);
+  ACStressLRGuard lr_guard;
+  const SimulationCell simulation_cell(make_strained_diamond_lattice());
+
+  auto ions_ptr = std::make_unique<ParticleSet>(simulation_cell);
+  auto elec_ptr = std::make_unique<ParticleSet>(simulation_cell);
+  create_C_pbc_strained_particlesets(*elec_ptr, *ions_ptr);
+  auto sys               = build_stress_test_system(std::move(ions_ptr), std::move(elec_ptr), "qmc_strained.wfj.xml",
+                                                    acstress_hamiltonian_xml("epsilon=\"0.0\""), c);
+  ParticleSet& P         = sys.elec();
+  TrialWaveFunction& psi = sys.psi();
+  QMCHamiltonian& ham    = sys.ham();
+  REQUIRE(ham.addObservables(P) >= 24);
+
+  // Second walker: the Hamiltonian clone carries an ACStress clone (add2Hamiltonian), which must evaluate the cloned
+  // walker with the cloned Hamiltonian, not the walker or Hamiltonian it was cloned from.
+  ParticleSet P2(P);
+  P2.R[0] += QMCTraits::PosType(0.1, -0.05, 0.07);
+  P2.update();
+  auto psi2 = psi.makeClone(P2);
+  auto ham2 = ham.makeClone(P2, *psi2);
+  REQUIRE(ham2->addObservables(P2) >= 24);
+
+  // the nonlocal pseudopotential rotates its quadrature grid at every evaluation, as in a run
+  RandomGenerator rng1, rng2;
+  ham.setRandomGenerator(&rng1);
+  ham2->setRandomGenerator(&rng2);
+
+  psi.evaluateLog(P);
+  ham.evaluate(psi, P);
+  ham.auxHevaluate(psi, P);
+  const auto observed1 = observed_acstress_columns(ham);
+
+  psi2->evaluateLog(P2);
+  ham2->evaluate(*psi2, P2);
+  ham2->auxHevaluate(*psi2, P2);
+  const auto observed2 = observed_acstress_columns(*ham2);
+
+  // the original walker's columns are not changed by evaluating the clone
+  CHECK(observed_acstress_columns(ham) == observed1);
+
+  check_acstress_columns(observed1, expected_acstress_columns(ham, psi, P, 0.0));
+  check_acstress_columns(observed2, expected_acstress_columns(*ham2, *psi2, P2, 0.0));
+  CHECK(observed1[0] != Approx(observed2[0])); // the two walkers differ
 }
 
 } // namespace qmcplusplus

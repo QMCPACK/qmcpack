@@ -129,6 +129,16 @@ case "$1" in
        module list
     fi
     
+    # For purposes of test coverage, disable parallel HDF5 in select complex builds
+    case "${GH_JOBNAME}" in
+      *"Clang22-MPI"*"Complex"*)
+        CMAKE_OPTIONS="$CMAKE_OPTIONS -DENABLE_PHDF5=OFF"
+        ;;
+      *"GCC15-MPI"*"-Gcov-Complex"*)
+        CMAKE_OPTIONS="$CMAKE_OPTIONS -DENABLE_PHDF5=OFF"
+        ;;
+    esac
+
     case "${GH_JOBNAME}" in
       *"macOS-GCC16"*"-Real"*)
         echo 'Configure for building on macOS using gcc16'
