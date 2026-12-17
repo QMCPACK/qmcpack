@@ -22,9 +22,7 @@
 #include "QMCWaveFunctions/RotatedSPOs.h"
 #endif
 #include "Numerics/DeterminantOperators.h"
-#include "Numerics/MatrixOperators.h"
 #include "CPU/BLAS.hpp"
-#include "type_traits/ConvertToReal.h"
 
 namespace qmcplusplus
 {
@@ -47,7 +45,6 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(std::unique_ptr<SPOSe
   refdet_occup                = std::make_shared<std::vector<size_t>>();
   detData                     = std::make_shared<std::vector<int>>();
   unique_virt_cols_           = std::make_shared<std::vector<int>>();
-  DetSigns                    = std::make_shared<std::vector<RealType>>();
   ndets_per_excitation_level_ = std::make_shared<std::vector<int>>();
   excitation_tree_            = std::make_shared<ExcitationTree<RealType>>();
 }
@@ -63,7 +60,6 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeter
       refdet_occup(s.refdet_occup),
       detData(s.detData),
       unique_virt_cols_(s.unique_virt_cols_),
-      DetSigns(s.DetSigns),
       ndets_per_excitation_level_(s.ndets_per_excitation_level_),
       excitation_tree_(s.excitation_tree_),
       max_exc_level_(s.max_exc_level_),
@@ -86,7 +82,6 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   auto& configlist_sorted = *ciConfigList;
   auto& data              = *detData;
   auto& virt_cols         = *unique_virt_cols_;
-  auto& sign              = *DetSigns;
 
   const size_t nci = configlist_unsorted.size();
   std::set<int> virt_set;
@@ -152,7 +147,7 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
 
   std::vector<size_t> det_idx_reverse(nci, 0);
   configlist_sorted.resize(nci);
-  sign.resize(nci);
+  std::vector<RealType> sign(nci);
   for (size_t i = 0; i < nci; ++i)
   {
     det_idx_reverse[det_idx_order[i]] = i;
@@ -168,7 +163,7 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   for (size_t i = 0; i < C2nodes_unsorted.size(); ++i)
     C2nodes_sorted[i] = det_idx_reverse[C2nodes_unsorted[i]];
 
-  excitation_tree_->build(data_packed, max_exc_level_, *DetSigns);
+  excitation_tree_->build(data_packed, max_exc_level_, sign);
   resize();
 }
 
@@ -251,11 +246,6 @@ void MultiDiracDeterminantAdjoint::buildFullTableMatrix()
              ValueType(0), table_matrix_.data(), n_virt);
 }
 
-void MultiDiracDeterminantAdjoint::evaluateRatiosFromTable()
-{
-  excitation_tree_->evaluateRatios(table_matrix_, tree_val_, ratios_to_ref_);
-}
-
 void MultiDiracDeterminantAdjoint::evaluateForWalkerMove(const ParticleSet& P, bool fromScratch)
 {
   ScopedTimer local_timer(evalWalker_timer_);
@@ -267,7 +257,7 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMove(const ParticleSet& P, b
 
   invertRefDetFromPsiM();
   buildFullTableMatrix();
-  evaluateRatiosFromTable();
+  excitation_tree_->evaluateRatios(table_matrix_, tree_val_, ratios_to_ref_);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateForWalkerMoveWithSpin(const ParticleSet& P, bool fromScratch)
@@ -281,7 +271,7 @@ void MultiDiracDeterminantAdjoint::evaluateForWalkerMoveWithSpin(const ParticleS
 
   invertRefDetFromPsiM();
   buildFullTableMatrix();
-  evaluateRatiosFromTable();
+  excitation_tree_->evaluateRatios(table_matrix_, tree_val_, ratios_to_ref_);
 }
 
 void MultiDiracDeterminantAdjoint::buildAdjoint(const ValueVector& eff_C, bool recompute_ratios)

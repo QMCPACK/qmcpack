@@ -10,14 +10,11 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "QMCWaveFunctions/Fermion/MultiSlaterDetAdjoint.h"
-#include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
 
 #include <algorithm>
 #include <cassert>
 
 #include "Particle/VirtualParticleSet.h"
-#include "Numerics/DeterminantOperators.h"
-#include "Message/Communicate.h"
 
 namespace qmcplusplus
 {

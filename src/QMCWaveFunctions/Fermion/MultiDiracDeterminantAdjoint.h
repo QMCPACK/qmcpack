@@ -61,7 +61,7 @@ public:
   MultiDiracDeterminantAdjoint& operator=(const MultiDiracDeterminantAdjoint&) = delete;
   ~MultiDiracDeterminantAdjoint()                                              = default;
 
-  /** Build sorted excitation topology (detData, uniquePairs, unique_virt_cols_, DetSigns). */
+  /** Build sorted excitation topology (detData, unique_virt_cols_, excitation_tree_). */
   void createDetData(const int ref_det_id,
                      const std::vector<ci_configuration2>& configlist_unsorted,
                      const std::vector<size_t>& C2nodes_unsorted,
@@ -117,7 +117,7 @@ public:
 
   /** Adjoint one-body kinetic+drift operator evaluation for all unique determinants:
    *  k_dets[k] = sum_e [ -0.5 * (lapl_e D_k / D_0) - A[FirstIndex+e] . (grad_e D_k / D_0) ]
-   *  computed in O(N_e^2 * N_virt + sum_k n_k^3) without an O(N_e * N_det) loop.
+   *  computed in O(N_e^2 * N_virt + N_edges) without an O(N_e * N_det) loop.
    */
   void evaluateKineticDriftAllDets(const ParticleSet::ParticleGradient& A, ValueVector& k_dets);
 
@@ -175,11 +175,9 @@ private:
   void resize();
   void invertRefDetFromPsiM();
   void buildFullTableMatrix();
-  void evaluateRatiosFromTable();
   void computeLinearFunctional(int e);
 
-  static constexpr int ReferenceDeterminant = 0;
-  static constexpr RealType node_tol_       = RealType(1e-6);
+  static constexpr RealType node_tol_ = RealType(1e-6);
 
   std::unique_ptr<SPOSet> Phi;
   const int NumOrbitals;
@@ -193,7 +191,6 @@ private:
   std::shared_ptr<std::vector<size_t>> refdet_occup;
   std::shared_ptr<std::vector<int>> detData;
   std::shared_ptr<std::vector<int>> unique_virt_cols_;
-  std::shared_ptr<std::vector<RealType>> DetSigns;
   std::shared_ptr<std::vector<int>> ndets_per_excitation_level_;
   std::shared_ptr<ExcitationTree<RealType>> excitation_tree_;
   int max_exc_level_ = 0;

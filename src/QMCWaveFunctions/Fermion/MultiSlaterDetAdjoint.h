@@ -13,7 +13,6 @@
 #define QMCPLUSPLUS_MULTISLATERDET_ADJOINT_H
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
