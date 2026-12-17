@@ -51,6 +51,7 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(std::unique_ptr<SPOSe
   DetSigns                    = std::make_shared<std::vector<RealType>>();
   ndets_per_excitation_level_ = std::make_shared<std::vector<int>>();
   excitation_tree_            = std::make_shared<ExcitationTree<RealType>>();
+  high_exc_dets_              = std::make_shared<std::vector<std::pair<size_t, size_t>>>();
 }
 
 MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeterminantAdjoint& s)
@@ -68,6 +69,7 @@ MultiDiracDeterminantAdjoint::MultiDiracDeterminantAdjoint(const MultiDiracDeter
       DetSigns(s.DetSigns),
       ndets_per_excitation_level_(s.ndets_per_excitation_level_),
       excitation_tree_(s.excitation_tree_),
+      high_exc_dets_(s.high_exc_dets_),
       max_exc_level_(s.max_exc_level_),
       lookup_tbl_(s.lookup_tbl_),
       UpdateMode(s.UpdateMode),
@@ -139,9 +141,11 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   }
   assert(det_idx_order.size() == nci);
 
-  // Build packed copy of detData with virtual orbital indices mapped into [0, n_virt)
+  // Build packed copy of detData with virtual orbital indices mapped into [0, n_virt),
+  // and record high-order excitations (> ExcitationTree::MaxTreeLevel) for O(n^3) LU evaluation.
   data_packed = data;
-  for (size_t off = 0; off < data_packed.size();)
+  high_exc_dets_->clear();
+  for (size_t k = 0, off = 0; off < data_packed.size(); ++k)
   {
     const int n = data_packed[off];
     for (int c = 0; c < n; ++c)
@@ -150,6 +154,8 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
       assert(v >= 0);
       data_packed[off + 1 + n + c] = v;
     }
+    if (n > ExcitationTree<RealType>::MaxTreeLevel)
+      high_exc_dets_->emplace_back(k, off);
     off += static_cast<size_t>(3 * n + 1);
   }
 
@@ -213,6 +219,12 @@ void MultiDiracDeterminantAdjoint::resize()
   c_e_buf_.resize(nel);
   tree_val_.resize(excitation_tree_->getNumNodes());
   tree_adj_.resize(excitation_tree_->getNumNodes());
+  if (!high_exc_dets_->empty())
+  {
+    lu_mat_.resize(static_cast<size_t>(max_exc_level_) * max_exc_level_);
+    lu_pivot_.resize(max_exc_level_);
+    lu_work_.resize(max_exc_level_);
+  }
   cached_u_electron_ = -1;
 }
 
@@ -253,6 +265,22 @@ void MultiDiracDeterminantAdjoint::buildFullTableMatrix()
 void MultiDiracDeterminantAdjoint::evaluateRatiosFromTable()
 {
   excitation_tree_->evaluateRatios(table_matrix_, tree_val_, ratios_to_ref_);
+  if (high_exc_dets_->empty())
+    return;
+
+  const auto& data  = *detData_packed_;
+  const auto& signs = *DetSigns;
+  for (const auto& [k, off] : *high_exc_dets_)
+  {
+    const int n     = data[off];
+    const int* rows = data.data() + off + 1;
+    const int* cols = rows + n;
+    ValueType* M    = lu_mat_.data();
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j)
+        M[i * n + j] = table_matrix_(rows[i], cols[j]);
+    ratios_to_ref_[k] = static_cast<ValueType>(signs[k]) * Determinant(M, n, n, lu_pivot_.data());
+  }
 }
 
 void MultiDiracDeterminantAdjoint::evaluateForWalkerMove(const ParticleSet& P, bool fromScratch)
@@ -288,7 +316,70 @@ void MultiDiracDeterminantAdjoint::buildAdjoint(const ValueVector& eff_C, bool r
   ScopedTimer local_timer(buildAdjoint_timer_);
   R_adjoint_ = excitation_tree_->evaluateAdjoint(table_matrix_, eff_C, recompute_ratios, tree_val_, tree_adj_,
                                                  ratios_to_ref_, G_adjoint_);
+  if (!high_exc_dets_->empty())
+  {
+    const auto& data  = *detData_packed_;
+    const auto& signs = *DetSigns;
+    for (const auto& [k, off] : *high_exc_dets_)
+    {
+      const int n          = data[off];
+      const int* rows      = data.data() + off + 1;
+      const int* cols      = rows + n;
+      const ValueType c_k  = eff_C[k];
+      const ValueType s_k  = static_cast<ValueType>(signs[k]);
+      ValueType* M         = lu_mat_.data();
+      for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+          M[i * n + j] = table_matrix_(rows[i], cols[j]);
+
+      if (c_k == ValueType(0))
+      {
+        if (recompute_ratios)
+          ratios_to_ref_[k] = s_k * Determinant(M, n, n, lu_pivot_.data());
+        continue;
+      }
+
+      // Row-major M holds A; Invert computes det(A) and A^{-1} in place, so cof(A)_{i,j} = det(A) * M[j*n + i].
+      const ValueType det = Invert(M, n, n, lu_work_.data(), lu_pivot_.data());
+      const ValueType r_k = s_k * det;
+      if (recompute_ratios)
+        ratios_to_ref_[k] = r_k;
+      R_adjoint_ += c_k * r_k;
+
+      const ValueType scale = c_k * s_k * det;
+      for (int i = 0; i < n; ++i)
+      {
+        ValueType* G_row = G_adjoint_[rows[i]];
+        for (int j = 0; j < n; ++j)
+          G_row[cols[j]] += scale * M[j * n + i];
+      }
+    }
+  }
   cached_u_electron_ = -1;
+}
+
+template<typename DTElementFn>
+void MultiDiracDeterminantAdjoint::evalHighExcTangent(DTElementFn&& dT_at, ValueType k0, ValueVector& out)
+{
+  const auto& data  = *detData_packed_;
+  const auto& signs = *DetSigns;
+  for (const auto& [k, off] : *high_exc_dets_)
+  {
+    const int n     = data[off];
+    const int* rows = data.data() + off + 1;
+    const int* cols = rows + n;
+    ValueType* M    = lu_mat_.data();
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j)
+        M[i * n + j] = table_matrix_(rows[i], cols[j]);
+
+    const ValueType det = Invert(M, n, n, lu_work_.data(), lu_pivot_.data());
+    ValueType tr_inv_dT(0);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j)
+        tr_inv_dT += M[j * n + i] * dT_at(rows[i], cols[j]);
+    out[k] = static_cast<ValueType>(signs[k]) * det * (k0 + tr_inv_dT);
+  }
 }
 
 void MultiDiracDeterminantAdjoint::computeLinearFunctional(int e)
@@ -742,11 +833,15 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
     {
       const ValueType* wg_row = n_virt > 0 ? wg[e * DIM + d] : nullptr;
       excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wg_row, g0[e][d], tree_val_, tree_adj_, col_buf);
+      if (!high_exc_dets_->empty())
+        evalHighExcTangent([inv_e, wg_row](int r, int c) { return inv_e[r] * wg_row[c]; }, g0[e][d], col_buf);
       for (int k = 0; k < ndets; ++k)
         grads_out(k, e)[d] = col_buf[k];
     }
     const ValueType* wl_row = n_virt > 0 ? wl[e] : nullptr;
     excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wl_row, l0[e], tree_val_, tree_adj_, col_buf);
+    if (!high_exc_dets_->empty())
+      evalHighExcTangent([inv_e, wl_row](int r, int c) { return inv_e[r] * wl_row[c]; }, l0[e], col_buf);
     for (int k = 0; k < ndets; ++k)
       lapls_out(k, e) = col_buf[k];
   }
@@ -802,6 +897,8 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
   }
 
   excitation_tree_->evaluateForwardTangent(table_matrix_, dT, k0, tree_val_, tree_adj_, k_dets);
+  if (!high_exc_dets_->empty())
+    evalHighExcTangent([&dT](int r, int c) { return dT(r, c); }, k0, k_dets);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateWeightedDetRatiosForVP(const VirtualParticleSet& VP,
@@ -844,6 +941,8 @@ void MultiDiracDeterminantAdjoint::evaluateWeightedDetRatiosForVP(const VirtualP
 
   excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, w_virt_.data(), r0, tree_val_, tree_adj_,
                                          det_ratios_weighted);
+  if (!high_exc_dets_->empty())
+    evalHighExcTangent([inv_e, w = w_virt_.data()](int r, int c) { return inv_e[r] * w[c]; }, r0, det_ratios_weighted);
 }
 
 void MultiDiracDeterminantAdjoint::buildOptVariables(const std::vector<size_t>& C2node)

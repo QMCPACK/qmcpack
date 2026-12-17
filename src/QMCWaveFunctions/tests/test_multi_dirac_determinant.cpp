@@ -530,4 +530,139 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
     CHECK(tree_rank1[k] == ValueApprox(ref_rank1[k]).epsilon(1e-11));
 }
 
+TEST_CASE("MultiDiracDeterminantAdjoint high excitation (> 6) LU fallback", "[wavefunction]")
+{
+  using ValueType = QMCTraits::ValueType;
+  using RealType  = QMCTraits::RealType;
+  using GradType  = QMCTraits::GradType;
+  using PosType   = QMCTraits::PosType;
+  using PsiValue  = MultiDiracDeterminantAdjoint::PsiValue;
+
+  // Verify ExcitationTree routes n = 16 out of the Laplace DAG (0 DAG nodes, no O(2^n) blowup)
+  {
+    std::vector<int> det_data;
+    std::vector<RealType> det_signs = {RealType(1), RealType(1)};
+    det_data.push_back(0);
+    det_data.push_back(16);
+    for (int i = 0; i < 16; ++i)
+      det_data.push_back(i);
+    for (int i = 0; i < 16; ++i)
+      det_data.push_back(i);
+    for (int i = 0; i < 16; ++i)
+      det_data.push_back(i);
+
+    ExcitationTree<RealType> tree;
+    tree.build(det_data, det_signs);
+    CHECK(tree.getNumNodes() == 0);
+    CHECK(tree.getMaxLevel() == 0);
+  }
+
+  // End-to-end MultiDiracDeterminantAdjoint test with 8 electrons, 16 orbitals, and
+  // two completely disjoint determinants (n = 8 > MaxTreeLevel = 6) plus a single excitation (n = 1)
+  const int nelec = 8;
+  const int norb  = 16;
+
+  SimulationCell simulation_cell;
+  ParticleSet elec(simulation_cell);
+  elec.setName("e");
+  elec.create({nelec});
+  elec.R[0] = {0.2, 0.5, 0.8};
+  elec.R[1] = {1.3, 0.4, 1.9};
+  elec.R[2] = {2.5, 1.1, 0.3};
+  elec.R[3] = {0.7, 2.2, 1.4};
+  elec.R[4] = {1.8, 2.7, 2.6};
+  elec.R[5] = {3.1, 0.9, 2.1};
+  elec.R[6] = {2.2, 3.0, 1.0};
+  elec.R[7] = {0.9, 1.6, 3.3};
+  SpeciesSet& tspecies     = elec.getSpeciesSet();
+  int upIdx                = tspecies.addSpecies("u");
+  int massIdx              = tspecies.addAttribute("mass");
+  tspecies(massIdx, upIdx) = 1.0;
+  elec.resetGroups();
+  elec.update();
+
+  std::vector<PosType> kpts;
+  kpts.reserve(norb);
+  for (int ix = 0; ix < 2; ++ix)
+    for (int iy = 0; iy < 2; ++iy)
+      for (int iz = 0; iz < 4; ++iz)
+        kpts.emplace_back(1.7 * ix + 0.3 * iz, 1.9 * iy + 0.4 * ix, 1.3 * iz + 0.2 * iy);
+
+  std::vector<ci_configuration2> cfgs(3);
+  cfgs[0].occup = {0, 1, 2, 3, 4, 5, 6, 7};
+  cfgs[1].occup = {0, 1, 2, 3, 4, 5, 6, 8};       // n = 1 (in DAG)
+  cfgs[2].occup = {8, 9, 10, 11, 12, 13, 14, 15}; // n = 8 (disjoint, LU path)
+
+  std::vector<size_t> C2_in = {0, 1, 2};
+  std::vector<size_t> C2_sorted;
+
+  MultiDiracDeterminantAdjoint det(std::make_unique<FreeOrbital>("spo_hi", kpts), false, 0, nelec);
+  det.createDetData(0, cfgs, C2_in, C2_sorted);
+
+  Vector<ValueType> eff_C(3);
+  eff_C[0] = ValueType(0.7);
+  eff_C[1] = ValueType(-0.2);
+  eff_C[2] = ValueType(0.15);
+
+  ParticleSet elec_ref(elec);
+  MultiDiracDeterminantAdjoint det_ref(det);
+
+  det.evaluateForWalkerMove(elec, true);
+  det.buildAdjoint(eff_C, false);
+
+  auto evalTotalLog = [&](const MultiDiracDeterminantAdjoint& d) {
+    return d.getLogValueRefDet() + convertValueToLog(d.getRAdjoint());
+  };
+
+#if defined(MIXED_PRECISION)
+  const double eps = 5e-2;
+#else
+  const double eps = 1e-6;
+#endif
+
+  // Proposed move: check ratio and ratioGrad against fresh evaluateForWalkerMove
+  const PosType disp(0.08, -0.06, 0.05);
+  elec_ref.R[2] = elec.R[2] + disp;
+  elec_ref.update();
+  det_ref.evaluateForWalkerMove(elec_ref, true);
+  det_ref.buildAdjoint(eff_C, false);
+  const auto log_init      = evalTotalLog(det);
+  const auto log_moved     = evalTotalLog(det_ref);
+  const PsiValue exp_ratio = LogToValue<PsiValue>::convert(log_moved - log_init);
+  const GradType exp_grad  = det_ref.evalGradFromAdjoint(2);
+
+  elec.makeMove(2, disp);
+  CHECK(det.evalRatioFromAdjoint(elec, 2) == ValueApprox(exp_ratio).epsilon(eps));
+  GradType g_new(0);
+  CHECK(det.evalRatioGradFromAdjoint(elec, 2, g_new) == ValueApprox(exp_ratio).epsilon(eps));
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_new[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  // Accept move and verify updated log and gradient
+  det.acceptMove(elec, 2);
+  elec.acceptMove(2);
+  det.buildAdjoint(eff_C, true);
+  CHECK(evalTotalLog(det) == LogComplexApprox(log_moved).epsilon(eps));
+  const GradType g_after = det.evalGradFromAdjoint(2);
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    CHECK(g_after[d] == ValueApprox(exp_grad[d]).epsilon(eps));
+
+  // Verify evaluateKineticDriftAllDets matches explicit per-electron grads/lapls
+  ParticleSet::ParticleGradient A(nelec);
+  for (int e = 0; e < nelec; ++e)
+    A[e] = GradType(ValueType(0.1 * (e + 1)), ValueType(-0.05 * (e + 1)), ValueType(0.07 * (e + 1)));
+  Vector<ValueType> k_dets;
+  det.evaluateKineticDriftAllDets(A, k_dets);
+  Matrix<GradType> all_grads;
+  Matrix<ValueType> all_lapls;
+  det.evaluateGradsLaplsAllDets(all_grads, all_lapls);
+  for (int k = 0; k < 3; ++k)
+  {
+    ValueType ref_k(0);
+    for (int e = 0; e < nelec; ++e)
+      ref_k += ValueType(-0.5) * all_lapls(k, e) - static_cast<ValueType>(dot(A[e], all_grads(k, e)));
+    CHECK(k_dets[k] == ValueApprox(ref_k).epsilon(eps));
+  }
+}
+
 } // namespace qmcplusplus

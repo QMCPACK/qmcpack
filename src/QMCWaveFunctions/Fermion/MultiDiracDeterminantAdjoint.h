@@ -177,6 +177,8 @@ private:
   void buildFullTableMatrix();
   void evaluateRatiosFromTable();
   void computeLinearFunctional(int e);
+  template<typename DTElementFn>
+  void evalHighExcTangent(DTElementFn&& dT_at, ValueType k0, ValueVector& out);
 
   static constexpr int ReferenceDeterminant = 0;
   static constexpr RealType node_tol_       = RealType(1e-6);
@@ -197,6 +199,7 @@ private:
   std::shared_ptr<std::vector<RealType>> DetSigns;
   std::shared_ptr<std::vector<int>> ndets_per_excitation_level_;
   std::shared_ptr<ExcitationTree<RealType>> excitation_tree_;
+  std::shared_ptr<std::vector<std::pair<size_t, size_t>>> high_exc_dets_; // {det_idx, offset in detData_packed_}
   int max_exc_level_ = 0;
   std::vector<std::vector<int>> lookup_tbl_;
 
@@ -231,6 +234,9 @@ private:
   ValueVector c_e_buf_;
   std::vector<ValueType> tree_val_;
   std::vector<ValueType> tree_adj_;
+  std::vector<ValueType> lu_mat_;
+  std::vector<int> lu_pivot_;
+  std::vector<ValueType> lu_work_;
   DiracMatrix<PsiValue> det_inverter_;
 
   LogValue log_value_ref_det_{0, 0};

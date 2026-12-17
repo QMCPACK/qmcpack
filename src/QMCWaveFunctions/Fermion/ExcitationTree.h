@@ -43,18 +43,21 @@ template<typename RealType>
 class ExcitationTree
 {
 public:
+  static constexpr int MaxTreeLevel = 6;
+
   void build(const std::vector<int>& det_data_packed, const std::vector<RealType>& det_signs)
   {
     const size_t ndets = det_signs.size();
     det_node_.assign(ndets, -1);
     det_tree_sign_.assign(ndets, RealType(0));
 
-    // Find max excitation level
+    // Find max excitation level handled by the Laplace DAG (<= MaxTreeLevel)
     max_level_ = 0;
     for (size_t k = 0, off = 0; k < ndets; ++k)
     {
       const int n = det_data_packed[off];
-      max_level_  = std::max(max_level_, n);
+      if (n <= MaxTreeLevel)
+        max_level_ = std::max(max_level_, n);
       off += static_cast<size_t>(3 * n + 1);
     }
 
@@ -128,7 +131,7 @@ public:
       {
         det_tree_sign_[k] = det_signs[k];
       }
-      else
+      else if (n <= MaxTreeLevel)
       {
         std::vector<int> rows(det_data_packed.begin() + off + 1, det_data_packed.begin() + off + 1 + n);
         std::vector<int> cols(det_data_packed.begin() + off + 1 + n, det_data_packed.begin() + off + 1 + 2 * n);
@@ -208,7 +211,7 @@ public:
     for (size_t k = 0; k < ndets; ++k)
     {
       const int l = det_level[k];
-      if (l >= 1)
+      if (l >= 1 && l <= MaxTreeLevel)
         det_node_[k] = level_offsets_[l] + det_local_id[k];
     }
   }
@@ -261,7 +264,8 @@ public:
     const size_t ndets = det_node_.size();
     ratios_out[0]      = T(1);
     for (size_t k = 1; k < ndets; ++k)
-      ratios_out[k] = static_cast<T>(det_tree_sign_[k]) * node_val[det_node_[k]];
+      if (const int u = det_node_[k]; u >= 0)
+        ratios_out[k] = static_cast<T>(det_tree_sign_[k]) * node_val[u];
   }
 
   /** Forward + reverse-mode AD pass: computes R = sum_k eff_C[k] * (D_k / D_0)
@@ -290,9 +294,11 @@ public:
     const size_t ndets = det_node_.size();
     for (size_t k = 1; k < ndets; ++k)
     {
-      const int u   = det_node_[k];
-      const T s_k   = static_cast<T>(det_tree_sign_[k]);
-      const T r_k   = s_k * node_val[u];
+      const int u = det_node_[k];
+      if (u < 0)
+        continue;
+      const T s_k = static_cast<T>(det_tree_sign_[k]);
+      const T r_k = s_k * node_val[u];
       if (recompute_ratios)
         ratios_out[k] = r_k;
       const T c_k = eff_C[k];
@@ -433,10 +439,8 @@ private:
     }
 
     for (size_t k = 1; k < ndets; ++k)
-    {
-      const int u   = det_node_[k];
-      k_dets_out[k] = static_cast<T>(det_tree_sign_[k]) * (node_val[u] * k0 + node_dval[u]);
-    }
+      if (const int u = det_node_[k]; u >= 0)
+        k_dets_out[k] = static_cast<T>(det_tree_sign_[k]) * (node_val[u] * k0 + node_dval[u]);
   }
   int max_level_ = 0;
   int num_nodes_ = 0;
