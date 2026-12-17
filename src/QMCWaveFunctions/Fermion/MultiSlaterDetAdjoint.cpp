@@ -220,7 +220,8 @@ void MultiSlaterDetAdjoint::acceptMove(ParticleSet& P, int iat, bool /*safe_to_d
 {
   ScopedTimer local_timer(AccRejTimer_);
   const int det_id = getDetID(iat);
-  ensureAdjointReady(det_id);
+  if (!adjoint_valid_[det_id])
+    precomputeC_otherDs(det_id);
 
   Dets[det_id]->acceptMove(P, iat);
   Dets[det_id]->buildAdjoint(C_otherDs[det_id], /*recompute_ratios=*/true);
@@ -521,7 +522,6 @@ void MultiSlaterDetAdjoint::evaluateWeightedDerivRatios(const VirtualParticleSet
     return;
 
   const unsigned det_id = static_cast<unsigned>(getDetID(VP.refPtcl));
-  ensureAdjointReady(static_cast<int>(det_id));
 
   const size_t nq = comp_ratios.size();
   assert(weights.size() == nq);
