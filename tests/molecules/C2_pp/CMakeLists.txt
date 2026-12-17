@@ -113,7 +113,7 @@ if(NOT QMC_COMPLEX)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      deterministic-C2_pp-msd_lcao_H5_jas-param_grad
+      deterministic-C2_pp-msd_lcao_H5_jas-optbatch_param_grad
       BASE_DIR
       ${CMAKE_CURRENT_SOURCE_DIR}
       INPUT_FILE

@@ -9,11 +9,14 @@
 // File created by: Mark Dewing, mdewing@anl.gov, Argonne National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
+#include "Message/UniformCommunicateError.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "Particle/MCWalkerConfiguration.h"
 #include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
+#include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "Utilities/RuntimeOptions.h"
 
 
@@ -54,6 +57,36 @@ public:
   }
 
   xmlDocPtr getDoc() { return m_doc_out; }
+};
+
+class DummyOptimizableWFC : public WaveFunctionComponent, public OptimizableObject
+{
+public:
+  DummyOptimizableWFC(const std::string& name, const std::vector<std::string>& var_names)
+      : WaveFunctionComponent(name), OptimizableObject(name)
+  {
+    for (const auto& var_name : var_names)
+      myVars.insert(var_name, 1.0);
+  }
+
+  std::string getClassName() const override { return "DummyOptimizableWFC"; }
+  bool isOptimizable() const override { return true; }
+  void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override { opt_obj_refs.push_back(*this); }
+  void checkInVariablesExclusive(OptVariables& active) override { active.insertFrom(myVars); }
+  void checkOutVariables(const OptVariables& active) override { myVars.getIndex(active); }
+  void resetParametersExclusive(const OptVariables& active) override {}
+
+  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
+  {
+    return 0;
+  }
+  void acceptMove(ParticleSet&, int, bool) override {}
+  void restore(int) override {}
+  PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }
+  void registerData(ParticleSet&, WFBufferType&) override {}
+  LogValue updateBuffer(ParticleSet&, WFBufferType&, bool) override { return 0; }
+  void copyFromBuffer(ParticleSet&, WFBufferType&) override {}
+  void evaluateDerivatives(ParticleSet&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
 };
 
 
@@ -126,6 +159,74 @@ TEST_CASE("updateXmlNodes with existing element", "[drivers]")
   REQUIRE(href == "tmp2.vp.h5");
 
   xmlXPathFreeContext(acontext);
+}
+
+TEST_CASE("QMCCostFunctionBase variational_subset", "[drivers]")
+{
+  const SimulationCell simulation_cell;
+  MCWalkerConfiguration w(simulation_cell);
+  QMCHamiltonian h;
+  RuntimeOptions runtime_options;
+  TrialWaveFunction psi(runtime_options);
+  psi.addComponent(std::make_unique<DummyOptimizableWFC>("uu", std::vector<std::string>{"uu_0", "uu_1"}));
+  psi.addComponent(std::make_unique<DummyOptimizableWFC>("ud", std::vector<std::string>{"ud_0"}));
+
+  Communicate& comm(*OHMMS::Controller);
+  QMCCostFunctionTest cost(w, psi, h, comm);
+
+  SECTION("invalid variational_subset throws")
+  {
+    const char* opt_xml = R"(
+<qmc method="linear">
+  <parameter name="variational_subset"> uu ee </parameter>
+</qmc>
+)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(opt_xml));
+    CHECK_THROWS_MATCHES(
+        cost.put(doc.getRoot()), UniformCommunicateError,
+        Catch::Matchers::Message(
+            "Variational subset entry 'ee' doesn't exist in the trial wavefunction which contains 'uu' 'ud'.\n"));
+  }
+
+  SECTION("valid variational_subset selects only listed objects")
+  {
+    const char* opt_xml = R"(
+<qmc method="linear">
+  <parameter name="variational_subset"> uu </parameter>
+</qmc>
+)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(opt_xml));
+    REQUIRE(cost.put(doc.getRoot()));
+
+    const auto& opt_vars = cost.getOptVariables();
+    REQUIRE(opt_vars.size() == 2);
+    CHECK(opt_vars.getIndex("uu_0") != -1);
+    CHECK(opt_vars.getIndex("uu_1") != -1);
+    CHECK(opt_vars.getIndex("ud_0") == -1);
+
+    const auto opt_obj_refs = psi.extractOptimizableObjectRefs();
+    REQUIRE(opt_obj_refs.size() == 2);
+    CHECK(opt_obj_refs[0].isOptimized());
+    CHECK_FALSE(opt_obj_refs[1].isOptimized());
+  }
+
+  SECTION("omitted variational_subset selects all objects")
+  {
+    const char* opt_xml = R"(
+<qmc method="linear"/>
+)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(opt_xml));
+    REQUIRE(cost.put(doc.getRoot()));
+
+    const auto& opt_vars = cost.getOptVariables();
+    REQUIRE(opt_vars.size() == 3);
+    CHECK(opt_vars.getIndex("uu_0") != -1);
+    CHECK(opt_vars.getIndex("uu_1") != -1);
+    CHECK(opt_vars.getIndex("ud_0") != -1);
+  }
 }
 
 
