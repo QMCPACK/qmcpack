@@ -141,11 +141,9 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   }
   assert(det_idx_order.size() == nci);
 
-  // Build packed copy of detData with virtual orbital indices mapped into [0, n_virt),
-  // and record high-order excitations (> ExcitationTree::MaxTreeLevel) for O(n^3) LU evaluation.
+  // Build packed copy of detData with virtual orbital indices mapped into [0, n_virt).
   data_packed = data;
-  high_exc_dets_->clear();
-  for (size_t k = 0, off = 0; off < data_packed.size(); ++k)
+  for (size_t off = 0; off < data_packed.size();)
   {
     const int n = data_packed[off];
     for (int c = 0; c < n; ++c)
@@ -154,8 +152,6 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
       assert(v >= 0);
       data_packed[off + 1 + n + c] = v;
     }
-    if (n > ExcitationTree<RealType>::MaxTreeLevel)
-      high_exc_dets_->emplace_back(k, off);
     off += static_cast<size_t>(3 * n + 1);
   }
 
@@ -177,7 +173,18 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   for (size_t i = 0; i < C2nodes_unsorted.size(); ++i)
     C2nodes_sorted[i] = det_idx_reverse[C2nodes_unsorted[i]];
 
-  excitation_tree_->build(*detData_packed_, *DetSigns);
+  excitation_tree_->build(*detData_packed_, max_exc_level_, *DetSigns);
+
+  // Record excitations beyond the DAG's admitted max level for O(n^3) LAPACK LU evaluation.
+  const int dag_max_level = excitation_tree_->getMaxLevel();
+  high_exc_dets_->clear();
+  for (size_t k = 0, off = 0; off < data_packed.size(); ++k)
+  {
+    const int n = data_packed[off];
+    if (n > dag_max_level)
+      high_exc_dets_->emplace_back(k, off);
+    off += static_cast<size_t>(3 * n + 1);
+  }
   resize();
 }
 
