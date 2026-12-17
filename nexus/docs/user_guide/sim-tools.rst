@@ -137,7 +137,26 @@ Now, we can safely re-run ``nexus_script.py`` without fear of touching the previ
 ``nxs-sim``
 -----------
 
-``nxs-sim`` has several subcommands useful for modifying the status of a saved simulation image or creating backups of a simulation image.
+``nxs-sim`` has several subcommands useful for modifying the status of a saved simulation image file or creating backups of a simulation image file.
+
+* ``nxs-sim show sim.p`` (:ref:`ref <nxs-sim-show>`)
+    * Show the selected simulation status indicators.
+* ``nxs-sim showall sim.p`` (:ref:`ref <nxs-sim-showall>`)
+    * Show all simulation properties.
+* ``nxs-sim complete sim.p`` (:ref:`ref <nxs-sim-complete>`)
+    * Set simulation status flags to indicate it is completed.
+* ``nxs-sim reset sim.p`` (:ref:`ref <nxs-sim-reset>`)
+    * Set simulation status flags to indicate it has not started.
+* ``nxs-sim set sim.p`` (:ref:`ref <nxs-sim-set>`)
+    * Set provided simulation status flags to ``True``.
+* ``nxs-sim unset sim.p`` (:ref:`ref <nxs-sim-unset>`)
+    * Set provided simulation status flags to ``False``.
+* ``nxs-sim backup sim.p`` (:ref:`ref <nxs-sim-backup>`)
+    * Create a backup of a simulation image file named ``backup_sim.p``.
+* ``nxs-sim restore sim.p`` (:ref:`ref <nxs-sim-restore>`)
+    * Restore a backup of a simulation image file from a ``backup_sim.p``, overwriting the existing ``sim.p`` file if it exists.
+
+See the sections below for usage examples. These are provided with verbosity enabled (``--verbose/-v``) to show more information about the operations being performed.
 
 Below is an overview of the status flags that are modifiable through use of ``nxs-sim``.
 They are organized in the same order as the output from running a Nexus script with the ``--status-only`` option enabled.
@@ -385,15 +404,6 @@ Set the specified simulation status flags to ``True``.
           sent_files: False -> True
           submitted:  False -> True
 
-    .. note::
-
-        Excluding ``-v`` only prints a very basic form of the output.
-
-        .. code-block:: bash
-
-            > nxs-sim set setup sent_files submitted runs/water_*/sim_*/sim.p
-            Changes completed. Run with `--verbose/-v` for more detailed information.
-
 .. _nxs-sim-unset:
 
 ``unset``
@@ -422,21 +432,12 @@ Set the specified simulation status flags to ``False``. The opposite of ``set``
           sent_files: True -> False
           submitted:  True -> False (and setting sim.process_id to None)
 
-    .. note::
-
-        Excluding ``-v`` only prints a very basic form of the output.
-
-        .. code-block:: bash
-
-            > nxs-sim unset setup sent_files submitted runs/water_*/sim_*/sim.p
-            Changes completed. Run with `--verbose/-v` for more detailed information.
-
 .. _nxs-sim-backup:
 
 ``backup``
 """"""""""
 
-Make a backup of the specified simulation pickle at ``sim_backup.p``.
+Make a backup of the specified simulation image file at ``sim_backup.p``.
 
 .. dropdown:: Example
     :color: info
@@ -471,7 +472,7 @@ Make a backup of the specified simulation pickle at ``sim_backup.p``.
 ``restore``
 """""""""""
 
-Take a backup of the specified simulation pickle at ``sim_backup.p``
+Take a backup of the specified simulation image file at ``sim_backup.p``
 and copy it back to ``sim.p``.
 
 .. dropdown:: Example

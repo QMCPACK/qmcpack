@@ -209,7 +209,7 @@ class SimTool:
 
                 sim[ind] = val
             save(sim, path)
-        print("Changes completed. Run with `--verbose/-v` for more detailed information.")
+        self.vprint("Changes completed.")
     #end def set_indicators
 #end class SimTool
 
@@ -335,7 +335,10 @@ if __name__ == "__main__":
         if (loc_path := Path("sim.p").resolve()).exists():
             paths.append(loc_path)
         else:
-            msg = "No simulation images found!\n"
+            msg = (
+                "No simulation image files found!\n"
+                "Please check your nxs-sim command."
+            )
             parser.exit(1, message=msg)
 
     # Don't load if we are restoring a backup. Prevents crashing for corrupted images.
