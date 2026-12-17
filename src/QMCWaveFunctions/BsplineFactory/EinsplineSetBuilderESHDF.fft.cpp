@@ -14,9 +14,11 @@
 
 
 #include "EinsplineSetBuilder.h"
+#include "QMCWaveFunctions/BandSorting.h"
 #include "DistanceTable.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Utilities/Timer.h"
+#include "Utilities/ModernStringUtils.hpp"
 #include "Message/Communicate.h"
 #include "Message/CommOperators.h"
 #include "Message/UniformCommunicateError.h"
@@ -24,24 +26,9 @@
 #include "Particle/createDistanceTable.h"
 #include "Utilities/qmc_common.h"
 
-#include <array>
-#include <string_view>
 
 namespace qmcplusplus
 {
-bool sortByIndex(BandInfo leftB, BandInfo rightB)
-{
-  if (leftB.BandIndex == rightB.BandIndex)
-  {
-    if ((leftB.Energy < rightB.Energy + 1e-6) && (leftB.Energy > rightB.Energy - 1e-6))
-      return leftB.TwistIndex < rightB.TwistIndex;
-    else
-      return leftB.Energy < rightB.Energy;
-  }
-  else
-    return (leftB.BandIndex < rightB.BandIndex);
-};
-
 void EinsplineSetBuilder::ReadOrbitalInfo(bool skipChecks)
 {
   if (!H5File.open(H5FileName, H5F_ACC_RDONLY))
@@ -71,26 +58,14 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
   H5File.read(Lattice, "/supercell/primitive_vectors");
   RecipLattice = 2.0 * M_PI * inverse(Lattice);
   SuperLattice = dot(TileMatrix, Lattice);
-  std::array<char, 1000> buff;
-  int length = std::snprintf(buff.data(), buff.size(),
-                             "  Lattice = \n    [ %9.6f %9.6f %9.6f\n"
-                             "      %9.6f %9.6f %9.6f\n"
-                             "      %9.6f %9.6f %9.6f ]\n",
-                             Lattice(0, 0), Lattice(0, 1), Lattice(0, 2), Lattice(1, 0), Lattice(1, 1), Lattice(1, 2),
-                             Lattice(2, 0), Lattice(2, 1), Lattice(2, 2));
-  if (length < 0)
-    throw std::runtime_error("Error converting lattice to a string");
-  app_log() << std::string_view(buff.data(), length);
-  length =
-      std::snprintf(buff.data(), buff.size(),
-                    "  SuperLattice = \n    [ %9.6f %9.6f %9.6f\n"
-                    "      %9.6f %9.6f %9.6f\n"
-                    "      %9.6f %9.6f %9.6f ]\n",
-                    SuperLattice(0, 0), SuperLattice(0, 1), SuperLattice(0, 2), SuperLattice(1, 0), SuperLattice(1, 1),
-                    SuperLattice(1, 2), SuperLattice(2, 0), SuperLattice(2, 1), SuperLattice(2, 2));
-  if (length < 0)
-    throw std::runtime_error("Error converting SuperLattice to a string");
-  app_log() << std::string_view(buff.data(), length) << std::endl;
+  const auto format_lattice = [](const char* name, const auto& lattice) {
+    return formatString("  %s = \n    [ %9.6f %9.6f %9.6f\n"
+                        "      %9.6f %9.6f %9.6f\n"
+                        "      %9.6f %9.6f %9.6f ]\n",
+                        name, lattice(0, 0), lattice(0, 1), lattice(0, 2), lattice(1, 0), lattice(1, 1), lattice(1, 2),
+                        lattice(2, 0), lattice(2, 1), lattice(2, 2));
+  };
+  app_log() << format_lattice("Lattice", Lattice) << format_lattice("SuperLattice", SuperLattice) << std::endl;
   if (!CheckLattice())
     throw std::runtime_error("CheckLattice failed");
   PrimCell.set(Lattice);
@@ -190,8 +165,7 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
     int Zind                   = source_species.findAttribute("atomicnumber");
 
     std::ostream null_out(nullptr);
-    auto ii_dt = createDistanceTableAA(*SourcePtcl, null_out);
-    ii_dt->evaluate(*SourcePtcl);
+    auto ii_dt           = createDistanceTableAA(*SourcePtcl, null_out);
     const auto& ii_table = *ii_dt;
 
     for (int i = 0; i < IonPos.size(); i++)
@@ -524,14 +498,13 @@ int EinsplineSetBuilder::OccupyBands_ESHDF(hdf_archive& h5,
   // Now sort the bands by energy
   if (sortBands == 2)
   {
-    app_log() << "Sorting the bands by index now:\n";
-    sort(SortBands.begin(), SortBands.end(), sortByIndex);
+    app_log() << "Sorting the bands by index:\n";
   }
   else if (sortBands == 1)
   {
-    app_log() << "Sorting the bands now:\n";
-    sort(SortBands.begin(), SortBands.end());
+    app_log() << "Sorting the bands by energy:\n";
   }
+  sortOrbitalBands(SortBands, sortBands, &BandInfo::Energy, &BandInfo::TwistIndex, &BandInfo::BandIndex);
 
   std::vector<int> gsOcc(maxOrbs);
   int N_gs_orbs = numOrbs;

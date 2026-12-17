@@ -98,7 +98,6 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
   ///////////////////////////////////////////////
   const std::vector<int> last_occ(Occ);
   Occ.resize(0, 0); // correspond to ground
-  bool NewOcc(false);
 
   xmlNodePtr spo_cur = cur;
   cur                = cur->children;
@@ -125,16 +124,14 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
     cur = cur->next;
   }
 
-  if (Occ != last_occ)
-  {
-    NewOcc = true;
-  }
-  else
-    NewOcc = false;
+#if defined(MIXED_PRECISION)
+  app_log() << "\t  MIXED_PRECISION=1 Overwriting the einspline storage to single precision.\n";
+  spo_prec = "single"; //overwrite
+#endif
 
   H5OrbSet aset(H5FileName, spinSet, numOrbs);
   const auto iter = SPOSetMap.find(aset);
-  if ((iter != SPOSetMap.end()) && (!NewOcc))
+  if ((iter != SPOSetMap.end()) && (Occ == last_occ))
     app_warning() << "!!!!!!! Identical SPOSets are detected by EinsplineSpinorSetBuilder! "
                      "Implicit sharing one SPOSet for spin-up and spin-down electrons has been removed. "
                      "Each determinant creates its own SPOSet with dedicated memory for spline coefficients. "
@@ -202,12 +199,12 @@ std::unique_ptr<SPOSet> EinsplineSpinorSetBuilder::createSPOSetFromXML(xmlNodePt
   MixedSplineReader->setRotate(false);
 
   //Make the up spin set.
-  auto bspline_zd_u = MixedSplineReader->create_spline_set(spo_object_name, spinSet, {1, 1}, numOrbs);
+  auto bspline_zd_u = MixedSplineReader->create_spline_set(spo_object_name, spinSet, {}, numOrbs);
   bspline_zd_u->finalizeConstruction();
 
   //Make the down spin set.
   OccupyBands(spinSet2, sortBands, numOrbs, skipChecks);
-  auto bspline_zd_d = MixedSplineReader->create_spline_set(spo_object_name, spinSet2, {1, 1}, numOrbs);
+  auto bspline_zd_d = MixedSplineReader->create_spline_set(spo_object_name, spinSet2, {}, numOrbs);
   bspline_zd_d->finalizeConstruction();
 
   //register with spin set and we're off to the races.

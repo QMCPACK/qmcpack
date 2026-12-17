@@ -19,7 +19,7 @@ namespace qmcplusplus
 {
 TEST_CASE("ShortRangeCuspJastrowFunctor", "[wavefunction]")
 {
-  using RealType = OptimizableFunctorBase::real_type;
+  using RealType = RadialFunctor<QMCTraits::RealType>::real_type;
 
   // prepare xml input to set up the functor
   const std::string xmltext("<tmp>                                                               "
