@@ -208,6 +208,8 @@ void MultiDiracDeterminantAdjoint::resize()
   psiM_virt_.resize(nel, n_virt);
   table_matrix_.resize(nel, n_virt);
   G_adjoint_.resize(nel, n_virt);
+  G_all_.resize(nel, n_virt);
+  H_all_.resize(nel, nel);
   ratios_to_ref_.resize(NumDets);
   g_virt_.resize(n_virt);
   w_virt_.resize(n_virt);
@@ -481,24 +483,62 @@ MultiDiracDeterminantAdjoint::GradType MultiDiracDeterminantAdjoint::evalGradWit
 void MultiDiracDeterminantAdjoint::evalGradLaplAllFromAdjoint(ParticleSet::ParticleGradient& G,
                                                               ParticleSet::ParticleLaplacian& L)
 {
-  const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
+  const auto& virt_cols = *unique_virt_cols_;
+  const int n_virt      = static_cast<int>(virt_cols.size());
+  const auto& occ       = *refdet_occup;
+  const PsiValue inv_R  = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
+
+  if (n_virt > 0)
+  {
+    // Row-major: G_all_(e, v) = sum_I psiMinv(e, I) * G_adjoint_(I, v)
+    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, ValueType(1), G_adjoint_.data(), n_virt, psiMinv.data(), NumPtcls,
+               ValueType(0), G_all_.data(), n_virt);
+    // Row-major: H_all_(e, I) = sum_v G_all_(e, v) * table_matrix_(I, v)
+    BLAS::gemm('T', 'N', NumPtcls, NumPtcls, n_virt, ValueType(1), table_matrix_.data(), n_virt, G_all_.data(), n_virt,
+               ValueType(0), H_all_.data(), NumPtcls);
+  }
+
   for (int e = 0; e < NumPtcls; ++e)
   {
-    computeLinearFunctional(e);
     QTFull::GradType g_acc(0);
     PsiValue l_acc(0);
     const GradType* dpsi_row   = dpsiM[e];
     const ValueType* d2psi_row = d2psiM[e];
-    for (int J = 0; J < NumOrbitals; ++J)
+    const ValueType* inv_e     = psiMinv[e];
+
+    if (n_virt > 0)
     {
-      const PsiValue uJ = static_cast<PsiValue>(u_vec_[J]);
-      if (uJ != PsiValue(0))
+      const ValueType* g_e = G_all_[e];
+      const ValueType* h_e = H_all_[e];
+      for (int v = 0; v < n_virt; ++v)
       {
+        const PsiValue uJ = static_cast<PsiValue>(g_e[v]);
+        const int J       = virt_cols[v];
+        for (int d = 0; d < DIM; ++d)
+          g_acc[d] += uJ * static_cast<PsiValue>(dpsi_row[J][d]);
+        l_acc += uJ * static_cast<PsiValue>(d2psi_row[J]);
+      }
+      for (int I = 0; I < NumPtcls; ++I)
+      {
+        const PsiValue uJ = static_cast<PsiValue>(R_adjoint_ * inv_e[I] - h_e[I]);
+        const size_t J    = occ[I];
         for (int d = 0; d < DIM; ++d)
           g_acc[d] += uJ * static_cast<PsiValue>(dpsi_row[J][d]);
         l_acc += uJ * static_cast<PsiValue>(d2psi_row[J]);
       }
     }
+    else
+    {
+      for (int I = 0; I < NumPtcls; ++I)
+      {
+        const PsiValue uJ = static_cast<PsiValue>(R_adjoint_ * inv_e[I]);
+        const size_t J    = occ[I];
+        for (int d = 0; d < DIM; ++d)
+          g_acc[d] += uJ * static_cast<PsiValue>(dpsi_row[J][d]);
+        l_acc += uJ * static_cast<PsiValue>(d2psi_row[J]);
+      }
+    }
+
     const int iat = FirstIndex + e;
     for (int d = 0; d < DIM; ++d)
       G[iat][d] = static_cast<ValueType>(g_acc[d] * inv_R);

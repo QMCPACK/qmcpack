@@ -223,6 +223,8 @@ private:
   ValueMatrix psiM_virt_;
   ValueMatrix table_matrix_;
   ValueMatrix G_adjoint_;
+  ValueMatrix G_all_;
+  ValueMatrix H_all_;
   ValueVector ratios_to_ref_;
   ValueVector g_virt_;
   ValueVector w_virt_;
