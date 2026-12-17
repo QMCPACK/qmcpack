@@ -13,6 +13,7 @@
 #define QMCPLUSPLUS_EXCITATION_TREE_H
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -63,9 +64,13 @@ namespace qmcplusplus
  *
  *  Therefore, only determinants with \f$ 1 \le n_k \le \text{MaxTreeLevel} \f$
  *  are inserted into the DAG; determinants with \f$ n_k > \text{MaxTreeLevel} \f$
- *  receive \c det_node_[k] = -1 and are skipped by all evaluation methods so the
- *  caller (e.g., \c MultiDiracDeterminantAdjoint) handles them via \f$ O(n_k^3) \f$
- *  LU with \f$ O(n_k^2) \f$ memory.
+ *  are skipped by all evaluation methods so the caller (e.g.,
+ *  \c MultiDiracDeterminantAdjoint) handles them via \f$ O(n_k^3) \f$ LU with
+ *  \f$ O(n_k^2) \f$ memory. Because unique determinants are ordered by
+ *  non-decreasing excitation level and inserted before intermediate-only parent
+ *  nodes, level-\f$ l \f$ determinants occupy a contiguous prefix of level
+ *  \f$ l \f$ nodes (\c level_det_counts_[l]), avoiding a per-determinant node
+ *  indirection array.
  *
  *  @par Data layout and thread safety
  *  All topology arrays are flat, contiguous, and grouped by BFS level (zero
@@ -84,15 +89,16 @@ public:
 
   /** Build the immutable BFS minor DAG from packed determinant excitation data.
    *
-   *  @param det_data_packed Flat excitation list with virtual column indices
-   *         already packed into [0, n_virt). Each entry has format:
-   *         [n, row_0..row_{n-1}, col_0..col_{n-1}, row_0..row_{n-1}].
+   *  @param det_data_packed Flat excitation list with unique determinants ordered
+   *         by non-decreasing excitation level (reference det k = 0 first) and
+   *         virtual column indices already packed into [0, n_virt). Each entry has
+   *         format: [n, row_0..row_{n-1}, col_0..col_{n-1}, row_0..row_{n-1}].
    *  @param det_signs Fermionic sign s_k in {+1, -1} for each unique determinant k.
    */
   void build(const std::vector<int>& det_data_packed, const std::vector<RealType>& det_signs)
   {
     const size_t ndets = det_signs.size();
-    det_node_.assign(ndets, -1);
+    level_det_counts_.fill(0);
     det_tree_sign_.assign(ndets, RealType(0));
 
     // Find max excitation level handled by the Laplace DAG (<= MaxTreeLevel)
@@ -187,15 +193,16 @@ public:
       return parity;
     };
 
-    // 1. Insert all unique determinants at their excitation levels
-    std::vector<int> det_local_id(ndets, -1);
-    std::vector<int> det_level(ndets, 0);
+    // 1. Insert all unique determinants at their excitation levels (sorted by non-decreasing n)
+    int prev_n = 0;
     for (size_t k = 0, off = 0; k < ndets; ++k)
     {
-      const int n  = det_data_packed[off];
-      det_level[k] = n;
+      const int n = det_data_packed[off];
+      assert(n >= prev_n);
+      prev_n = n;
       if (n == 0)
       {
+        assert(k == 0);
         det_tree_sign_[k] = det_signs[k];
       }
       else if (n <= MaxTreeLevel)
@@ -205,7 +212,9 @@ public:
         const RealType p_r = sort_with_parity(rows, row_less);
         const RealType p_c = sort_with_parity(cols, std::less<int>{});
         det_tree_sign_[k]  = det_signs[k] * p_r * p_c;
-        det_local_id[k]    = get_or_add(n, MinorKey{rows, cols});
+        const int lid      = get_or_add(n, MinorKey{rows, cols});
+        assert(lid == level_det_counts_[n]);
+        ++level_det_counts_[n];
       }
       off += static_cast<size_t>(3 * n + 1);
     }
@@ -274,13 +283,6 @@ public:
         }
       }
     }
-
-    for (size_t k = 0; k < ndets; ++k)
-    {
-      const int l = det_level[k];
-      if (l >= 1 && l <= MaxTreeLevel)
-        det_node_[k] = level_offsets_[l] + det_local_id[k];
-    }
   }
 
   /** Total number of deduplicated minor nodes across levels 1..getMaxLevel(). */
@@ -342,11 +344,16 @@ public:
   void evaluateRatios(const Matrix<T>& table, std::vector<T>& node_val, Vector<T>& ratios_out) const
   {
     evaluateForward(table, node_val);
-    const size_t ndets = det_node_.size();
-    ratios_out[0]      = T(1);
-    for (size_t k = 1; k < ndets; ++k)
-      if (const int u = det_node_[k]; u >= 0)
-        ratios_out[k] = static_cast<T>(det_tree_sign_[k]) * node_val[u];
+    ratios_out[0] = T(1);
+    size_t base_k = 1;
+    for (int l = 1; l <= max_level_; ++l)
+    {
+      const int base_u = level_offsets_[l];
+      const int n_det  = level_det_counts_[l];
+      for (int i = 0; i < n_det; ++i)
+        ratios_out[base_k + i] = static_cast<T>(det_tree_sign_[base_k + i]) * node_val[base_u + i];
+      base_k += static_cast<size_t>(n_det);
+    }
   }
 
   /** Forward + reverse-mode AD pass over the DAG (n_k <= MaxTreeLevel):
@@ -383,22 +390,27 @@ public:
     evaluateForward(table, node_val);
     std::fill(node_adj.begin(), node_adj.end(), T(0));
 
-    const size_t ndets = det_node_.size();
-    for (size_t k = 1; k < ndets; ++k)
+    size_t base_k = 1;
+    for (int l = 1; l <= max_level_; ++l)
     {
-      const int u = det_node_[k];
-      if (u < 0)
-        continue;
-      const T s_k = static_cast<T>(det_tree_sign_[k]);
-      const T r_k = s_k * node_val[u];
-      if (recompute_ratios)
-        ratios_out[k] = r_k;
-      const T c_k = eff_C[k];
-      if (c_k != T(0))
+      const int base_u = level_offsets_[l];
+      const int n_det  = level_det_counts_[l];
+      for (int i = 0; i < n_det; ++i)
       {
-        R_acc += c_k * r_k;
-        node_adj[u] += c_k * s_k;
+        const size_t k = base_k + i;
+        const int u    = base_u + i;
+        const T s_k    = static_cast<T>(det_tree_sign_[k]);
+        const T r_k    = s_k * node_val[u];
+        if (recompute_ratios)
+          ratios_out[k] = r_k;
+        const T c_k = eff_C[k];
+        if (c_k != T(0))
+        {
+          R_acc += c_k * r_k;
+          node_adj[u] = c_k * s_k;
+        }
       }
+      base_k += static_cast<size_t>(n_det);
     }
 
     // Reverse-mode AD from max_level_ down to 2
@@ -490,7 +502,6 @@ public:
                                  std::vector<T>& node_dval_batch,
                                  T* out) const
   {
-    const size_t ndets = det_node_.size();
     for (int m = 0; m < B; ++m)
       out[m] = r0_list[m];
     if (num_nodes_ == 0 || B == 0)
@@ -544,17 +555,23 @@ public:
       }
     }
 
-    for (size_t k = 1; k < ndets; ++k)
+    size_t base_k = 1;
+    for (int l = 1; l <= max_level_; ++l)
     {
-      const int u = det_node_[k];
-      if (u < 0)
-        continue;
-      const T s_k  = static_cast<T>(det_tree_sign_[k]);
-      const T v_u  = node_val[u];
-      const T* dvu = node_dval_batch.data() + static_cast<size_t>(u) * B;
-      T* out_k     = out + k * static_cast<size_t>(B);
-      for (int m = 0; m < B; ++m)
-        out_k[m] = s_k * (v_u * r0_list[m] + dvu[m]);
+      const int base_u = level_offsets_[l];
+      const int n_det  = level_det_counts_[l];
+      for (int i = 0; i < n_det; ++i)
+      {
+        const size_t k = base_k + i;
+        const int u    = base_u + i;
+        const T s_k    = static_cast<T>(det_tree_sign_[k]);
+        const T v_u    = node_val[u];
+        const T* dvu   = node_dval_batch.data() + static_cast<size_t>(u) * B;
+        T* out_k       = out + k * static_cast<size_t>(B);
+        for (int m = 0; m < B; ++m)
+          out_k[m] = s_k * (v_u * r0_list[m] + dvu[m]);
+      }
+      base_k += static_cast<size_t>(n_det);
     }
   }
 
@@ -567,7 +584,7 @@ private:
                                   std::vector<T>& node_dval,
                                   Vector<T>& k_dets_out) const
   {
-    const size_t ndets = det_node_.size();
+    const size_t ndets = det_tree_sign_.size();
     k_dets_out.resize(ndets);
     k_dets_out[0] = k0;
     if (num_nodes_ == 0)
@@ -614,15 +631,27 @@ private:
       }
     }
 
-    for (size_t k = 1; k < ndets; ++k)
-      if (const int u = det_node_[k]; u >= 0)
-        k_dets_out[k] = static_cast<T>(det_tree_sign_[k]) * (node_val[u] * k0 + node_dval[u]);
+    size_t base_k = 1;
+    for (int l = 1; l <= max_level_; ++l)
+    {
+      const int base_u = level_offsets_[l];
+      const int n_det  = level_det_counts_[l];
+      for (int i = 0; i < n_det; ++i)
+      {
+        const size_t k = base_k + i;
+        const int u    = base_u + i;
+        k_dets_out[k]  = static_cast<T>(det_tree_sign_[k]) * (node_val[u] * k0 + node_dval[u]);
+      }
+      base_k += static_cast<size_t>(n_det);
+    }
   }
   int max_level_ = 0;
   int num_nodes_ = 0;
 
   // level_offsets_[l]..level_offsets_[l+1] is the range of node IDs at level l (1 <= l <= max_level_)
+  // The first level_det_counts_[l] nodes of level l correspond 1-to-1 to the level-l unique determinants.
   std::vector<int> level_offsets_;
+  std::array<int, MaxTreeLevel + 1> level_det_counts_{};
   std::vector<int> node_last_row_;
   std::vector<int> node_col1_;
 
@@ -631,8 +660,7 @@ private:
   std::vector<int> node_cols_;
   std::vector<int> node_parents_;
 
-  // Per-determinant mapping into the DAG
-  std::vector<int> det_node_;
+  // Combined fermionic + row/col sort sign for each unique determinant
   std::vector<RealType> det_tree_sign_;
 };
 
