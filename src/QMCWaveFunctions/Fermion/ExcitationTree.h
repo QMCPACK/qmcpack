@@ -484,6 +484,7 @@ public:
         dv_u[m] = a_list[m][r] * b_list[m][c];
     }
 
+    std::vector<T> a_r(B);
     for (int l = 2; l <= max_level_; ++l)
     {
       const int base_u     = level_offsets_[l];
@@ -499,17 +500,19 @@ public:
         const int* parents = node_parents_.data() + base_edge + u * l;
         T* dv_u            = node_dval_batch.data() + static_cast<size_t>(base_u + u) * B;
         std::fill(dv_u, dv_u + B, T(0));
+        for (int m = 0; m < B; ++m)
+          a_r[m] = a_list[m][r];
 
         bool pos = start_pos;
         for (int j = 0; j < l; ++j)
         {
-          const int c     = cols[j];
-          const int pj    = parents[j];
-          const T t_rc    = pos ? T_row[c] : -T_row[c];
-          const T v_pj    = pos ? node_val[pj] : -node_val[pj];
-          const T* dv_pj  = node_dval_batch.data() + static_cast<size_t>(pj) * B;
+          const int c    = cols[j];
+          const int pj   = parents[j];
+          const T t_rc   = pos ? T_row[c] : -T_row[c];
+          const T v_pj   = pos ? node_val[pj] : -node_val[pj];
+          const T* dv_pj = node_dval_batch.data() + static_cast<size_t>(pj) * B;
           for (int m = 0; m < B; ++m)
-            dv_u[m] += (a_list[m][r] * b_list[m][c]) * v_pj + t_rc * dv_pj[m];
+            dv_u[m] += (a_r[m] * b_list[m][c]) * v_pj + t_rc * dv_pj[m];
           pos = !pos;
         }
       }
