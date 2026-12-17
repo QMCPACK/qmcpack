@@ -29,13 +29,26 @@ namespace qmcplusplus
 {
 class VirtualParticleSet;
 
-/** CPU-only MultiDiracDeterminant using the Filippi-Assaraf-Moroni (2016)
- *  adjoint / cofactor linear-functional formulation.
+/** CPU-only MultiDiracDeterminant combining the Filippi-Assaraf-Moroni (2016)
+ *  adjoint / cofactor linear-functional formulation with an immutable BFS
+ *  shared-prefix minor DAG (ExcitationTree) over the packed table matrix
+ *  T = M_0^{-1} M_virt (Clark et al. 2011).
  *
- *  Proposed moves (evalGrad, ratio, ratioGrad, evaluateRatios) have zero side effects
- *  on the inverse Slater matrix, table matrix, or determinant ratios, so restore() is a no-op.
- *  All updates (rank-1 inverse update, rank-1 table update, ratios & adjoint rebuild) happen
- *  strictly on acceptMove().
+ *  @par Lifecycle and precision
+ *  - Proposed moves (evalGrad*, evalRatio*, evalRatiosVP*, evalSpinorRatiosVP*)
+ *    evaluate O(N_orb) linear functionals with zero side effects on psiMinv,
+ *    table_matrix_, or ratios_to_ref_, so restore() is a no-op and exact ratios
+ *    are returned even at reference-determinant nodes (r0 = 0).
+ *  - Accepted moves (acceptMove) perform rank-1 updates of psiMinv and
+ *    table_matrix_ (falling back to full-precision DiracMatrix<PsiValue>
+ *    inversion + table rebuild when |r0| <= node_tol_).
+ *  - All internal linear algebra runs in base precision ValueType; full
+ *    reference inversions use full precision PsiValue.
+ *  - Full-walker gradients/Laplacians (evalGradLaplAllFromAdjoint) are batched
+ *    across all electrons via two BLAS-3 gemm calls; orbital-rotation
+ *    derivatives (evaluateGradsLaplsAllDets) use block-batched directional DAG
+ *    tangents (ExcitationTree::evaluateForwardRank1Batch); CI/CSF kinetic+drift
+ *    and weighted NLPP derivatives each use a single forward tangent pass.
  */
 class MultiDiracDeterminantAdjoint : public QMCTraits
 {
@@ -97,7 +110,7 @@ public:
                                      const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                      std::vector<ValueType>& ratios);
 
-  /** Commit accepted move for particle iat: update psiM/TpsiM (and derivs if needed),
+  /** Commit accepted move for particle iat: update psiM (and derivs if needed),
    *  rank-1 update psiMinv and table_matrix_ (with near-node fallback to full inversion).
    */
   void acceptMove(const ParticleSet& P, int iat);

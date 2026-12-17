@@ -59,6 +59,12 @@ namespace qmcplusplus
  *  pointers or function recursion). After \c build(), the tree is immutable and
  *  safe to share across walker clones; callers supply per-walker scratch vectors
  *  (\c node_val, \c node_adj / \c node_dval) sized to \c getNumNodes().
+ *
+ *  @par Related literature
+ *  The shared canonical-minor DAG with coefficient-weighted reverse-mode AD and
+ *  batched directional forward tangents closely parallels the differentiated
+ *  determinant graph independently analyzed for AFQMC by Williams and Zhang
+ *  (arXiv:2610.29851, 2026).
  */
 template<typename RealType>
 class ExcitationTree

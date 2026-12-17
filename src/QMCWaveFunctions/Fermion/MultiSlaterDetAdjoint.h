@@ -25,10 +25,20 @@
 namespace qmcplusplus
 {
 /** CPU-only Multi-Slater Determinant using precomputed cross-spin coefficients (C_otherDs)
- *  and the Filippi-Assaraf-Moroni (2016) adjoint/cofactor linear-functional algorithm.
+ *  and the Filippi-Assaraf-Moroni (2016) adjoint/cofactor linear-functional algorithm
+ *  backed by ExcitationTree.
  *
- *  Proposed moves have zero side effects and restore() is a no-op.
- *  All state updates are deferred to acceptMove().
+ *  @par WaveFunctionComponent contract
+ *  - evaluateLog() and updateBuffer() prepare C_otherDs and build the adjoint for all
+ *    spin groups.
+ *  - Callers must invoke prepareGroup(P, ig) before particle-by-particle moves or
+ *    virtual-particle ratio evaluations on group ig (including after copyFromBuffer()
+ *    or when switching spin groups), matching MultiSlaterDetTableMethod.
+ *  - Proposed moves have zero side effects and restore() is a no-op; acceptMove()
+ *    commits the rank-1 update and rebuilds the active group's ratios and adjoint.
+ *  - CI/CSF kinetic+drift derivatives (evaluateDerivatives) and weighted NLPP
+ *    derivatives (evaluateWeightedDerivRatios) follow Assaraf-Moroni-Filippi (2017)
+ *    via single-pass forward tangents on ExcitationTree.
  */
 class MultiSlaterDetAdjoint : public MultiSlaterDetBase
 {
