@@ -30,6 +30,7 @@
 #include "OhmmsPETE/OhmmsArray.h"
 #include "Utilities/TimerManager.h"
 #include "OhmmsSoA/VectorSoaContainer.h"
+#include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include "type_traits/template_types.hpp"
 #include "SimulationCell.h"
 #include "MCCoords.hpp"
@@ -44,7 +45,6 @@ class DistanceTableAB;
 class ResourceCollection;
 class StructFact;
 struct ParticleSetMultiWalkerMem;
-struct SKMultiWalkerMem;
 
 /** Specialized paritlce class for atomistic simulations
  *
@@ -631,9 +631,6 @@ protected:
 
   /// multiwalker operation data
   ResourceHandle<ParticleSetMultiWalkerMem> mw_mem_handle_;
-
-  ///multi walker structure factor data
-  ResourceHandle<SKMultiWalkerMem> mw_structure_factor_data_handle_;
 
   /** map to handle distance tables
    *
