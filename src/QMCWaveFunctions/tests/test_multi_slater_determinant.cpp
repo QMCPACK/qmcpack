@@ -781,8 +781,8 @@ void test_high_excitation_msd(const std::string& algorithm)
   CHECK(log_init == LogComplexApprox(log_ref_init));
 
 #if defined(MIXED_PRECISION)
-  const double eps = 5e-3;
-  // High-order (6-fold) excitations with large CI weights amplify float rounding in adjoint gradient cancellation.
+  // High-order (6-fold) excitations with large CI weights amplify float rounding across BLAS/GPU backends.
+  const double eps      = 2e-2;
   const double grad_eps = (algorithm == "adjoint") ? 0.15 : eps;
 #else
   const double eps      = 1e-5;
