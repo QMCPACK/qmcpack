@@ -48,26 +48,11 @@ namespace qmcplusplus
  *  \f]
  *  Deduplicating parent minors across determinants shares intermediate minors
  *  and reverse-mode adjoints across determinants with common hole/particle prefixes.
- *
- *  @par Adaptive hybrid cutoff (\c MinDagLevel = 6)
- *  An isolated \f$ n \f$-fold excitation generates \f$ \sum_{l=1}^{n} \binom{n}{l} = 2^n - 1 \f$
- *  Laplace nodes and \f$ n 2^{n-1} - n \f$ edges, costing \f$ 6(n 2^{n-1} - n) \f$
- *  flops for forward + reverse-mode adjoint versus \f$ \sim 2 n^3 \f$ flops
- *  (plus LAPACK call and pivoting overhead) for LU + inverse. However, when
- *  \f$ M_l \f$ determinants at level \f$ l \f$ heavily share lower-level minors,
- *  the marginal DAG cost drops toward \f$ 6 l \f$ flops/det while LU stays
- *  \f$ 2 l^3 \f$ flops/det.
- *
- *  Therefore, \c build() always admits levels \f$ 1 \le l \le \text{MinDagLevel} \f$
- *  and tentatively expands each higher level \f$ l > \text{MinDagLevel} \f$ against
- *  an amortized LU-equivalent edge budget \f$ M_l \cdot \lfloor l^3 / 3 \rfloor \f$.
- *  If a level fits within its budget it is committed to the DAG; otherwise expansion
- *  aborts immediately and all determinants with \f$ n_k > \text{getMaxLevel()} \f$
- *  are left for the caller's \f$ O(n_k^3) \f$ LU fallback. Because unique determinants
- *  are ordered by non-decreasing excitation level and inserted before intermediate-only
- *  parent nodes, level-\f$ l \f$ determinants occupy a contiguous prefix of level
- *  \f$ l \f$ nodes (\c level_det_counts_[l]), avoiding a per-determinant node
- *  indirection array.
+ *  Because unique determinants are ordered by non-decreasing excitation level and
+ *  inserted before intermediate-only parent nodes, level-\f$ l \f$ determinants
+ *  occupy a contiguous prefix of level \f$ l \f$ nodes (\c level_det_counts_[l]),
+ *  avoiding a per-determinant node indirection array. All evaluations are purely
+ *  polynomial (division-free) and remain exact even on singular minors.
  *
  *  @par Data layout and thread safety
  *  All topology arrays are flat, contiguous, and grouped by BFS level (zero
@@ -79,12 +64,6 @@ template<typename RealType>
 class ExcitationTree
 {
 public:
-  /** Excitation levels up to MinDagLevel are always routed to the Laplace DAG;
-   *  higher levels are admitted only if their newly added DAG edges fit within
-   *  the amortized LU-equivalent budget M_l * (l^3 / 3).
-   */
-  static constexpr int MinDagLevel = 6;
-
   /** Build the immutable BFS minor DAG from packed determinant excitation data.
    *
    *  @param det_data_packed Flat excitation list with unique determinants ordered
@@ -97,10 +76,11 @@ public:
   void build(const std::vector<int>& det_data_packed, int max_input_level, const std::vector<RealType>& det_signs)
   {
     const size_t ndets = det_signs.size();
+    max_level_         = max_input_level;
     det_tree_sign_.assign(ndets, RealType(0));
 
-    auto clear_empty = [&]() {
-      max_level_ = 0;
+    if (max_level_ == 0)
+    {
       num_nodes_ = 0;
       level_offsets_.assign(2, 0);
       level_det_counts_.assign(1, 0);
@@ -109,20 +89,13 @@ public:
       level_col_offsets_.assign(2, 0);
       node_cols_.clear();
       node_parents_.clear();
-    };
-
-    if (max_input_level == 0)
-    {
       if (ndets > 0)
         det_tree_sign_[0] = det_signs[0];
-      clear_empty();
       return;
     }
 
-    // Pass 1: group determinant offsets by level and count per-row excitation frequencies
-    // for prefix-sharing row ordering.
+    // Pass 1: count per-row excitation frequencies for prefix-sharing row ordering.
     std::vector<size_t> row_freq;
-    std::vector<std::vector<std::pair<size_t, size_t>>> dets_by_level(static_cast<size_t>(max_input_level + 1));
 #ifndef NDEBUG
     int prev_n               = 0;
     int discovered_max_level = 0;
@@ -131,29 +104,20 @@ public:
     {
       const int n = det_data_packed[off];
 #ifndef NDEBUG
-      assert(n >= prev_n && n <= max_input_level);
+      assert(n >= prev_n && n <= max_level_);
       prev_n               = n;
       discovered_max_level = std::max(discovered_max_level, n);
 #endif
-      if (n == 0)
+      for (int i = 0; i < n; ++i)
       {
-        assert(k == 0);
-        det_tree_sign_[k] = det_signs[k];
-      }
-      else
-      {
-        dets_by_level[n].emplace_back(k, off);
-        for (int i = 0; i < n; ++i)
-        {
-          const size_t r = static_cast<size_t>(det_data_packed[off + 1 + i]);
-          if (r >= row_freq.size())
-            row_freq.resize(r + 1, 0);
-          ++row_freq[r];
-        }
+        const size_t r = static_cast<size_t>(det_data_packed[off + 1 + i]);
+        if (r >= row_freq.size())
+          row_freq.resize(r + 1, 0);
+        ++row_freq[r];
       }
       off += static_cast<size_t>(3 * n + 1);
     }
-    assert(discovered_max_level == max_input_level);
+    assert(discovered_max_level == max_level_);
 
     // Order rows by descending excitation frequency (ties by ascending index) so
     // the most common holes stay in shared lower-level prefixes and rarer holes
@@ -188,9 +152,9 @@ public:
       std::vector<int> parents; // local indices within level (l - 1)
     };
 
-    std::vector<std::map<MinorKey, int>> level_maps(max_input_level + 1);
-    std::vector<std::vector<TempNode>> level_nodes(max_input_level + 1);
-    std::vector<int> level_det_cnt(max_input_level + 1, 0);
+    std::vector<std::map<MinorKey, int>> level_maps(max_level_ + 1);
+    std::vector<std::vector<TempNode>> level_nodes(max_level_ + 1);
+    level_det_counts_.assign(max_level_ + 1, 0);
 
     auto get_or_add = [&](int level, const MinorKey& key) -> int {
       auto& lmap = level_maps[level];
@@ -208,28 +172,30 @@ public:
       return local_id;
     };
 
-    // 1. Always admit levels 1..min(max_input_level, MinDagLevel)
-    const int base_max = std::min(max_input_level, MinDagLevel);
-    max_level_         = 0;
-    for (int l = 1; l <= base_max; ++l)
+    // 1. Insert all unique determinants at their excitation levels (sorted by non-decreasing n)
+    for (size_t k = 0, off = 0; k < ndets; ++k)
     {
-      if (dets_by_level[l].empty())
-        continue;
-      max_level_ = l;
-      for (const auto& [k, off] : dets_by_level[l])
+      const int n = det_data_packed[off];
+      if (n == 0)
       {
-        std::vector<int> rows(det_data_packed.begin() + off + 1, det_data_packed.begin() + off + 1 + l);
-        std::vector<int> cols(det_data_packed.begin() + off + 1 + l, det_data_packed.begin() + off + 1 + 2 * l);
+        assert(k == 0);
+        det_tree_sign_[k] = det_signs[k];
+      }
+      else
+      {
+        std::vector<int> rows(det_data_packed.begin() + off + 1, det_data_packed.begin() + off + 1 + n);
+        std::vector<int> cols(det_data_packed.begin() + off + 1 + n, det_data_packed.begin() + off + 1 + 2 * n);
         const RealType p_r             = sort_with_parity(rows, row_less);
         const RealType p_c             = sort_with_parity(cols, std::less<int>{});
         det_tree_sign_[k]              = det_signs[k] * p_r * p_c;
-        [[maybe_unused]] const int lid = get_or_add(l, MinorKey{rows, cols});
-        assert(lid == level_det_cnt[l]);
-        ++level_det_cnt[l];
+        [[maybe_unused]] const int lid = get_or_add(n, MinorKey{rows, cols});
+        assert(lid == level_det_counts_[n]);
+        ++level_det_counts_[n];
       }
+      off += static_cast<size_t>(3 * n + 1);
     }
 
-    // Top-down parent generation for the unconditionally admitted levels
+    // 2. Top-down parent generation from max_level_ down to 2
     for (int l = max_level_; l >= 2; --l)
     {
       std::vector<MinorKey> keys_l(level_nodes[l].size());
@@ -253,110 +219,8 @@ public:
       }
     }
 
-    // 2. Tentatively admit higher levels l > MinDagLevel when amortized edge cost beats O(l^3) LU
-    for (int l = MinDagLevel + 1; l <= max_input_level; ++l)
-    {
-      if (dets_by_level[l].empty())
-        continue;
-
-      const size_t M_l         = dets_by_level[l].size();
-      const size_t edge_budget = M_l * (static_cast<size_t>(l) * l * l / 3);
-      size_t new_edges         = 0;
-      bool aborted             = false;
-
-      std::vector<std::map<MinorKey, int>> tent_maps(l + 1);
-      std::vector<std::vector<TempNode>> tent_nodes(l + 1);
-      std::vector<std::vector<MinorKey>> tent_keys(l + 1);
-      std::vector<std::pair<size_t, RealType>> tent_signs;
-      tent_signs.reserve(M_l);
-
-      auto get_or_add_tent = [&](int lv, const MinorKey& key) -> int {
-        if (auto it = level_maps[lv].find(key); it != level_maps[lv].end())
-          return it->second;
-        auto& tmap = tent_maps[lv];
-        if (auto it = tmap.find(key); it != tmap.end())
-          return it->second;
-
-        if (lv >= 2)
-        {
-          new_edges += static_cast<size_t>(lv);
-          if (new_edges > edge_budget)
-          {
-            aborted = true;
-            return -1;
-          }
-        }
-        const int local_id = static_cast<int>(level_nodes[lv].size() + tent_nodes[lv].size());
-        tmap.emplace(key, local_id);
-        tent_keys[lv].push_back(key);
-        TempNode tn;
-        tn.last_row = key.first.back();
-        tn.cols     = key.second;
-        if (lv >= 2)
-          tn.parents.resize(lv, -1);
-        tent_nodes[lv].push_back(std::move(tn));
-        return local_id;
-      };
-
-      for (const auto& [k, off] : dets_by_level[l])
-      {
-        std::vector<int> rows(det_data_packed.begin() + off + 1, det_data_packed.begin() + off + 1 + l);
-        std::vector<int> cols(det_data_packed.begin() + off + 1 + l, det_data_packed.begin() + off + 1 + 2 * l);
-        const RealType p_r = sort_with_parity(rows, row_less);
-        const RealType p_c = sort_with_parity(cols, std::less<int>{});
-        tent_signs.emplace_back(k, det_signs[k] * p_r * p_c);
-        get_or_add_tent(l, MinorKey{rows, cols});
-        if (aborted)
-          break;
-      }
-
-      for (int lv = l; lv >= 2 && !aborted; --lv)
-      {
-        for (size_t ti = 0; ti < tent_keys[lv].size() && !aborted; ++ti)
-        {
-          const auto& rows = tent_keys[lv][ti].first;
-          const auto& cols = tent_keys[lv][ti].second;
-          std::vector<int> p_rows(rows.begin(), rows.end() - 1);
-          std::vector<int> p_cols(lv - 1);
-          for (int j = 0; j < lv; ++j)
-          {
-            int dst = 0;
-            for (int c = 0; c < lv; ++c)
-              if (c != j)
-                p_cols[dst++] = cols[c];
-            tent_nodes[lv][ti].parents[j] = get_or_add_tent(lv - 1, MinorKey{p_rows, p_cols});
-            if (aborted)
-              break;
-          }
-        }
-      }
-
-      if (aborted)
-        break;
-
-      // Commit level l into the DAG
-      for (int lv = 1; lv <= l; ++lv)
-      {
-        for (const auto& [key, lid] : tent_maps[lv])
-          level_maps[lv].emplace(key, lid);
-        for (auto& tn : tent_nodes[lv])
-          level_nodes[lv].push_back(std::move(tn));
-      }
-      for (const auto& [k, s] : tent_signs)
-        det_tree_sign_[k] = s;
-      level_det_cnt[l] = static_cast<int>(M_l);
-      max_level_       = l;
-    }
-
-    if (max_level_ == 0)
-    {
-      clear_empty();
-      return;
-    }
-
     // 3. Flatten into contiguous BFS level-by-level arrays
     level_offsets_.assign(max_level_ + 2, 0);
-    level_det_counts_.assign(level_det_cnt.begin(), level_det_cnt.begin() + max_level_ + 1);
     for (int l = 1; l <= max_level_; ++l)
       level_offsets_[l + 1] = level_offsets_[l] + static_cast<int>(level_nodes[l].size());
     num_nodes_ = level_offsets_[max_level_ + 1];
@@ -398,7 +262,7 @@ public:
 
   /** Total number of deduplicated minor nodes across levels 1..getMaxLevel(). */
   int getNumNodes() const { return num_nodes_; }
-  /** Maximum excitation level present in the DAG (<= MaxTreeLevel). */
+  /** Maximum excitation level present in the DAG. */
   int getMaxLevel() const { return max_level_; }
 
   /** Bottom-up forward pass (levels 1 -> max_level_): computes minor values M_u
@@ -443,9 +307,7 @@ public:
     }
   }
 
-  /** Forward pass + gather determinant ratios D_k / D_0 for k = 0 and all
-   *  determinants with 1 <= n_k <= getMaxLevel() (entries with n_k > getMaxLevel()
-   *  are left untouched for the caller's LU path).
+  /** Forward pass + gather determinant ratios D_k / D_0 for all unique determinants.
    *
    *  @param table Packed table matrix T of shape (N_e, N_virt).
    *  @param node_val Per-walker scratch buffer of size >= getNumNodes().
@@ -467,8 +329,8 @@ public:
     }
   }
 
-  /** Forward + reverse-mode AD pass over the DAG (n_k <= getMaxLevel()):
-   *  computes R = eff_C[0] + sum_{k in DAG} eff_C[k] * (D_k / D_0) and
+  /** Forward + reverse-mode AD pass over the DAG:
+   *  computes R = sum_k eff_C[k] * (D_k / D_0) and
    *  G_out(I, v) = dR / dT(I, v) in 4*l flops per active level-l node (holomorphic,
    *  no conjugation for complex T, and division-free / safe on singular minors).
    *
@@ -600,7 +462,7 @@ public:
   /** Batched forward-mode AD (tangent) pass for B rank-1 perturbations
    *  dT_m(r, c) = a_list[m][r] * b_list[m][c] with reference factors r0_list[m],
    *  reusing precomputed direction-independent node_val from evaluateForward().
-   *  Writes out[k * B + m] for k = 0 and all DAG determinants (1 <= n_k <= getMaxLevel()).
+   *  Writes out[k * B + m] for all unique determinants k.
    *  node_dval_batch is resized to at least getNumNodes() * B.
    */
   template<typename T>

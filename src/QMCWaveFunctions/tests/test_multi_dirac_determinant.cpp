@@ -530,7 +530,7 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
     CHECK(tree_rank1[k] == ValueApprox(ref_rank1[k]).epsilon(1e-11));
 }
 
-TEST_CASE("MultiDiracDeterminantAdjoint high excitation (> 6) LU fallback", "[wavefunction]")
+TEST_CASE("MultiDiracDeterminantAdjoint high excitation (n = 8)", "[wavefunction]")
 {
   using ValueType = QMCTraits::ValueType;
   using RealType  = QMCTraits::RealType;
@@ -538,27 +538,8 @@ TEST_CASE("MultiDiracDeterminantAdjoint high excitation (> 6) LU fallback", "[wa
   using PosType   = QMCTraits::PosType;
   using PsiValue  = MultiDiracDeterminantAdjoint::PsiValue;
 
-  // Verify ExcitationTree routes n = 16 out of the Laplace DAG (0 DAG nodes, no O(2^n) blowup)
-  {
-    std::vector<int> det_data;
-    std::vector<RealType> det_signs = {RealType(1), RealType(1)};
-    det_data.push_back(0);
-    det_data.push_back(16);
-    for (int i = 0; i < 16; ++i)
-      det_data.push_back(i);
-    for (int i = 0; i < 16; ++i)
-      det_data.push_back(i);
-    for (int i = 0; i < 16; ++i)
-      det_data.push_back(i);
-
-    ExcitationTree<RealType> tree;
-    tree.build(det_data, 16, det_signs);
-    CHECK(tree.getNumNodes() == 0);
-    CHECK(tree.getMaxLevel() == 0);
-  }
-
   // End-to-end MultiDiracDeterminantAdjoint test with 8 electrons, 16 orbitals, and
-  // two completely disjoint determinants (n = 8 > MaxTreeLevel = 6) plus a single excitation (n = 1)
+  // two completely disjoint determinants (n = 8) plus a single excitation (n = 1)
   const int nelec = 8;
   const int norb  = 16;
 
@@ -732,81 +713,6 @@ TEST_CASE("ExcitationTree frequency-based row ordering", "[wavefunction]")
   for (int r = 0; r < 6; ++r)
     for (int c = 0; c < 2; ++c)
       CHECK(G(r, c) == ValueApprox(G_ref(r, c)));
-}
-
-TEST_CASE("ExcitationTree adaptive amortized high-level admission", "[wavefunction]")
-{
-  using RealType  = QMCTraits::RealType;
-  using ValueType = QMCTraits::ValueType;
-
-  // 1) A single isolated n = 7 excitation requires 441 edges > budget 7^3/3 = 114 -> rejected (LU fallback)
-  {
-    std::vector<int> det_data;
-    std::vector<RealType> det_signs = {RealType(1), RealType(1)};
-    det_data.push_back(0);
-    det_data.push_back(7);
-    for (int i = 0; i < 7; ++i)
-      det_data.push_back(i);
-    for (int i = 0; i < 7; ++i)
-      det_data.push_back(i);
-    for (int i = 0; i < 7; ++i)
-      det_data.push_back(i);
-
-    ExcitationTree<RealType> tree;
-    tree.build(det_data, 7, det_signs);
-    CHECK(tree.getMaxLevel() == 0);
-    CHECK(tree.getNumNodes() == 0);
-  }
-
-  // 2) 10 determinants at n = 7 sharing rows {0..5} and cols {0..6} (varying only the 7th row 6..15):
-  //    all 10 share the same 6-level prefix (186 edges + 10*7 = 256 edges <= budget 10 * 114 = 1140) -> admitted!
-  {
-    const int M = 10;
-    std::vector<int> det_data;
-    std::vector<RealType> det_signs(M + 1, RealType(1));
-    det_data.push_back(0);
-    for (int m = 0; m < M; ++m)
-    {
-      det_signs[m + 1] = (m & 1) ? RealType(-1) : RealType(1);
-      det_data.push_back(7);
-      for (int i = 0; i < 6; ++i)
-        det_data.push_back(i);
-      det_data.push_back(6 + m);
-      for (int i = 0; i < 7; ++i)
-        det_data.push_back(i);
-      for (int i = 0; i < 6; ++i)
-        det_data.push_back(i);
-      det_data.push_back(6 + m);
-    }
-
-    ExcitationTree<RealType> tree;
-    tree.build(det_data, 7, det_signs);
-    CHECK(tree.getMaxLevel() == 7);
-    CHECK(tree.getNumNodes() > 0);
-
-    Matrix<ValueType> T(16, 7);
-    for (int r = 0; r < 16; ++r)
-      for (int c = 0; c < 7; ++c)
-        T(r, c) = ValueType(std::sin(0.7 * (r + 1) + 1.1 * (c + 1)));
-
-    std::vector<ValueType> node_val(tree.getNumNodes());
-    Vector<ValueType> ratios(M + 1);
-    tree.evaluateRatios(T, node_val, ratios);
-
-    std::vector<ValueType> sub(49);
-    std::vector<int> piv(7);
-    for (int m = 0; m < M; ++m)
-    {
-      for (int i = 0; i < 7; ++i)
-      {
-        const int r = (i < 6) ? i : (6 + m);
-        for (int j = 0; j < 7; ++j)
-          sub[i * 7 + j] = T(r, j);
-      }
-      const ValueType ref = static_cast<ValueType>(det_signs[m + 1]) * Determinant(sub.data(), 7, 7, piv.data());
-      CHECK(ratios[m + 1] == ValueApprox(ref).epsilon(1e-4));
-    }
-  }
 }
 
 } // namespace qmcplusplus
