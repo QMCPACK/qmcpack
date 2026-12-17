@@ -16,7 +16,6 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
-#include <cstdint>
 #include <map>
 #include <utility>
 #include <vector>
@@ -83,7 +82,7 @@ class ExcitationTree
 {
 public:
   /** Maximum excitation level routed to the Laplace DAG (higher excitations are
-   *  skipped with det_node_[k] = -1 for O(n^3) LU handling by the caller).
+   *  skipped for O(n^3) LU handling by the caller).
    */
   static constexpr int MaxTreeLevel = 6;
 
@@ -103,8 +102,8 @@ public:
 
     // Find max excitation level handled by the Laplace DAG (<= MaxTreeLevel)
     // and count per-row excitation frequencies for prefix-sharing row ordering.
-    max_level_  = 0;
-    int max_row = -1;
+    max_level_ = 0;
+    std::vector<size_t> row_freq;
     for (size_t k = 0, off = 0; k < ndets; ++k)
     {
       const int n = det_data_packed[off];
@@ -112,33 +111,28 @@ public:
       {
         max_level_ = std::max(max_level_, n);
         for (int i = 0; i < n; ++i)
-          max_row = std::max(max_row, det_data_packed[off + 1 + i]);
+        {
+          const size_t r = static_cast<size_t>(det_data_packed[off + 1 + i]);
+          if (r >= row_freq.size())
+            row_freq.resize(r + 1, 0);
+          ++row_freq[r];
+        }
       }
       off += static_cast<size_t>(3 * n + 1);
     }
 
     if (max_level_ == 0)
     {
-      level_offsets_.assign(2, 0);
+      level_offsets_.fill(0);
       node_last_row_.clear();
       node_col1_.clear();
-      level_col_offsets_.assign(2, 0);
+      level_col_offsets_.fill(0);
       node_cols_.clear();
       node_parents_.clear();
       num_nodes_ = 0;
       if (ndets > 0)
         det_tree_sign_[0] = det_signs[0];
       return;
-    }
-
-    std::vector<size_t> row_freq(static_cast<size_t>(max_row + 1), 0);
-    for (size_t k = 0, off = 0; k < ndets; ++k)
-    {
-      const int n = det_data_packed[off];
-      if (n >= 1 && n <= MaxTreeLevel)
-        for (int i = 0; i < n; ++i)
-          ++row_freq[det_data_packed[off + 1 + i]];
-      off += static_cast<size_t>(3 * n + 1);
     }
 
     // Order rows by descending excitation frequency (ties by ascending index) so
@@ -194,12 +188,16 @@ public:
     };
 
     // 1. Insert all unique determinants at their excitation levels (sorted by non-decreasing n)
+#ifndef NDEBUG
     int prev_n = 0;
+#endif
     for (size_t k = 0, off = 0; k < ndets; ++k)
     {
       const int n = det_data_packed[off];
+#ifndef NDEBUG
       assert(n >= prev_n);
       prev_n = n;
+#endif
       if (n == 0)
       {
         assert(k == 0);
@@ -209,10 +207,10 @@ public:
       {
         std::vector<int> rows(det_data_packed.begin() + off + 1, det_data_packed.begin() + off + 1 + n);
         std::vector<int> cols(det_data_packed.begin() + off + 1 + n, det_data_packed.begin() + off + 1 + 2 * n);
-        const RealType p_r = sort_with_parity(rows, row_less);
-        const RealType p_c = sort_with_parity(cols, std::less<int>{});
-        det_tree_sign_[k]  = det_signs[k] * p_r * p_c;
-        const int lid      = get_or_add(n, MinorKey{rows, cols});
+        const RealType p_r           = sort_with_parity(rows, row_less);
+        const RealType p_c           = sort_with_parity(cols, std::less<int>{});
+        det_tree_sign_[k]            = det_signs[k] * p_r * p_c;
+        [[maybe_unused]] const int lid = get_or_add(n, MinorKey{rows, cols});
         assert(lid == level_det_counts_[n]);
         ++level_det_counts_[n];
       }
@@ -245,7 +243,7 @@ public:
     }
 
     // 3. Flatten into contiguous BFS level-by-level arrays
-    level_offsets_.assign(max_level_ + 2, 0);
+    level_offsets_.fill(0);
     for (int l = 1; l <= max_level_; ++l)
       level_offsets_[l + 1] = level_offsets_[l] + static_cast<int>(level_nodes[l].size());
     num_nodes_ = level_offsets_[max_level_ + 1];
@@ -253,7 +251,7 @@ public:
     node_last_row_.resize(num_nodes_);
     node_col1_.resize(level_offsets_[2]);
 
-    level_col_offsets_.assign(max_level_ + 2, 0);
+    level_col_offsets_.fill(0);
     for (int l = 2; l <= max_level_; ++l)
       level_col_offsets_[l + 1] = level_col_offsets_[l] + static_cast<int>(level_nodes[l].size()) * l;
     const int total_edges = level_col_offsets_[max_level_ + 1];
@@ -650,13 +648,13 @@ private:
 
   // level_offsets_[l]..level_offsets_[l+1] is the range of node IDs at level l (1 <= l <= max_level_)
   // The first level_det_counts_[l] nodes of level l correspond 1-to-1 to the level-l unique determinants.
-  std::vector<int> level_offsets_;
+  std::array<int, MaxTreeLevel + 2> level_offsets_{};
   std::array<int, MaxTreeLevel + 1> level_det_counts_{};
   std::vector<int> node_last_row_;
   std::vector<int> node_col1_;
 
   // level_col_offsets_[l]..level_col_offsets_[l+1] stores flat (cols, parents) of stride l for level l >= 2
-  std::vector<int> level_col_offsets_;
+  std::array<int, MaxTreeLevel + 2> level_col_offsets_{};
   std::vector<int> node_cols_;
   std::vector<int> node_parents_;
 
