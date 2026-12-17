@@ -11,6 +11,7 @@ Notable changes to QMCPACK and NEXUS are documented in this file.
 * Require minimum CMake 3.28.0 and drop the use of FindBoost CMake module. A proper installation of Boost library header files is required.
 * Removed use of legacy NIST-like sparse BLAS Level 2 and Level 3 APIs from MKL in AFQMC due to their removal in the oneAPI 2026 release.
 * Introduce the use of OpenMP offload unified shared memory feature that eliminates device copies of data. Use CMake option QMC_OFFLOAD_USM to opt in.
+* Removed the legacy wavefunction optimization driver (`driver_version="legacy"` with `method="linear"`). Wavefunction optimization remains available with the batched driver.
 
 
 ## [4.4.0] - 2026-08-31
