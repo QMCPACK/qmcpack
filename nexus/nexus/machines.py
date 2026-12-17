@@ -2100,9 +2100,9 @@ class Supercomputer(Machine):
                 out = '{"jobs":[]}'
             #end if
             if out is None:
-                command = 'flux jobs --json --all --count=0'
+                command = 'flux jobs --json -a -c 0'
                 if self.query_with_username:
-                    command += ' --user='+quote(self.user)
+                    command += ' -u '+quote(self.user)
                 #end if
                 out,err,rc = execute(command)
                 if rc!=0:
