@@ -147,6 +147,21 @@ The positional arguments are:
 - ``job_remover``: cancellation command. Existing support includes ``qdel`` and
   ``scancel``; add support if the scheduler needs another remover.
 
+For Flux machines, subclass ``FluxMachine`` instead of ``Supercomputer`` to obtain
+the multiword launcher defaults, ``#FLUX:`` header, ``flux jobs`` monitoring,
+and ``flux cancel`` cancellation. This scheduler-specific behavior resides
+in ``FluxMachine`` overrides, not in the generic ``Supercomputer`` scheduler dispatch.
+See :doc:`flux` for Eldorado configuration and site-specific ``presub`` examples.
+
+``Supercomputer`` exposes scheduler-neutral hooks to share job processing and
+bookkeeping without duplicating entire methods:
+
+- ``initialize_job_states`` initializes the scheduler's state mapping.
+- ``submission_file`` selects the filename used by both job processing and writing.
+- ``execute_submission`` runs submission and returns its combined stdout/stderr.
+- ``update_processes`` finishes tracked jobs based on ``system_queue`` and is
+  called after a successful queue query.
+
 ``cores_per_node`` is computed as ``procs_per_node * cores_per_proc``. Use the
 actual socket/package layout when it matters for binding or
 ``processes_per_proc``.
