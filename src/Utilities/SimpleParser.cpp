@@ -15,8 +15,6 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-#include <array>
-#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <regex>
@@ -25,12 +23,14 @@
 #include "SimpleParser.h"
 #include <algorithm>
 
-char* readLine(char* s, int max, std::istream& fp)
+namespace
+{
+template<typename Append>
+bool readLogicalLine(std::istream& fp, Append append)
 {
   // not initializing this risks in undefined behavior in the case of empty input since
   // anything including \n or ; could be in this.
   char ch = '\0';
-  int i   = 0;
   while (fp.get(ch) && !(ch == '\n' || ch == ';'))
   {
     if (ch == '\\') // line continuation character
@@ -44,23 +44,29 @@ char* readLine(char* s, int max, std::istream& fp)
       else
       {
         // backslash not followed by newline
-        if (i < max - 1)
-          s[i++] = '\\';
-        if (i < max - 1)
-          s[i++] = ch; //
+        append('\\');
+        append(ch);
       }
     }
     else
     {
-      if (i < max - 1)
-        s[i++] = ch;
+      append(ch);
     }
   }
+  return ch == '\n' || ch == ';';
+}
+} // namespace
+
+char* readLine(char* s, int max, std::istream& fp)
+{
+  int i               = 0;
+  const bool complete = readLogicalLine(fp, [&](char ch) {
+    if (max > 0 && i < max - 1)
+      s[i++] = ch;
+  });
   if (max > 0)
-    s[i] = '\0'; // add terminating NULL
-  if (!(ch == '\n' || ch == ';'))
-    return nullptr; // return NULL for end of file
-  return s;
+    s[i] = '\0';
+  return complete ? s : nullptr;
 }
 
 
@@ -101,13 +107,11 @@ unsigned parsewords(const char* inbuf, std::list<std::string>& slist)
 
 int getwords(std::vector<std::string>& slist, std::istream& fp, std::string& aline)
 {
-  const int max = 1024;
-  char s[max];
-  if (readLine(s, max, fp))
+  std::string line;
+  if (readLogicalLine(fp, [&](char ch) { line += ch; }))
   {
-    aline.clear();
-    aline.append(s);
-    return parsewords(s, slist);
+    aline = std::move(line);
+    return parsewords(aline.c_str(), slist);
   }
   else
     return -1;
@@ -121,10 +125,9 @@ int getwords(std::vector<std::string>& slist,
              int dummy /* = 0*/,
              const std::string& extra_tokens /* ="" */)
 {
-  const int max = 1024;
-  char s[max];
-  if (readLine(s, max, fp))
-    return parsewords(s, slist, extra_tokens);
+  std::string line;
+  if (readLogicalLine(fp, [&](char ch) { line += ch; }))
+    return parsewords(line.c_str(), slist, extra_tokens);
   else
     return -1;
 }
@@ -136,14 +139,12 @@ int getwordsWithMergedNumbers(std::vector<std::string>& slist,
                               int dummy /* = 0*/,
                               const std::string& extra_tokens /* ="" */)
 {
-  const int max = 1024;
-  char s[max];
-  if (readLine(s, max, fp))
+  std::string line;
+  if (readLogicalLine(fp, [&](char ch) { line += ch; }))
   {
     std::regex dash("-");
     const std::string space_dash(" -");
-    std::string merged(s);
-    std::string unmerged = std::regex_replace(merged, dash, space_dash, std::regex_constants::format_default);
+    std::string unmerged = std::regex_replace(line, dash, space_dash, std::regex_constants::format_default);
     return parsewords(unmerged.c_str(), slist, extra_tokens);
   }
   else
@@ -164,16 +165,17 @@ int getwords(std::vector<std::string>& slist,std::istream& fpos, const char* fie
 int getwords(std::vector<std::string>& slist, std::istream& fpos, const char* field, const char* terminate)
 {
   slist.clear();
-  std::array<char, 128> end_key;
-  if (std::snprintf(end_key.data(), end_key.size(), "</%s>", field) < 0)
-    throw std::runtime_error("Error extract end_key from field.");
+  const std::string end_key = std::string("</") + field + ">";
 
   std::vector<std::string> vlist;
   while (true)
   {
-    if (getwords(vlist, fpos) == 0)
+    const int count = getwords(vlist, fpos);
+    if (count < 0)
+      throw std::runtime_error("Unexpected end of input while looking for " + end_key);
+    if (count == 0)
       continue;
-    if (vlist[0] == terminate || vlist[0] == end_key.data())
+    if (vlist[0] == terminate || vlist[0] == end_key)
       break;
     slist.insert(slist.end(), std::make_move_iterator(vlist.begin()), std::make_move_iterator(vlist.end()));
   };

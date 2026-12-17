@@ -14,6 +14,7 @@
 #include "OhmmsData/Libxml2Doc.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Particle/ParticleSet.h"
+#include "Particle/VirtualParticleSet.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "QMCWaveFunctions/Jastrow/BsplineFunctor.h"
 #include "QMCWaveFunctions/Jastrow/RadialJastrowBuilder.h"
@@ -74,7 +75,7 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
 
   RadialJastrowBuilder jastrow(c, elec_);
 
-  using J2Type = TwoBodyJastrow<BsplineFunctor<RealType>>;
+  using J2Type = TwoBodyJastrow<RealType>;
   auto j2_uptr = jastrow.buildComponent(jas1);
   J2Type* j2   = dynamic_cast<J2Type*>(j2_uptr.get());
   REQUIRE(j2);
@@ -166,7 +167,8 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
                      {11.40, 0, 0, 0}};
 
 
-  BsplineFunctor<RealType>* bf = j2->getPairFunctions()[0];
+  auto* bf = dynamic_cast<BsplineFunctor<RealType>*>(j2->getPairFunctions()[0]);
+  REQUIRE(bf);
 
   for (int i = 0; i < N; i++)
   {
@@ -234,6 +236,19 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
 
   CHECK(std::real(ratios2[0]) == Approx(0.9871985577));
   CHECK(std::real(ratios2[1]) == Approx(0.9989268241));
+
+  const std::vector<ValueType> weights2 = {ValueType(0.7), ValueType(-1.3)};
+  Vector<ValueType> dhpsioverpsi_vp(num_opt_vars);
+  dhpsioverpsi_vp = ValueType(0);
+  j2->evaluateWeightedDerivRatios(VP, optvars, weights2, ratios2, dhpsioverpsi_vp);
+
+  std::vector<std::vector<ValueType>> expected_dratio = {
+      {-5.981454147688e-02, -8.702833586384e-03, 6.835070839660e-02, 1.666666666667e-04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
+      {-4.532727188475e-03, -1.940710866367e-03, 6.424046325443e-03, 4.939172939967e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
+  };
+  for (int i = 0; i < num_opt_vars; ++i)
+    CHECK(dhpsioverpsi_vp[i] == ValueApprox(weights2[0] * ValueType(0.9871985577) * expected_dratio[0][i] +
+                                            weights2[1] * ValueType(0.9989268241) * expected_dratio[1][i]));
 
   //test acceptMove
   elec_.makeMove(1, newpos - elec_.R[1]);

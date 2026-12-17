@@ -131,13 +131,14 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AB(ParticleSet& 
 SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AA(ParticleSet& P, int itabSelf)
 {
   const auto& d_aa = P.getDistTableAA(itabSelf);
+  DistanceTable::DistRow rijs(P.getTotalNum());
+  DistanceTable::DisplRow drijs(P.getTotalNum());
 
   SymTensor<RealType, OHMMS_DIM> stress_aa;
-  for (int ipart = 0; ipart < NptclB; ipart++)
+  for (int ipart = 1; ipart < NptclB; ipart++)
   {
     SymTensor<RealType, OHMMS_DIM> esum = 0.0;
-    const auto& drijs                   = d_aa.getDisplRow(ipart);
-    const auto& rijs                    = d_aa.getDistRow(ipart);
+    d_aa.evalRow(P, ipart, rijs, drijs, 0, ipart);
     for (int jpart = 0; jpart < ipart; jpart++)
     {
       esum += P.Z[jpart] * AA->evaluateSR_dstrain(drijs[jpart], rijs[jpart]);

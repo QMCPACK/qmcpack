@@ -49,6 +49,8 @@ public:
       return 0;
   }
 
+  static void setDevice(int) {}
+
   static void mallocDevice(void** ptr, size_t size)
   {
     *ptr = sycl::malloc_device(size, getSYCLDefaultDeviceDefaultQueue());

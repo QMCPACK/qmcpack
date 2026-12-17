@@ -427,7 +427,7 @@ The log file output will appear in ``O.q0.opt.out``.  The beginning of each line
 ::
 
   =========================================================
-    Start QMCFixedSampleLinearOptimize
+    Start WFOptDriver
     File Root O.q0.opt.s011 append = no
   =========================================================
 
@@ -853,8 +853,8 @@ Nexus is driven by simple user-defined scripts that resemble keyword-driven inpu
 
   qmc_calcs = [                         # list QMC calculation methods
       vmc(                                  #   VMC
-          walkers     =   1,                #     1 walker
-          warmupsteps =  50,                #    50 MC steps for warmup
+          total_walkers =   4,              #     4 walkers total
+          warmupsteps   =  50,              #    50 MC steps for warmup
           blocks      = 200,                #   200 blocks
           steps       =  10,                #    10 steps per block
           timestep    =  .4                 #   0.4 1/Ha timestep
@@ -871,6 +871,7 @@ Nexus is driven by simple user-defined scripts that resemble keyword-driven inpu
       )
 
   qmc = generate_qmcpack(                # make a qmcpack simulation
+      driver       = 'batched',             # use batched drivers
       identifier   = 'example',             # prefix files with 'example'
       path         = 'scale_1.0',           # run in ./scale_1.0 directory
       system       = dimer,                 # run the dimer system
@@ -938,6 +939,7 @@ Objects representing QMCPACK simulations are then constructed with the ``generat
 .. code-block:: python
 
   opt = generate_qmcpack(
+      driver       = 'batched',
       identifier   = 'opt',
       ...
       jastrows     = [('J1','bspline',8,5.0),
@@ -953,7 +955,6 @@ Objects representing QMCPACK simulations are then constructed with the ``generat
                   warmupsteps          = 50,
                   blocks               = 200,
                   substeps             = 1,
-                  walkers              = 1,
                   minwalkers           = 0.5,
                   maxweight            = 1e9,
                   usedrift             = False,
@@ -973,18 +974,18 @@ Objects representing QMCPACK simulations are then constructed with the ``generat
   sims.append(opt)
 
   qmc = generate_qmcpack(
+      driver       = 'batched',
       identifier   = 'qmc',
       ...
       jastrows     = [],
       calculations = [
           vmc(
-              walkers     =   1,
-              warmupsteps =  30,
-              blocks      =  20,
-              steps       =  10,
-              substeps    =   2,
-              timestep    =  .4,
-              samples     = 2048
+              warmupsteps   =  30,
+              blocks        =  20,
+              steps         =  10,
+              substeps      =   2,
+              timestep      =  .4,
+              total_walkers = 2048
               ),
           dmc(
               warmupsteps   = 100,

@@ -9,7 +9,6 @@
 // File refactored from: EstimatorManagerBase.cpp
 //////////////////////////////////////////////////////////////////////////////////////
 
-#include <array>
 #include <cassert>
 #include <functional>
 #include <numeric>
@@ -39,6 +38,7 @@
 #include "QMCDrivers/SimpleFixedNodeBranch.h"
 #include "QMCDrivers/WalkerProperties.h"
 #include "Utilities/IteratorUtility.h"
+#include "Utilities/ModernStringUtils.hpp"
 #include "hdf/hdf_archive.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Estimators/CSEnergyEstimator.h"
@@ -224,12 +224,12 @@ void EstimatorManagerNew::startDriverRun(const std::string& root_name)
 #if defined(DEBUG_ESTIMATOR_ARCHIVE)
   if (!DebugArchive)
   {
-    std::array<char, 128> fname;
-    if (std::snprintf(fname.data(), fname.size(), "%s.p%03d.scalar.dat", root_name.c_str(), my_comm_.rank()) <
-        0)
-      throw std::runtime_error("Error generating filename");
-    DebugArchive = std::make_unique<std::ofstream>(fname.data());
-    addHeader(*DebugArchive);
+    const std::string fname = root_name + ".p" + zeroPadInteger(my_comm_.rank(), 3) + ".scalar.dat";
+    DebugArchive            = std::make_unique<std::ofstream>(fname);
+    if (*DebugArchive)
+      addHeader(*DebugArchive);
+    else
+      app_warning() << "Could not open estimator debug archive " << fname << '\n';
   }
 #endif
   if (my_comm_.rank() == 0)
