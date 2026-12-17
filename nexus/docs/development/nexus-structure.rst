@@ -15,18 +15,21 @@ Class Structure
 Most Nexus classes inherit, directly or indirectly, from the base class :py:class:`~.DevBase`, which provides a dict-like interface for classes.
 One such example is :py:class:`~.NexusCore`, which provides a base for many of the most critical Nexus classes:
 
+* :py:class:`~nexus.Settings`
 * :py:class:`~.machines.Job`
 * :py:class:`~.machines.Machine`
+* :py:class:`~.machines.Workstation`
+* :py:class:`~.machines.Supercomputer`
 * :py:class:`~.simulation.SimulationInput`
 * :py:class:`~.simulation.SimulationAnalyzer`
 * :py:class:`~.simulation.SimulationImage`
 * :py:class:`~.simulation.Simulation`
 * :py:class:`~.project_manager.ProjectManager`
-* :py:class:`~.project_manager.DynamicWorkflowManager`
-* :py:class:`~nexus.Settings`
 
 Some other classes that merit mention are
 
+* :py:class:`~.structure.Structure`, which provides read/write methods for various molecular/crystalline structure formats, methods for manipulating structures, and various other utilities for working with molecular/crystalline structures.
+* :py:class:`~.physical_system.PhysicalSystem`, which represents a real system of ions/nuclei and electrons with some structure (conveniently represented by :py:class:`~.structure.Structure`).
 * :py:class:`~.pseudoset.PseudoSet`, which serves as the through-point for all pseudopotential handling in Nexus.
 * :py:class:`~.hdfreader.HDFreader`, which enables parsing of HDF5 archives through the ``h5py`` package.
 * :py:class:`~.xmlreader.XMLreader`, which enables parsing of XML files through the ``expat`` XML parser interface in Python.
