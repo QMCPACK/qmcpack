@@ -2473,7 +2473,7 @@ class Supercomputer(Machine):
 #end class Supercomputer
 
 
-class Flux(Supercomputer):
+class FluxMachine(Supercomputer):
     name = 'flux'
     batch_capable = True
 
@@ -2637,10 +2637,10 @@ class Flux(Supercomputer):
         #end if
         return header
     #end def write_job_header
-#end class Flux
+#end class FluxMachine
 
 
-class Eldorado(Flux):
+class Eldorado(FluxMachine):
     name = 'eldorado'
     requires_account = True
     gpu_machine = True
