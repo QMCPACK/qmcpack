@@ -2584,22 +2584,18 @@ class FluxMachine(Supercomputer):
                 raise RuntimeError('Flux queue query failed: '+err)
             #end if
         #end if
-        try:
-            records = json.loads(out)['jobs']
-            if not isinstance(records,list):
-                raise ValueError('jobs must be a list')
+        records = json.loads(out)['jobs']
+        if not isinstance(records,list):
+            raise ValueError('jobs must be a list')
+        #end if
+        queue = obj()
+        for record in records:
+            pid = record['id']
+            if not isinstance(pid,int) or isinstance(pid,bool):
+                raise ValueError('Flux JSON job IDs must be integers')
             #end if
-            queue = obj()
-            for record in records:
-                pid = record['id']
-                if not isinstance(pid,int) or isinstance(pid,bool):
-                    raise ValueError('Flux JSON job IDs must be integers')
-                #end if
-                queue[pid] = self.job_states[record['state']]
-            #end for
-        except (ValueError,KeyError,TypeError) as error:
-            raise RuntimeError('Invalid Flux queue response: '+str(error)) from error
-        #end try
+            queue[pid] = self.job_states[record['state']]
+        #end for
         self.system_queue.clear()
         self.system_queue.update(queue)
         return self.update_processes()
