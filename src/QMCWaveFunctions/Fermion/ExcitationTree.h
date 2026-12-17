@@ -448,6 +448,87 @@ public:
         table, [a, b](int r, int c) { return a[r] * b[c]; }, r0, node_val, node_dval, det_ratios_out);
   }
 
+  /** Batched forward-mode AD (tangent) pass for B rank-1 perturbations
+   *  dT_m(r, c) = a_list[m][r] * b_list[m][c] with reference factors r0_list[m],
+   *  reusing precomputed direction-independent node_val from evaluateForward().
+   *  Writes out[k * B + m] for k = 0 and all DAG determinants (1 <= n_k <= MaxTreeLevel).
+   *  node_dval_batch is resized to at least getNumNodes() * B.
+   */
+  template<typename T>
+  void evaluateForwardRank1Batch(const Matrix<T>& table,
+                                 const std::vector<T>& node_val,
+                                 int B,
+                                 const T* const* a_list,
+                                 const T* const* b_list,
+                                 const T* r0_list,
+                                 std::vector<T>& node_dval_batch,
+                                 T* out) const
+  {
+    const size_t ndets = det_node_.size();
+    for (int m = 0; m < B; ++m)
+      out[m] = r0_list[m];
+    if (num_nodes_ == 0 || B == 0)
+      return;
+
+    const size_t need = static_cast<size_t>(num_nodes_) * static_cast<size_t>(B);
+    if (node_dval_batch.size() < need)
+      node_dval_batch.resize(need);
+
+    const int n1 = level_offsets_[2];
+    for (int u = 0; u < n1; ++u)
+    {
+      const int r = node_last_row_[u];
+      const int c = node_col1_[u];
+      T* dv_u     = node_dval_batch.data() + static_cast<size_t>(u) * B;
+      for (int m = 0; m < B; ++m)
+        dv_u[m] = a_list[m][r] * b_list[m][c];
+    }
+
+    for (int l = 2; l <= max_level_; ++l)
+    {
+      const int base_u     = level_offsets_[l];
+      const int n_l        = level_offsets_[l + 1] - base_u;
+      const int base_edge  = level_col_offsets_[l];
+      const bool start_pos = ((l - 1) & 1) == 0;
+
+      for (int u = 0; u < n_l; ++u)
+      {
+        const int r        = node_last_row_[base_u + u];
+        const T* T_row     = table[r];
+        const int* cols    = node_cols_.data() + base_edge + u * l;
+        const int* parents = node_parents_.data() + base_edge + u * l;
+        T* dv_u            = node_dval_batch.data() + static_cast<size_t>(base_u + u) * B;
+        std::fill(dv_u, dv_u + B, T(0));
+
+        bool pos = start_pos;
+        for (int j = 0; j < l; ++j)
+        {
+          const int c     = cols[j];
+          const int pj    = parents[j];
+          const T t_rc    = pos ? T_row[c] : -T_row[c];
+          const T v_pj    = pos ? node_val[pj] : -node_val[pj];
+          const T* dv_pj  = node_dval_batch.data() + static_cast<size_t>(pj) * B;
+          for (int m = 0; m < B; ++m)
+            dv_u[m] += (a_list[m][r] * b_list[m][c]) * v_pj + t_rc * dv_pj[m];
+          pos = !pos;
+        }
+      }
+    }
+
+    for (size_t k = 1; k < ndets; ++k)
+    {
+      const int u = det_node_[k];
+      if (u < 0)
+        continue;
+      const T s_k  = static_cast<T>(det_tree_sign_[k]);
+      const T v_u  = node_val[u];
+      const T* dvu = node_dval_batch.data() + static_cast<size_t>(u) * B;
+      T* out_k     = out + k * static_cast<size_t>(B);
+      for (int m = 0; m < B; ++m)
+        out_k[m] = s_k * (v_u * r0_list[m] + dvu[m]);
+    }
+  }
+
 private:
   template<typename T, typename DTElementFn>
   void evaluateForwardTangentImpl(const Matrix<T>& table,

@@ -861,25 +861,90 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
                NumPtcls, ValueType(1), wl.data(), n_virt);
   }
 
-  ValueVector col_buf(ndets);
+  // Evaluate direction-independent DAG node values once, then propagate all (DIM + 1) * NumPtcls
+  // rank-1 directional tangents in blocks of width BlockWidth (O(BlockWidth * V_dag) scratch).
+  excitation_tree_->evaluateForward(table_matrix_, tree_val_);
+
+  const int total_dirs = NumPtcls * (DIM + 1);
+  std::vector<const ValueType*> a_all(total_dirs);
+  std::vector<const ValueType*> b_all(total_dirs);
+  std::vector<ValueType> r0_all(total_dirs);
   for (int e = 0; e < NumPtcls; ++e)
   {
     const ValueType* inv_e = psiMinv[e];
+    const int base         = e * (DIM + 1);
     for (int d = 0; d < DIM; ++d)
     {
-      const ValueType* wg_row = n_virt > 0 ? wg[e * DIM + d] : nullptr;
-      excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wg_row, g0[e][d], tree_val_, tree_adj_, col_buf);
-      if (!high_exc_dets_->empty())
-        evalHighExcTangent([inv_e, wg_row](int r, int c) { return inv_e[r] * wg_row[c]; }, g0[e][d], col_buf);
-      for (int k = 0; k < ndets; ++k)
-        grads_out(k, e)[d] = col_buf[k];
+      a_all[base + d]  = inv_e;
+      b_all[base + d]  = n_virt > 0 ? wg[e * DIM + d] : nullptr;
+      r0_all[base + d] = g0[e][d];
     }
-    const ValueType* wl_row = n_virt > 0 ? wl[e] : nullptr;
-    excitation_tree_->evaluateForwardRank1(table_matrix_, inv_e, wl_row, l0[e], tree_val_, tree_adj_, col_buf);
-    if (!high_exc_dets_->empty())
-      evalHighExcTangent([inv_e, wl_row](int r, int c) { return inv_e[r] * wl_row[c]; }, l0[e], col_buf);
+    a_all[base + DIM]  = inv_e;
+    b_all[base + DIM]  = n_virt > 0 ? wl[e] : nullptr;
+    r0_all[base + DIM] = l0[e];
+  }
+
+  constexpr int BlockWidth = 16;
+  std::vector<ValueType> dval_batch;
+  std::vector<ValueType> out_batch(static_cast<size_t>(ndets) * BlockWidth);
+
+  for (int dir0 = 0; dir0 < total_dirs; dir0 += BlockWidth)
+  {
+    const int B = std::min(BlockWidth, total_dirs - dir0);
+    excitation_tree_->evaluateForwardRank1Batch(table_matrix_, tree_val_, B, a_all.data() + dir0, b_all.data() + dir0,
+                                                r0_all.data() + dir0, dval_batch, out_batch.data());
     for (int k = 0; k < ndets; ++k)
-      lapls_out(k, e) = col_buf[k];
+    {
+      const ValueType* row_k = out_batch.data() + static_cast<size_t>(k) * B;
+      for (int m = 0; m < B; ++m)
+      {
+        const int dir = dir0 + m;
+        const int e   = dir / (DIM + 1);
+        const int c   = dir % (DIM + 1);
+        if (c < DIM)
+          grads_out(k, e)[c] = row_k[m];
+        else
+          lapls_out(k, e) = row_k[m];
+      }
+    }
+  }
+
+  // Invert each high-excitation (n > MaxTreeLevel) submatrix once and contract with all directions
+  if (!high_exc_dets_->empty())
+  {
+    const auto& data  = *detData_packed_;
+    const auto& signs = *DetSigns;
+    for (const auto& [k, off] : *high_exc_dets_)
+    {
+      const int n     = data[off];
+      const int* rows = data.data() + off + 1;
+      const int* cols = rows + n;
+      ValueType* M    = lu_mat_.data();
+      for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+          M[i * n + j] = table_matrix_(rows[i], cols[j]);
+
+      const ValueType sdet = static_cast<ValueType>(signs[k]) * Invert(M, n, n, lu_work_.data(), lu_pivot_.data());
+      for (int dir = 0; dir < total_dirs; ++dir)
+      {
+        const ValueType* a = a_all[dir];
+        const ValueType* b = b_all[dir];
+        ValueType tr_inv_dT(0);
+        for (int i = 0; i < n; ++i)
+        {
+          const ValueType ai = a[rows[i]];
+          for (int j = 0; j < n; ++j)
+            tr_inv_dT += M[j * n + i] * ai * b[cols[j]];
+        }
+        const ValueType val = sdet * (r0_all[dir] + tr_inv_dT);
+        const int e         = dir / (DIM + 1);
+        const int c         = dir % (DIM + 1);
+        if (c < DIM)
+          grads_out(k, e)[c] = val;
+        else
+          lapls_out(k, e) = val;
+      }
+    }
   }
 }
 
