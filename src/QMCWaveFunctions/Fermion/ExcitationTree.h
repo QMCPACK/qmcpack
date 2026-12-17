@@ -29,22 +29,63 @@ namespace qmcplusplus
  *  fast determinant, reverse-mode adjoint (cofactor), and forward-mode tangent
  *  evaluation over a multi-Slater determinant expansion.
  *
- *  Each node at excitation level l >= 1 represents a sorted (rows, cols) minor
- *  M(R, C) = det(T_{R, C}) of size l x l.
- *  Nodes at level l >= 2 expand along their last row r = R[l - 1]:
- *    M(R, C) = sum_{j=0}^{l-1} (-1)^{(l - 1) + j} * T(r, C[j]) * M(R \ {r}, C \ {C[j]})
+ *  @par Mathematical formulation
+ *  Given the packed table matrix \f$ T = M_0^{-1} M_{\text{virt}} \f$, each
+ *  unique excited determinant \f$ k \ge 1 \f$ of excitation level \f$ n_k \f$
+ *  has ratio \f$ D_k / D_0 = s_k \det(T^{(k)}) \f$.
+ *  After sorting the row indices \f$ R_k = (r_0 < \dots < r_{n_k-1}) \f$ and
+ *  packed virtual column indices \f$ C_k = (c_0 < \dots < c_{n_k-1}) \f$ (folding
+ *  the insertion-sort swap parities into \c det_tree_sign_[k]), each node at
+ *  level \f$ l \ge 1 \f$ represents the \f$ l \times l \f$ minor
+ *  \f$ M(R, C) = \det(T_{R, C}) \f$.
+ *  Nodes at level \f$ l \ge 2 \f$ expand along their last row \f$ r = R[l - 1] \f$
+ *  via division-free Laplace expansion:
+ *  \f[
+ *    M(R, C) = \sum_{j=0}^{l-1} (-1)^{(l - 1) + j}\, T(r, C[j])\,
+ *              M\bigl(R \setminus \{r\},\, C \setminus \{C[j]\}\bigr).
+ *  \f]
  *  Deduplicating parent minors across determinants shares intermediate minors
- *  and reverse-mode adjoints across triples, quadruples, and higher excitations.
+ *  and reverse-mode adjoints across determinants with common hole/particle prefixes.
  *
- *  All topology arrays are flat, contiguous, and grouped by level (zero pointers
- *  or recursion), making the layout cache-friendly on CPU and ready for GPU offload.
+ *  @par Hybrid cutoff (\c MaxTreeLevel = 6)
+ *  An isolated \f$ n \f$-fold excitation generates \f$ \sum_{l=1}^{n} \binom{n}{l} = 2^n - 1 \f$
+ *  Laplace nodes and \f$ n 2^{n-1} - n \f$ edges, costing \f$ 6(n 2^{n-1} - n) \f$
+ *  flops for forward + reverse-mode adjoint versus \f$ \sim 2 n^3 \f$ flops
+ *  (plus LAPACK call and pivoting overhead) for LU + inverse:
+ *  - \f$ n = 5 \f$: 31 nodes, 75 edges (450 inline flops vs. ~250 LU flops + call overhead).
+ *  - \f$ n = 6 \f$: 63 nodes, 186 edges (1,116 flops vs. ~432 LU flops) — the natural
+ *    crossover where prefix sharing across multiple determinants still favors the DAG.
+ *  - \f$ n = 7 \f$: 127 nodes, 441 edges (2,646 flops vs. ~686 LU flops), and
+ *    exponential growth beyond (\f$ n = 16 \f$ would require 65,535 nodes).
+ *
+ *  Therefore, only determinants with \f$ 1 \le n_k \le \text{MaxTreeLevel} \f$
+ *  are inserted into the DAG; determinants with \f$ n_k > \text{MaxTreeLevel} \f$
+ *  receive \c det_node_[k] = -1 and are skipped by all evaluation methods so the
+ *  caller (e.g., \c MultiDiracDeterminantAdjoint) handles them via \f$ O(n_k^3) \f$
+ *  LU with \f$ O(n_k^2) \f$ memory.
+ *
+ *  @par Data layout and thread safety
+ *  All topology arrays are flat, contiguous, and grouped by BFS level (zero
+ *  pointers or function recursion). After \c build(), the tree is immutable and
+ *  safe to share across walker clones; callers supply per-walker scratch vectors
+ *  (\c node_val, \c node_adj / \c node_dval) sized to \c getNumNodes().
  */
 template<typename RealType>
 class ExcitationTree
 {
 public:
+  /** Maximum excitation level routed to the Laplace DAG (higher excitations are
+   *  skipped with det_node_[k] = -1 for O(n^3) LU handling by the caller).
+   */
   static constexpr int MaxTreeLevel = 6;
 
+  /** Build the immutable BFS minor DAG from packed determinant excitation data.
+   *
+   *  @param det_data_packed Flat excitation list with virtual column indices
+   *         already packed into [0, n_virt). Each entry has format:
+   *         [n, row_0..row_{n-1}, col_0..col_{n-1}, row_0..row_{n-1}].
+   *  @param det_signs Fermionic sign s_k in {+1, -1} for each unique determinant k.
+   */
   void build(const std::vector<int>& det_data_packed, const std::vector<RealType>& det_signs)
   {
     const size_t ndets = det_signs.size();
@@ -216,10 +257,17 @@ public:
     }
   }
 
+  /** Total number of deduplicated minor nodes across levels 1..getMaxLevel(). */
   int getNumNodes() const { return num_nodes_; }
+  /** Maximum excitation level present in the DAG (<= MaxTreeLevel). */
   int getMaxLevel() const { return max_level_; }
 
-  /** Forward pass: compute minor values for all nodes in the DAG. */
+  /** Bottom-up forward pass (levels 1 -> max_level_): computes minor values M_u
+   *  for every node u in the DAG in 2*l flops per level-l node.
+   *
+   *  @param table Packed table matrix T of shape (N_e, N_virt).
+   *  @param node_val Per-walker output buffer of size >= getNumNodes().
+   */
   template<typename T>
   void evaluateForward(const Matrix<T>& table, std::vector<T>& node_val) const
   {
@@ -256,7 +304,14 @@ public:
     }
   }
 
-  /** Forward pass + gather determinant ratios D_k / D_0. */
+  /** Forward pass + gather determinant ratios D_k / D_0 for k = 0 and all
+   *  determinants with 1 <= n_k <= MaxTreeLevel (entries with n_k > MaxTreeLevel
+   *  are left untouched for the caller's LU path).
+   *
+   *  @param table Packed table matrix T of shape (N_e, N_virt).
+   *  @param node_val Per-walker scratch buffer of size >= getNumNodes().
+   *  @param ratios_out Output vector of length ndets.
+   */
   template<typename T>
   void evaluateRatios(const Matrix<T>& table, std::vector<T>& node_val, Vector<T>& ratios_out) const
   {
@@ -268,8 +323,19 @@ public:
         ratios_out[k] = static_cast<T>(det_tree_sign_[k]) * node_val[u];
   }
 
-  /** Forward + reverse-mode AD pass: computes R = sum_k eff_C[k] * (D_k / D_0)
-   *  and G_out(I, v) = dR / dT(I, v). Optionally updates ratios_out in the same pass.
+  /** Forward + reverse-mode AD pass over the DAG (n_k <= MaxTreeLevel):
+   *  computes R = eff_C[0] + sum_{k in DAG} eff_C[k] * (D_k / D_0) and
+   *  G_out(I, v) = dR / dT(I, v) in 4*l flops per active level-l node (holomorphic,
+   *  no conjugation for complex T, and division-free / safe on singular minors).
+   *
+   *  @param table Packed table matrix T of shape (N_e, N_virt).
+   *  @param eff_C Effective CI coefficients per unique determinant (length ndets).
+   *  @param recompute_ratios If true, also writes D_k / D_0 into ratios_out for DAG dets.
+   *  @param node_val Per-walker scratch buffer of size >= getNumNodes().
+   *  @param node_adj Per-walker scratch buffer of size >= getNumNodes().
+   *  @param ratios_out Output vector of length ndets (updated when recompute_ratios is true).
+   *  @param G_out Output adjoint matrix of shape (N_e, N_virt), zeroed on entry.
+   *  @return Partial linear combination R over the reference det and all DAG determinants.
    */
   template<typename T>
   T evaluateAdjoint(const Matrix<T>& table,
