@@ -61,6 +61,7 @@ if(USE_OBJECT_TARGET)
 endif()
 
 add_unit_test(BASENAME ${UTEST_NAME} TEST_BINARY $<TARGET_FILE:${UTEST_EXE}> INPUT_FILES ${UTEST_INPUT_FILES})
+add_unit_test(BASENAME ${UTEST_NAME} PROCS 2 THREADS 3 TEST_BINARY $<TARGET_FILE:${UTEST_EXE}> INPUT_FILES ${UTEST_INPUT_FILES})
 
 # New Driver Only test program
 # to avoid dealing with the build dependencies
@@ -77,18 +78,20 @@ set(DRIVER_TEST_SRC
     test_QMCDriverInput.cpp
     test_QMCDriverNew.cpp
     test_VMCDriverInput.cpp
+    VMCBatchedTest.cpp
     test_VMCBatched.cpp
+    test_CountingWaveFunctionComponent.cpp
     test_DMCBatched.cpp
     test_L2Diffusion.cpp
     test_SFNBranch.cpp
-    test_QMCCostFunctionBatched.cpp
-    test_QMCCostFunctionBase.cpp
+    test_CostFunction.cpp
+    test_CostFunctionInput.cpp
     test_LinearMethod.cpp
     test_ConjugateGradient.cpp
     test_Eigensolver.cpp
     test_WFOptDriverInput.cpp)
 add_executable(${UTEST_EXE} ${DRIVER_TEST_SRC})
-target_link_libraries(${UTEST_EXE} catch_main qmcdriver minimal_test_pools)
+target_link_libraries(${UTEST_EXE} catch_main qmcdriver minimal_test_pools utilities_for_test)
 if(USE_OBJECT_TARGET)
   target_link_libraries(
     ${UTEST_EXE}
@@ -105,11 +108,15 @@ if(USE_OBJECT_TARGET)
 endif()
 
 add_unit_test(BASENAME ${UTEST_NAME} THREADS 8 TEST_BINARY $<TARGET_FILE:${UTEST_EXE}> INPUT_FILES ${UTEST_INPUT_FILES})
+add_unit_test(BASENAME ${UTEST_NAME} PROCS 2 THREADS 3 TEST_BINARY $<TARGET_FILE:${UTEST_EXE}> INPUT_FILES ${UTEST_INPUT_FILES})
 
 if(HAVE_MPI)
   set(UTEST_EXE test_new_${SRC_DIR}_mpi)
   #this is dependent on the directory creation and sym linking of earlier driver tests
-  set(DRIVER_TEST_SRC SetupPools.cpp test_WalkerControl.cpp test_QMCDriverNew.cpp)
+  set(DRIVER_TEST_SRC
+      SetupPools.cpp
+      test_WalkerControl.cpp
+      test_QMCDriverNew.cpp)
   add_executable(${UTEST_EXE} ${DRIVER_TEST_SRC})
   target_link_libraries(${UTEST_EXE} catch_main qmcdriver minimal_test_pools)
   if(USE_OBJECT_TARGET)
@@ -126,8 +133,8 @@ if(HAVE_MPI)
       qmcutil
       platform_omptarget_LA)
   endif()
+  set(UTEST_NAME deterministic-unit_${UTEST_EXE})
   foreach(NUM_RANKS 1 2 3 4 16)
-    set(UTEST_NAME deterministic-unit_${UTEST_EXE}-r${NUM_RANKS})
     add_unit_test(BASENAME ${UTEST_NAME} PROCS ${NUM_RANKS} TEST_BINARY $<TARGET_FILE:${UTEST_EXE}> INPUT_FILES ${UTEST_INPUT_FILES})
   endforeach()
 endif(HAVE_MPI)

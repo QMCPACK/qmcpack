@@ -17,7 +17,6 @@
  */
 #include "TimerManager.h"
 #include <limits>
-#include <cstdio>
 #include <algorithm>
 #include <array>
 #include <stdexcept>
@@ -27,9 +26,7 @@
 #include "Message/Communicate.h"
 #include "Message/CommOperators.h"
 #include "OhmmsData/Libxml2Doc.h"
-
-#include <array>
-#include <string_view>
+#include "ModernStringUtils.hpp"
 
 namespace qmcplusplus
 {
@@ -50,9 +47,7 @@ TimerManager<NewTimer>& getGlobalTimerManager()
 }
 
 NewTimer& createGlobalTimer(const std::string& myname, timer_levels mylevel)
-{
-  return *getGlobalTimerManager().createTimer(myname, mylevel);
-}
+{ return *getGlobalTimerManager().createTimer(myname, mylevel); }
 
 template<class TIMER>
 void TimerManager<TIMER>::initializeTimer(TIMER& t)
@@ -160,13 +155,11 @@ void TimerManager<TIMER>::set_timer_threshold(const std::string& threshold)
 
 template<class TIMER>
 std::string TimerManager<TIMER>::get_timer_threshold_string() const
-{
-  return timer_level_names[timer_threshold];
-}
+{ return timer_level_names[timer_threshold]; }
 
 
 template<class TIMER>
-void TimerManager<TIMER>::collate_flat_profile(Communicate* comm, FlatProfileData& p)
+void TimerManager<TIMER>::collate_flat_profile(Communicate& comm, FlatProfileData& p)
 {
   for (int i = 0; i < timer_storage_.size(); ++i)
   {
@@ -187,11 +180,8 @@ void TimerManager<TIMER>::collate_flat_profile(Communicate* comm, FlatProfileDat
     }
   }
 
-  if (comm)
-  {
-    comm->allreduce(p.timeList);
-    comm->allreduce(p.callList);
-  }
+  comm.allreduce(p.timeList);
+  comm.allreduce(p.callList);
 }
 
 struct ProfileData
@@ -242,7 +232,7 @@ void TimerManager<TIMER>::get_stack_name_from_id(const StackKey& key, std::strin
 }
 
 template<class TIMER>
-void TimerManager<TIMER>::collate_stack_profile(Communicate* comm, StackProfileData& p)
+void TimerManager<TIMER>::collate_stack_profile(Communicate& comm, StackProfileData& p)
 {
 #ifdef USE_STACK_TIMERS
   // Put stacks from all timers into one data structure
@@ -296,7 +286,7 @@ void TimerManager<TIMER>::collate_stack_profile(Communicate* comm, StackProfileD
 }
 
 template<class TIMER>
-void TimerManager<TIMER>::print(Communicate* comm)
+void TimerManager<TIMER>::print(Communicate& comm)
 {
   if (timer_threshold <= timer_level_none)
     return;
@@ -305,11 +295,11 @@ void TimerManager<TIMER>::print(Communicate* comm)
   app_log() << "Use --enable-timers=<value> command line option to increase or decrease level of timing information"
             << std::endl;
 #ifdef USE_STACK_TIMERS
-  if (comm == nullptr || comm->rank() == 0)
+  if (comm.rank() == 0)
     app_log() << "Stack timer profile" << std::endl;
   print_stack(comm);
 #else
-  if (comm == nullptr || comm->rank() == 0)
+  if (comm.rank() == 0)
     app_log() << "\nFlat profile" << std::endl;
   print_flat(comm);
 #endif
@@ -317,14 +307,14 @@ void TimerManager<TIMER>::print(Communicate* comm)
 }
 
 template<class TIMER>
-void TimerManager<TIMER>::print_flat(Communicate* comm)
+void TimerManager<TIMER>::print_flat(Communicate& comm)
 {
 #ifdef ENABLE_TIMERS
   FlatProfileData p;
 
   collate_flat_profile(comm, p);
 
-  if (comm == nullptr || comm->rank() == 0)
+  if (comm.rank() == 0)
   {
 #if _OPENMP >= 202011
 #pragma omp masked
@@ -332,19 +322,15 @@ void TimerManager<TIMER>::print_flat(Communicate* comm)
 #pragma omp master
 #endif
     {
-      std::array<char, 256> tmpout;
       std::map<std::string, int>::iterator it(p.nameList.begin()), it_end(p.nameList.end());
       while (it != it_end)
       {
         int i = (*it).second;
-        int length =
-            std::snprintf(tmpout.data(), tmpout.size(), "%-40s  %9.4f  %13ld  %16.9f  %12.6f TIMER\n",
-                          (*it).first.c_str(), p.timeList[i], p.callList[i],
-                          p.timeList[i] / (static_cast<double>(p.callList[i]) + std::numeric_limits<double>::epsilon()),
-                          p.timeList[i] / static_cast<double>(omp_get_max_threads() * comm->size()));
-        if (length < 0)
-          throw std::runtime_error("Error generating timer string");
-        app_log() << std::string_view(tmpout.data(), length);
+        app_log() << formatString("%-40s  %9.4f  %13ld  %16.9f  %12.6f TIMER\n", (*it).first.c_str(), p.timeList[i],
+                                  p.callList[i],
+                                  p.timeList[i] /
+                                      (static_cast<double>(p.callList[i]) + std::numeric_limits<double>::epsilon()),
+                                  p.timeList[i] / static_cast<double>(omp_get_max_threads() * comm.size()));
         ++it;
       }
     }
@@ -353,23 +339,22 @@ void TimerManager<TIMER>::print_flat(Communicate* comm)
 }
 
 
-void pad_string(const std::string& in, std::string& out, int field_len)
+void pad_string(const std::string& in, std::string& out, std::size_t field_len)
 {
-  int len     = in.size();
-  int pad_len = std::max(field_len - len, 0);
-  std::string pad_str(pad_len, ' ');
-  out = in + pad_str;
+  out = in;
+  if (out.size() < field_len)
+    out.resize(field_len, ' ');
 }
 
 template<class TIMER>
-void TimerManager<TIMER>::print_stack(Communicate* comm)
+void TimerManager<TIMER>::print_stack(Communicate& comm)
 {
 #ifdef ENABLE_TIMERS
   StackProfileData p;
 
   collate_stack_profile(comm, p);
 
-  if (comm == nullptr || comm->rank() == 0)
+  if (comm.rank() == 0)
   {
     if (timer_max_level_exceeded)
     {
@@ -379,25 +364,21 @@ void TimerManager<TIMER>::print_stack(Communicate* comm)
     }
 
     int indent_len   = 2;
-    int max_name_len = 0;
+    std::size_t max_name_len = 0;
     for (int i = 0; i < p.names.size(); i++)
     {
       std::string stack_name = p.names[i];
       int level              = get_level(stack_name);
       std::string name       = get_leaf_name(stack_name);
-      int name_len           = name.size() + indent_len * level;
+      std::size_t name_len   = name.size() + indent_len * level;
       max_name_len           = std::max(name_len, max_name_len);
     }
 
-    std::array<char, 256> tmpout;
     std::string timer_name;
     pad_string("Timer", timer_name, max_name_len);
 
-    int length = std::snprintf(tmpout.data(), tmpout.size(), "%s  %-9s  %-9s  %-10s  %-13s\n", timer_name.c_str(),
-                               "Inclusive_time", "Exclusive_time", "Calls", "Time_per_call");
-    if (length < 0)
-      throw std::runtime_error("Error generating timer string");
-    app_log() << std::string_view(tmpout.data(), length);
+    app_log() << formatString("%s  %-9s  %-9s  %-10s  %-13s\n", timer_name.c_str(), "Inclusive_time", "Exclusive_time",
+                              "Calls", "Time_per_call");
 
     for (int i = 0; i < p.names.size(); i++)
     {
@@ -408,27 +389,24 @@ void TimerManager<TIMER>::print_stack(Communicate* comm)
       std::string indented_str = indent_str + name;
       std::string padded_name_str;
       pad_string(indented_str, padded_name_str, max_name_len);
-      length =
-          std::snprintf(tmpout.data(), tmpout.size(), "%s  %9.4f  %9.4f  %13ld  %16.9f\n", padded_name_str.c_str(),
-                        p.timeList[i], p.timeExclList[i], p.callList[i],
-                        p.timeList[i] / (static_cast<double>(p.callList[i]) + std::numeric_limits<double>::epsilon()));
-      if (length < 0)
-        throw std::runtime_error("Error generating timer string");
-      app_log() << std::string_view(tmpout.data(), length);
+      app_log() << formatString("%s  %9.4f  %9.4f  %13ld  %16.9f\n", padded_name_str.c_str(), p.timeList[i],
+                                p.timeExclList[i], p.callList[i],
+                                p.timeList[i] /
+                                    (static_cast<double>(p.callList[i]) + std::numeric_limits<double>::epsilon()));
     }
   }
 #endif
 }
 
 template<class TIMER>
-void TimerManager<TIMER>::output_timing(Communicate* comm, Libxml2Document& doc, xmlNodePtr root)
+void TimerManager<TIMER>::output_timing(Communicate& comm, Libxml2Document& doc, xmlNodePtr root)
 {
 #if defined(ENABLE_TIMERS) && defined(USE_STACK_TIMERS)
   StackProfileData p;
 
   collate_stack_profile(comm, p);
 
-  if (comm == nullptr || comm->rank() == 0)
+  if (comm.rank() == 0)
   {
     xmlNodePtr timing_root = doc.addChild(root, "timing");
     doc.addChild(timing_root, "max_stack_level_exceeded", timer_max_level_exceeded ? "yes" : "no");

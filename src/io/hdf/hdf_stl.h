@@ -147,7 +147,7 @@ struct h5data_proxy<std::bitset<N>>
 };
 
 
-/** Specialization for std::string */
+/** A single fixed-length string element or a legacy array of native characters. */
 template<>
 struct h5data_proxy<std::string>
 {
@@ -166,38 +166,31 @@ struct h5data_proxy<std::string>
       H5Dclose(dataset);
       return false;
     }
-    hsize_t dim_out = 0;
-    if (datatype == H5T_NATIVE_CHAR)
+    hid_t dataspace = H5Dget_space(dataset);
+    if (dataspace < 0)
     {
-      hid_t dataspace = H5Dget_space(dataset);
-      if (dataspace < 0)
-      {
-        H5Tclose(datatype);
-        H5Dclose(dataset);
-        return false;
-      }
-      int ndims = H5Sget_simple_extent_dims(dataspace, &dim_out, NULL);
-      H5Sclose(dataspace);
-      if (ndims < 0)
-      {
-        H5Tclose(datatype);
-        H5Dclose(dataset);
-        return false;
-      }
+      H5Tclose(datatype);
+      H5Dclose(dataset);
+      return false;
     }
-    else
+
+    const hssize_t element_count = H5Sget_simple_extent_npoints(dataspace);
+    H5Sclose(dataspace);
+
+    hsize_t size = 0;
+    if (element_count > 0 && H5Tequal(datatype, H5T_NATIVE_CHAR) > 0)
+      size = element_count;
+    else if (element_count == 1 && H5Tget_class(datatype) == H5T_STRING && H5Tis_variable_str(datatype) == 0)
+      size = H5Tget_size(datatype);
+
+    if (size == 0 || size > ref.max_size())
     {
-      size_t size = H5Tget_size(datatype);
-      if (size == 0)
-      {
-        H5Tclose(datatype);
-        H5Dclose(dataset);
-        return false;
-      }
-      dim_out = size;
+      H5Tclose(datatype);
+      H5Dclose(dataset);
+      return false;
     }
-    ref.resize(dim_out);
-    herr_t ret = H5Dread(dataset, datatype, H5S_ALL, H5S_ALL, xfer_plist, &(ref[0]));
+    ref.resize(size);
+    herr_t ret = H5Dread(dataset, datatype, H5S_ALL, H5S_ALL, xfer_plist, ref.data());
     H5Tclose(datatype);
     H5Dclose(dataset);
     return ret >= 0;
@@ -277,13 +270,21 @@ struct h5data_proxy<std::vector<std::string>>
         H5Tclose(datatype);
         return false;
       }
-      int ndims = H5Sget_simple_extent_dims(dataspace, &dim_out, NULL);
-      if (ndims < 0)
+      if (H5Sget_simple_extent_ndims(dataspace) != 1 || H5Sget_simple_extent_dims(dataspace, &dim_out, nullptr) != 1 ||
+          dim_out > char_list.max_size())
       {
         H5Sclose(dataspace);
         H5Dclose(dataset);
         H5Tclose(datatype);
         return false;
+      }
+
+      if (dim_out == 0)
+      {
+        H5Sclose(dataspace);
+        H5Dclose(dataset);
+        H5Tclose(datatype);
+        return true;
       }
 
       char_list.resize(dim_out);

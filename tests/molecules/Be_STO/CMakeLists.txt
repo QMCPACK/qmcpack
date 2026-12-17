@@ -8,11 +8,9 @@ if(NOT QMC_COMPLEX)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-Be_STO-vmc
+    short-Be_STO-sd_lcao_hf_noj-vmcbatch
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
-    PREFIX
-    be_vmc
     INPUT_FILE
     be_sto_vmc.in.xml
     PROCS
@@ -26,11 +24,9 @@ if(NOT QMC_COMPLEX)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-Be_STO-vmc-nodrift
+    short-Be_STO-sd_lcao_hf_noj-vmcbatch_nodrift
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
-    PREFIX
-    be_vmc_nodrift
     INPUT_FILE
     be_sto_nodrift_vmc.in.xml
     PROCS
@@ -44,11 +40,9 @@ if(NOT QMC_COMPLEX)
 
   qmc_run_and_check_custom_scalar(
     BASE_NAME
-    short-Be_STO-vmc-legacy
+    short-Be_STO-sd_lcao_hf_noj-vmc
     BASE_DIR
     "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
-    PREFIX
-    be_vmc_legacy
     INPUT_FILE
     be_sto_vmc_legacy.in.xml
     PROCS
@@ -68,11 +62,9 @@ if(NOT QMC_COMPLEX)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      short-Be_STO-optbatch_orb
+      short-Be_STO-sd_lcao_jas-optbatch_orb
       BASE_DIR
       "${qmcpack_SOURCE_DIR}/tests/molecules/Be_STO"
-      PREFIX
-      be_optbatch
       INPUT_FILE
       be_optbatch.in.xml
       PROCS

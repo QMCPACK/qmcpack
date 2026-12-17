@@ -19,6 +19,7 @@
 #include "Configuration.h"
 #include "Message/Communicate.h"
 #include "VariableSet.h"
+#include "Utilities/RandomBase.h"
 #include <libxml/tree.h>
 #include <vector>
 
@@ -150,7 +151,7 @@ private:
   std::vector<ValueType> lderivs_;
 
   /// Communicator handles MPI reduction
-  Communicate* my_comm_;
+  Communicate& my_comm_;
 
   /// Whether to target excited state
   bool engine_target_excited_;
@@ -243,7 +244,7 @@ private:
 
 public:
   /// Constructor for engine
-  DescentEngine(Communicate* comm, const xmlNodePtr cur);
+  DescentEngine(Communicate& comm, const xmlNodePtr cur);
 
   /// process xml node
   bool processXML(const xmlNodePtr cur);
@@ -293,7 +294,7 @@ public:
   const std::vector<ValueType>& getAveragedDerivatives() const { return lderivs_; }
 
   /// helper method for updating parameter values with descent
-  void updateParameters();
+  void updateParameters(RandomBase<FullPrecRealType>& rng);
 
   /// helper method for seting step sizes for different parameter types in
   /// descent optimization

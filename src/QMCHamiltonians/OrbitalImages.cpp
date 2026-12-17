@@ -14,19 +14,16 @@
 #include "OrbitalImages.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Utilities/unit_conversion.h"
+#include "Utilities/ModernStringUtils.hpp"
 
-#include <array>
 
 namespace qmcplusplus
 {
-OrbitalImages::OrbitalImages(ParticleSet& P, const PSPool& PSP, Communicate* mpicomm, const SPOMap& spomap)
-    : psetpool(PSP), sposet_indices(std::make_shared<std::vector<std::vector<int>>>()), spomap_(spomap)
+OrbitalImages::OrbitalImages(ParticleSet& P, const PSPool& PSP, Communicate& mpicomm, const SPOMap& spomap)
+    : psetpool(PSP), sposet_indices(std::make_shared<std::vector<std::vector<int>>>()), spomap_(spomap), comm_(mpicomm)
 {
   //keep the electron particle to get the cell later, if necessary
   Peln = &P;
-
-  //keep the communicator to select master task for file write
-  comm = mpicomm;
 }
 
 OrbitalImages::OrbitalImages(const OrbitalImages& other)
@@ -34,7 +31,6 @@ OrbitalImages::OrbitalImages(const OrbitalImages& other)
       psetpool(other.psetpool),
       Peln(other.Peln),
       Pion(other.Pion),
-      comm(other.comm),
       format(other.format),
       value_types(other.value_types),
       derivatives(other.derivatives),
@@ -54,7 +50,8 @@ OrbitalImages::OrbitalImages(const OrbitalImages& other)
       batch_gradients(other.batch_gradients),
       batch_laplacians(other.batch_laplacians),
       orbital(other.orbital),
-      spomap_(other.spomap_)
+      spomap_(other.spomap_),
+      comm_(other.comm_)
 {
   for (auto& element : other.sposets)
     sposets.push_back(element->makeClone());
@@ -227,8 +224,7 @@ bool OrbitalImages::put(xmlNodePtr cur)
       if (index < 0 || index >= sposet->size())
       {
         throw std::runtime_error("OrbitalImages::put  index " + std::to_string(index) + " for sposet " +
-                                 sposet_names[i] + " is out of range [0, " +
-                                 std::to_string(sposet->size() - 1) + "]");
+                                 sposet_names[i] + " is out of range [0, " + std::to_string(sposet->size() - 1) + "]");
       }
     }
   }
@@ -307,11 +303,11 @@ OrbitalImages::Return_t OrbitalImages::evaluate(TrialWaveFunction& psi, Particle
 {
   //only the first thread of the master task writes the orbitals
 #if _OPENMP >= 202011
-  #pragma omp masked
+#pragma omp masked
 #else
-  #pragma omp master
+#pragma omp master
 #endif
-  if (comm->rank() == 0)
+  if (comm_.rank() == 0)
   {
     app_log() << std::endl;
     app_log() << "OrbitalImages::evaluate  writing orbital images" << std::endl;
@@ -436,7 +432,7 @@ OrbitalImages::Return_t OrbitalImages::evaluate(TrialWaveFunction& psi, Particle
   }
 
   //make sure no other process runs off
-  comm->barrier();
+  comm_.barrier();
 
   return 0.0;
 }
@@ -466,51 +462,23 @@ void OrbitalImages::write_orbital_xsf(const std::string& sponame,
   using Units::B;
   using Units::convert;
 
-  //generate file name
-  std::array<char, 100> filename;
-  int file_len{0};
-  if (derivative_type == value_d)
-  {
-    if (value_type == real_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d.xsf", sponame.c_str(), index);
-    else if (value_type == imag_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_imag.xsf", sponame.c_str(), index);
-    else if (value_type == abs_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_abs.xsf", sponame.c_str(), index);
-    else if (value_type == abs2_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_abs2.xsf", sponame.c_str(), index);
-  }
-  else if (derivative_type == gradient_d)
-  {
-    if (value_type == real_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d.xsf", sponame.c_str(), index,
-                               dimension);
-    else if (value_type == imag_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d_imag.xsf", sponame.c_str(),
-                               index, dimension);
-    else if (value_type == abs_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d_abs.xsf", sponame.c_str(),
-                               index, dimension);
-    else if (value_type == abs2_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_grad%1d_abs2.xsf", sponame.c_str(),
-                               index, dimension);
-  }
+  std::string output_name = sponame + "_orbital_" + zeroPadInteger(index, 4);
+  if (derivative_type == gradient_d)
+    output_name += "_grad" + std::to_string(dimension);
   else if (derivative_type == laplacian_d)
-  {
-    if (value_type == real_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap.xsf", sponame.c_str(), index);
-    else if (value_type == imag_val)
-      file_len =
-          std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap_imag.xsf", sponame.c_str(), index);
-    else if (value_type == abs_val)
-      file_len = std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap_abs.xsf", sponame.c_str(), index);
-    else if (value_type == abs2_val)
-      file_len =
-          std::snprintf(filename.data(), filename.size(), "%s_orbital_%04d_lap_abs2.xsf", sponame.c_str(), index);
-  }
-  if (file_len < 0)
-    throw std::runtime_error("Error generating filename");
-  std::string output_name(filename.data(), file_len);
+    output_name += "_lap";
+  else if (derivative_type != value_d)
+    throw std::runtime_error("Invalid orbital image derivative type");
+
+  if (value_type == imag_val)
+    output_name += "_imag";
+  else if (value_type == abs_val)
+    output_name += "_abs";
+  else if (value_type == abs2_val)
+    output_name += "_abs2";
+  else if (value_type != real_val)
+    throw std::runtime_error("Invalid orbital image value type");
+  output_name += ".xsf";
   app_log() << "      writing file: " << output_name << std::endl;
 
   //get the cell containing the ion positions

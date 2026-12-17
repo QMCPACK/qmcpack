@@ -6,81 +6,43 @@ if(NOT QMC_COMPLEX)
   list(APPEND H4_OPT_SCALARS "totenergy" "-2.140786 0.0009") # total energy
 
   qmc_run_and_check(
-    short-H4-opt-linear
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-linear
-    optm-linear.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
-  )
-  qmc_run_and_check(
-    short-H4-optbatch-linear
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-linear
-    optm-batch-linear.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_linear
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-linear.xml
+    PROCS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
 
   qmc_run_and_check(
-    short-H4-opt-linear-rescale
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-linear-rescale
-    optm-linear-rescale.xml
-    4
-    4
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
-  )
-  qmc_run_and_check(
-    short-H4-optbatch-linear-rescale
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-linear-rescale
-    optm-batch-linear-rescale.xml
-    4
-    4
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_linear_rescale
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-linear-rescale.xml
+    PROCS 4
+    THREADS 4
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
 
   qmc_run_and_check(
-    short-H4-opt-linear-linemin
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-linear-linemin
-    optm-linear-linemin.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
-  )
-  qmc_run_and_check(
-    short-H4-optbatch-linear-linemin
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-linear-linemin
-    optm-batch-linear-linemin.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_linear_linemin
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-linear-linemin.xml
+    PROCS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
 
   if(NOT MIXED_PRECISION)
     check_python_reqs(h5py deterministic-H4-descent-vp ADD_DESCENT_VP_TESTS)
 
-    set(H4_DETERMINISTIC_BATCHED_DESCENT_TEST deterministic-H4-batched-descent-r1-t4)
+    set(H4_DETERMINISTIC_BATCHED_DESCENT_TEST deterministic-H4_ae-msd_lcao_jas-optbatch_descent_r1_t4)
     set(H4_DETERMINISTIC_BATCHED_DESCENT_TEST_ADDED FALSE)
     run_qmc_app(
       ${H4_DETERMINISTIC_BATCHED_DESCENT_TEST}
@@ -126,150 +88,83 @@ if(NOT QMC_COMPLEX)
   endif()
 
   qmc_run_and_check(
-    short-H4-opt-OneShiftOnly
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-OneShiftOnly.xml
-    16
-    1
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly.xml
+    THREADS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
   qmc_run_and_check(
-    short-H4-opt-OneShiftOnly
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-OneShiftOnly.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly.xml
+    PROCS 2
+    THREADS 4
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
   qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-batch-OneShiftOnly.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly.xml
+    PROCS 3
+    THREADS 2
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
   qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-batch-OneShiftOnly.xml
-    2
-    4
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
-  )
-
-  qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-batch-OneShiftOnly.xml
-    3
-    2
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
-  )
-
-  qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly-general
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly-general
-    optm-batch-OneShiftOnly-general.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_general
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly-general.xml
+    THREADS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
   list(APPEND H4_OPT_SCALARS_ONLY_JAS "totenergy" "-2.066504 0.0009") # total energy
   qmc_run_and_check(
-    short-H4-opt-OneShiftOnly-onlyjas
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-OneShiftOnly-onlyjas.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS_ONLY_JAS # OPT step 5
-  )
-  qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly-onlyjas
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-batch-OneShiftOnly-onlyjas.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS_ONLY_JAS # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_onlyjas
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly-onlyjas.xml
+    THREADS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS_ONLY_JAS # OPT step 5
   )
 
 
   list(APPEND H4_OPT_SCALARS_ONLY_MSD "totenergy" "-2.138635 0.0009") # total energy
   qmc_run_and_check(
-    short-H4-opt-OneShiftOnly-onlymsd
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-OneShiftOnly-onlymsd.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS_ONLY_MSD # OPT step 5
-  )
-  qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly-onlymsd
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-batch-OneShiftOnly-onlymsd.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    5
-    H4_OPT_SCALARS_ONLY_MSD # OPT step 5
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_onlymsd
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly-onlymsd.xml
+    THREADS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS_ONLY_MSD # OPT step 5
   )
 
 
   qmc_run_and_check(
-    short-H4-optbatch-OneShiftOnly-multistep
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    optm-OneShiftOnly-multistep.xml
-    1
-    16
-    ${SUCCESS_STATUS_MP}
-    11
-    H4_OPT_SCALARS_ONLY_MSD # OPT step 011
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_multistep
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-OneShiftOnly-multistep.xml
+    THREADS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 11
+    SCALAR_VALUES H4_OPT_SCALARS_ONLY_MSD # OPT step 011
   )
-
-  qmc_run_and_check(
-    deterministic-input_check-invalid_variational_subset
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    H4-OneShiftOnly
-    det-input-check-optm-invalid-subset.xml
-    2
-    1
-    FALSE)
 
   run_qmc_app(
-    deterministic-check-eigenvalue-choice
+    deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice
     "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
     1
     1
@@ -277,9 +172,9 @@ if(NOT QMC_COMPLEX)
     det-check-eigenvalue-choice.xml
     )
   # Check that the general eigenvalue solver was chosen. Overwrite the usual passing regular expression.
-  set_property(TEST deterministic-check-eigenvalue-choice PROPERTY PASS_REGULAR_EXPRESSION "Using generalized eigenvalue solver")
+  set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice PROPERTY PASS_REGULAR_EXPRESSION "Using generalized eigenvalue solver")
   if (NOT ${SUCCESS_STATUS_MP})
-    set_property(TEST deterministic-check-eigenvalue-choice PROPERTY WILL_FAIL TRUE)
+    set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice PROPERTY WILL_FAIL TRUE)
   endif()
 
 else()

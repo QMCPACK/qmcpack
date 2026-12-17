@@ -43,22 +43,24 @@
 #====================================================================#
 
 
+import importlib.machinery
+import importlib.util
 import os
+import platform
+import subprocess
+from copy import deepcopy
 from pathlib import Path
+from socket import gethostname
+from subprocess import CalledProcessError, Popen
 from types import MappingProxyType
 from typing import ClassVar
-from copy import deepcopy
-import platform
-from socket import gethostname
-import subprocess
-from subprocess import Popen, CalledProcessError
+
 import numpy as np
-from .developer import DevBase, obj, warn, NexusError
-from .nexus_base import NexusCore, nexus_config
+
+from .developer import DevBase, NexusError, obj, warn
 from .execute import execute
+from .nexus_base import NexusCore, nexus_config
 from .utilities import path_string
-import importlib.util
-import importlib.machinery
 
 
 def our_load_source(modname, filename):
@@ -1438,17 +1440,17 @@ class Workstation(Machine):
 
 
     def submit_job(self,job):
-        pad = self.enter(job.directory,msg=job.simid)
+        pad = self.enter(job.directory,msg=f"(Sim #{job.simid})")
         command = self.job_command(job,pad=pad)
         job.status = job.states.running
         process = obj()
         process.job = job
         if nexus_config.generate_only:
-            self.nxs_print(pad+'Would have executed:  '+command)
+            self.nxs_print(pad+'Would have executed:\n'+command.strip("\n"))
             job.system_id = job.internal_id
         else:
             if nexus_config.monitor:
-                self.nxs_print(pad+'Executing:  '+command)
+                self.nxs_print(pad+'Executing:\n'+command.strip("\n"))
                 job.out = open(job.outfile,'w')
                 job.err = open(job.errfile,'w')
                 p = Popen(command,env=job.env,stdout=job.out,stderr=job.err,shell=True)
@@ -1456,7 +1458,7 @@ class Workstation(Machine):
                 job.system_id = p.pid
             else:
                 command+=' >'+job.outfile+' 2>'+job.errfile+'&'
-                self.nxs_print(pad+'Executing:  '+command)
+                self.nxs_print(pad+'Executing:\n'+command.strip("\n"))
                 os.system(command)
                 job.system_id = job.internal_id
             #end if
@@ -1741,13 +1743,11 @@ class Supercomputer(Machine):
         if isinstance(job,Job):
             jid = job.internal_id
             pid = job.system_id
-            if pid is None:
-                msg = f'job {jid} does not have a process id issued by the scheduler'
-                raise ProcessLookupError(msg)
-            #end if
             self.process_job(job)
             self.jobs[jid] = job
-            if not nexus_config.dynamic:
+            if pid is None:
+                self.waiting.add(jid)
+            elif not nexus_config.dynamic:
                 self.running.add(jid)
                 process = obj(job=job)
                 self.processes[pid] = process
@@ -3884,7 +3884,7 @@ class Frontier(Supercomputer):
             self.cores_per_node = 56
         elif 'gpu' in job.constraint:
             self.cores_per_node = 56
-            self.gpus_per_node  = 4
+            self.gpus_per_node  = 8
         else:
             msg = (
                 'SLURM input "constraint" must contain either "cpu" or "gpu" on Frontier\n'
@@ -3896,12 +3896,11 @@ class Frontier(Supercomputer):
 
 
     def post_process_job(self, job):
-        if 'cpu' in job.constraint:
-            job.run_options.add(
-                cpu_bind='--cpu-bind=threads',
-                threads_per_core=f'--threads-per-core={job.threads}'
-                )
-        elif 'gpu' in job.constraint:
+        job.run_options.add(
+            cpu_bind='--cpu-bind=threads',
+            threads_per_core=f'--threads-per-core=1'
+        )
+        if 'gpu' in job.constraint:
             gpus_per_task = int(np.floor(float(self.gpus_per_node)/job.processes_per_node))
             job.run_options.add(
                 gpu_bind='--gpu-bind=closest',
@@ -3928,11 +3927,14 @@ class Frontier(Supercomputer):
         c += f'#SBATCH -A {job.account}\n'
         c += f'#SBATCH -p {job.queue}\n'
         c += f'#SBATCH -J {job.name}\n'
-        c += f'#SBATCH -t {job.lsf_walltime()}\n'
+        c += f'#SBATCH -t {job.sbatch_walltime()}\n'
         c += f'#SBATCH -N {job.nodes}\n'
         c += '#SBATCH -S 8\n' # Uses default low-noise mode layout(default), reduces number of cores from 64 to 56.
+        c += '#SBATCH --threads-per-core=1\n' # Physical cores only, no hyperthreading.
         c += f'#SBATCH -o {job.name}.out\n'
         c += f'#SBATCH -e {job.name}.err\n'
+        if job.qos:
+            c+=f'#SBATCH -q {job.qos}\n'
         return c
 
 

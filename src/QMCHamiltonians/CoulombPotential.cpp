@@ -53,7 +53,7 @@ CoulombPotential::CoulombPotential(ParticleSet& s, bool active, bool computeForc
     : ForceBase(s, s),
       Pa(s),
       Pb(s),
-      myTableIndex(s.addTable(s, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP)),
+      myTableIndex(s.addTable(s, DTModes::ALL_OFF)),
       is_AA(true),
       is_active(active),
       ComputeForces(computeForces)
@@ -134,13 +134,17 @@ Return_t CoulombPotential::evaluateAA(const DistanceTableAA& d, const ParticleSc
     res = evaluate_spAA(d, Z);
   else
 #endif
+  {
+    DistanceTable::DistRow dist(nCenters);
+    DistanceTable::DisplRow displ(nCenters);
     for (size_t iat = 1; iat < nCenters; ++iat)
     {
-      const auto& dist = d.getDistRow(iat);
-      Return_t q       = Z[iat];
+      d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+      Return_t q = Z[iat];
       for (size_t j = 0; j < iat; ++j)
         res += q * Z[j] / dist[j];
     }
+  }
   return res;
 }
 
@@ -149,11 +153,12 @@ Return_t CoulombPotential::evaluateAA(const DistanceTableAA& d, const ParticleSc
 void CoulombPotential::evaluateAAForces(const DistanceTableAA& d, const ParticleScalar* restrict Z)
 {
   forces_ = 0.0;
+  DistanceTable::DistRow dist(nCenters);
+  DistanceTable::DisplRow displ(nCenters);
   for (size_t iat = 1; iat < nCenters; ++iat)
   {
-    const auto& dist  = d.getDistRow(iat);
-    const auto& displ = d.getDisplRow(iat);
-    Return_t q        = Z[iat];
+    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+    Return_t q = Z[iat];
     for (size_t j = 0; j < iat; ++j)
     {
       forces_[iat] += -q * Z[j] * displ[j] / (dist[j] * dist[j] * dist[j]);
@@ -198,11 +203,13 @@ Return_t CoulombPotential::evaluate_spAA(const DistanceTableAA& d,
   Return_t pairpot;
   int num_centers = d.centers();
   std::fill(va_sample.begin(), va_sample.end(), 0.0);
+  DistanceTable::DistRow dist(num_centers);
+  DistanceTable::DisplRow displ(num_centers);
 
   for (size_t iat = 1; iat < num_centers; ++iat)
   {
-    const auto& dist = d.getDistRow(iat);
-    Return_t q       = Z[iat];
+    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+    Return_t q = Z[iat];
     for (size_t j = 0; j < iat; ++j)
     {
       pairpot = 0.5 * q * Z[j] / dist[j];
@@ -253,10 +260,12 @@ Return_t CoulombPotential::evaluate_spAA(const DistanceTableAA& d, const Particl
   Return_t pairpot;
   Array<RealType, 1>& Va_samp = *Va_sample;
   Va_samp                     = 0.0;
+  DistanceTable::DistRow dist(nCenters);
+  DistanceTable::DisplRow displ(nCenters);
   for (size_t iat = 1; iat < nCenters; ++iat)
   {
-    const auto& dist = d.getDistRow(iat);
-    Return_t q       = Z[iat];
+    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+    Return_t q = Z[iat];
     for (size_t j = 0; j < iat; ++j)
     {
       pairpot = 0.5 * q * Z[j] / dist[j];

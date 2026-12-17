@@ -174,7 +174,7 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
   // to be compatible with legacy use pattern.
   const int num_particles = p_leader.getTotalNum();
   auto initGandL          = [num_particles, czero](TrialWaveFunction& twf, ParticleSet::ParticleGradient& grad,
-                                                   ParticleSet::ParticleLaplacian& lapl) {
+                                          ParticleSet::ParticleLaplacian& lapl) {
     grad.resize(num_particles);
     lapl.resize(num_particles);
     grad           = czero;
@@ -210,6 +210,101 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
     pset.G = twf.G;
     pset.L = twf.L;
   }
+}
+
+void TrialWaveFunction::mw_evaluateLogAllParticles(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
+                                                   const RefVectorWithLeader<ParticleSet>& p_list,
+                                                   const std::vector<bool>& evaluate_mask)
+{
+  auto& wf_leader = wf_list.getLeader();
+  ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
+  constexpr RealType czero(0);
+  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
+  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+
+  // Keep all RefVector lists in their original crowd order. Only selected walkers are reset.
+  for (int iw = 0; iw < wf_list.size(); ++iw)
+    if (evaluate_mask[iw])
+    {
+      const int num_particles = p_list[iw].getTotalNum();
+      g_list[iw].get().resize(num_particles);
+      l_list[iw].get().resize(num_particles);
+      g_list[iw].get()       = czero;
+      l_list[iw].get()       = czero;
+      wf_list[iw].log_real_  = czero;
+      wf_list[iw].PhaseValue = czero;
+    }
+
+  auto& wavefunction_components = wf_leader.Z;
+  const int num_wfc             = wavefunction_components.size();
+  for (int i = 0; i < num_wfc; ++i)
+  {
+    ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
+    const auto wfc_list(extractWFCRefList(wf_list, i));
+    wavefunction_components[i]->mw_evaluateLogAllParticles(wfc_list, p_list, g_list, l_list, evaluate_mask);
+  }
+
+  for (int iw = 0; iw < wf_list.size(); ++iw)
+    if (evaluate_mask[iw])
+    {
+      ParticleSet& pset      = p_list[iw];
+      TrialWaveFunction& twf = wf_list[iw];
+      for (int i = 0; i < num_wfc; ++i)
+      {
+        twf.log_real_ += std::real(twf.Z[i]->get_log_value());
+        twf.PhaseValue += std::imag(twf.Z[i]->get_log_value());
+      }
+      pset.G = twf.G;
+      pset.L = twf.L;
+    }
+}
+
+void TrialWaveFunction::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
+                                                         const RefVectorWithLeader<ParticleSet>& p_list,
+                                                         const std::vector<bool>& accepted)
+{
+  auto& wf_leader = wf_list.getLeader();
+  ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
+  constexpr RealType czero(0);
+  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
+  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+
+  // ParticleSet must already have restored rejected walkers before this call.
+  // Accepted walker state, including its proposed TWF value, is deliberately retained.
+  for (int iw = 0; iw < wf_list.size(); ++iw)
+    if (!accepted[iw])
+    {
+      const int num_particles = p_list[iw].getTotalNum();
+      g_list[iw].get().resize(num_particles);
+      l_list[iw].get().resize(num_particles);
+      g_list[iw].get()       = czero;
+      l_list[iw].get()       = czero;
+      wf_list[iw].log_real_  = czero;
+      wf_list[iw].PhaseValue = czero;
+    }
+
+  auto& wavefunction_components = wf_leader.Z;
+  const int num_wfc             = wavefunction_components.size();
+  for (int i = 0; i < num_wfc; ++i)
+  {
+    ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
+    const auto wfc_list(extractWFCRefList(wf_list, i));
+    wavefunction_components[i]->mw_accept_rejectMoveAllParticles(wfc_list, p_list, g_list, l_list, accepted);
+  }
+
+  for (int iw = 0; iw < wf_list.size(); ++iw)
+    if (!accepted[iw])
+    {
+      ParticleSet& pset      = p_list[iw];
+      TrialWaveFunction& twf = wf_list[iw];
+      for (int i = 0; i < num_wfc; ++i)
+      {
+        twf.log_real_ += std::real(twf.Z[i]->get_log_value());
+        twf.PhaseValue += std::imag(twf.Z[i]->get_log_value());
+      }
+      pset.G = twf.G;
+      pset.L = twf.L;
+    }
 }
 
 void TrialWaveFunction::recompute(const ParticleSet& P)
@@ -1141,38 +1236,82 @@ void TrialWaveFunction::mw_evaluateSpinorRatios(
   }
 }
 
-void TrialWaveFunction::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                            const OptVariables& optvars,
-                                            std::vector<ValueType>& ratios,
-                                            Matrix<ValueType>& dratio)
+void TrialWaveFunction::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                    const OptVariables& optvars,
+                                                    const std::vector<ValueType>& weights,
+                                                    std::vector<ValueType>& ratios,
+                                                    Vector<ValueType>& dhpsioverpsi)
 {
-  std::fill(ratios.begin(), ratios.end(), 1.0);
-  std::fill(dratio.begin(), dratio.end(), 0.0);
-  std::vector<ValueType> t(ratios.size());
-  for (int i = 0; i < Z.size(); ++i)
+  const size_t nq = ratios.size();
+  assert(weights.size() == nq);
+
+  const size_t ncomp = Z.size();
+  std::vector<std::vector<ValueType>> comp_ratios(ncomp, std::vector<ValueType>(nq));
+  std::fill(ratios.begin(), ratios.end(), ValueType(1));
+
+  for (size_t i = 0; i < ncomp; ++i)
   {
+    ScopedTimer z_timer(WFC_timers_[NL_TIMER + TIMER_SKIP * i]);
+    Z[i]->evaluateRatios(VP, comp_ratios[i]);
+    for (size_t q = 0; q < nq; ++q)
+      ratios[q] *= comp_ratios[i][q];
+  }
+
+  std::vector<ValueType> w_other(nq);
+  for (size_t i = 0; i < ncomp; ++i)
+  {
+    if (!Z[i]->isOptimizable())
+      continue;
+
     ScopedTimer z_timer(WFC_timers_[DERIVS_TIMER + TIMER_SKIP * i]);
-    Z[i]->evaluateDerivRatios(VP, optvars, t, dratio);
-    for (int j = 0; j < ratios.size(); ++j)
-      ratios[j] *= t[j];
+    for (size_t q = 0; q < nq; ++q)
+    {
+      ValueType w = weights[q];
+      for (size_t j = 0; j < ncomp; ++j)
+        if (j != i)
+          w *= comp_ratios[j][q];
+      w_other[q] = w;
+    }
+    Z[i]->evaluateWeightedDerivRatios(VP, optvars, w_other, comp_ratios[i], dhpsioverpsi);
   }
 }
 
-void TrialWaveFunction::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                                  const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                                  const OptVariables& optvars,
-                                                  std::vector<ValueType>& ratios,
-                                                  Matrix<ValueType>& dratio)
+void TrialWaveFunction::evaluateWeightedSpinorDerivRatios(
+    const VirtualParticleSet& VP,
+    const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+    const OptVariables& optvars,
+    std::vector<ValueType>& ratios,
+    Vector<ValueType>& dhpsioverpsi)
 {
-  std::fill(ratios.begin(), ratios.end(), 1.0);
-  std::fill(dratio.begin(), dratio.end(), 0.0);
-  std::vector<ValueType> t(ratios.size());
-  for (int i = 0; i < Z.size(); ++i)
+  const size_t nq    = ratios.size();
+  const size_t ncomp = Z.size();
+  std::vector<std::vector<ValueType>> comp_ratios(ncomp, std::vector<ValueType>(nq));
+  std::fill(ratios.begin(), ratios.end(), ValueType(1));
+
+  for (size_t i = 0; i < ncomp; ++i)
   {
+    ScopedTimer z_timer(WFC_timers_[NL_TIMER + TIMER_SKIP * i]);
+    Z[i]->evaluateSpinorRatios(VP, spinor_multiplier, comp_ratios[i]);
+    for (size_t q = 0; q < nq; ++q)
+      ratios[q] *= comp_ratios[i][q];
+  }
+
+  std::vector<ValueType> w_other(nq);
+  for (size_t i = 0; i < ncomp; ++i)
+  {
+    if (!Z[i]->isOptimizable())
+      continue;
+
     ScopedTimer z_timer(WFC_timers_[DERIVS_TIMER + TIMER_SKIP * i]);
-    Z[i]->evaluateSpinorDerivRatios(VP, spinor_multiplier, optvars, t, dratio);
-    for (int j = 0; j < ratios.size(); ++j)
-      ratios[j] *= t[j];
+    for (size_t q = 0; q < nq; ++q)
+    {
+      ValueType w(1);
+      for (size_t j = 0; j < ncomp; ++j)
+        if (j != i)
+          w *= comp_ratios[j][q];
+      w_other[q] = w;
+    }
+    Z[i]->evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, w_other, comp_ratios[i], dhpsioverpsi);
   }
 }
 
@@ -1296,7 +1435,13 @@ void TrialWaveFunction::acquireResource(ResourceCollection& collection,
   {
     RefVectorWithLeader<TWFFastDerivWrapper> wrapper_list(*wf_leader.twf_fastderiv_);
     for (int iw = 0; iw < wf_list.size(); ++iw)
+    {
+      if (!wf_list[iw].twf_fastderiv_)
+        throw std::runtime_error(
+            "TrialWaveFunction::acquireResource: the leader has a TWFFastDerivWrapper but walker " +
+            std::to_string(iw) + " does not.");
       wrapper_list.push_back(*wf_list[iw].twf_fastderiv_);
+    }
     wf_leader.twf_fastderiv_->acquireResource(collection, wrapper_list);
   }
 }

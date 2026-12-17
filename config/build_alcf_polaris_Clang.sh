@@ -1,18 +1,19 @@
 #!/bin/bash
 # This recipe is intended for ALCF Polaris https://www.alcf.anl.gov/polaris
 # It builds all the varaints of QMCPACK in the current directory
-# last revision: Sep 15th 2025
+# last revision: Dec 4th 2026
 #
 # How to invoke this script?
 # build_alcf_polaris_Clang.sh # build all the variants assuming the current directory is the source directory.
 # build_alcf_polaris_Clang.sh <source_dir> # build all the variants with a given source directory <source_dir>
 # build_alcf_polaris_Clang.sh <source_dir> <install_dir> # build all the variants with a given source directory <source_dir> and install to <install_dir>
 
+module load PrgEnv-gnu craype-x86-milan cray-fftw cray-hdf5-parallel
+module unload craype
 module use /soft/modulefiles
 module load spack-pe-base cmake
-module load mpiwrappers/cray-mpich-llvm llvm/release-19.1.7
-module load cudatoolkit-standalone/12.3.2
-module load craype-x86-milan cray-fftw cray-hdf5-parallel
+module load llvm/release-23
+module load cudatoolkit-standalone/13.0.1
 
 export BOOST_ROOT=/soft/applications/qmcpack/boost_1_86_0
 export CMAKE_PREFIX_PATH=/soft/libraries/openblas/0.3.20-omp:$CMAKE_PREFIX_PATH
@@ -20,13 +21,13 @@ export CMAKE_PREFIX_PATH=/soft/libraries/openblas/0.3.20-omp:$CMAKE_PREFIX_PATH
 module list 2>&1 | tee module_list.txt
 
 echo "**********************************"
-echo '$ clang -v'
-clang -v
+echo '$ clang++ -v'
+clang++ -v
 echo "**********************************"
 
 TYPE=Release
 Machine=polaris
-Compiler=Clang19
+Compiler=Clang23
 
 if [[ $# -eq 0 ]]; then
   source_folder=`pwd`
@@ -48,7 +49,7 @@ for name in gpu_real_MP gpu_real gpu_cplx_MP gpu_cplx \
             cpu_real_MP cpu_real cpu_cplx_MP cpu_cplx
 do
 
-CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE"
+CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=$TYPE -DQMC_CTEST_NUM_GPUS=4"
 
 if [[ $name == *"cplx"* ]]; then
   CMAKE_FLAGS="$CMAKE_FLAGS -DQMC_COMPLEX=ON"
@@ -77,7 +78,7 @@ mkdir $folder
 cd $folder
 
 if [ ! -f CMakeCache.txt ] ; then
-cmake $CMAKE_FLAGS -DCMAKE_C_COMPILER=mpicc -DCMAKE_CXX_COMPILER=mpicxx $source_folder
+cmake $CMAKE_FLAGS -DCMAKE_CXX_COMPILER=clang++ $source_folder
 fi
 
 if [[ -v install_folder ]]; then
