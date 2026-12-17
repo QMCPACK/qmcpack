@@ -52,6 +52,10 @@
 # - VPL::fft
 # - VPL::vml
 #
+# Each imported target defines the VPL_VENDOR target property containing the
+# resolved vendor ID (e.g. "IntelMKL", "AOCL", "ARMPL", "NVPL", "CrayLibSci", "Generic"),
+# which can be queried via get_target_property(<var> VPL::<comp> VPL_VENDOR).
+#
 # These imported targets are the supported interface of this module. Link against them rather than
 # relying on any other variable set by this module.
 #
@@ -671,6 +675,7 @@ if(VendorPerfLibs_FOUND)
       set_target_properties(vpl_lapack PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${VendorPerfLibs_INCLUDE_DIR}"
         INTERFACE_LINK_LIBRARIES "${VPL_LAPACK_LINK}"
+        VPL_VENDOR "${VPL_ID}"
       )
       add_library(VPL::lapack ALIAS vpl_lapack)
     endif()
@@ -686,6 +691,7 @@ if(VendorPerfLibs_FOUND)
       set_target_properties(vpl_fft PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${_vpl_fft_include_dirs}"
         INTERFACE_LINK_LIBRARIES "${VPL_FFT_LIBRARIES}"
+        VPL_VENDOR "${VPL_fft_ID}"
       )
       add_library(VPL::fft ALIAS vpl_fft)
       unset(_vpl_fft_include_dirs)
@@ -699,6 +705,7 @@ if(VendorPerfLibs_FOUND)
       set_target_properties(vpl_vml PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${VendorPerfLibs_INCLUDE_DIR}"
         INTERFACE_LINK_LIBRARIES "${VPL_VML_LIBRARIES}"
+        VPL_VENDOR "${VPL_vml_ID}"
       )
       add_library(VPL::vml ALIAS vpl_vml)
     endif()
