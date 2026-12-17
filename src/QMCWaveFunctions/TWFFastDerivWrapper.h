@@ -165,6 +165,30 @@ public:
                    const int iat,
                    std::vector<std::vector<ValueMatrix>>& dmvec) const;
 
+  /** @brief Returns mu,nu components of the strain gradient of slater matrices.
+   *
+   *  @param[in] P particle set.
+   *  @param[in] mu,nu  the strain_mu,nu indices the derivatives are taken w.r.t.
+   *  @param[in,out] dmvec Slater matrix d/de_{mu,nu} M_ij=d/de_{mu,nu} phi_j(r_i) for each species group. 
+   *
+   *  @return Void
+   */
+  void getStrainGradM(const ParticleSet& P, const int mu, const int nu, std::vector<ValueMatrix>& dmvec) const;
+
+
+  void getStrainGradM(const ParticleSet& P,
+                      const int mu,
+                      const int nu,
+                      std::vector<ValueMatrix>& dmvec,
+                      std::vector<GradMatrix>& dgmat,
+                      std::vector<ValueMatrix>& dlmat) const;
+
+  /** all strain components of getStrainGradM(P, mu, nu, dmvec, dgmat, dlmat) at once, [group][mu * OHMMS_DIM + nu];
+   *  the matrices must be pre-sized like those of getStrainGradM. */
+  void getStrainGradMAll(const ParticleSet& P,
+                         std::vector<SPOSet::StrainValueMatrices>& dmvec,
+                         std::vector<SPOSet::StrainGradMatrices>& dgmat,
+                         std::vector<SPOSet::StrainValueMatrices>& dlmat) const;
   /** @brief Returns mu,nu components of the strain gradient of J, grad(J), and lapl(J).
    *
    *  @param[in] P particle set.
