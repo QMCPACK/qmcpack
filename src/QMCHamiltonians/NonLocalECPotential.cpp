@@ -591,10 +591,8 @@ void NonLocalECPotential::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
   for (int sid = 0; sid < ngroups; ++sid)
     if (!positions[sid].empty())
     {
-      const int norbs = psi.numOrbitals(sid);
-      phi_all[sid].resize(positions[sid].size(), norbs);
-      grad_all[sid].resize(positions[sid].size(), norbs);
-      lapl_all[sid].resize(positions[sid].size(), norbs);
+      // the outputs are sized by the orbital set only if it supports the call: orbital sets without a batched
+      // evaluation return false and must not cost the (number of quadrature points) x (number of orbitals) storage
       have_all[sid] =
           psi.getSPOSet(sid)->evaluateVGLAtPositions(positions[sid], phi_all[sid], grad_all[sid], lapl_all[sid]);
     }

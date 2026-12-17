@@ -1473,7 +1473,12 @@ bool SplineC2C<ST>::evaluateVGLAtPositions(const std::vector<PosType>& positions
   if (!offload_mapper_)
     return false;
 
-  const int npos = positions.size();
+  const int npos  = positions.size();
+  const int norbs = psi.cols() == 0 ? getOrbitalSetSize() : psi.cols();
+
+  psi.resize(npos, norbs);
+  dpsi.resize(npos, norbs);
+  d2psi.resize(npos, norbs);
 
   // chunk the positions into blocks to save temporary memory usage
   const int block_size = 512;

@@ -168,6 +168,38 @@ void test_einset_diamond_1x1x1(bool use_offload,
     CHECK(!have_pos);
 #endif
 
+    // Empty outputs request the full orbital set.  A supported call sizes them and gives the same values; an
+    // unsupported call must leave them empty, so that callers do not pay for storage they cannot use.
+    {
+      SPOSet::ValueMatrix psiE, d2psiE;
+      SPOSet::GradMatrix dpsiE;
+      const bool have_empty = spo->evaluateVGLAtPositions(positions, psiE, dpsiE, d2psiE);
+      CHECK(have_empty == have_pos);
+      if (have_empty)
+      {
+        const int norbs_full = spo->getOrbitalSetSize();
+        CHECK(norbs_full > psi_size); // the pre-sized calls above select the first psi_size of the orbitals
+        CHECK(psiE.rows() == nvp);
+        CHECK(psiE.cols() == norbs_full);
+        CHECK(dpsiE.rows() == nvp);
+        CHECK(dpsiE.cols() == norbs_full);
+        CHECK(d2psiE.rows() == nvp);
+        CHECK(d2psiE.cols() == norbs_full);
+        for (int k = 0; k < nvp; ++k)
+          for (int iorb = 0; iorb < psi_size; ++iorb)
+          {
+            CHECK(psiE[k][iorb] == psiPos[k][iorb]);
+            CHECK(d2psiE[k][iorb] == d2psiPos[k][iorb]);
+          }
+      }
+      else
+      {
+        CHECK(psiE.size() == 0);
+        CHECK(dpsiE.size() == 0);
+        CHECK(d2psiE.size() == 0);
+      }
+    }
+
     SPOSet::ValueVector psi_ref(psi_size), d2psi_ref(psi_size);
     SPOSet::GradVector dpsi_ref(psi_size);
     for (int k = 0; k < nvp; ++k)
