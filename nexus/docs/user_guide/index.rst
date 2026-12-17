@@ -22,3 +22,4 @@ User Guide
     pwscf
     rmg
     adding-supercomputer-machine
+    flux
