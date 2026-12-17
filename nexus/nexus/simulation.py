@@ -84,7 +84,13 @@ from typing import TYPE_CHECKING, ClassVar
 
 from .developer import DevBase, FileFormatError, NexusError, obj, save
 from .machines import Job, Workstation, get_machine
-from .nexus_base import NexusCore, NexusUnpickler, SimStage, dynamic_storage, nexus_config
+from .nexus_base import (
+    NexusCore,
+    NexusUnpickler,
+    SimStage,
+    dynamic_storage,
+    nexus_config,
+)
 from .physical_system import PhysicalSystem
 from .structure import Structure, read_structure
 from .utilities import path_string
