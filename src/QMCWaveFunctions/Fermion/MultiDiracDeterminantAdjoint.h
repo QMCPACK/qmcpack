@@ -230,10 +230,15 @@ private:
   ValueVector w_virt_;
   ValueVector h_occ_;
   ValueVector u_vec_;
+  ValueVector vp_inv_row_;
+  ValueVector weighted_psiV_;
   ValueVector psiV_occ_;
   ValueVector workV1_;
   ValueVector workV2_;
   ValueVector c_e_buf_;
+  ValueMatrix B_occ_;
+  ValueMatrix B_virt_;
+  ValueMatrix dT_;
   std::vector<ValueType> tree_val_;
   std::vector<ValueType> tree_adj_;
   std::vector<ValueType> lu_mat_;

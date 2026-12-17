@@ -215,6 +215,8 @@ void MultiDiracDeterminantAdjoint::resize()
   w_virt_.resize(n_virt);
   h_occ_.resize(nel);
   u_vec_.resize(NumOrbitals);
+  vp_inv_row_.resize(NumOrbitals);
+  weighted_psiV_.resize(NumOrbitals);
   psiV_occ_.resize(nel);
   workV1_.resize(nel);
   workV2_.resize(nel);
@@ -681,11 +683,10 @@ void MultiDiracDeterminantAdjoint::evalSpinorRatiosVPFromAdjoint(
   computeLinearFunctional(e);
 
   const PsiValue inv_R = PsiValue(1) / static_cast<PsiValue>(R_adjoint_);
-  ValueVector invRow(NumOrbitals);
   for (int J = 0; J < NumOrbitals; ++J)
-    invRow[J] = static_cast<ValueType>(static_cast<PsiValue>(u_vec_[J]) * inv_R);
+    vp_inv_row_[J] = static_cast<ValueType>(static_cast<PsiValue>(u_vec_[J]) * inv_R);
 
-  Phi->evaluateDetSpinorRatios(VP, psiV, spinor_multiplier, invRow, ratios);
+  Phi->evaluateDetSpinorRatios(VP, psiV, spinor_multiplier, vp_inv_row_, ratios);
 }
 
 void MultiDiracDeterminantAdjoint::acceptMove(const ParticleSet& P, int iat)
@@ -894,9 +895,12 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
   const auto& virt_cols = *unique_virt_cols_;
   const int n_virt      = static_cast<int>(virt_cols.size());
 
-  ValueMatrix B_occ(NumPtcls, NumPtcls);
-  ValueMatrix B_virt(NumPtcls, n_virt);
-  ValueMatrix dT(NumPtcls, n_virt);
+  if (B_occ_.rows() != static_cast<size_t>(NumPtcls) || B_virt_.cols() != static_cast<size_t>(n_virt))
+  {
+    B_occ_.resize(NumPtcls, NumPtcls);
+    B_virt_.resize(NumPtcls, n_virt);
+    dT_.resize(NumPtcls, n_virt);
+  }
 
   ValueType k0(0);
   for (int e = 0; e < NumPtcls; ++e)
@@ -905,7 +909,7 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
     const GradType* dpsi_e   = dpsiM[e];
     const ValueType* d2psi_e = d2psiM[e];
     const ValueType* inv_e   = psiMinv[e];
-    ValueType* B_occ_e       = B_occ[e];
+    ValueType* B_occ_e       = B_occ_[e];
 
     for (int I = 0; I < NumPtcls; ++I)
     {
@@ -917,7 +921,7 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
 
     if (n_virt > 0)
     {
-      ValueType* B_virt_e = B_virt[e];
+      ValueType* B_virt_e = B_virt_[e];
       for (int v = 0; v < n_virt; ++v)
       {
         const int J = virt_cols[v];
@@ -929,16 +933,16 @@ void MultiDiracDeterminantAdjoint::evaluateKineticDriftAllDets(const ParticleSet
   if (n_virt > 0)
   {
     // B_virt <- B_virt - B_occ * table_matrix_
-    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, B_occ.data(),
-               NumPtcls, ValueType(1), B_virt.data(), n_virt);
+    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, B_occ_.data(),
+               NumPtcls, ValueType(1), B_virt_.data(), n_virt);
     // dT = M_0^{-1} * B_virt = psiMinv^T * B_virt
-    BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, ValueType(1), B_virt.data(), n_virt, psiMinv.data(), NumPtcls,
-               ValueType(0), dT.data(), n_virt);
+    BLAS::gemm('N', 'T', n_virt, NumPtcls, NumPtcls, ValueType(1), B_virt_.data(), n_virt, psiMinv.data(), NumPtcls,
+               ValueType(0), dT_.data(), n_virt);
   }
 
-  excitation_tree_->evaluateForwardTangent(table_matrix_, dT, k0, tree_val_, tree_adj_, k_dets);
+  excitation_tree_->evaluateForwardTangent(table_matrix_, dT_, k0, tree_val_, tree_adj_, k_dets);
   if (!high_exc_dets_->empty())
-    evalHighExcTangent([&dT](int r, int c) { return dT(r, c); }, k0, k_dets);
+    evalHighExcTangent([this](int r, int c) { return dT_(r, c); }, k0, k_dets);
 }
 
 void MultiDiracDeterminantAdjoint::evaluateWeightedDetRatiosForVP(const VirtualParticleSet& VP,
@@ -954,27 +958,27 @@ void MultiDiracDeterminantAdjoint::evaluateWeightedDetRatiosForVP(const VirtualP
   assert(e >= 0 && e < NumPtcls);
   assert(static_cast<int>(weights.size()) == nq);
 
-  ValueVector weighted_psiV(NumOrbitals, ValueType(0));
+  std::fill(weighted_psiV_.begin(), weighted_psiV_.end(), ValueType(0));
   for (int q = 0; q < nq; ++q)
   {
     Phi->evaluateValue(VP, q, psiV);
     const ValueType wq = weights[q];
     for (int J = 0; J < NumOrbitals; ++J)
-      weighted_psiV[J] += wq * psiV[J];
+      weighted_psiV_[J] += wq * psiV[J];
   }
 
   const ValueType* inv_e = psiMinv[e];
   ValueType r0(0);
   for (int I = 0; I < NumPtcls; ++I)
   {
-    psiV_occ_[I] = weighted_psiV[occ[I]];
+    psiV_occ_[I] = weighted_psiV_[occ[I]];
     r0 += inv_e[I] * psiV_occ_[I];
   }
 
   if (n_virt > 0)
   {
     for (int v = 0; v < n_virt; ++v)
-      w_virt_[v] = weighted_psiV[virt_cols[v]];
+      w_virt_[v] = weighted_psiV_[virt_cols[v]];
     BLAS::gemv('N', n_virt, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, psiV_occ_.data(), 1, ValueType(1),
                w_virt_.data(), 1);
   }

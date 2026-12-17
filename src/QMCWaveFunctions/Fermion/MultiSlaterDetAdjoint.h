@@ -159,6 +159,9 @@ private:
 
   ParticleSet::ParticleGradient myG;
   ParticleSet::ParticleLaplacian myL;
+  Vector<ValueType> dlogpsi_ref_;
+  Vector<ValueType> dlogpsi_weighted_;
+  ValueVector det_ratios_weighted_;
 
   PsiValue psi_ratio_to_ref_det_{0};
   PsiValue curRatio{1};

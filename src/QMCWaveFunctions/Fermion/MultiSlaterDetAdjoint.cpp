@@ -386,16 +386,15 @@ void MultiSlaterDetAdjoint::evaluateDerivativesWF(ParticleSet& P,
 {
   if (hasActiveCIVars())
   {
-    Vector<ValueType> dlogpsi_local;
-    evaluateDerivativesMSD(dlogpsi_local);
+    evaluateDerivativesMSD(dlogpsi_ref_);
 
     const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
-    assert(dlogpsi_local.size() == nparams);
+    assert(dlogpsi_ref_.size() == nparams);
     for (size_t i = 0; i < nparams; ++i)
     {
       const int kk = myVars->where(i);
       if (kk >= 0)
-        dlogpsi[kk] = dlogpsi_local[i];
+        dlogpsi[kk] = dlogpsi_ref_[i];
     }
   }
 
@@ -526,12 +525,11 @@ void MultiSlaterDetAdjoint::evaluateWeightedDerivRatios(const VirtualParticleSet
   const size_t nq = comp_ratios.size();
   assert(weights.size() == nq);
 
-  Vector<ValueType> dlogpsi_ref, dlogpsi_weighted;
-  evaluateDerivativesMSD(dlogpsi_ref);
+  evaluateDerivativesMSD(dlogpsi_ref_);
 
-  ValueVector det_ratios_weighted;
-  Dets[det_id]->evaluateWeightedDetRatiosForVP(VP, weights, det_ratios_weighted);
-  evaluateDerivativesMSD(dlogpsi_weighted, &det_ratios_weighted, det_id, static_cast<ValueType>(psi_ratio_to_ref_det_));
+  Dets[det_id]->evaluateWeightedDetRatiosForVP(VP, weights, det_ratios_weighted_);
+  evaluateDerivativesMSD(dlogpsi_weighted_, &det_ratios_weighted_, det_id,
+                         static_cast<ValueType>(psi_ratio_to_ref_det_));
 
   PsiValue sum_w_tot(0);
   for (size_t q = 0; q < nq; ++q)
@@ -539,12 +537,12 @@ void MultiSlaterDetAdjoint::evaluateWeightedDerivRatios(const VirtualParticleSet
   const ValueType sum_w_tot_v = static_cast<ValueType>(sum_w_tot);
 
   const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
-  assert(dlogpsi_weighted.size() == nparams);
+  assert(dlogpsi_weighted_.size() == nparams);
   for (size_t i = 0; i < nparams; ++i)
   {
     const int kk = myVars->where(i);
     if (kk >= 0)
-      dhpsioverpsi[kk] += dlogpsi_weighted[i] - sum_w_tot_v * dlogpsi_ref[i];
+      dhpsioverpsi[kk] += dlogpsi_weighted_[i] - sum_w_tot_v * dlogpsi_ref_[i];
   }
 }
 
