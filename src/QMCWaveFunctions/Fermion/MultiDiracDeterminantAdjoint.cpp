@@ -812,19 +812,20 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
   grads_out.resize(ndets, NumPtcls);
   lapls_out.resize(ndets, NumPtcls);
 
-  // Precompute reference derivative ratios g0(e, d), l0(e) and orthogonalized virtual derivatives
-  // wg(e * DIM + d, v) = dpsiM(e, virt_cols[v])[d] - sum_I dpsiM(e, occ[I])[d] * T(I, v)
-  // wl(e, v)           = d2psiM(e, virt_cols[v])   - sum_I d2psiM(e, occ[I])   * T(I, v)
-  std::vector<GradType> g0(NumPtcls);
-  std::vector<ValueType> l0(NumPtcls);
-  ValueMatrix wg(NumPtcls * DIM, n_virt);
-  ValueMatrix wl(NumPtcls, n_virt);
-  ValueMatrix dpsi_occ(NumPtcls * DIM, NumPtcls);
-  ValueMatrix d2psi_occ(NumPtcls, NumPtcls);
+  // Precompute reference derivative ratios r0_all and orthogonalized virtual derivatives
+  // w_all(dir, v) = deriv(e, virt_cols[v]) - sum_I deriv(e, occ[I]) * T(I, v)
+  // with dir = e * (DIM + 1) + c (c < DIM: grad[c], c == DIM: lapl).
+  const int total_dirs = NumPtcls * (DIM + 1);
+  std::vector<const ValueType*> a_all(total_dirs);
+  std::vector<const ValueType*> b_all(total_dirs);
+  std::vector<ValueType> r0_all(total_dirs);
+  ValueMatrix d_occ(total_dirs, NumPtcls);
+  ValueMatrix w_all(total_dirs, n_virt);
 
   for (int e = 0; e < NumPtcls; ++e)
   {
     const ValueType* inv_e = psiMinv[e];
+    const int base         = e * (DIM + 1);
     GradType g0_e(0);
     ValueType l0_e(0);
     for (int I = 0; I < NumPtcls; ++I)
@@ -833,56 +834,41 @@ void MultiDiracDeterminantAdjoint::evaluateGradsLaplsAllDets(Matrix<GradType>& g
       const size_t oI        = occ[I];
       for (int d = 0; d < DIM; ++d)
       {
-        const ValueType dg       = dpsiM(e, oI)[d];
-        dpsi_occ(e * DIM + d, I) = dg;
+        const ValueType dg = dpsiM(e, oI)[d];
+        d_occ(base + d, I) = dg;
         g0_e[d] += inv_Ie * dg;
       }
-      const ValueType dl = d2psiM(e, oI);
-      d2psi_occ(e, I)    = dl;
+      const ValueType dl   = d2psiM(e, oI);
+      d_occ(base + DIM, I) = dl;
       l0_e += inv_Ie * dl;
     }
-    g0[e] = g0_e;
-    l0[e] = l0_e;
+
+    for (int d = 0; d < DIM; ++d)
+    {
+      a_all[base + d]  = inv_e;
+      b_all[base + d]  = n_virt > 0 ? w_all[base + d] : nullptr;
+      r0_all[base + d] = g0_e[d];
+    }
+    a_all[base + DIM]  = inv_e;
+    b_all[base + DIM]  = n_virt > 0 ? w_all[base + DIM] : nullptr;
+    r0_all[base + DIM] = l0_e;
 
     for (int v = 0; v < n_virt; ++v)
     {
       const int J = virt_cols[v];
       for (int d = 0; d < DIM; ++d)
-        wg(e * DIM + d, v) = dpsiM(e, J)[d];
-      wl(e, v) = d2psiM(e, J);
+        w_all(base + d, v) = dpsiM(e, J)[d];
+      w_all(base + DIM, v) = d2psiM(e, J);
     }
   }
 
   if (n_virt > 0)
-  {
-    BLAS::gemm('N', 'N', n_virt, NumPtcls * DIM, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, dpsi_occ.data(),
-               NumPtcls, ValueType(1), wg.data(), n_virt);
-    BLAS::gemm('N', 'N', n_virt, NumPtcls, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, d2psi_occ.data(),
-               NumPtcls, ValueType(1), wl.data(), n_virt);
-  }
+    BLAS::gemm('N', 'N', n_virt, total_dirs, NumPtcls, ValueType(-1), table_matrix_.data(), n_virt, d_occ.data(),
+               NumPtcls, ValueType(1), w_all.data(), n_virt);
 
   // Evaluate direction-independent DAG node values once, then propagate all (DIM + 1) * NumPtcls
   // rank-1 directional tangents in blocks of width BlockWidth (O(BlockWidth * V_dag) scratch).
   excitation_tree_->evaluateForward(table_matrix_, tree_val_);
-
-  const int total_dirs = NumPtcls * (DIM + 1);
-  std::vector<const ValueType*> a_all(total_dirs);
-  std::vector<const ValueType*> b_all(total_dirs);
-  std::vector<ValueType> r0_all(total_dirs);
-  for (int e = 0; e < NumPtcls; ++e)
-  {
-    const ValueType* inv_e = psiMinv[e];
-    const int base         = e * (DIM + 1);
-    for (int d = 0; d < DIM; ++d)
-    {
-      a_all[base + d]  = inv_e;
-      b_all[base + d]  = n_virt > 0 ? wg[e * DIM + d] : nullptr;
-      r0_all[base + d] = g0[e][d];
-    }
-    a_all[base + DIM]  = inv_e;
-    b_all[base + DIM]  = n_virt > 0 ? wl[e] : nullptr;
-    r0_all[base + DIM] = l0[e];
-  }
 
   constexpr int BlockWidth = 16;
   std::vector<ValueType> dval_batch;
