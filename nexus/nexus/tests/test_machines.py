@@ -278,6 +278,45 @@ def test_job_serial_clone():
 
 
 
+@pytest.mark.parametrize('threads',[1,4])
+@pytest.mark.parametrize('serial_clone',[False,True])
+def test_eldorado_serial_job(threads,serial_clone):
+    serial_job = job(
+        machine = 'eldorado',
+        serial = not serial_clone,
+        account = 'test',
+        app_command = 'python3 scf.py',
+        nodes = 2,
+        threads = threads,
+        )
+    if serial_clone:
+        assert(serial_job.processes==8)
+        serial_job = serial_job.serial_clone()
+
+    assert(serial_job.serial)
+    assert(serial_job.nodes==1)
+    assert(serial_job.processes_per_node==1)
+    assert(serial_job.processes==1)
+    assert(serial_job.run_command()=='python3 scf.py')
+
+
+@pytest.mark.parametrize('processes_per_node',[None,2])
+def test_eldorado_parallel_job(processes_per_node):
+    parallel_job = job(
+        machine = 'eldorado',
+        account = 'test',
+        app_command = 'test.x',
+        nodes = 2,
+        processes_per_node = processes_per_node,
+        )
+    expected_processes_per_node = 4 if processes_per_node is None else processes_per_node
+    expected_processes = 2*expected_processes_per_node
+    assert(parallel_job.processes_per_node==expected_processes_per_node)
+    assert(parallel_job.processes==expected_processes)
+    assert(parallel_job.run_command()==f'flux run -N 2 -n {expected_processes} -x test.x')
+
+
+
 def test_machine_virtuals():
     arg0 = None
     arg1 = None

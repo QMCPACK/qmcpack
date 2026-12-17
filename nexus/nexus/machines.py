@@ -2647,7 +2647,7 @@ class Eldorado(FluxMachine):
 
     def pre_process_job(self,job):
         if job.processes_per_node is None:
-            job.processes_per_node = self.gpus_per_node
+            job.processes_per_node = 1 if job.serial else self.gpus_per_node
         #end if
     #end def pre_process_job
 
