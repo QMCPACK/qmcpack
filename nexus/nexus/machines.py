@@ -5262,7 +5262,7 @@ Baseline(      128,   2,    64,  512,  100,   'srun',   'sbatch',  'squeue', 'sc
 Besms(         166,   2,    96,  768, 1000,   'srun',   'sbatch',  'squeue', 'scancel')
 Frontier(     9856,   4,    14,   64, 1000,   'srun',   'sbatch',  'squeue', 'scancel')
 Aurora(      10624,   2,   102,  512, 1000,'mpiexec',     'qsub',   'qstat',    'qdel')
-Eldorado(      384,   4,    24,  512, float('inf'))
+Eldorado(      384,   4,    24,  512, 1000)
 
 #machine accessor functions
 get_machine_name = Machine.get_hostname
