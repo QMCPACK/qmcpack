@@ -113,6 +113,7 @@ Default launcher handling is limited:
 - ``runjob`` adds Blue Gene style ``--np``, ``-p``, ``$LOCARGS``, and ``--envs``.
 - ``ibrun`` adds ``-n <processes> -o 0``.
 - ``srun``, ``jsrun``, and ``lrun`` intentionally add nothing by default.
+- ``flux run`` adds node count, task count, cores per task, and exclusive launch.
 
 For launchers that need machine-specific options, override ``post_process_job``
 or ``process_job_options``. Prefer ``post_process_job`` when you only need to add
@@ -143,9 +144,14 @@ The positional arguments are:
 - ``app_launcher``: command used in ``Job.run_command``.
 - ``sub_launcher``: command used by ``sub_command`` and submission file names.
 - ``queue_querier``: queue-status command/parser. Supported values include
-  ``qstat``, ``qstata``, ``squeue``, ``sacct``, ``llq``, ``bjobs``, and ``test_query``.
+  ``qstat``, ``qstata``, ``squeue``, ``sacct``, ``llq``, ``bjobs``, ``flux jobs``,
+  and ``test_query``.
 - ``job_remover``: cancellation command. Existing support includes ``qdel`` and
-  ``scancel``; add support if the scheduler needs another remover.
+  ``scancel`` and ``flux cancel``; add support if the scheduler needs another remover.
+
+For Flux machines, subclass ``Flux`` instead of ``Supercomputer`` to obtain
+the multiword launcher defaults and ``#FLUX:`` header. See :doc:`flux` for
+Eldorado configuration and site-specific ``presub`` examples.
 
 ``cores_per_node`` is computed as ``procs_per_node * cores_per_proc``. Use the
 actual socket/package layout when it matters for binding or
