@@ -23,6 +23,7 @@
 #define QMCPLUSPLUS_E2IPHI_H
 
 #include <config.h>
+#include <cmath>
 #include <vector>
 #include <complex>
 #include "CPU/math.hpp"
@@ -46,17 +47,16 @@ template<typename T>
 inline void eval_e2iphi(int n, const T* restrict phi, T* restrict phase_r, T* restrict phase_i)
 {
   for (int i = 0; i < n; i++)
-    qmcplusplus::sincos(phi[i], phase_i + i, phase_r + i);
+  {
+    phase_r[i] = std::cos(phi[i]);
+    phase_i[i] = std::sin(phi[i]);
+  }
 }
 template<typename T>
 inline void eval_e2iphi(int n, const T* restrict phi, std::complex<T>* restrict z)
 {
-  T s, c;
   for (int i = 0; i < n; i++)
-  {
-    qmcplusplus::sincos(phi[i], &s, &c);
-    z[i] = std::complex<T>(c, s);
-  }
+    z[i] = std::complex<T>(std::cos(phi[i]), std::sin(phi[i]));
 }
 #endif
 

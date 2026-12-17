@@ -13,39 +13,57 @@ if(NOT QMC_COMPLEX)
   list(APPEND C2_PP_MSDJ_SHORT "eeenergy" "12.14369 0.0052") # e-e energy
   list(APPEND C2_PP_MSDJ_SHORT "samples" "160000 0.0") # samples
   qmc_run_and_check(
-    short-C2_pp_msdj-H5-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    C2_TZ_PP_SHORT_H5_MSDJ
-    vmc_short_pp_msdj-H5.xml
-    1
-    16
-    TRUE
-    1
-    C2_PP_MSDJ_SHORT # VMC
+    BASE_NAME short-C2_pp-msd_lcao_H5_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmc_short_pp_msdj-H5.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-C2_pp_msdj-H5-msd_no_precompute-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    C2_TZ_PP_SHORT_H5_MSDJ
-    vmc_short_pp_msd_no_precompute_jas-H5.xml
-    1
-    16
-    TRUE
-    1
-    C2_PP_MSDJ_SHORT # VMC
+    BASE_NAME short-C2_pp-msd_lcao_H5_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmcbatch_short_pp_msdj-H5.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-C2_pp_msdj-XML-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    C2_TZ_PP_SHORT_XML_MSDJ
-    vmc_short_pp_msdj-XML.xml
-    1
-    16
-    TRUE
-    1
-    C2_PP_MSDJ_SHORT # VMC
+    BASE_NAME short-C2_pp-msd_lcao_H5_no_precompute_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmc_short_pp_msd_no_precompute_jas-H5.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-C2_pp-msd_lcao_H5_no_precompute_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmcbatch_short_pp_msd_no_precompute_jas-H5.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-C2_pp-msd_lcao_XML_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmc_short_pp_msdj-XML.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-C2_pp-msd_lcao_XML_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmcbatch_short_pp_msdj-XML.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
   )
 
   list(APPEND C2_PP_MSDJ_LONG "kinetic" "7.74018 0.0034") # kinetic energy
@@ -53,27 +71,39 @@ if(NOT QMC_COMPLEX)
   list(APPEND C2_PP_MSDJ_LONG "eeenergy" "12.14369 0.0020") # e-e energy
   list(APPEND C2_PP_MSDJ_LONG "samples" "1280000 0.0") # samples
   qmc_run_and_check(
-    long-C2_pp_msdj-H5-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    C2_TZ_PP_LONG_H5_MSDJ
-    vmc_long_pp_msdj-H5.xml
-    1
-    16
-    TRUE
-    1
-    C2_PP_MSDJ_LONG # VMC
+    BASE_NAME long-C2_pp-msd_lcao_H5_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmc_long_pp_msdj-H5.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_LONG # VMC
   )
 
   qmc_run_and_check(
-    long-C2_pp_msdj-XML-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    C2_TZ_PP_LONG_XML_MSDJ
-    vmc_long_pp_msdj-XML.xml
-    1
-    16
-    TRUE
-    1
-    C2_PP_MSDJ_LONG # VMC
+    BASE_NAME long-C2_pp-msd_lcao_H5_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmcbatch_long_pp_msdj-H5.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_LONG # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-C2_pp-msd_lcao_XML_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmc_long_pp_msdj-XML.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_LONG # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-C2_pp-msd_lcao_XML_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
+    INPUT_FILE vmcbatch_long_pp_msdj-XML.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES C2_PP_MSDJ_LONG # VMC
   )
 
   if(NOT QMC_MIXED_PRECISION)
@@ -83,11 +113,9 @@ if(NOT QMC_COMPLEX)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
-      deterministic-C2_pp_msdj-H5-param-grad
+      deterministic-C2_pp-msd_lcao_H5_jas-optbatch_param_grad
       BASE_DIR
       ${CMAKE_CURRENT_SOURCE_DIR}
-      PREFIX
-      C2_TZ_PP_SHORT_H5_MSDJ.param
       INPUT_FILE
       opt_det_pp_msdj-H5-param-grad.xml
       PROCS

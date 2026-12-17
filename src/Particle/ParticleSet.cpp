@@ -574,7 +574,7 @@ void ParticleSet::mw_makeMoveAllParticles(const RefVectorWithLeader<ParticleSet>
   if (p_leader.structure_factor_)
   {
     auto sk_list = extractSKRefList(p_list);
-    StructFact::mw_updateAllPart(sk_list, p_list, p_leader.mw_structure_factor_data_handle_);
+    StructFact::mw_updateAllPart(sk_list, p_list);
   }
   for (ParticleSet& pset : p_list)
     pset.active_ptcl_ = -1;
@@ -977,7 +977,7 @@ void ParticleSet::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<Par
     // StructFact has no masked full-update API. Recompute the original full crowd to retain
     // batched execution and preserve crowd-indexed resource ordering.
     auto sk_list = extractSKRefList(p_list);
-    StructFact::mw_updateAllPart(sk_list, p_list, p_list.getLeader().mw_structure_factor_data_handle_);
+    StructFact::mw_updateAllPart(sk_list, p_list);
   }
   mw_mem.all_particle_move_active = false;
 }
@@ -1007,7 +1007,7 @@ void ParticleSet::mw_donePbyP(const RefVectorWithLeader<ParticleSet>& p_list, bo
   if (!skipSK && p_leader.structure_factor_)
   {
     auto sk_list = extractSKRefList(p_list);
-    StructFact::mw_updateAllPart(sk_list, p_list, p_leader.mw_structure_factor_data_handle_);
+    StructFact::mw_updateAllPart(sk_list, p_list);
   }
 
   auto& dts = p_leader.DistTables;
@@ -1121,8 +1121,6 @@ void ParticleSet::createResource(ResourceCollection& collection) const
   coordinates_->createResource(collection);
   for (int i = 0; i < DistTables.size(); i++)
     DistTables[i]->createResource(collection);
-  if (structure_factor_)
-    collection.addResource(std::make_unique<SKMultiWalkerMem>());
 }
 
 void ParticleSet::acquireResource(ResourceCollection& collection, const RefVectorWithLeader<ParticleSet>& p_list)
@@ -1132,9 +1130,6 @@ void ParticleSet::acquireResource(ResourceCollection& collection, const RefVecto
   ps_leader.coordinates_->acquireResource(collection, extractCoordsRefList(p_list));
   for (int i = 0; i < ps_leader.DistTables.size(); i++)
     ps_leader.DistTables[i]->acquireResource(collection, extractDTRefList(p_list, i));
-
-  if (ps_leader.structure_factor_)
-    p_list.getLeader().mw_structure_factor_data_handle_ = collection.lendResource<SKMultiWalkerMem>();
 }
 
 void ParticleSet::releaseResource(ResourceCollection& collection, const RefVectorWithLeader<ParticleSet>& p_list)
@@ -1144,9 +1139,6 @@ void ParticleSet::releaseResource(ResourceCollection& collection, const RefVecto
   ps_leader.coordinates_->releaseResource(collection, extractCoordsRefList(p_list));
   for (int i = 0; i < ps_leader.DistTables.size(); i++)
     ps_leader.DistTables[i]->releaseResource(collection, extractDTRefList(p_list, i));
-
-  if (ps_leader.structure_factor_)
-    collection.takebackResource(p_list.getLeader().mw_structure_factor_data_handle_);
 }
 
 RefVectorWithLeader<DistanceTable> ParticleSet::extractDTRefList(const RefVectorWithLeader<ParticleSet>& p_list, int id)

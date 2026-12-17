@@ -866,7 +866,7 @@ Appendix C: Wavefunction optimization XML block
   :name: Listing 60
 
     <loop max="10">
-      <qmc method="linear" move="pbyp" checkpoint="-1" gpu="no">
+      <qmc method="linear" move="pbyp" checkpoint="-1">
       <parameter name="blocks">     10  </parameter>
         <parameter name="warmupsteps"> 25 </parameter>
         <parameter name="steps"> 1 </parameter>
@@ -879,7 +879,6 @@ Appendix C: Wavefunction optimization XML block
         <parameter name="useDrift">  yes </parameter>
         <parameter name="bigchange">10.0</parameter>
         <estimator name="LocalEnergy" hdf5="no"/>
-        <parameter name="usebuffer"> yes </parameter>
         <parameter name="MinMethod">quartic</parameter>
         <parameter name="exp0">-6</parameter>
         <parameter name="alloweddifference"> 1.0e-5 </parameter>
@@ -891,8 +890,6 @@ Appendix C: Wavefunction optimization XML block
 Options:
 
 -  bigchange: (default 50.0) Largest parameter change allowed
-
--  usebuffer: (default no) Save useful information during VMC
 
 -  MinMethod: (default quartic) Method to calculate magnitude of
    parameter change quartic: fit quartic polynomial to four values of
@@ -971,9 +968,11 @@ General Options:
 -  **move**: (default “walker”) Type of electron move. Options: “pbyp”
    and “walker.”
 
--  **checkpoint**: (default “-1”) (If > 0) Generate checkpoint files
-   with given frequency. The calculations can be restarted/continued
-   with the produced checkpoint files.
+-  **checkpoint**: (default "0") Generate checkpoint files with given
+   frequency. Values can be <0 (no checkpoint files written), 0 (written
+   after the completion of the QMC section, default), or n (written every
+   n blocks and at the end of the QMC section). The calculations can be
+   restarted/continued with the produced checkpoint files.
 
 -  **useDrift**: (default “yes”) Defines the sampling mode. useDrift =
    “yes” will use Langevin acceleration to sample the VMC and DMC

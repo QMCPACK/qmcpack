@@ -1,5 +1,4 @@
 #! /usr/bin/env python3
-from __future__ import print_function
 
 # Statical error checking code for use by testing framework
 # Jaron Krogel/ORNL
@@ -7,10 +6,11 @@ from __future__ import print_function
 # To maximize portability, only standard Python modules should
 # be used (that is, no numpy)
 
+import math
 import os
 import sys
+import xml.etree.ElementTree as ET
 from optparse import OptionParser
-import math
 
 
 # standalone definition of error function from Abramowitz & Stegun
@@ -124,6 +124,26 @@ def simstats(x, exclude=None):
 # end def simstats
 
 
+def extract_prefix_from_xml(input_xml):
+    if not os.path.exists(input_xml):
+        exit_fail("QMCPACK input XML file not found: " + input_xml)
+    try:
+        tree = ET.parse(input_xml)
+    except ET.ParseError as e:
+        exit_fail(f"Failed to parse QMCPACK input XML file {input_xml}: {e}")
+    root = tree.getroot()
+    project = root if root.tag == "project" else root.find(".//project")
+    if project is None:
+        exit_fail("No <project> element found in QMCPACK input XML: " + input_xml)
+    project_id = project.get("id")
+    if not project_id:
+        exit_fail("No project id attribute found in QMCPACK input XML: " + input_xml)
+    for param in root.findall(".//parameter[@name='output_param_file']"):
+        if param.text and param.text.strip().lower() == "yes":
+            return project_id + ".param"
+    return project_id
+
+
 # Reads command line options.
 # For example:
 #   check_scalars.py  --ns 2  -p Li  -s '1 3' -e 10  --le '-7.478011 0.000035  -7.478059 0.000035'
@@ -156,8 +176,14 @@ def read_command_line():
             "-p",
             "--prefix",
             dest="prefix",
-            default="qmc",
-            help="Prefix for output files (default=%default).",
+            default=None,
+            help="Prefix for output files (mutually exclusive with --input-xml).",
+        )
+        parser.add_option(
+            "--input-xml",
+            dest="input_xml",
+            default=None,
+            help="QMCPACK XML input file from which to extract the project id prefix (mutually exclusive with --prefix).",
         )
         parser.add_option(
             "-s",
@@ -253,6 +279,13 @@ def read_command_line():
             print("\n" + parser.format_help().strip())
             exit()
         # end if
+
+        if options.prefix is not None and options.input_xml is not None:
+            exit_fail("Cannot specify both --prefix and --input-xml")
+        if options.prefix is None and options.input_xml is None:
+            exit_fail("Must specify either --prefix or --input-xml")
+        if options.input_xml is not None:
+            options.prefix = extract_prefix_from_xml(options.input_xml)
 
         options.series = [int(a) for a in options.series.split()]
         options.equilibration = [int(a) for a in options.equilibration.split()]
@@ -378,7 +411,7 @@ def process_scalar_files(options, quants_check):
                         svals[q] = mean, error
                     else:
                         exit_fail(
-                            "{0} is not present in file {1}".format(q, scalar_file)
+                            f"{q} is not present in file {scalar_file}"
                         )
                     # end if
                 # end for
@@ -411,9 +444,9 @@ def check_values(options, quants_check, values):
     try:
         ns = 0
         for s in options.series:
-            msg += "Tests for series {0}\n".format(s)
+            msg += f"Tests for series {s}\n"
             for q in quants_check:
-                msg += "  Testing quantity: {0}\n".format(q)
+                msg += f"  Testing quantity: {q}\n"
 
                 ref = options.__dict__[q]
                 mean_ref = ref[2 * ns]
@@ -427,25 +460,17 @@ def check_values(options, quants_check, values):
                 delta = mean_comp - mean_ref
                 delta_err = math.sqrt(error_comp**2 + error_ref**2)
 
-                msg += "    reference mean value     : {0: 12.8f}\n".format(mean_ref)
-                msg += "    reference error bar      : {0: 12.8f}\n".format(error_ref)
-                msg += "    computed  mean value     : {0: 12.8f}\n".format(mean_comp)
-                msg += "    computed  error bar      : {0: 12.8f}\n".format(error_comp)
-                msg += "    pass tolerance           : {0: 12.8f}  ({1: 12.8f} sigma)\n".format(
-                    options.nsigma * error_ref, options.nsigma
-                )
+                msg += f"    reference mean value     : {mean_ref: 12.8f}\n"
+                msg += f"    reference error bar      : {error_ref: 12.8f}\n"
+                msg += f"    computed  mean value     : {mean_comp: 12.8f}\n"
+                msg += f"    computed  error bar      : {error_comp: 12.8f}\n"
+                msg += f"    pass tolerance           : {options.nsigma * error_ref: 12.8f}  ({options.nsigma: 12.8f} sigma)\n"
                 if error_ref > 0.0:
-                    msg += "    deviation from reference : {0: 12.8f}  ({1: 12.8f} sigma)\n".format(
-                        delta, delta / error_ref
-                    )
-                msg += "    error bar of deviation   : {0: 12.8f}\n".format(delta_err)
+                    msg += f"    deviation from reference : {delta: 12.8f}  ({delta / error_ref: 12.8f} sigma)\n"
+                msg += f"    error bar of deviation   : {delta_err: 12.8f}\n"
                 if error_ref > 0.0:
-                    msg += "    significance probability : {0: 12.8f}  (gaussian statistics)\n".format(
-                        erf(abs(delta / error_ref) / math.sqrt(2.0))
-                    )
-                msg += "    status of this test      :   {0}\n".format(
-                    passfail[quant_success]
-                )
+                    msg += f"    significance probability : {erf(abs(delta / error_ref) / math.sqrt(2.0)): 12.8f}  (gaussian statistics)\n"
+                msg += f"    status of this test      :   {passfail[quant_success]}\n"
             # end for
             ns += 1
         # end for

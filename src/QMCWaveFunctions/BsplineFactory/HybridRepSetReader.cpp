@@ -33,7 +33,9 @@
 #include "OneSplineOrbData.hpp"
 #include "spline2/SplineUtils.h"
 #include "Message/CommOperators.h"
+#include "Message/UniformCommunicateError.h"
 #include "spline2/MultiBspline.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "Utilities/FairDivide.h"
 
 namespace qmcplusplus
@@ -149,11 +151,10 @@ HybridRepSetReader<ST>::HybridRepSetReader(EinsplineSetBuilder* e, bool use_dupl
 {}
 
 template<typename ST>
-std::unique_ptr<SPOSet> HybridRepSetReader<ST>::create_spline_set(
-    const std::string& my_name,
-    int spin,
-    const std::pair<int, int>& distributed_and_shared_ranks,
-    const BandInfoGroup& bandgroup)
+std::unique_ptr<SPOSet> HybridRepSetReader<ST>::create_spline_set(const std::string& my_name,
+                                                                  int spin,
+                                                                  const SplineMemDistribution& mem_dist,
+                                                                  const BandInfoGroup& bandgroup)
 {
   if (use_offload)
     app_summary() << "    Hybrid representation doesn't support OpenMP offload. Request ignored." << std::endl;
@@ -171,7 +172,7 @@ std::unique_ptr<SPOSet> HybridRepSetReader<ST>::create_spline_set(
   typename bspline_traits<ST, 3>::BCType xyz_bc[3];
   set_grid(mybuilder->MeshSize, half_g, xyz_grid, xyz_bc);
 
-  const int N = bandgroup.getNumDistinctOrbitals();
+  const int N              = bandgroup.getNumDistinctOrbitals();
   const size_t num_splines = getAlignedSize<ST>(use_duplex_splines_ ? N * 2 : N);
   auto multi_splines_ptr   = std::make_unique<MultiBspline<ST>>(xyz_grid, xyz_bc, num_splines);
 
@@ -219,10 +220,10 @@ std::unique_ptr<SPOSet> HybridRepSetReader<ST>::create_spline_set(
   initialize_hybridrep_atomic_centers(hybrid_center_orbs);
   bool foundspline = lookforSplineDataDumpFile(bandgroup, bspline->getKeyword(), sizeof(ST));
   hybrid_center_orbs.resizeStorage(num_splines);
-  if (foundspline && myComm->rank() == 0)
+  if (foundspline && myComm.rank() == 0)
   {
     Timer now;
-    hdf_archive h5f(myComm);
+    hdf_archive h5f;
     const auto splinefile = getSplineDumpFileName(bandgroup);
     h5f.open(splinefile, H5F_ACC_RDONLY);
     foundspline = SplineUtils<ST>::read(multi_splines, h5f) && hybrid_center_orbs.read_atomic_splines(h5f);
@@ -237,7 +238,7 @@ std::unique_ptr<SPOSet> HybridRepSetReader<ST>::create_spline_set(
     hybrid_center_orbs.flush_zero();
     initialize_hybrid_pio_gather(spin, bandgroup, half_g, bspline->BandIndexMap, hybrid_center_orbs, multi_splines);
 
-    if (saveSplineCoefs && myComm->rank() == 0)
+    if (saveSplineCoefs && myComm.rank() == 0)
     {
       Timer now;
       const std::string splinefile(getSplineDumpFileName(bandgroup));
@@ -257,8 +258,8 @@ std::unique_ptr<SPOSet> HybridRepSetReader<ST>::create_spline_set(
 
   {
     Timer now;
-    SplineUtils<ST>::bcast(multi_splines, 0, *myComm);
-    hybrid_center_orbs.bcast_atomic_tables(*myComm);
+    SplineUtils<ST>::bcast(multi_splines, 0, myComm);
+    hybrid_center_orbs.bcast_atomic_tables(myComm);
     app_log() << "  Time to bcast the table = " << now.elapsed() << std::endl;
   }
   return bspline;
@@ -304,14 +305,15 @@ void HybridRepSetReader<ST>::initialize_hybridrep_atomic_centers(HybridBase& bsp
   if (centers.size() == 0)
   {
     bool success = true;
+    std::ostringstream error_msg;
     app_log() << "Reading atomic center info for hybrid representation" << std::endl;
     for (int center_idx = 0; center_idx < ACInfo.Ncenters; center_idx++)
     {
       const int my_GroupID = ACInfo.GroupID[center_idx];
       if (ACInfo.cutoff[center_idx] < 0)
       {
-        app_error() << "Hybrid orbital representation needs parameter 'cutoff_radius' for atom " << center_idx
-                    << std::endl;
+        error_msg << "Hybrid orbital representation needs parameter 'cutoff_radius' for atom " << center_idx
+                  << std::endl;
         success = false;
       }
 
@@ -327,8 +329,8 @@ void HybridRepSetReader<ST>::initialize_hybridrep_atomic_centers(HybridBase& bsp
       }
       else if (ACInfo.inner_cutoff[center_idx] > ACInfo.cutoff[center_idx])
       {
-        app_error() << "Hybrid orbital representation 'inner_cutoff' must be smaller than 'spline_radius' for atom "
-                    << center_idx << std::endl;
+        error_msg << "Hybrid orbital representation 'inner_cutoff' must be smaller than 'spline_radius' for atom "
+                  << center_idx << std::endl;
         success = false;
       }
 
@@ -336,7 +338,7 @@ void HybridRepSetReader<ST>::initialize_hybridrep_atomic_centers(HybridBase& bsp
       {
         if (ACInfo.lmax[center_idx] < 0)
         {
-          app_error() << "Hybrid orbital representation needs parameter 'lmax' for atom " << center_idx << std::endl;
+          error_msg << "Hybrid orbital representation needs parameter 'lmax' for atom " << center_idx << std::endl;
           success = false;
         }
 
@@ -360,15 +362,15 @@ void HybridRepSetReader<ST>::initialize_hybridrep_atomic_centers(HybridBase& bsp
         {
           if (ACInfo.spline_radius[center_idx] < 0)
           {
-            app_error() << "Hybrid orbital representation needs parameter 'spline_radius' for atom " << center_idx
-                        << std::endl;
+            error_msg << "Hybrid orbital representation needs parameter 'spline_radius' for atom " << center_idx
+                      << std::endl;
             success = false;
           }
 
           if (ACInfo.spline_npoints[center_idx] < 0)
           {
-            app_error() << "Hybrid orbital representation needs parameter 'spline_npoints' for atom " << center_idx
-                        << std::endl;
+            error_msg << "Hybrid orbital representation needs parameter 'spline_npoints' for atom " << center_idx
+                      << std::endl;
             success = false;
           }
         }
@@ -378,9 +380,9 @@ void HybridRepSetReader<ST>::initialize_hybridrep_atomic_centers(HybridBase& bsp
             2.0 * ACInfo.spline_radius[center_idx] / (ACInfo.spline_npoints[center_idx] - 1);
         if (success && ACInfo.cutoff[center_idx] > max_allowed_cutoff)
         {
-          app_error() << "Hybrid orbital representation requires cutoff_radius<=" << max_allowed_cutoff
-                      << " calculated by spline_radius-2*spline_radius/(spline_npoints-1) for atom " << center_idx
-                      << std::endl;
+          error_msg << "Hybrid orbital representation requires cutoff_radius<=" << max_allowed_cutoff
+                    << " calculated by spline_radius-2*spline_radius/(spline_npoints-1) for atom " << center_idx
+                    << std::endl;
           success = false;
         }
       }
@@ -394,8 +396,9 @@ void HybridRepSetReader<ST>::initialize_hybridrep_atomic_centers(HybridBase& bsp
     }
 
     if (!success)
-      myComm->barrier_and_abort("initialize_hybridrep_atomic_centers Failed to initialize atomic centers "
-                                "in hybrid orbital representation!");
+      throw UniformCommunicateError("initialize_hybridrep_atomic_centers Failed to initialize atomic centers "
+                                    "in hybrid orbital representation!\n" +
+                                    error_msg.str());
 
     for (int center_idx = 0; center_idx < ACInfo.Ncenters; center_idx++)
     {
@@ -425,7 +428,7 @@ void HybridRepSetReader<ST>::create_atomic_centers_Gspace(const Vector<std::comp
   const int Ngvecs      = mybuilder->Gvecs[0].size();
   const int Nprocs      = band_group_comm.size();
   const int Ngvecgroups = std::min(Ngvecs, Nprocs);
-  Communicate gvec_group_comm(band_group_comm, Ngvecgroups);
+  Communicate gvec_group_comm(band_group_comm.split(Ngvecgroups));
   std::vector<int> gvec_groups(Ngvecgroups + 1, 0);
   FairDivideLow(Ngvecs, Ngvecgroups, gvec_groups);
   const int gvec_first = gvec_groups[gvec_group_comm.getGroupID()];
@@ -691,9 +694,9 @@ void HybridRepSetReader<ST>::initialize_hybrid_pio_gather(const int spin,
 {
   //distribute bands over processor groups
   int Nbands            = bandgroup.getNumDistinctOrbitals();
-  const int Nprocs      = myComm->size();
+  const int Nprocs      = myComm.size();
   const int Nbandgroups = std::min(Nbands, Nprocs);
-  Communicate band_group_comm(*myComm, Nbandgroups);
+  Communicate band_group_comm(myComm.split(Nbandgroups));
   std::vector<int> band_groups(Nbandgroups + 1, 0);
   FairDivideLow(Nbands, Nbandgroups, band_groups);
   int iorb_first = band_groups[band_group_comm.getGroupID()];
@@ -701,32 +704,38 @@ void HybridRepSetReader<ST>::initialize_hybrid_pio_gather(const int spin,
 
   app_log() << "Start transforming plane waves to 3D B-splines and atomic radial orbital 1D B-splines." << std::endl;
   OneSplineOrbData oneband(mybuilder->MeshSize, half_g, use_duplex_splines_);
-  hdf_archive h5f(&band_group_comm, false);
+  hdf_archive h5f;
   Vector<std::complex<double>> cG(mybuilder->Gvecs[0].size());
   const std::vector<BandInfo>& cur_bands = bandgroup.myBands;
   if (band_group_comm.isGroupLeader())
     h5f.open(mybuilder->H5FileName, H5F_ACC_RDONLY);
-  for (int iorb = iorb_first; iorb < iorb_last; iorb++)
   {
-    if (band_group_comm.isGroupLeader())
+    const size_t splines_per_orbital = use_duplex_splines_ ? 2 : 1;
+    MultiBsplineSetter<ST> spline_setter(multi_splines,
+                                         band_group_comm.isGroupLeader() ? (iorb_last - iorb_first) * splines_per_orbital
+                                                                         : 0);
+    for (int iorb = iorb_first; iorb < iorb_last; iorb++)
     {
-      const auto& cur_band = cur_bands[band_index_map[iorb]];
-      const int ti         = cur_band.TwistIndex;
-      readOneOrbitalCoefs(psi_g_path(ti, spin, cur_band.BandIndex), h5f, cG);
-      oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
-      if (use_duplex_splines_)
+      if (band_group_comm.isGroupLeader())
       {
-        multi_splines.setOneSpline(oneband.get_spline_r(), iorb * 2);
-        multi_splines.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+        const auto& cur_band = cur_bands[band_index_map[iorb]];
+        const int ti         = cur_band.TwistIndex;
+        readOneOrbitalCoefs(psi_g_path(ti, spin, cur_band.BandIndex), h5f, cG);
+        oneband.fft_spline(cG, mybuilder->Gvecs[0], mybuilder->primcell_kpoints[ti], rotate);
+        if (use_duplex_splines_)
+        {
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb * 2);
+          spline_setter.setOneSpline(oneband.get_spline_i(), iorb * 2 + 1);
+        }
+        else
+          spline_setter.setOneSpline(oneband.get_spline_r(), iorb);
       }
-      else
-        multi_splines.setOneSpline(oneband.get_spline_r(), iorb);
+      band_group_comm.bcast(cG);
+      create_atomic_centers_Gspace(cG, band_group_comm, iorb, oneband.getRotatePhase(), half_g, multi_atomic_splines);
     }
-    band_group_comm.bcast(cG);
-    create_atomic_centers_Gspace(cG, band_group_comm, iorb, oneband.getRotatePhase(), half_g, multi_atomic_splines);
   }
 
-  myComm->barrier();
+  myComm.barrier();
   if (band_group_comm.isGroupLeader())
   {
     auto& group_leader_comm = band_group_comm.getInterGroupComm();

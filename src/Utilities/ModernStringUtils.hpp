@@ -23,6 +23,15 @@
 namespace qmcplusplus
 {
 
+/** Format an integer with a minimum width, padding after the sign. */
+inline std::string zeroPadInteger(int value, std::size_t width)
+{
+  std::string text = std::to_string(value);
+  if (text.size() < width)
+    text.insert(value < 0 ? 1 : 0, width - text.size(), '0');
+  return text;
+}
+
 /** @ingroup C++17 string utility functions
  *  @{
  */
@@ -35,6 +44,18 @@ namespace qmcplusplus
  *  *  For other XML derived text this should never be used since we should assume that to be UTF-8 encoded.
  */
 std::string lowerCase(const std::string_view s);
+
+/** Preserve printf field widths without imposing a maximum output length.
+ *
+ *  For example, formatString("%5s %8.2f", "E", -1.25) returns "    E    -1.25".
+ *  Field widths are minimum widths: formatString("%3s", "energy") returns "energy"
+ *  without truncation, and the returned string grows to hold the full output.
+ */
+std::string formatString(const char* format, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 1, 2)))
+#endif
+    ;
 
 /** prevent clash with string_utils.h */
 namespace modernstrutil

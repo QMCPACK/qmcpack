@@ -9,7 +9,10 @@
 // File created by: Mark Dewing, markdewing@gmail.com, University of Illinois at Urbana-Champaign
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
+#include "Message/UniformCommunicateError.h"
 
 #include "OhmmsData/Libxml2Doc.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
@@ -29,9 +32,12 @@ using std::string;
 
 namespace qmcplusplus
 {
-void test_einset_diamond_1x1x1(bool use_offload, int distributed_ranks = 1, int shared_ranks = 1)
+void test_einset_diamond_1x1x1(bool use_offload,
+                               int distributed_ranks   = 1,
+                               int shared_ranks        = 1,
+                               int device_shared_ranks = 1)
 {
-  Communicate* c = OHMMS::Controller;
+  Communicate& c(*OHMMS::Controller);
 
   Lattice lattice;
   // monoO
@@ -71,7 +77,7 @@ void test_einset_diamond_1x1x1(bool use_offload, int distributed_ranks = 1, int 
   std::string spo_xml = R"XML(
 <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget">
     <sposet name="updet" size="8">
-        <coefs_mem distributed_ranks="DISTRIBUTED_RANKS" shared_ranks="SHARED_RANKS"/>
+        <coefs_mem distributed_ranks="DISTRIBUTED_RANKS" shared_ranks="HOST_SHARED_RANKS" device_shared_ranks="DEVICE_SHARED_RANKS"/>
     </sposet>
 </sposet_collection>)XML";
 
@@ -79,7 +85,8 @@ void test_einset_diamond_1x1x1(bool use_offload, int distributed_ranks = 1, int 
     spo_xml = std::regex_replace(spo_xml, std::regex("omptarget"), "no");
 
   spo_xml = std::regex_replace(spo_xml, std::regex("DISTRIBUTED_RANKS"), std::to_string(distributed_ranks));
-  spo_xml = std::regex_replace(spo_xml, std::regex("SHARED_RANKS"), std::to_string(shared_ranks));
+  spo_xml = std::regex_replace(spo_xml, std::regex("HOST_SHARED_RANKS"), std::to_string(shared_ranks));
+  spo_xml = std::regex_replace(spo_xml, std::regex("DEVICE_SHARED_RANKS"), std::to_string(device_shared_ranks));
 
   Libxml2Document doc;
   REQUIRE(doc.parseFromString(spo_xml));
@@ -304,26 +311,156 @@ TEST_CASE("Einspline SPO from HDF diamond_1x1x1", "[wavefunction]")
 {
   test_einset_diamond_1x1x1(true);
   test_einset_diamond_1x1x1(false);
-  Communicate* c = OHMMS::Controller;
-  if (c->size() % 2 == 0)
+
+  Communicate& c(*OHMMS::Controller);
+
+  if (c.size() % 2 == 0)
   {
     test_einset_diamond_1x1x1(true, 2, 1);
     test_einset_diamond_1x1x1(false, 2, 1);
     test_einset_diamond_1x1x1(true, 1, 2);
     test_einset_diamond_1x1x1(false, 1, 2);
   }
-  if (c->size() % 6 == 0)
+  if (c.size() % 6 == 0)
   {
     test_einset_diamond_1x1x1(true, 2, 3);
     test_einset_diamond_1x1x1(false, 2, 3);
+    test_einset_diamond_1x1x1(true, 2, 3, 3);
     test_einset_diamond_1x1x1(true, 3, 2);
     test_einset_diamond_1x1x1(false, 3, 2);
   }
 }
 
+// Strain derivatives of the orbitals under the strained-coordinate convention phi_eps(r') = phi(r):
+//   d phi / d e_{mu,nu} = 0,  d (d_lambda phi) / d e_{mu,nu} = -delta_{lambda,mu} d_nu phi,
+//   d (laplacian phi) / d e_{mu,nu} = -2 d_mu d_nu phi.
+// The single-component and all-components entry points of SPOSet must reproduce this exactly.
+void test_einset_diamond_strain(bool use_offload)
+{
+  using ValueMatrix = SPOSet::ValueMatrix;
+  using GradMatrix  = SPOSet::GradMatrix;
+  using ValueType   = SPOSet::ValueType;
+
+  Communicate& c(*OHMMS::Controller);
+
+  Lattice lattice;
+  lattice.R = {3.37316115, 3.37316115, 0.0, 0.0, 3.37316115, 3.37316115, 3.37316115, 0.0, 3.37316115};
+
+  ParticleSetPool ptcl = ParticleSetPool(c);
+  ptcl.createSimulationCellByLattice(lattice);
+  auto ions_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  auto elec_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  ParticleSet& ions_(*ions_uptr);
+  ParticleSet& elec_(*elec_uptr);
+
+  ions_.setName("ion");
+  ptcl.addParticleSet(std::move(ions_uptr));
+  ions_.create({2});
+  ions_.R[0] = {0.0, 0.0, 0.0};
+  ions_.R[1] = {1.68658058, 1.68658058, 1.68658058};
+  ions_.update();
+
+  elec_.setName("elec");
+  ptcl.addParticleSet(std::move(elec_uptr));
+  elec_.create({2});
+  elec_.R[0] = {0.1, 0.2, 0.3};
+  elec_.R[1] = {0.0, 1.0, 0.5};
+  elec_.update();
+
+  SpeciesSet& tspecies       = elec_.getSpeciesSet();
+  int upIdx                  = tspecies.addSpecies("u");
+  int chargeIdx              = tspecies.addAttribute("charge");
+  tspecies(chargeIdx, upIdx) = -1;
+
+  std::string spo_xml = R"XML(
+<sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget">
+    <sposet name="updet" size="8"/>
+</sposet_collection>)XML";
+  if (!use_offload)
+    spo_xml = std::regex_replace(spo_xml, std::regex("omptarget"), "no");
+
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(spo_xml));
+  xmlNodePtr root = doc.getRoot();
+  xmlNodePtr ein1 = xmlFirstElementChild(root);
+
+  EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, root);
+  auto spo = einSet.createSPOSetFromXML(ein1);
+  REQUIRE(spo);
+  REQUIRE(spo->isOMPoffload() == use_offload);
+
+  const int nel   = elec_.R.size();
+  const int norbs = spo->getOrbitalSetSize();
+
+  // reference orbital derivatives
+  SPOSet::ValueVector psiV(norbs);
+  SPOSet::GradVector gradV(norbs);
+  SPOSet::HessVector hessV(norbs);
+
+  // all-components output, filled once and compared with every single-component call
+  SPOSet::StrainValueMatrices dphi_all, dlapl_all;
+  SPOSet::StrainGradMatrices dgrad_all;
+  for (int comp = 0; comp < OHMMS_DIM * OHMMS_DIM; ++comp)
+  {
+    dphi_all[comp].resize(nel, norbs);
+    dlapl_all[comp].resize(nel, norbs);
+    dgrad_all[comp].resize(nel, norbs);
+  }
+  spo->evaluateGradStrainAll(elec_, 0, nel, dphi_all, dgrad_all, dlapl_all);
+
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      CAPTURE(mu, nu);
+      const int comp = mu * OHMMS_DIM + nu;
+
+      ValueMatrix dphi(nel, norbs), dlapl(nel, norbs);
+      GradMatrix dgrad(nel, norbs);
+      spo->evaluateGradStrain(elec_, 0, nel, mu, nu, dphi, dgrad, dlapl);
+
+      // values-only overload: must overwrite stale data with zeros
+      ValueMatrix dphi_only(nel, norbs);
+      dphi_only = ValueType(1.0);
+      spo->evaluateGradStrain(elec_, 0, nel, mu, nu, dphi_only);
+
+      for (int iel = 0; iel < nel; ++iel)
+      {
+        spo->evaluateVGH(elec_, iel, psiV, gradV, hessV);
+        for (int iorb = 0; iorb < norbs; ++iorb)
+        {
+          CAPTURE(iel, iorb);
+          // the definition, from the orbital gradient and Hessian
+          CHECK(dphi(iel, iorb) == ValueType(0.0));
+          CHECK(dphi_only(iel, iorb) == ValueType(0.0));
+          for (int lambda = 0; lambda < OHMMS_DIM; ++lambda)
+          {
+            CAPTURE(lambda);
+            if (lambda == mu)
+              CHECK(dgrad(iel, iorb)[lambda] == -gradV[iorb][nu]);
+            else
+              CHECK(dgrad(iel, iorb)[lambda] == ValueType(0.0));
+          }
+          CHECK(dlapl(iel, iorb) == ValueType(-2.0) * hessV[iorb](mu, nu));
+
+          // the all-components entry point reproduces the single-component call exactly
+          CHECK(dphi_all[comp](iel, iorb) == dphi(iel, iorb));
+          CHECK(dlapl_all[comp](iel, iorb) == dlapl(iel, iorb));
+          for (int lambda = 0; lambda < OHMMS_DIM; ++lambda)
+            CHECK(dgrad_all[comp](iel, iorb)[lambda] == dgrad(iel, iorb)[lambda]);
+        }
+      }
+    }
+}
+
+TEST_CASE("Einspline SPO strain derivatives", "[wavefunction]")
+{
+  test_einset_diamond_strain(true);
+  test_einset_diamond_strain(false);
+}
+
 TEST_CASE("Einspline SPO from HDF diamond_2x1x1 5 electrons", "[wavefunction]")
 {
-  Communicate* c = OHMMS::Controller;
+  Communicate& c(*OHMMS::Controller);
 
   Lattice lattice;
   // diamondC_2x1x1
@@ -521,7 +658,7 @@ TEST_CASE("Einspline SPO from HDF diamond_2x1x1 5 electrons", "[wavefunction]")
 
 TEST_CASE("EinsplineSetBuilder CheckLattice", "[wavefunction]")
 {
-  Communicate* c = OHMMS::Controller;
+  Communicate& c(*OHMMS::Controller);
 
   Lattice lattice;
   lattice.R       = 0.0;
@@ -556,6 +693,174 @@ TEST_CASE("EinsplineSetBuilder CheckLattice", "[wavefunction]")
 
   esb.SuperLattice(0, 0) = 1.1;
   REQUIRE_FALSE(esb.CheckLattice());
+}
+
+TEST_CASE("EinsplineSetBuilder throws", "[wavefunction]")
+{
+  Communicate& c(*OHMMS::Controller);
+
+  Lattice lattice;
+  lattice.R = {3.37316115, 3.37316115, 0.0, 0.0, 3.37316115, 3.37316115, 3.37316115, 0.0, 3.37316115};
+
+  ParticleSetPool ptcl = ParticleSetPool(c);
+  ptcl.createSimulationCellByLattice(lattice);
+  auto ions_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  auto elec_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  ParticleSet& ions_(*ions_uptr);
+  ParticleSet& elec_(*elec_uptr);
+
+  ions_.setName("ion");
+  ptcl.addParticleSet(std::move(ions_uptr));
+  ions_.create({2});
+  ions_.R[0] = {0.0, 0.0, 0.0};
+  ions_.R[1] = {1.68658058, 1.68658058, 1.68658058};
+  ions_.update();
+
+  elec_.setName("elec");
+  ptcl.addParticleSet(std::move(elec_uptr));
+  elec_.create({1, 1});
+  elec_.R[0] = {0.0, 0.0, 0.0};
+  elec_.R[1] = {0.0, 1.0, 0.0};
+  elec_.update();
+
+  SECTION("Non-positive orbital set size")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="0"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("Non-positive orbital set size! Please correct attribute \"size\"."));
+  }
+
+  SECTION("Missing source particleset")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="nonexistent_ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("Einspline needs the source particleset"));
+  }
+
+  SECTION("First SPO set must have spindataset 0")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4" spindataset="1"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("The first SPO set must have spindataset=\"0\""));
+  }
+
+  SECTION("Unsupported occupation mode")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4">
+          <occupation mode="unsupported_mode"/>
+        </sposet>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("EinsplineSetBuilder::createSPOSet Only ground state occupation currently supported in EinsplineSetBuilder."));
+  }
+
+  SECTION("Truncate feature removed")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" truncate="yes">
+        <sposet name="updet" size="4"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("The 'truncate' feature of spline SPO has been removed. Please use hybrid orbital representation."));
+  }
+
+  SECTION("Twistnum outside acceptable range")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="10" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("AnalyzeTwists2. twistnum input value 10 is outside the acceptable range [0, 1).\n"));
+  }
+
+  SECTION("Input twist not found in super twists")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twist="0.1 0.2 0.3" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError,
+                         Catch::Matchers::Message("AnalyzeTwists2. Input twist [   0.10000   0.20000   0.30000] not found in the list of super twists above.\n"));
+  }
+
+  SECTION("Orbital H5 file contains no spin down data")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4" spindataset="0"/>
+        <sposet name="downdet" size="4" spindataset="1"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    xmlNodePtr spo1 = xmlFirstElementChild(doc.getRoot());
+    auto spo_up = einSet.createSPOSetFromXML(spo1);
+    REQUIRE(spo_up);
+    xmlNodePtr spo2 = xmlNextElementSibling(spo1);
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(spo2), UniformCommunicateError,
+                         Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("Orbital H5 file contains no spin down data")));
+  }
+
+  SECTION("spindataset must be non-negative and smaller than number of groups in target particleset")
+  {
+    const char* spo_xml = R"(
+      <sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float">
+        <sposet name="updet" size="4" spindataset="0"/>
+        <sposet name="downdet" size="4" spindataset="2"/>
+      </sposet_collection>
+    )";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, doc.getRoot());
+    xmlNodePtr spo1 = xmlFirstElementChild(doc.getRoot());
+    auto spo_up = einSet.createSPOSetFromXML(spo1);
+    REQUIRE(spo_up);
+    xmlNodePtr spo2 = xmlNextElementSibling(spo1);
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(spo2), UniformCommunicateError,
+                         Catch::Matchers::Message(
+                             "spindataset must be non-negative and smaller than number of groups in target particleset."));
+  }
 }
 
 } // namespace qmcplusplus

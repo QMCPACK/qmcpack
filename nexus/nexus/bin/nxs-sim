@@ -1,11 +1,17 @@
 #! /usr/bin/env python3
 
-import os
+import argparse
+import difflib
+import json
+import shutil
 import sys
+import textwrap
+import traceback
+from argparse import ArgumentParser
+from collections.abc import Sequence
 from pathlib import Path
-from optparse import OptionParser
 
-if sys.version_info[0:3] < (3, 12, 0):
+if sys.version_info[0:3] < (3, 12, 0):  # pragma: no cover
     v = sys.version_info[0:3]
     print(
        f"Your version of Python ({v[0]}.{v[1]}.{v[2]}) is less than the minimum required for Nexus!\n"
@@ -19,7 +25,7 @@ if sys.version_info[0:3] < (3, 12, 0):
 # Locate and import the closely coupled Nexus module
 search_basepath = Path(__file__).resolve().parent.parent
 nexus_library_search_path = search_basepath.parent
-def find_nexus_modules():
+def find_nexus_modules() -> None:  # pragma: no cover
     import sys
 
     # "import nexus" will succeed if nexus directory exists without __init__.py in it.
@@ -61,191 +67,300 @@ def find_nexus_modules():
         sys.exit(1)
 #end def find_nexus_modules
 
-# Load Nexus modules
 find_nexus_modules()
-from nexus.developer import obj,save,load
+
+from nexus import nexus_version
+from nexus.developer import load, save
+from nexus.simulation import SimulationImage
 
 
-class SimTool(obj):
+class SimTool:
 
-    indicators = ('setup','sent_files','submitted','finished','failed','got_output','analyzed')
+    indicators = (
+        "setup",
+        "sent_files",
+        "submitted",
+        "finished",
+        "failed",
+        "got_output",
+        "analyzed",
+    )
 
     fields = frozenset(indicators)
+    required_keys = frozenset({"locdir", "infile", "outfile", "sim_image"})
 
+    paths: list[Path]
+    verbose: bool
+    sims: list[dict]
 
-    def __init__(self):
-        self.paths = []
-        self.sims  = []
+    def vprint(self, msg: str) -> None:
+        """Print a message only if :attr:`verbose` is ``True``."""
+        if self.verbose:
+            print(msg)
+
+    def __init__(
+        self,
+        paths: list[Path],
+        *,
+        verbose: bool,
+        disable_load: bool = False,
+    ) -> None:
+        self.paths = paths
+        self.verbose = verbose
+        self.sims = []
+        if disable_load:
+            self.vprint("Skipping image loading.")
+            return
+        self.vprint("Loading sim images:")
+
+        for path in self.paths:
+            self.vprint(f"  ./{path.relative_to(Path.cwd(), walk_up=True)}")
+            try:
+                sim = load(path)
+            except Exception as exc:
+                if self.verbose:
+                    traceback.print_exception(exc)
+                    print()
+                print(f"Failed to load image at path {path}")
+                if not self.verbose:
+                    print("Use `--verbose/-v` to print a complete traceback.")
+                sys.exit(1)
+            if isinstance(sim, SimulationImage):
+                # After PR #6394, we no longer use SimulationImage to store sims,
+                # so we want to just grab the attributes inside its internal dict.
+                sim = vars(sim)
+            if not set(sim.keys()).issuperset(SimTool.required_keys):
+                print(
+                    f"File ./{path.relative_to(Path.cwd(), walk_up=True)} "
+                    "does not appear to be a simulation pickle!\n"
+                    f"It is missing the following fields: {sorted(SimTool.required_keys)}"
+                )
+                sys.exit(1)
+
+            self.sims.append(sim)
+        self.vprint("Done!\n")
     #end def __init__
 
 
-    def load(self,paths):
-        for path in paths:
-            sim = load(path)
-            self.sims.append(sim)
-            self.paths.append(path)
-        #end for
-    #end def load
-
-
-    def write_state(self,fields=()):
-        if len(fields)==0:
+    def write_state(self, fields: Sequence[str] = ()) -> None:
+        if len(fields) == 0:
             fields = self.indicators
-        #end if
-        forbidden = set(fields)-set(self.fields)
-        if len(forbidden)>0:
-            msg = 'unrecognized fields encountered:\n'
-            for f in forbidden:
-                msg += f'  {f}\n'
-            #end for
-            raise ValueError(msg)
-        #end if
-        for i in range(len(self.paths)):
-            path = self.paths[i]
-            sim  = self.sims[i]
-            print(path)
+
+        field_len = max(map(len, fields)) + 1
+        for i, path in enumerate(self.paths):
+            sim = self.sims[i]
+            print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             for f in fields:
-                print(f'   {f:<12} {int(sim[f])}')
-            #end for
-        #end for
+                print(f"  {f + ':':<{field_len}} {sim[f]}")
+            print()
     #end def write_state
 
 
-    def write_state_all(self,fields=()):
-        if len(fields)==0:
-            fields = self.indicators
-        #end if
-        forbidden = set(fields)-set(self.fields)
-        if len(forbidden)>0:
-            msg = 'unrecognized fields encountered:\n'
-            for f in forbidden:
-                msg += f'  {f}\n'
-            #end for
-            raise ValueError(msg)
-        #end if
-        for i in range(len(self.paths)):
-            path = self.paths[i]
-            sim  = self.sims[i]
-            print(path)
-            print(sim)
-        #end for
+    def write_state_all(self) -> None:
+        for i, path in enumerate(self.paths):
+            sim = self.sims[i]
+            print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
+            field_len = max(map(len, sim.keys())) + 1
+            for key, val in sorted(sim.items(), key=lambda x: x[0]):
+                if isinstance(val, dict):
+                    # Pretty-print dicts and nested dicts.
+                    val = textwrap.indent(json.dumps(val, indent=4), "  ").lstrip()
+                else:
+                    val = repr(val)
+                print(f"  {key + ':':<{field_len}} {val}")
+            print()
     #end def write_state_all
 
 
-    def backup(self):
+    def backup(self) -> None:
         for path in self.paths:
-            base,file = os.path.split(path)
-            bufile = os.path.join(base,'backup_'+file)
-            os.system('cp '+path+' '+bufile)
-        #end for
+            backup_file = path.parent / f"backup_{path.name}"
+            print(f"Creating backup of ./{path.relative_to(Path.cwd(), walk_up=True)}")
+            shutil.copy(path, backup_file)
     #end def backup
 
 
-    def restore(self):
+    def restore(self) -> None:
         for path in self.paths:
-            base,file = os.path.split(path)
-            bufile = os.path.join(base,'backup_'+file)
-            os.system('cp '+bufile+' '+path)
-        #end for
+            if path.name == "backup_sim.p":
+                backup_file = path
+                path = path.with_name("sim.p")
+            else:
+                backup_file = path.parent / f"backup_{path.name}"
+            print(f"Restoring backup of ./{path.relative_to(Path.cwd(), walk_up=True)}")
+            shutil.copy(backup_file, path)
     #end def restore
 
 
-    def set_indicators(self,inds,val=1):
-        if len(inds)==0:
-            msg = (
-                'no indicators specified\n'
-                '  options are: '+self.indicators
-                )
-            raise ValueError(msg)
-        #end if
-        forbidden = set(inds)-set(self.indicators)
-        if len(forbidden)>0:
-            msg = 'unrecognized indicators encountered:\n'
-            for f in forbidden:
-                msg += f'  {f}\n'
-            #end for
-            raise ValueError(msg)
-        #end if
-        for i in range(len(self.paths)):
-            path = self.paths[i]
-            sim  = self.sims[i]
+    def set_indicators(self, inds: Sequence[str], *, val: bool = True) -> None:
+        for i, path in enumerate(self.paths):
+            self.vprint(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
+            sim = self.sims[i]
+            spacing = max(map(len, inds)) + 1
             for ind in inds:
-                sim[ind] = val
-                if ind=='submitted' and val==0:
-                    sim.process_id = None
-                #end if
-            #end for
-            save(sim,path)
-        #end for
-    #end def set_indicators
+                if ind == "submitted" and val is False:
+                    self.vprint(
+                        f"  {ind + ':':<{spacing}} {sim[ind]} -> {val} "
+                        "(and setting sim.process_id to None)"
+                    )
+                    sim["process_id"] = None
+                else:
+                    self.vprint(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
 
+                sim[ind] = val
+            save(sim, path)
+        self.vprint("Changes completed.")
+    #end def set_indicators
 #end class SimTool
 
 
-if __name__=='__main__':
-    parser = OptionParser()
-    (opts,inargs) = parser.parse_args()
+if __name__ == "__main__":
+    parser = ArgumentParser(
+        prog="nxs-sim",
+        usage=(
+            f"nxs-sim [command] [-h] [paths ...] [{{{', '.join(SimTool.indicators)}}} ...]"
+        ),
+        description=textwrap.dedent("""
+            Tool for controlling the status indicators of a simulation or
+            creating/restoring backups of a simulation pickle.
 
-    allowed_commands = ['show','showall','complete','reset','set','unset','backup','restore']
-    if len(inargs)==0:
-        print('simtool usage:')
-        print('  allowed commands are')
-        for comm in allowed_commands:
-            print('   ',comm)
-        #end for
-        sys.exit()
-    #end if
+            Commands
+            --------
+            `show`:     Show the selected simulation status indicators, or all
+                      indicators if none are provided.
+            `showall`:  Show all simulation properties, not just status indicators.
+            `complete`: Set simulation status flags to indicate it is completed.
+            `reset`:    Reset all simulation status flags.
+            `set`:      Set the specified simulation status flags to `True`.
+            `unset`:    Set the specified simulation status flags to `False`.
+            `backup`:   Make a backup of the specified simulation pickle at `backup_sim.p`.
+            `restore`:  Take a backup of the specified simulation pickle at `backup_sim.p`
+                      and rename it back to `sim.p`.
+        """),
+        epilog=(
+            "Indicators are required in `set`, `unset`, and are optional in `show`. "
+            "Other subcommands do not accept indicators.\n"
+            "If you are modifying a pickle created with a version of Nexus that "
+            "predates PR #6394, this will convert the pickle from a pickle of "
+            "an instance of `SimulationImage` to a pickle of a `dict`. "
+            "This may result in the image no longer working on legacy Nexus versions."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version="%(prog)s {}.{}.{}".format(*nexus_version)
+    )
+    parser.add_argument(
+        "command",
+        metavar="command",
+        choices={"show", "showall", "complete", "reset", "set", "unset", "backup", "restore"},
+        help="Available commands: {%(choices)s}"
+    )
+    parser.add_argument(
+        "paths_or_inds",
+        nargs="*",
+        help=(
+            "Paths pointing to `sim.p` files and/or indicators. "
+            f"Available indicators are {{{',\xa0'.join(SimTool.indicators)}}}"
+            # \xa0 is non-breaking space
+        ),
+        default=[Path("./sim.p")],
+    )
+    parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="Enable more detailed output. (default: %(default)s)"
+    )
+    parser.add_argument(
+        "--permissive",
+        "-p",
+        action="store_true",
+        help=(
+            "Accept files not labeled `sim.p`. Only allowed when `command='show'`"
+            " (default: %(default)s)"
+        )
+    )
 
-    paths = []
-    command = ''
-    args = []
-    if len(inargs)>0:
-        command = inargs[0]
-        inargs=inargs[1:]
-    #end if
-    for arg in inargs:
-        if os.path.exists(arg):
-            paths.append(arg)
+    args = parser.parse_args()
+
+    command: str = args.command
+    paths_or_inds: list[str] = args.paths_or_inds
+    verbose: bool = args.verbose
+    permissive: bool = args.permissive
+
+    if permissive and command not in {"show", "showall"}:
+        msg = "Cannot use `--permissive/-p` when `command` is not 'show'.\n"
+        parser.exit(1, message=msg)
+
+    paths: list[Path] = []
+    indicators: list[str] = []
+    unrecognized_args = []
+    for item in paths_or_inds:
+        if (
+            (path := Path(item)).exists()
+            and (
+                (permissive or path.name == "sim.p")
+                or (command == "restore" and path.name == "backup_sim.p")
+            )
+        ):
+            paths.append(path.resolve())
+        elif item in SimTool.fields:
+            indicators.append(item)
         else:
-            args.append(arg)
-        #end if
-    #end for
+            close_matches = difflib.get_close_matches(item, SimTool.fields)
+            if len(close_matches) > 0:
+                close_match = close_matches[0]
+            else:
+                close_match = None
+            unrecognized_args.append((item, close_match))
 
+    if len(unrecognized_args) > 0:
+        msg = "Unrecognized arguments:\n"
+        for arg, close_match in unrecognized_args:
+            extra = f" - Did you mean `{close_match}`?" if close_match is not None else ""
+            msg += f"  {arg}{extra}\n"
+        parser.exit(1, message=msg)
 
-    if command not in allowed_commands:
-        msg = 'command '+command+' not recognized'
-        raise ValueError(msg)
-    #end if
+    if command in {"set", "unset"} and len(indicators) == 0:
+        msg = (
+            f"No indicators specified for command `{command}`, see "
+            "`nxs-sim --help` for available indicators.\n"
+        )
+        parser.exit(1, message=msg)
 
-    if len(paths)==0:
-        if os.path.exists('./sim.p'):
-            paths = ['./sim.p']
+    if len(paths) == 0:
+        if (loc_path := Path("sim.p").resolve()).exists():
+            paths.append(loc_path)
         else:
-            msg = 'no simulation images found'
-            raise FileNotFoundError(msg)
-        #end if
-    #end if
+            msg = (
+                "No simulation image files found!\n"
+                "Please check your nxs-sim command."
+            )
+            parser.exit(1, message=msg)
 
-    st = SimTool()
-    st.load(paths)
+    # Don't load if we are restoring a backup. Prevents crashing for corrupted images.
+    st = SimTool(paths, verbose=verbose, disable_load=(command == "restore"))
 
-    if command=='show':
-        st.write_state(args)
-    elif command=='showall':
-        st.write_state_all(args)
-    elif command=='complete':
-        inds = ['setup','sent_files','submitted','finished','got_output','analyzed']
-        st.set_indicators(inds)
-    elif command=='reset':
-        st.set_indicators(st.indicators,val=0)
-    elif command=='set':
-        st.set_indicators(args)
-    elif command=='unset':
-        st.set_indicators(args,val=0)
-    elif command=='backup':
-        st.backup()
-    elif command=='restore':
-        st.restore()
-    #end if
-
-#end if
+    match command:
+        case "show":
+            st.write_state(indicators)
+        case "showall":
+            st.write_state_all()
+        case "complete":
+            indicators = SimTool.fields - {"failed"}
+            st.set_indicators(indicators, val=True)
+        case "reset":
+            st.set_indicators(st.indicators, val=False)
+        case "set":
+            st.set_indicators(indicators, val=True)
+        case "unset":
+            st.set_indicators(indicators, val=False)
+        case "backup":
+            st.backup()
+        case "restore":
+            st.restore()
+        case _:  # pragma: no cover
+            raise RuntimeError("Unreachable!")
