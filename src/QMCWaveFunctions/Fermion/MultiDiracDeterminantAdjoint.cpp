@@ -163,7 +163,7 @@ void MultiDiracDeterminantAdjoint::createDetData(const int ref_det_id,
   for (size_t i = 0; i < C2nodes_unsorted.size(); ++i)
     C2nodes_sorted[i] = det_idx_reverse[C2nodes_unsorted[i]];
 
-  excitation_tree_->build(data_packed, max_exc_level_, sign);
+  excitation_tree_->build(data_packed, sign);
   resize();
 }
 

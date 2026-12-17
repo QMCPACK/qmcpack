@@ -419,7 +419,7 @@ TEST_CASE("ExcitationTree high excitations and adjoint/tangent accuracy", "[wave
 
   const size_t ndets = det_signs.size();
   ExcitationTree<RealType> tree;
-  tree.build(det_data, 6, det_signs);
+  tree.build(det_data, det_signs);
   CHECK(tree.getMaxLevel() == 6);
   CHECK(tree.getNumNodes() > 0);
 
@@ -669,7 +669,7 @@ TEST_CASE("ExcitationTree frequency-based row ordering", "[wavefunction]")
   }
 
   ExcitationTree<RealType> tree;
-  tree.build(det_data, 2, det_signs);
+  tree.build(det_data, det_signs);
   CHECK(tree.getMaxLevel() == 2);
   CHECK(tree.getNumNodes() == 6);
 

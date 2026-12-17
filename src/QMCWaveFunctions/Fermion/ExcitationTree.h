@@ -70,14 +70,37 @@ public:
    *         by non-decreasing excitation level (reference det k = 0 first) and
    *         virtual column indices already packed into [0, n_virt). Each entry has
    *         format: [n, row_0..row_{n-1}, col_0..col_{n-1}, row_0..row_{n-1}].
-   *  @param max_input_level Maximum excitation level present in det_data_packed.
    *  @param det_signs Fermionic sign s_k in {+1, -1} for each unique determinant k.
    */
-  void build(const std::vector<int>& det_data_packed, int max_input_level, const std::vector<RealType>& det_signs)
+  void build(const std::vector<int>& det_data_packed, const std::vector<RealType>& det_signs)
   {
     const size_t ndets = det_signs.size();
-    max_level_         = max_input_level;
     det_tree_sign_.assign(ndets, RealType(0));
+
+    // Pass 1: find max excitation level and count per-row excitation frequencies
+    // for prefix-sharing row ordering.
+    max_level_ = 0;
+    std::vector<size_t> row_freq;
+#ifndef NDEBUG
+    int prev_n = 0;
+#endif
+    for (size_t k = 0, off = 0; k < ndets; ++k)
+    {
+      const int n = det_data_packed[off];
+#ifndef NDEBUG
+      assert(n >= prev_n);
+      prev_n = n;
+#endif
+      max_level_ = std::max(max_level_, n);
+      for (int i = 0; i < n; ++i)
+      {
+        const size_t r = static_cast<size_t>(det_data_packed[off + 1 + i]);
+        if (r >= row_freq.size())
+          row_freq.resize(r + 1, 0);
+        ++row_freq[r];
+      }
+      off += static_cast<size_t>(3 * n + 1);
+    }
 
     if (max_level_ == 0)
     {
@@ -93,31 +116,6 @@ public:
         det_tree_sign_[0] = det_signs[0];
       return;
     }
-
-    // Pass 1: count per-row excitation frequencies for prefix-sharing row ordering.
-    std::vector<size_t> row_freq;
-#ifndef NDEBUG
-    int prev_n               = 0;
-    int discovered_max_level = 0;
-#endif
-    for (size_t k = 0, off = 0; k < ndets; ++k)
-    {
-      const int n = det_data_packed[off];
-#ifndef NDEBUG
-      assert(n >= prev_n && n <= max_level_);
-      prev_n               = n;
-      discovered_max_level = std::max(discovered_max_level, n);
-#endif
-      for (int i = 0; i < n; ++i)
-      {
-        const size_t r = static_cast<size_t>(det_data_packed[off + 1 + i]);
-        if (r >= row_freq.size())
-          row_freq.resize(r + 1, 0);
-        ++row_freq[r];
-      }
-      off += static_cast<size_t>(3 * n + 1);
-    }
-    assert(discovered_max_level == max_level_);
 
     // Order rows by descending excitation frequency (ties by ascending index) so
     // the most common holes stay in shared lower-level prefixes and rarer holes
