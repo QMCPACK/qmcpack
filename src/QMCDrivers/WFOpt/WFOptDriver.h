@@ -135,6 +135,10 @@ private:
 
   /// Choice of eigenvalue solver
   std::string eigensolver_;
+  /// Relative eigenvalue cutoff for Jacobi-scaled subspace solver
+  FullPrecRealType svd_tol_;
+  /// Minimum whitened/S-norm |c_tilde_0| overlap for ground-state selection in subspace solver
+  RealType min_c0_;
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;

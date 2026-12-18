@@ -64,6 +64,8 @@ WFOptDriver::WFOptDriver(
           "WFOptDriver"),
       Max_iterations(1),
       param_tol(1e-4),
+      svd_tol_(1e-8),
+      min_c0_(0.1),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -110,6 +112,8 @@ WFOptDriver::WFOptDriver(
   m_param.add(sr_tau, "sr_tau");
   m_param.add(sr_regularization, "sr_regularization");
   m_param.add(sr_tolerance, "sr_tolerance");
+  m_param.add(svd_tol_, "svd_tol");
+  m_param.add(min_c0_, "min_c0");
 }
 
 /** Clean up the vector */
@@ -500,7 +504,8 @@ void WFOptDriver::process(xmlNodePtr q)
   m_param.add(eigensolver_, "eigensolver",
               {
                   "inverse", // Inverse + nonsymmetric eigenvalue solver
-                  "general"  // General eigenvalue problem solver
+                  "general", // General eigenvalue problem solver
+                  "subspace" // Jacobi-scaled subspace eigenvalue solver
               });
 
   oAttrib.put(q);
@@ -564,10 +569,19 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
     descentEngineObj = std::make_unique<DescentEngine>(myComm, opt_xml);
 
   // check shift sanity
-  if (shift_i_input <= 0.0)
+  if (eigensolver_ == "subspace")
+  {
+    if (shift_i_input < 0.0)
+      throw std::runtime_error("shift_i must be non-negative in WFOptDriver::put");
+  }
+  else if (shift_i_input <= 0.0)
     throw std::runtime_error("shift_i must be positive in WFOptDriver::put");
   if (shift_s_input <= 0.0)
     throw std::runtime_error("shift_s must be positive in WFOptDriver::put");
+  if (svd_tol_ < 0.0)
+    throw std::runtime_error("svd_tol must be non-negative in WFOptDriver::put");
+  if (min_c0_ < 0.0 || min_c0_ > 1.0)
+    throw std::runtime_error("min_c0 must be in [0, 1] in WFOptDriver::put");
 
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
@@ -717,13 +731,16 @@ void WFOptDriver::one_shift_run()
               << "Solving eigenvalue problem" << std::endl
               << "**************************" << std::endl;
 
-    invMat.copy(ovlMat);
     // apply the identity shift
     for (int i = 1; i < N; i++)
-    {
       hamMat(i, i) += bestShift_i;
-      if (invMat(i, i) == 0)
-        invMat(i, i) = bestShift_i * bestShift_s;
+
+    if (eigensolver_ != "subspace")
+    {
+      invMat.copy(ovlMat);
+      for (int i = 1; i < N; i++)
+        if (invMat(i, i) == 0)
+          invMat(i, i) = bestShift_i * bestShift_s;
     }
 
     // apply the overlap shift
@@ -742,6 +759,12 @@ void WFOptDriver::one_shift_run()
     {
       app_log() << "  Using inverse + regular eigenvalue solver (geev)" << std::endl;
       lowestEV = LinearMethod::getLowestEigenvector_Inv(hamMat, invMat, parameterDirections);
+    }
+    else if (eigensolver_ == "subspace")
+    {
+      app_log() << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
+                << ", min_c0 = " << min_c0_ << ")" << std::endl;
+      lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, parameterDirections, svd_tol_, min_c0_);
     }
     else if (eigensolver_ == "arpack")
     {
