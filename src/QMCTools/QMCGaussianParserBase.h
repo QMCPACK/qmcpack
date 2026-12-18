@@ -28,6 +28,11 @@
 #include "Particle/ParticleSet.h"
 #include "hdf/hdf_archive.h"
 
+namespace qmcplusplus::converter
+{
+struct BasisOptions;
+}
+
 using namespace qmcplusplus;
 
 struct QMCGaussianParserBase
@@ -120,13 +125,13 @@ struct QMCGaussianParserBase
   std::vector<std::pair<int, double>> coeff2csf;
 
   QMCGaussianParserBase();
-  QMCGaussianParserBase(int argc, char** argv);
+  explicit QMCGaussianParserBase(const converter::BasisOptions& basis_options);
 
   virtual ~QMCGaussianParserBase() = default;
 
   void setOccupationNumbers();
 
-  void createGridNode(int argc, char** argv);
+  void createGridNode(const converter::BasisOptions& basis_options);
 
   void createSPOSets(xmlNodePtr, xmlNodePtr);
   void createSPOSetsH5(xmlNodePtr, xmlNodePtr);

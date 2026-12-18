@@ -116,7 +116,7 @@ QMCGaussianParserBase::QMCGaussianParserBase()
       Z(0)
 {}
 
-QMCGaussianParserBase::QMCGaussianParserBase(int argc, char** argv)
+QMCGaussianParserBase::QMCGaussianParserBase(const converter::BasisOptions& basis_options)
     : multideterminant(false),
       multidetH5(false),
       BohrUnit(true),
@@ -148,7 +148,7 @@ QMCGaussianParserBase::QMCGaussianParserBase(int argc, char** argv)
       numMO(0),
       readNO(0),
       readGuess(0),
-      numMO2print(-1),
+      numMO2print(basis_options.num_mo),
       ci_size(0),
       ci_nca(0),
       ci_ncb(0),
@@ -189,7 +189,7 @@ QMCGaussianParserBase::QMCGaussianParserBase(int argc, char** argv)
   Image[0] = 8;
   Image[1] = 8;
   Image[2] = 8;
-  createGridNode(argc, argv);
+  createGridNode(basis_options);
 }
 
 void QMCGaussianParserBase::init()
@@ -1689,47 +1689,13 @@ xmlNodePtr QMCGaussianParserBase::createJ1()
   return j1;
 }
 
-void QMCGaussianParserBase::createGridNode(int argc, char** argv)
+void QMCGaussianParserBase::createGridNode(const converter::BasisOptions& basis_options)
 {
   gridPtr = std::unique_ptr<xmlNode, void (*)(xmlNodePtr)>(xmlNewNode(NULL, (const xmlChar*)"grid"), xmlFreeNode);
-  std::string gridType("log");
-  std::string gridFirst("1.e-6");
-  std::string gridLast("1.e2");
-  std::string gridSize("1001");
-  int iargc = 1;
-  while (iargc < argc)
-  {
-    std::string a(argv[iargc]);
-    const auto nextArgument = [&] { return qmcplusplus::converter::takeArgument(argc, argv, iargc, a); };
-    if (a == "-gridtype")
-    {
-      gridType = nextArgument();
-    }
-    else if (a == "-frst" || a == "-first")
-    {
-      gridFirst = nextArgument();
-      qmcplusplus::converter::parseReal(gridFirst.c_str(), a);
-    }
-    else if (a == "-last")
-    {
-      gridLast = nextArgument();
-      qmcplusplus::converter::parseReal(gridLast.c_str(), a);
-    }
-    else if (a == "-size")
-    {
-      gridSize = nextArgument();
-      qmcplusplus::converter::parseInteger(gridSize.c_str(), a);
-    }
-    else if (a == "-numMO")
-    {
-      numMO2print = qmcplusplus::converter::parseInteger(nextArgument(), a);
-    }
-    ++iargc;
-  }
-  xmlNewProp(gridPtr.get(), (const xmlChar*)"type", (const xmlChar*)gridType.c_str());
-  xmlNewProp(gridPtr.get(), (const xmlChar*)"ri", (const xmlChar*)gridFirst.c_str());
-  xmlNewProp(gridPtr.get(), (const xmlChar*)"rf", (const xmlChar*)gridLast.c_str());
-  xmlNewProp(gridPtr.get(), (const xmlChar*)"npts", (const xmlChar*)gridSize.c_str());
+  xmlNewProp(gridPtr.get(), (const xmlChar*)"type", (const xmlChar*)basis_options.grid_type.c_str());
+  xmlNewProp(gridPtr.get(), (const xmlChar*)"ri", (const xmlChar*)basis_options.grid_first.c_str());
+  xmlNewProp(gridPtr.get(), (const xmlChar*)"rf", (const xmlChar*)basis_options.grid_last.c_str());
+  xmlNewProp(gridPtr.get(), (const xmlChar*)"npts", (const xmlChar*)basis_options.grid_size.c_str());
 }
 
 void QMCGaussianParserBase::dump(const std::string& psi_tag, const std::string& ion_tag)

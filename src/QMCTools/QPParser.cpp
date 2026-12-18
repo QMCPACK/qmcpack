@@ -31,7 +31,8 @@ QPParser::QPParser()
   numAO        = 0;
 }
 
-QPParser::QPParser(int argc, char** argv) : QMCGaussianParserBase(argc, argv)
+QPParser::QPParser(const converter::BasisOptions& basis_options)
+    : QMCGaussianParserBase(basis_options)
 {
   basisName      = "Gaussian";
   Normalized     = "no";

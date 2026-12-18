@@ -65,7 +65,8 @@ void cosciRep::printInfo(std::ostream& os, int& tot_state_count)
   }
 }
 
-DiracParser::DiracParser(int argc, char** argv) : QMCGaussianParserBase(argc, argv)
+DiracParser::DiracParser(const converter::BasisOptions& basis_options)
+    : QMCGaussianParserBase(basis_options)
 {
   ECP          = false;
   BohrUnit     = true;

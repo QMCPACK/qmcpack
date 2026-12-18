@@ -17,6 +17,15 @@
 
 namespace qmcplusplus::converter
 {
+struct BasisOptions
+{
+  std::string grid_type  = "log";
+  std::string grid_first = "1.e-6";
+  std::string grid_last  = "1.e2";
+  std::string grid_size  = "1001";
+  int num_mo            = -1;
+};
+
 inline const char* takeArgument(int argc, char** argv, int& index, const std::string& option)
 {
   if (index + 1 >= argc)

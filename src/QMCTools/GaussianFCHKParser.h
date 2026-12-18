@@ -26,7 +26,7 @@ class GaussianFCHKParser : public QMCGaussianParserBase, public OhmmsAsciiParser
 public:
   GaussianFCHKParser();
 
-  GaussianFCHKParser(int argc, char** argv);
+  explicit GaussianFCHKParser(const converter::BasisOptions& basis_options);
 
   void parse(const std::string& fname) override;
 

@@ -31,7 +31,8 @@ LCAOHDFParser::LCAOHDFParser()
   NFZC         = 0;
 }
 
-LCAOHDFParser::LCAOHDFParser(int argc, char** argv) : QMCGaussianParserBase(argc, argv)
+LCAOHDFParser::LCAOHDFParser(const converter::BasisOptions& basis_options)
+    : QMCGaussianParserBase(basis_options)
 {
   basisName      = "Gaussian";
   Normalized     = "no";

@@ -145,12 +145,26 @@ add_converter_argument_failure_test(overflowing-count "Invalid integer for -Natu
 add_converter_argument_failure_test(nonfinite-threshold "Invalid real number for -threshold" -threshold nan)
 add_converter_argument_failure_test(invalid-grid-first "Invalid real number for -first" -gamess ignored.out -first 1e-6junk)
 add_converter_argument_failure_test(missing-grid-size "Missing argument for -size" -gamess ignored.out -size)
+add_converter_argument_failure_test(missing-grid-type-before-flag "Missing argument for -gridtype" -gamess ignored.out
+                                    -gridtype -hdf5)
+add_converter_argument_failure_test(invalid-grid-type "Invalid grid type for -gridtype" -gamess ignored.out -gridtype
+                                    unknown)
 
 add_test(
   NAME deterministic-converter-valid-options
   COMMAND ${converter_exe} -gamess "${CMAKE_CURRENT_SOURCE_DIR}/test_He_sto3g/he.out" -prefix validated-options
           -threshold 1e-8 -NbImages 2 3 4 -first 1e-6 -last 100 -size +1001 -numMO 1)
-set_tests_properties(deterministic-converter-valid-options PROPERTIES LABELS "converter;deterministic" TIMEOUT 120)
+add_test(
+  NAME deterministic-converter-prefix-matches-grid-option
+  COMMAND ${converter_exe} -gamess "${CMAKE_CURRENT_SOURCE_DIR}/test_He_sto3g/he.out" -prefix -first)
+set_tests_properties(deterministic-converter-valid-options deterministic-converter-prefix-matches-grid-option
+                     PROPERTIES LABELS "converter;deterministic" TIMEOUT 120)
+if("asan" IN_LIST ENABLE_SANITIZER)
+  set_property(
+    TEST deterministic-converter-valid-options deterministic-converter-prefix-matches-grid-option
+    APPEND
+    PROPERTY ENVIRONMENT LSAN_OPTIONS=${LSAN_OPTIONS})
+endif()
 
 if(HAVE_GPAW)
   include("${qmcpack_SOURCE_DIR}/CMake/python.cmake")

@@ -122,7 +122,7 @@ General use of ``convert4qmc`` can be prompted by running with no options:
    convert [-gaussian|gamess|-orbitals|-dirac|-rmg]
    filename
   [-nojastrow -hdf5 -prefix title -addCusp -production -NbImages NimageX NimageY NimageZ]
-  [-psi_tag psi0 -ion_tag ion0 -gridtype log|log0|linear -first ri -last rf]
+  [-psi_tag psi0 -ion_tag ion0 -gridtype log|linear -first ri -last rf]
   [-size npts -ci file.out -threshold cimin -TargetState state_number
   -NaturalOrbitals NumToRead -optDetCoeffs]
   Defaults : -gridtype log -first 1e-6 -last 100 -size 1001 -ci required
@@ -567,14 +567,13 @@ These parameters control how the basis set is projected on a grid. The default p
 
 Tags
   **keyword**   **Value**       **default** **description**
-  ``-gridtype`` log|log0|linear log         Grid type
+  ``-gridtype`` log|linear      log         Grid type
   ``-first``    double          1e-6        First point of the grid
   ``-last``     double          100         Last point of the grid
   ``-size``     int             1001        Number of point in the grid
 =============== =============== =========== ===========================
 
--  **-gridtype** Grid type can be logarithmic, logarithmic base 10, or
-   linear
+-  **-gridtype** Grid type can be logarithmic or linear.
 
 -  **-first** First value of the grid
 

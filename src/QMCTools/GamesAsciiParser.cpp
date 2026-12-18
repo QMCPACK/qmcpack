@@ -38,7 +38,8 @@ GamesAsciiParser::GamesAsciiParser()
   FixValence   = true;
 }
 
-GamesAsciiParser::GamesAsciiParser(int argc, char** argv) : QMCGaussianParserBase(argc, argv)
+GamesAsciiParser::GamesAsciiParser(const converter::BasisOptions& basis_options)
+    : QMCGaussianParserBase(basis_options)
 {
   basisName      = "Gaussian";
   Normalized     = "no";

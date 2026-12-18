@@ -29,7 +29,7 @@ class GamesAsciiParser : public QMCGaussianParserBase, public OhmmsAsciiParser
 public:
   GamesAsciiParser();
 
-  GamesAsciiParser(int argc, char** argv);
+  explicit GamesAsciiParser(const converter::BasisOptions& basis_options);
 
   std::streampos pivot_begin;
   std::vector<std::string> tags;

@@ -23,7 +23,7 @@ class RMGParser : public QMCGaussianParserBase, public OhmmsAsciiParser
 public:
   RMGParser();
 
-  RMGParser(int argc, char** argv);
+  explicit RMGParser(const converter::BasisOptions& basis_options);
 
   std::vector<std::string> ECP_names;
   int NumberOfSpins;

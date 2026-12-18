@@ -39,7 +39,7 @@ int main(int argc, char** argv)
   {
     std::cout << "Usage: convert [-gaussian|-gamess|-orbitals|-dirac|-rmg] filename " << std::endl;
     std::cout << "[-nojastrow -hdf5 -prefix title -addCusp -production -NbImages NimageX NimageY NimageZ]" << std::endl;
-    std::cout << "[-psi_tag psi0 -ion_tag ion0 -gridtype log|log0|linear -first ri -last rf]" << std::endl;
+    std::cout << "[-psi_tag psi0 -ion_tag ion0 -gridtype log|linear -first ri -last rf]" << std::endl;
     std::cout << "[-size npts -multidet multidet.h5 -ci file.out -threshold cimin -TargetState state_number "
                  "-NaturalOrbitals NumToRead -optDetCoeffs]"
               << std::endl;
@@ -65,7 +65,17 @@ int main(int argc, char** argv)
       std::cout.setf(std::ios::right, std::ios::adjustfield);
       std::cout.precision(12);
       QMCGaussianParserBase::init();
-      std::unique_ptr<QMCGaussianParserBase> parser;
+      enum class InputFormat
+      {
+        infer,
+        gaussian,
+        gamess,
+        dirac,
+        orbitals,
+        rmg
+      };
+      InputFormat input_format = InputFormat::infer;
+      qmcplusplus::converter::BasisOptions basis_options;
       int iargc = 1;
       std::string in_file(argv[1]);
 
@@ -95,31 +105,31 @@ int main(int argc, char** argv)
         const auto nextArgument = [&] { return qmcplusplus::converter::takeArgument(argc, argv, iargc, a); };
         if (a == "-gaussian")
         {
-          in_file = nextArgument();
-          parser  = std::make_unique<GaussianFCHKParser>(argc, argv);
+          in_file      = nextArgument();
+          input_format = InputFormat::gaussian;
         }
         else if (a == "-gamess")
         {
-          in_file = nextArgument();
-          parser  = std::make_unique<GamesAsciiParser>(argc, argv);
+          in_file      = nextArgument();
+          input_format = InputFormat::gamess;
         }
         else if (a == "-dirac")
         {
-          in_file = nextArgument();
-          parser  = std::make_unique<DiracParser>(argc, argv);
-          usehdf5 = true;
+          in_file      = nextArgument();
+          input_format = InputFormat::dirac;
+          usehdf5      = true;
         }
         else if (a == "-orbitals")
         {
-          in_file = nextArgument();
-          parser  = std::make_unique<LCAOHDFParser>(argc, argv);
-          h5      = true;
+          in_file      = nextArgument();
+          input_format = InputFormat::orbitals;
+          h5           = true;
         }
         else if (a == "-rmg")
         {
-          in_file = nextArgument();
-          parser  = std::make_unique<RMGParser>(argc, argv);
-          h5      = true;
+          in_file      = nextArgument();
+          input_format = InputFormat::rmg;
+          h5           = true;
         }
         else if (a == "-hdf5")
         {
@@ -186,9 +196,33 @@ int main(int argc, char** argv)
         {
           readGuess = qmcplusplus::converter::parseInteger(nextArgument(), a);
         }
-        else if (a == "-gridtype" || a == "-frst" || a == "-first" || a == "-last" || a == "-size" || a == "-numMO")
+        else if (a == "-gridtype")
         {
-          nextArgument();
+          basis_options.grid_type = nextArgument();
+          if (!basis_options.grid_type.empty() && basis_options.grid_type.front() == '-')
+            throw std::invalid_argument("Missing argument for " + a);
+          if (basis_options.grid_type != "log" && basis_options.grid_type != "linear")
+            throw std::invalid_argument("Invalid grid type for " + a + ": '" + basis_options.grid_type +
+                                        "' (expected log or linear)");
+        }
+        else if (a == "-frst" || a == "-first")
+        {
+          basis_options.grid_first = nextArgument();
+          qmcplusplus::converter::parseReal(basis_options.grid_first.c_str(), a);
+        }
+        else if (a == "-last")
+        {
+          basis_options.grid_last = nextArgument();
+          qmcplusplus::converter::parseReal(basis_options.grid_last.c_str(), a);
+        }
+        else if (a == "-size")
+        {
+          basis_options.grid_size = nextArgument();
+          qmcplusplus::converter::parseInteger(basis_options.grid_size.c_str(), a);
+        }
+        else if (a == "-numMO")
+        {
+          basis_options.num_mo = qmcplusplus::converter::parseInteger(nextArgument(), a);
         }
         else if (a == "-zeroCI")
         {
@@ -218,31 +252,47 @@ int main(int argc, char** argv)
         std::cerr << "Can only use one of: -NaturalOrbitals or -readInitialGuess. \n";
         abort();
       }
-      //Failed to create a parser. Try with the extension
       auto ext = getExtension(in_file);
-      if (parser == 0)
+      if (input_format == InputFormat::infer)
       {
         if (ext == "Fchk")
         {
           app_warning() << "Creating GaussianFCHKParser" << std::endl;
-          parser = std::make_unique<GaussianFCHKParser>(argc, argv);
+          input_format = InputFormat::gaussian;
         }
         else if (ext == "h5")
         {
           app_warning() << "Creating LCAOHDFParser" << std::endl;
-          parser = std::make_unique<LCAOHDFParser>(argc, argv);
-          h5     = true;
+          input_format = InputFormat::orbitals;
+          h5           = true;
         }
         else if (ext == "out")
         {
           app_warning() << "Creating GamesAsciiParser" << std::endl;
-          parser = std::make_unique<GamesAsciiParser>(argc, argv);
+          input_format = InputFormat::gamess;
         }
-        else
-        {
-          std::cerr << "Unknown extension: " << ext << std::endl;
-          exit(1);
-        }
+      }
+      std::unique_ptr<QMCGaussianParserBase> parser;
+      switch (input_format)
+      {
+      case InputFormat::gaussian:
+        parser = std::make_unique<GaussianFCHKParser>(basis_options);
+        break;
+      case InputFormat::gamess:
+        parser = std::make_unique<GamesAsciiParser>(basis_options);
+        break;
+      case InputFormat::dirac:
+        parser = std::make_unique<DiracParser>(basis_options);
+        break;
+      case InputFormat::orbitals:
+        parser = std::make_unique<LCAOHDFParser>(basis_options);
+        break;
+      case InputFormat::rmg:
+        parser = std::make_unique<RMGParser>(basis_options);
+        break;
+      case InputFormat::infer:
+        std::cerr << "Unknown extension: " << ext << std::endl;
+        exit(1);
       }
       if (useprefix != true)
       {

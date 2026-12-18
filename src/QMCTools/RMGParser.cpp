@@ -20,7 +20,11 @@
 
 RMGParser::RMGParser() { PBC = true; }
 
-RMGParser::RMGParser(int argc, char** argv) : QMCGaussianParserBase(argc, argv) { PBC = true; }
+RMGParser::RMGParser(const converter::BasisOptions& basis_options)
+    : QMCGaussianParserBase(basis_options)
+{
+  PBC = true;
+}
 
 void RMGParser::getCell(const std::string& fname)
 {

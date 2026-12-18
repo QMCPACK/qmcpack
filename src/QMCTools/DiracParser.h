@@ -73,7 +73,7 @@ class DiracParser : public QMCGaussianParserBase, public OhmmsAsciiParser
   using normMapType = std::map<std::string, double>;
 
 public:
-  DiracParser(int argc, char** argv);
+  explicit DiracParser(const converter::BasisOptions& basis_options);
   void parse(const std::string& fname) override;
 
 private:

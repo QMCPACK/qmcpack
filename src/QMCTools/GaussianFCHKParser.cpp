@@ -29,7 +29,8 @@ GaussianFCHKParser::GaussianFCHKParser()
   FixValence = true;
 }
 
-GaussianFCHKParser::GaussianFCHKParser(int argc, char** argv) : QMCGaussianParserBase(argc, argv)
+GaussianFCHKParser::GaussianFCHKParser(const converter::BasisOptions& basis_options)
+    : QMCGaussianParserBase(basis_options)
 {
   basisName  = "Gaussian-G2";
   Normalized = "no";

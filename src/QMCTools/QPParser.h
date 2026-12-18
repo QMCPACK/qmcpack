@@ -26,7 +26,7 @@ class QPParser : public QMCGaussianParserBase, public OhmmsAsciiParser
 public:
   QPParser();
 
-  QPParser(int argc, char** argv);
+  explicit QPParser(const converter::BasisOptions& basis_options);
 
   std::streampos pivot_begin;
   std::vector<std::string> tags;

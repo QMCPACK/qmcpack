@@ -26,7 +26,7 @@ class LCAOHDFParser : public QMCGaussianParserBase, public OhmmsAsciiParser
 public:
   LCAOHDFParser();
 
-  LCAOHDFParser(int argc, char** argv);
+  explicit LCAOHDFParser(const converter::BasisOptions& basis_options);
 
   std::streampos pivot_begin;
   std::vector<std::string> tags;
