@@ -23,14 +23,18 @@ enum class OptimizerType
   ONESHIFTONLY,
   DESCENT,
   GRADIENT_TEST,
-  STOCHASTIC_RECONFIGURATION_CG
+  STOCHASTIC_RECONFIGURATION_CG,
+  PROJECTED_INVERSE_ITERATION,
+  MIN_STOCHASTIC_RECONFIGURATION
 };
 
 const std::map<std::string, OptimizerType> OptimizerNames =
     {{"quartic", OptimizerType::QUARTIC}, {"rescale", OptimizerType::RESCALE}, {"linemin", OptimizerType::LINEMIN},
   {"OneShiftOnly", OptimizerType::ONESHIFTONLY}, {"descent", OptimizerType::DESCENT},
      {"gradient_test", OptimizerType::GRADIENT_TEST},
-     {"sr_cg", OptimizerType::STOCHASTIC_RECONFIGURATION_CG}};
+     {"sr_cg", OptimizerType::STOCHASTIC_RECONFIGURATION_CG},
+     {"pii", OptimizerType::PROJECTED_INVERSE_ITERATION},
+     {"minSR", OptimizerType::MIN_STOCHASTIC_RECONFIGURATION}};
 
 } // namespace qmcplusplus
 #endif

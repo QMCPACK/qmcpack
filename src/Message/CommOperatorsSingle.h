@@ -47,6 +47,10 @@ inline void Communicate::bcast(T*, int, int)
 
 
 template<typename T>
+inline void Communicate::recv(int source, int tag, T&)
+{}
+
+template<typename T>
 inline void Communicate::gather(T& sb, T& rb, int dest)
 { rb = sb; }
 
