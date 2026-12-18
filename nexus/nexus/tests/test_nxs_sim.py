@@ -187,7 +187,7 @@ def test_sim_clears_timestamps(tmp_path):
     # Set some flags to True
     flags = ("created_directories", "setup", "sent_files", "submitted")
     command = (
-        f"{sys.executable} {EXE} set -v {simp_path} {' '.join(flags)}"
+        f"{sys.executable} {EXE} set {simp_path} {' '.join(flags)} -v"
     )
     out, *_ = execute(command)
 
@@ -223,7 +223,7 @@ Changes completed.
     # Set some flags to False
     flags = ("created_directories", "setup", "sent_files")
     command = (
-        f"{sys.executable} {EXE} unset -v {simp_path} {' '.join(flags)}"
+        f"{sys.executable} {EXE} unset {simp_path} {' '.join(flags)} -v"
     )
     out, *_ = execute(command)
 
@@ -284,7 +284,7 @@ def test_sim_handles_old_pickles(tmp_path):
     # Set some flags to True to cause timestamps to get added
     flags = ("created_directories", "setup", "sent_files", "submitted")
     command = (
-        f"{sys.executable} {EXE} set -v {simp_path} {' '.join(flags)}"
+        f"{sys.executable} {EXE} set {simp_path} {' '.join(flags)} -v"
     )
     out, *_ = execute(command)
 
