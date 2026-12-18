@@ -4557,7 +4557,7 @@ class Frontier(Supercomputer):
     sockets_per_node = 4
     cores_per_socket = 14
     ram_per_node     = 64
-    queue_size       = 1000
+    queue_size       = 30
     app_launcher     = "srun"
     sub_launcher     = "sbatch"
     queue_querier    = "squeue"
