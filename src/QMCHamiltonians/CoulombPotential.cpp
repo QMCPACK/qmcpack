@@ -393,7 +393,7 @@ void CoulombPotential::mw_evaluatePerParticle(const RefVectorWithLeader<Operator
       for (const auto& listener : is_active ? listeners : ion_listeners)
         listener.report(iw, name_, va_sample);
     }
-    else
+    else if (coulomb_pot.is_active)
     {
       coulomb_pot.value_ = evaluate_spAB(pset.getDistTableAB(myTableIndex), coulomb_pot.Pa.Z.first_address(),
                                          pset.Z.first_address(), va_sample, vb_sample);
@@ -476,7 +476,7 @@ std::unique_ptr<OperatorBase> CoulombPotential::makeClone(ParticleSet& qp) const
       return std::make_unique<CoulombPotential>(Pa, false, ComputeForces, true);
   }
   else
-    return std::make_unique<CoulombPotential>(Pa, qp, true);
+    return std::make_unique<CoulombPotential>(Pa, qp, is_active);
 }
 
 } // namespace qmcplusplus

@@ -440,6 +440,13 @@ TEST_CASE("Open Coulomb reports particle energies", "[hamiltonian]")
     CoulombPotential op(ions, electrons, true);
     check_reports(op, 2, 3, -(0.5 + 0.25 + 1.0 / 6 + 1.0 + 1.0 / 3 + 0.2));
   }
+  SECTION("inactive electron-ion")
+  {
+    CoulombPotential op(ions, electrons, false);
+    check_reports(op, 0, 0, 0);
+    auto clone = op.makeClone(electrons);
+    check_reports(dynamic_cast<CoulombPotential&>(*clone), 0, 0, 0);
+  }
 }
 
 TEST_CASE("AC Force", "[hamiltonian]")
