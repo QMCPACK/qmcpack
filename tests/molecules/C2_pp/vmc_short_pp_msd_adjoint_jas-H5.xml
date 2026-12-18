@@ -1,13 +1,13 @@
 <?xml version="1.0"?>
 <simulation>
 <project id="C2_TZ_PP_SHORT_H5_MSDJ" series="1">
-  <parameter name="driver_version">batched</parameter>
+  <parameter name="driver_version">legacy</parameter>
 </project>
 
 
   <!-- input from gaussian converter -->
   <include href="C2.structure.xml"/>
-  <include href="C2-H5-msd_no_precompute.wfj.xml"/>
+  <include href="C2-H5-msd_adjoint.wfj.xml"/>
 
   <!--  Hamiltonian -->
   <hamiltonian name="h0" type="generic" target="e">

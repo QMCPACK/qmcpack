@@ -12,7 +12,7 @@
       </sposet>
      </sposet_collection>
     <determinantset> 
-      <multideterminant optimize="no" spo_up="spo-up" spo_dn="spo-dn" algorithm="table_method">
+      <multideterminant optimize="no" spo_up="spo-up" spo_dn="spo-dn" algorithm="adjoint">
         <detlist size="240" type="DETS" nca="0" ncb="0" nea="4" neb="4" nstates="58" cutoff="1e-20" href="C2.h5"/>
       </multideterminant>
     </determinantset>
