@@ -18,6 +18,10 @@
 
 #include "LinearMethod.h"
 #include "Eigensolver.h"
+#include <cassert>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
 #include <vector>
 #include "CostFunction.h"
 #include <CPU/BLAS.hpp>
@@ -46,6 +50,86 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Gen(Matrix<Real>& A, Matri
   Real zerozero = A(0, 0);
   Eigensolver::solveGeneralizedEigenvalues(A, B, alphar, eigenT);
   return selectEigenvalue(alphar, eigenT, zerozero, ev);
+}
+
+LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real>& A,
+                                                               const Matrix<Real>& B,
+                                                               std::vector<Real>& ev,
+                                                               FullPrecReal tol,
+                                                               Real min_c0)
+{
+  std::vector<Real> eigenvals;
+  std::vector<bool> is_real;
+  std::vector<Real> c0_overlaps;
+  Matrix<Real> eigenvectors;
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(A, B, tol, eigenvals, is_real, c0_overlaps, eigenvectors);
+  return selectGroundStateEigenvector(eigenvals, is_real, c0_overlaps, eigenvectors, ev, min_c0);
+}
+
+LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<Real>& eigenvals,
+                                                              const std::vector<bool>& is_real,
+                                                              const std::vector<Real>& c0_overlaps,
+                                                              const Matrix<Real>& eigenvectors,
+                                                              std::vector<Real>& ev,
+                                                              Real min_c0)
+{
+  const int M = static_cast<int>(eigenvals.size());
+  const int N = static_cast<int>(ev.size());
+  assert(M >= 1);
+  assert(N >= 1);
+  assert(static_cast<int>(is_real.size()) == M);
+  assert(static_cast<int>(c0_overlaps.size()) == M);
+  assert(eigenvectors.rows() == M);
+  assert(eigenvectors.cols() == N);
+
+  int best_idx         = -1;
+  Real best_eval       = std::numeric_limits<Real>::max();
+  int fallback_idx     = -1;
+  Real fallback_c0     = Real(-1);
+  Real fallback_eval   = std::numeric_limits<Real>::max();
+
+  for (int k = 0; k < M; ++k)
+  {
+    if (!is_real[k] || !std::isfinite(eigenvals[k]))
+      continue;
+    const Real c0_raw = eigenvectors(k, 0);
+    if (c0_raw == Real(0) || !std::isfinite(c0_raw))
+      continue;
+
+    const Real overlap = c0_overlaps[k];
+    if (overlap >= min_c0)
+    {
+      if (best_idx < 0 || eigenvals[k] < best_eval)
+      {
+        best_idx  = k;
+        best_eval = eigenvals[k];
+      }
+    }
+
+    if (fallback_idx < 0 || overlap > fallback_c0 || (overlap == fallback_c0 && eigenvals[k] < fallback_eval))
+    {
+      fallback_idx  = k;
+      fallback_c0   = overlap;
+      fallback_eval = eigenvals[k];
+    }
+  }
+
+  int selected_idx = best_idx;
+  if (selected_idx < 0)
+  {
+    if (fallback_idx < 0)
+      throw std::runtime_error("selectGroundStateEigenvector: no real eigenvector with non-zero c0 found");
+    app_log() << "No real eigenvector reached min_c0 = " << min_c0
+              << ". Falling back to real mode with largest |c_tilde_0| = " << fallback_c0 << std::endl;
+    selected_idx = fallback_idx;
+  }
+
+  const Real c0 = eigenvectors(selected_idx, 0);
+  ev[0]         = Real(1);
+  for (int i = 1; i < N; ++i)
+    ev[i] = eigenvectors(selected_idx, i) / c0;
+
+  return eigenvals[selected_idx];
 }
 
 // Input
@@ -91,7 +175,7 @@ LinearMethod::Real LinearMethod::selectEigenvalue(std::vector<Real>& eigenvals,
   {
     app_log() << "No eigenvalues passed initial filter. Trying broader 100 a.u. filter" << std::endl;
 
-    bool found_higher_eigenvalue;
+    bool found_higher_eigenvalue = false;
     for (int i = 0; i < Nl; i++)
     {
       Real evi(eigenvals[i]);
@@ -176,7 +260,7 @@ LinearMethod::Real LinearMethod::getLowestEigenvector(Matrix<Real>& A, std::vect
   {
     app_log() << "No eigenvalues passed initial filter. Trying broader 100 a.u. filter" << std::endl;
 
-    bool found_higher_eigenvalue;
+    bool found_higher_eigenvalue = false;
     for (int i = 0; i < Nl; i++)
     {
       Real evi(alphar[i]);
