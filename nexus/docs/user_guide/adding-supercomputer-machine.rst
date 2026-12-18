@@ -30,10 +30,11 @@ For example:
 - PBS plus ``mpiexec``: see :py:class:`Polaris`, :py:class:`Aurora`.
 - PBS plus ``aprun``: see :py:class:`BlueWatersXE`, :py:class:`BlueWatersXK`, :py:class:`Theta`.
 - LSF plus ``jsrun`` or ``lrun``: see :py:class:`Summit`, :py:class:`Lassen`.
+- Flux plus ``flux run``: see :py:class:`Eldorado`.
 
 If the header and launcher behavior are shared by several machines, consider
-deriving from the existing intermediate class, such as :py:class:`NerscMachine` or
-:py:class:`SnlMachine`. Otherwise, derive directly from :py:class:`Supercomputer`.
+deriving from the existing intermediate class, such as :py:class:`NerscMachine`,
+:py:class:`SnlMachine`, or :py:class:`FluxMachine`. Otherwise, derive directly from :py:class:`Supercomputer`.
 
 
 Adding the Machine Class
@@ -58,6 +59,8 @@ Example Implementation
         cores_per_socket = 128
         ram_per_node     = 512
         queue_size       = 5000
+
+        # These can be left out if you are deriving from a base class that defines them.
         app_launcher     = "srun"
         sub_launcher     = "sbatch"
         queue_querier    = "squeue"
