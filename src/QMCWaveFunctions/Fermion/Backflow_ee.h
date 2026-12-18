@@ -296,12 +296,13 @@ public:
   {
     RealType du, d2u;
     const auto& myTable = P.getDistTableAA(myTableIndex_);
+    DistanceTable::DistRow dist(P.getTotalNum());
+    DistanceTable::DisplRow displ(P.getTotalNum());
     for (int ig = 0; ig < NumGroups; ++ig)
     {
       for (int iat = P.first(ig), last = P.last(ig); iat < last; ++iat)
       {
-        const auto& dist  = myTable.getDistRow(iat);
-        const auto& displ = myTable.getDisplRow(iat);
+        myTable.evalRow(P, iat, dist, displ, 0, iat);
         for (int jat = 0; jat < iat; ++jat)
         {
           if (dist[jat] > 0)
@@ -638,12 +639,13 @@ public:
   {
     RealType du, d2u;
     const auto& myTable = P.getDistTableAA(myTableIndex_);
+    DistanceTable::DistRow dist(P.getTotalNum());
+    DistanceTable::DisplRow displ(P.getTotalNum());
     for (int ig = 0; ig < NumGroups; ++ig)
     {
       for (int iat = P.first(ig), last = P.last(ig); iat < last; ++iat)
       {
-        const auto& dist  = myTable.getDistRow(iat);
-        const auto& displ = myTable.getDisplRow(iat);
+        myTable.evalRow(P, iat, dist, displ, 0, iat);
         for (int jat = 0; jat < iat; ++jat)
         {
           if (dist[jat] > 0)

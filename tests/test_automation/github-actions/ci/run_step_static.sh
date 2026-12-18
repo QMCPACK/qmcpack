@@ -46,7 +46,6 @@ case "$1" in
       *"ClangTidy22-NoMPI-"*)
         echo 'Configure for debug mode'
         cmake -GNinja \
-              -DCMAKE_C_COMPILER=clang-22 \
               -DCMAKE_CXX_COMPILER=clang++-22 \
               -DQMC_MIXED_PRECISION=$IS_MIXED_PRECISION \
               -DCMAKE_BUILD_TYPE=Debug \

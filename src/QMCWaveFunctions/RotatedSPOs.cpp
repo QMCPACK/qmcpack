@@ -565,16 +565,17 @@ void RotatedSPOs::log_antisym_matrix(const ValueMatrix& mat, ValueMatrix& output
     }
 }
 
-void RotatedSPOs::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                      const OptVariables& optvars,
-                                      ValueVector& psi,
-                                      const ValueVector& psiinv,
-                                      std::vector<ValueType>& ratios,
-                                      Matrix<ValueType>& dratios,
-                                      int FirstIndex,
-                                      int LastIndex)
+void RotatedSPOs::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                              const OptVariables& optvars,
+                                              const std::vector<ValueType>& weights,
+                                              const std::vector<ValueType>& comp_ratios,
+                                              Vector<ValueType>& dhpsioverpsi,
+                                              int FirstIndex,
+                                              int LastIndex)
 {
-  Phi_->evaluateDetRatios(VP, psi, psiinv, ratios);
+  const size_t nq = comp_ratios.size();
+  assert(weights.size() == nq);
+  assert(VP.getTotalNum() == nq);
 
   const size_t nel = LastIndex - FirstIndex;
   const size_t nmo = Phi_->getOrbitalSetSize();
@@ -615,6 +616,8 @@ void RotatedSPOs::evaluateDerivRatios(const VirtualParticleSet& VP,
 
   for (int iat = 0; iat < VP.getTotalNum(); iat++)
   {
+    const ValueType wq = weights[iat] * comp_ratios[iat];
+
     Phi_->evaluateValue(VP, iat, tmp_psi);
 
     for (int j = 0; j < nmo; j++)
@@ -639,14 +642,15 @@ void RotatedSPOs::evaluateDerivRatios(const VirtualParticleSet& VP,
       int kk = myVars.where(i);
       if (kk >= 0)
       {
-        int j            = IsComplex_t<ValueType>::value ? i / 2 : i;
-        const int p      = m_act_rot_inds_.at(j).first;
-        const int q      = m_act_rot_inds_.at(j).second;
-        dratios(iat, kk) = T(p, q) - T_orig(p, q); // dratio size is (nknot, num_vars)
+        int j         = IsComplex_t<ValueType>::value ? i / 2 : i;
+        const int p   = m_act_rot_inds_.at(j).first;
+        const int q   = m_act_rot_inds_.at(j).second;
+        ValueType drv = T(p, q) - T_orig(p, q);
 #ifdef QMC_COMPLEX
         if (i % 2 == 1)
-          dratios(iat, kk) *= ComplexType(0, 1);
+          drv *= ComplexType(0, 1);
 #endif
+        dhpsioverpsi[kk] += wq * drv;
       }
     }
   }

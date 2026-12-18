@@ -18,6 +18,29 @@
 namespace qmcplusplus
 {
 
+TEST_CASE("ModernStringUtils_formatString", "[utilities]")
+{
+  SECTION("printf field widths and precision")
+  {
+    CHECK(formatString("%5s %8.2f", "E", -1.25) == "    E    -1.25");
+    CHECK(formatString("%-5s %04d %%", "E", 7) == "E     0007 %");
+  }
+
+  SECTION("values exceeding field widths are not truncated")
+  {
+    CHECK(formatString("%3s", "energy") == "energy");
+    CHECK(formatString("%3d", 123456) == "123456");
+  }
+
+  SECTION("empty output") { CHECK(formatString("%s", "").empty()); }
+
+  SECTION("output grows beyond fixed-size report buffers")
+  {
+    const std::string long_label(4096, 'x');
+    CHECK(formatString("label: %10s %d\n", long_label.c_str(), 42) == "label: " + long_label + " 42\n");
+  }
+}
+
 TEST_CASE("ModernStringUtils_strToLower", "[utilities]")
 {
   std::string test_string("IamAMixedCaseTest_String");
@@ -31,6 +54,12 @@ TEST_CASE("ModernStringUtils_strToLower", "[utilities]")
   CHECK(i_am_not_just_ascii ==
         "\xab"
         "not_just_ascii");
+}
+
+TEST_CASE("ModernStringUtils_zeroPadInteger", "[utilities]")
+{
+  CHECK(zeroPadInteger(7, 3) == "007");
+  CHECK(zeroPadInteger(-7, 3) == "-07");
 }
 
 TEST_CASE("ModernStringUtils_split", "[utilities]")

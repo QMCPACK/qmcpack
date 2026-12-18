@@ -173,6 +173,9 @@ string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE)
 message(STATUS "CMAKE_BUILD_TYPE is ${CMAKE_BUILD_TYPE}")
 
 option(VPL_OMP "Use OpenMP threading for Vendor Performance Libraries" ${QMC_OMP})
+set(QMC_VECLIB
+    "AUTO"
+    CACHE STRING "Vector math library for compiler auto-vectorization (AUTO, none, libmvec, or compiler-specific)")
 option(QMC_BUILD_SANDBOX_ONLY "Build only applications in Sandbox directory" OFF)
 option(ENABLE_GCOV "Enable code coverage" OFF)
 option(ENABLE_PYCOV "Enable python code coverage" OFF)
@@ -243,10 +246,20 @@ else(CMAKE_TOOLCHAIN_FILE)
   # On Cray's machine
   #------------------------
   get_filename_component(BASE_CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME)
-  if($ENV{CRAYPE_VERSION} MATCHES "." AND NOT BASE_CXX_COMPILER_NAME STREQUAL "CC")
-    message(WARNING "Cray Programming Environment has been detected but C++ compiler wrapper CC is not used! "
-                    "Please use cc/CC as the C/C++ compiler to ensure correct cross-compiling for the compute nodes "
-                    "unless you understand cross-compiling and intend not to use Cray compiler wrappers.")
+  if(NOT "$ENV{CRAYPE_VERSION}" STREQUAL "")
+    if(BASE_CXX_COMPILER_NAME STREQUAL "CC")
+      message(WARNING
+        "Cray compiler wrapper CC is used (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Cray compiler wrappers can cause issues with include and library paths. "
+        "Please avoid using CC: unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection), "
+        "and specify the underlying C++ compiler directly as CMAKE_CXX_COMPILER.")
+    else()
+      message(WARNING
+        "Cray Programming Environment (craype) is loaded (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Please unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection).")
+    endif()
   endif()
 
   include(inspectCompiler)
@@ -402,7 +415,8 @@ if(QMC_MPI)
   if(NOT MPI_FOUND)
     message(
       FATAL_ERROR
-        "MPI support not found! Provide MPI compiler wrappers or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
+        "MPI support not found! Provide MPI via MPI_HOME, CMAKE_PREFIX_PATH, or MPI_CXX_COMPILER, "
+        "or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
     )
   endif(NOT MPI_FOUND)
 
@@ -442,13 +456,13 @@ if(QMC_MPI)
     endif(NOT MPIEXEC_PREFLAGS)
   endif()
 
-  if(NOT ${CMAKE_CXX_COMPILER} STREQUAL ${MPI_CXX_COMPILER})
-    set(MPI_WARNING_LIST
-        "Building MPI version without using MPI compiler wrappers.\n"
-        "This may not build qmcpack correctly. To ensure the correct version, specify the compiler wrappers to cmake.\n"
-        "For example: cmake -DCMAKE_CXX_COMPILER=mpic++\n"
-        "To build without MPI, pass '-DQMC_MPI=OFF' to cmake")
-    message(WARNING ${MPI_WARNING_LIST})
+  if("${CMAKE_CXX_COMPILER}" STREQUAL "${MPI_CXX_COMPILER}")
+    message(
+      WARNING
+        "Using an MPI compiler wrapper (${CMAKE_CXX_COMPILER}) as CMAKE_CXX_COMPILER is discouraged.\n"
+        "Please specify the underlying C++ compiler directly via -DCMAKE_CXX_COMPILER=<compiler> "
+        "(e.g., g++, clang++, icpx) and let CMake's FindMPI locate MPI "
+        "(optionally passing -DMPI_CXX_COMPILER=<wrapper> or setting MPI_HOME / CMAKE_PREFIX_PATH).")
   endif()
 
   message(STATUS "MPI runner MPIEXEC_EXECUTABLE : ${MPIEXEC_EXECUTABLE}")
@@ -480,7 +494,8 @@ add_library(Math::BLAS_LAPACK INTERFACE IMPORTED)
 
 find_package(VendorPerfLibs REQUIRED COMPONENTS lapack)
 target_link_libraries(Math::BLAS_LAPACK INTERFACE VPL::lapack)
-if(VPL_lapack_ID STREQUAL "IntelMKL")
+get_target_property(VPL_LAPACK_VENDOR VPL::lapack VPL_VENDOR)
+if(VPL_LAPACK_VENDOR STREQUAL "IntelMKL")
   target_compile_definitions(Math::BLAS_LAPACK INTERFACE "HAVE_MKL")
 endif()
 
@@ -490,9 +505,10 @@ endif()
 add_library(Math::scalar_vector_functions INTERFACE IMPORTED)
 find_package(VendorPerfLibs COMPONENTS vml)
 if(VendorPerfLibs_FOUND)
-  if(VPL_vml_ID STREQUAL "IntelMKL")
+  get_target_property(VPL_VML_VENDOR VPL::vml VPL_VENDOR)
+  if(VPL_VML_VENDOR STREQUAL "IntelMKL")
     target_compile_definitions(Math::scalar_vector_functions INTERFACE "HAVE_MKL;HAVE_MKL_VML")
-  elseif(VPL_vml_ID STREQUAL "AOCL")
+  elseif(VPL_VML_VENDOR STREQUAL "AOCL")
     target_compile_definitions(Math::scalar_vector_functions INTERFACE "HAVE_AMD_LIBM")
   endif()
   target_link_libraries(Math::scalar_vector_functions INTERFACE VPL::vml)
@@ -765,7 +781,9 @@ if(ENABLE_ROCM)
     target_link_libraries(ROCM::libraries INTERFACE roc::rocsolver roc::rocrand)
   endif()
   message("Project HIP_FLAGS: ${CMAKE_HIP_FLAGS}")
-  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" OFF)
+  # Default ON to work around ROCm/KFD SVM memory access faults when mixing
+  # hipHostRegister with OpenMP offload transfers (see issue #6503).
+  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" ON)
   if(QMC_DISABLE_HIP_HOST_REGISTER)
     message(STATUS "Use of hipHostRegister disabled")
   endif()

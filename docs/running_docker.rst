@@ -100,7 +100,7 @@ Use the regular Linux environment build instructions for QMCPACK:
 
 		  cmake -GNinja \
 		   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-		   -DCMAKE_CXX_COMPILER=mpicxx \
+		   -DCMAKE_CXX_COMPILER=g++ \
 		   -DQMC_COMPLEX=0 \
 		   ..
 

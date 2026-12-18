@@ -57,7 +57,6 @@ private:
   int addNextTag();
   std::string getTagName(const std::string& tag, tagType type) const;
   int checkForPOD(const XmlElement& before, const XmlElement& after) const;
-  int startComment(long position, long length) const;
   int endComment(long position, long length) const;
 
 public:
@@ -66,7 +65,6 @@ public:
   std::string getTag(int i) const;
   std::string getStreamSection(const std::streampos& start, const std::streampos& end) const;
   void findChildElements(int start, std::vector<int>& childIndices, int& podIndex) const;
-  void listAll() const;
 
 private:
   std::istream* stream_;

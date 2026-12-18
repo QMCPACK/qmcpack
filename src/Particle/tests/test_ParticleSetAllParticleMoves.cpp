@@ -47,12 +47,15 @@ void checkDistances(const ParticleSet& elecs, int aa_id, int ab_id, const Partic
     const ParticleSet::PosType displacement = lhs - rhs;
     return std::sqrt(dot(displacement, displacement));
   };
-  const auto& aa = elecs.getDistTableAA(aa_id).getDistances();
+  const auto& aa = elecs.getDistTableAA(aa_id);
   const auto& ab = elecs.getDistTableAB(ab_id).getDistances();
+  DistanceTable::DistRow aa_dist(elecs.getTotalNum());
+  DistanceTable::DisplRow aa_displ(elecs.getTotalNum());
   for (int ip = 0; ip < elecs.getTotalNum(); ++ip)
   {
+    aa.evalRow(elecs, ip, aa_dist, aa_displ, 0, ip);
     for (int jp = 0; jp < ip; ++jp)
-      CHECK(aa[ip][jp] == Approx(distance(elecs.R[ip], elecs.R[jp])));
+      CHECK(aa_dist[jp] == Approx(distance(elecs.R[ip], elecs.R[jp])));
     for (int ion = 0; ion < ions.getTotalNum(); ++ion)
       CHECK(ab[ip][ion] == Approx(distance(elecs.R[ip], ions.R[ion])));
   }

@@ -16,8 +16,10 @@
 #define QMCPLUSPLUS_ONEBODYSPINJASTROW_OPTIMIZED_SOA_H
 #include "Configuration.h"
 #include "Particle/DistanceTable.h"
+#include "Particle/VirtualParticleSet.h"
 #include "CPU/VectorOps.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
+#include "RadialFunctor.h"
 #include "Utilities/qmc_common.h"
 #include "Utilities/IteratorUtility.h"
 #include "CPU/SIMD/aligned_allocator.hpp"
@@ -30,13 +32,11 @@ namespace qmcplusplus
 /** @ingroup WaveFunctionComponent
  *  @brief Specialization for one-body Jastrow function using multiple functors
  */
-template<class FT>
+template<typename T>
 struct J1Spin : public WaveFunctionComponent
 {
-  ///alias FuncType
-  using FuncType = FT;
   ///type of each component U, dU, d2U;
-  using valT = typename FT::real_type;
+  using valT = T;
   ///element position type
   using posT = TinyVector<valT, OHMMS_DIM>;
   ///use the same container
@@ -76,7 +76,7 @@ struct J1Spin : public WaveFunctionComponent
   Vector<posT> Grad;
   Vector<valT> Lap;
   ///container for the unique Jastrow functors (size NumGroups x NumTargetGroups)
-  std::vector<std::unique_ptr<FT>> J1UniqueFunctors;
+  std::vector<std::unique_ptr<RadialFunctor<T>>> J1UniqueFunctors;
 
   std::vector<std::pair<int, int>> OffSet;
   Vector<RealType> dLogPsi;
@@ -120,7 +120,7 @@ struct J1Spin : public WaveFunctionComponent
       for (int j = 0; j < NumTargetGroups; j++)
         if (rhs.J1UniqueFunctors[i * NumTargetGroups + j])
         {
-          auto fc = std::make_unique<FT>(*rhs.J1UniqueFunctors[i * NumTargetGroups + j].get());
+          auto fc = std::unique_ptr<RadialFunctor<T>>(rhs.J1UniqueFunctors[i * NumTargetGroups + j]->makeClone());
           addFunc(i, std::move(fc), j);
         }
     myVars = rhs.myVars;
@@ -145,7 +145,7 @@ struct J1Spin : public WaveFunctionComponent
     DistIndice.resize(Nions);
   }
 
-  void addFunc(int source_type, std::unique_ptr<FT> afunc, int target_type = -1)
+  void addFunc(int source_type, std::unique_ptr<RadialFunctor<T>> afunc, int target_type = -1)
   {
     // if target type is not specified J1UniqueFunctors[i*NumTargetGroups + (0:NumTargetGroups)] is assigned
     // if target type is specified J1UniqueFunctors[i*NumTargetGroups + j] is assigned
@@ -502,7 +502,7 @@ struct J1Spin : public WaveFunctionComponent
 
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override
   {
-    auto cloned_J1Spin = std::make_unique<J1Spin<FT>>(*this, tqp);
+    auto cloned_J1Spin = std::make_unique<J1Spin<T>>(*this, tqp);
     return cloned_J1Spin;
   }
 
