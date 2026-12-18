@@ -284,11 +284,17 @@ void NEEnergyDensityEstimator::evaluate(ParticleSet& pset, const MCPWalker& walk
     }
     else
     {
+      const auto reported_ions = Vs.size();
+      if (reported_ions != 0 && reported_ions != static_cast<std::size_t>(n_ions_))
+        throw UniformCommunicateError("EnergyDensity estimator \"" + my_name_ + "\" received " +
+                                      std::to_string(reported_ions) + " ion potential values for " +
+                                      std::to_string(n_ions_) + " static ions.");
+
       int offset = outside_buffer_offset + N_EDVALS;
       for (int ion = 0; ion < n_ions_; ++ion, offset += N_EDVALS)
       {
         data_[offset + W] += weight;
-        if (Vs.size() != 0)
+        if (reported_ions != 0)
           data_[offset + V] += weight * Vs[ion];
       }
     }

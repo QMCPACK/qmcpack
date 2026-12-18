@@ -21,6 +21,7 @@
 #include "PerParticleHamiltonianLogger.h"
 #include "ValidEnergyDensityInput.h"
 #include "Particle/Walker.h"
+#include "Message/UniformCommunicateError.h"
 #include <MinimalParticlePool.h>
 #include <MinimalWaveFunctionPool.h>
 #include <MinimalHamiltonianPool.h>
@@ -189,6 +190,18 @@ TEST_CASE("NEEnergyDensityEstimator writes ion points separately from the grid",
   NEEnergyDensityEstimator estimator(input, gold.particle_pool.getPool());
   auto crowd = estimator.spawnCrowdClone();
 
+  REQUIRE(gold.pset_ions.getTotalNum() > 1);
+  auto fewer_ions = std::make_unique<ParticleSet>(gold.pset_ions.getSimulationCell());
+  fewer_ions->setName(gold.pset_ions.getName());
+  fewer_ions->getSpeciesSet() = gold.pset_ions.getSpeciesSet();
+  fewer_ions->create({1});
+  fewer_ions->R[0] = gold.pset_ions.R[0];
+  NEEnergyDensityEstimator::PSPool mismatched_pool;
+  mismatched_pool.emplace("ion", std::move(fewer_ions));
+  mismatched_pool.emplace("e", std::make_unique<ParticleSet>(gold.pset_elec));
+  NEEnergyDensityEstimator mismatched_estimator(input, mismatched_pool);
+  auto mismatched_crowd = mismatched_estimator.spawnCrowdClone();
+
   auto hams = run.getHamList();
   auto psets = run.getPSetList();
   auto wfns = run.getTwfList();
@@ -197,6 +210,7 @@ TEST_CASE("NEEnergyDensityEstimator writes ion points separately from the grid",
   const ResourceCollectionTeamLock pset_lock(run.getPSetRes(), psets);
   const ResourceCollectionTeamLock wfn_lock(run.getTwfRes(), wfns);
   crowd->registerListeners(hams.getLeader());
+  mismatched_crowd->registerListeners(hams.getLeader());
   PerParticleHamiltonianLogger logger({}, 0);
   logger.registerListeners(hams.getLeader());
   ParticleSet::mw_update(psets);
@@ -204,6 +218,7 @@ TEST_CASE("NEEnergyDensityEstimator writes ion points separately from the grid",
   const auto energies = QMCHamiltonian::mw_evaluate(hams, wfns, psets);
   walkers[0].Weight = walkers[1].Weight = 1;
   FakeRandom<QMCTraits::FullPrecRealType> rng;
+  CHECK_THROWS_AS(mismatched_crowd->accumulate(walkers, psets, wfns, hams, rng), UniformCommunicateError);
   crowd->accumulate(walkers, psets, wfns, hams, rng);
   estimator.collect({*crowd});
   estimator.normalize(0.5);
