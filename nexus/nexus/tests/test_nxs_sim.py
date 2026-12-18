@@ -1,5 +1,4 @@
 import datetime as dt
-import pickle
 import shutil
 import sys
 from pathlib import Path
@@ -76,7 +75,7 @@ def test_sim(tmp_path):
   got_output:          True
   analyzed:            True
   exited_queue:        True
-  timed_out:           True
+  timed_out:           False
 '''
 
     assert(out.strip() == out_ref.strip())
@@ -131,7 +130,7 @@ def test_sim(tmp_path):
   got_output:          False
   analyzed:            False
   exited_queue:        True
-  timed_out:           True
+  timed_out:           False
 '''
 
     assert(out.strip() == out_ref.strip())
@@ -252,10 +251,7 @@ Changes completed.
 #end def test_sim_clears_timestamps
 
 
-@isolate_nexus_core
 def test_sim_handles_old_pickles(tmp_path):
-    sim = get_sim()
-
     simp_path = Path(shutil.copy(TEST_FILES["old_sim_image"], tmp_path / "sim.p"))
 
     with open(simp_path, "rb") as pkl:

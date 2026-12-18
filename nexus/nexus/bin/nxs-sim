@@ -236,7 +236,7 @@ class SimTool:
                     if val is False and old_val is True and has_timestamp:
                         msg += " (and removing timestamp)"
                         del timestamps[ind]
-                    elif not has_timestamp or (val is True and old_val in {False, None}):
+                    elif val is True and (not has_timestamp or old_val in {False, None}):
                         msg += " (and adding timestamp)"
                         timestamps[ind] = (
                             dt.datetime.now().astimezone().isoformat()
@@ -402,7 +402,7 @@ if __name__ == "__main__":
             st.write_state_all()
         case "complete":
             indicators = sorted(
-                SimTool.fields - {"failed"},
+                SimTool.fields - {"failed", "timed_out"},
                 key=SimTool.indicators.index,
             )
             st.set_indicators(indicators, val=True)
