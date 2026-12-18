@@ -95,8 +95,7 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
   std::set<int> others_sorted;
   for (const auto& source : input_.get_sources())
     if (source != elecs.getName())
-      others_sorted.insert(
-          elecs.addTable(getParticleSet(pset_pool, source), DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP));
+      others_sorted.insert(elecs.addTable(getParticleSet(pset_pool, source)));
   other_ids_.resize(others_sorted.size());
   other_offsets_.resize(others_sorted.size());
   copy(others_sorted.begin(), others_sorted.end(), other_ids_.begin());
