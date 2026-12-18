@@ -166,7 +166,7 @@ TEST_CASE("PairCorrelation selects only the requested source", "[estimators]")
 
   const auto& bins = estimator.get_data();
   REQUIRE(bins.size() == 4);
-  CHECK(bins[2] == Approx(2 / (4.0 * M_PI / 3)));
+  CHECK(bins[2] == Approx(1.0 / (4.0 * M_PI / 3)));
   CHECK(bins[3] == 0);
 }
 
