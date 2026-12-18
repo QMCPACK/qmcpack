@@ -191,7 +191,8 @@ TEST_CASE("getLowestEigenvector_Subspace", "[drivers]")
     Real eval_gen = LinearMethod::getLowestEigenvector_Gen(Ham_gen, Ovlp_gen, ev_gen);
 
     std::vector<Real> ev_sub(N, Real(0));
-    Real eval_sub = LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, ev_sub, 1e-8, Real(0.1));
+    const std::vector<bool> all_active(N - 1, true);
+    Real eval_sub = LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, all_active, ev_sub, 1e-8, Real(0.1));
 
     CHECK(eval_sub == Approx(eval_gen).epsilon(1e-4));
     for (int i = 0; i < N; ++i)
@@ -232,7 +233,8 @@ TEST_CASE("getLowestEigenvector_Subspace", "[drivers]")
     Ham(4, 0) = 1.0;
 
     std::vector<Real> ev_sub(N, Real(0));
-    Real eval_sub = LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, ev_sub, 1e-8, Real(0.1));
+    const std::vector<bool> all_active(N - 1, true);
+    Real eval_sub = LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, all_active, ev_sub, 1e-8, Real(0.1));
 
     // Exact 2x2 ground-state eigenvalue for H = [[-2, 0.3], [0.3, 4]], S = [[1, 0], [0, 2]]:
     // (-2 - l)(4 - 2l) - 0.09 = 2(l^2 - 4) - 0.09 = 0 => l = -sqrt(4.045)
@@ -245,6 +247,40 @@ TEST_CASE("getLowestEigenvector_Subspace", "[drivers]")
     CHECK(ev_sub[2] == Approx(0.0).margin(1e-5));
     CHECK(ev_sub[3] == Approx(expected_dp3).margin(1e-4));
     CHECK(ev_sub[4] == Approx(0.0).margin(1e-12));
+  }
+
+  SECTION("Freezes under-sampled noisy parameter via active_params mask")
+  {
+    const int N = 3;
+    Matrix<Real> Ovlp(N, N);
+    Matrix<Real> Ham(N, N);
+    Ovlp = Real(0);
+    Ham  = Real(0);
+
+    Ovlp(0, 0) = 1.0;
+    Ovlp(1, 1) = 2.0;
+    Ovlp(2, 2) = Real(1e-6); // barely sampled knot
+
+    Ham(0, 0) = -2.0;
+    Ham(0, 1) = 0.3;
+    Ham(1, 0) = 0.3;
+    Ham(1, 1) = 4.0;
+    // Noisy negative H on barely sampled knot
+    Ham(0, 2) = Real(1e-3);
+    Ham(2, 0) = Real(1e-3);
+    Ham(2, 2) = Real(-1e-2);
+
+    std::vector<Real> ev_sub(N, Real(0));
+    const std::vector<bool> active_params{true, false};
+    Real eval_sub = LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, active_params, ev_sub, 1e-8, Real(0.1));
+
+    const double expected_eval = -std::sqrt(4.045);
+    const double expected_dp1  = (expected_eval + 2.0) / 0.3;
+
+    CHECK(eval_sub == Approx(expected_eval).epsilon(1e-4));
+    CHECK(ev_sub[0] == Approx(1.0));
+    CHECK(ev_sub[1] == Approx(expected_dp1).margin(1e-4));
+    CHECK(ev_sub[2] == Approx(0.0).margin(1e-12));
   }
 }
 

@@ -123,17 +123,20 @@ void Eigensolver::solveGeneralizedEigenvalues_Inv(Matrix<Real>& A,
 
 void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
                                                        const Matrix<Real>& B,
+                                                       const std::vector<bool>& active_params,
                                                        FullPrecReal tol,
                                                        std::vector<Real>& eigenvals,
                                                        std::vector<bool>& is_real,
                                                        std::vector<Real>& c0_overlaps,
                                                        Matrix<Real>& eigenvectors)
 {
-  const int N = A.rows();
+  const int N  = A.rows();
+  const int Np = N - 1;
   assert(N >= 1);
   assert(A.cols() == N);
   assert(B.rows() == N && B.cols() == N);
   assert(B(0, 0) == Real(1));
+  assert(static_cast<int>(active_params.size()) == Np);
 
   if (tol < FullPrecReal(0))
     throw std::invalid_argument("Subspace eigensolver tolerance must be non-negative");
@@ -147,20 +150,21 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
     eigenvectors(0, 0) = Real(1);
   };
 
-  const int Np = N - 1;
   if (Np == 0)
   {
     return_trivial();
     return;
   }
 
-  // Step 1: Identify active parameters (S_ii > 0) and Jacobi scaling s_i = 1 / sqrt(S_ii)
+  // Step 1: Identify active parameters (unfrozen and S_ii > 0) and Jacobi scaling s_i = 1 / sqrt(S_ii)
   std::vector<int> active;
   std::vector<FullPrecReal> scale;
   active.reserve(Np);
   scale.reserve(Np);
   for (int i = 1; i < N; ++i)
   {
+    if (!active_params[i - 1])
+      continue;
     const FullPrecReal sii = static_cast<FullPrecReal>(B(i, i));
     if (sii > FullPrecReal(0))
     {

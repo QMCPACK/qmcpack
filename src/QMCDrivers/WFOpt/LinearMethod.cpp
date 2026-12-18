@@ -54,6 +54,7 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Gen(Matrix<Real>& A, Matri
 
 LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real>& A,
                                                                const Matrix<Real>& B,
+                                                               const std::vector<bool>& active_params,
                                                                std::vector<Real>& ev,
                                                                FullPrecReal tol,
                                                                Real min_c0)
@@ -62,7 +63,8 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real
   std::vector<bool> is_real;
   std::vector<Real> c0_overlaps;
   Matrix<Real> eigenvectors;
-  Eigensolver::solveGeneralizedEigenvalues_Subspace(A, B, tol, eigenvals, is_real, c0_overlaps, eigenvectors);
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(A, B, active_params, tol, eigenvals, is_real, c0_overlaps,
+                                                    eigenvectors);
   return selectGroundStateEigenvector(eigenvals, is_real, c0_overlaps, eigenvectors, ev, min_c0);
 }
 

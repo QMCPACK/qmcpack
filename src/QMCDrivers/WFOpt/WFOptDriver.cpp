@@ -66,6 +66,7 @@ WFOptDriver::WFOptDriver(
       param_tol(1e-4),
       svd_tol_(1e-8),
       min_c0_(0.1),
+      min_overlap_neff_(10.0),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -114,6 +115,7 @@ WFOptDriver::WFOptDriver(
   m_param.add(sr_tolerance, "sr_tolerance");
   m_param.add(svd_tol_, "svd_tol");
   m_param.add(min_c0_, "min_c0");
+  m_param.add(min_overlap_neff_, "min_overlap_neff");
 }
 
 /** Clean up the vector */
@@ -582,6 +584,8 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
     throw std::runtime_error("svd_tol must be non-negative in WFOptDriver::put");
   if (min_c0_ < 0.0 || min_c0_ > 1.0)
     throw std::runtime_error("min_c0 must be in [0, 1] in WFOptDriver::put");
+  if (min_overlap_neff_ <= 0.0)
+    throw std::runtime_error("min_overlap_neff must be positive in WFOptDriver::put");
 
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
@@ -762,9 +766,24 @@ void WFOptDriver::one_shift_run()
     }
     else if (eigensolver_ == "subspace")
     {
+      const auto& overlap_neff = optTarget->getOverlapEffectiveSamples();
+      assert(static_cast<int>(overlap_neff.size()) == numParams);
+      std::vector<bool> active_params(numParams, false);
+      int num_frozen = 0;
+      for (int i = 0; i < numParams; ++i)
+      {
+        if (overlap_neff[i] > min_overlap_neff_)
+          active_params[i] = true;
+        else
+          ++num_frozen;
+      }
       app_log() << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
-                << ", min_c0 = " << min_c0_ << ")" << std::endl;
-      lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, parameterDirections, svd_tol_, min_c0_);
+                << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
+      if (num_frozen > 0)
+        app_log() << "  Frozen " << num_frozen << " / " << numParams
+                  << " under-sampled parameters with overlap N_eff <= " << min_overlap_neff_ << std::endl;
+      lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
+                                                             svd_tol_, min_c0_);
     }
     else if (eigensolver_ == "arpack")
     {

@@ -64,6 +64,7 @@ public:
    *
    *  @param[in]  A Hamiltonian matrix (N x N)
    *  @param[in]  B Overlap matrix (N x N)
+   *  @param[in]  active_params Per-parameter mask (size N - 1); false entries are frozen before Jacobi scaling
    *  @param[in]  tol Relative eigenvalue cutoff for scaled overlap block (keep lambda >= tol * lambda_max)
    *  @param[out] eigenvals Real parts of eigenvalues (resized to M = 1 + r)
    *  @param[out] is_real True if eigenvalue k is real (alphai[k] == 0) (resized to M)
@@ -72,6 +73,7 @@ public:
    */
   static void solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
                                                    const Matrix<Real>& B,
+                                                   const std::vector<bool>& active_params,
                                                    FullPrecReal tol,
                                                    std::vector<Real>& eigenvals,
                                                    std::vector<bool>& is_real,

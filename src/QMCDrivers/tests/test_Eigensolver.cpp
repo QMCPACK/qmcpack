@@ -184,7 +184,9 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace well-conditioned", "[drivers]")
   std::vector<bool> is_real;
   std::vector<Real> c0_overlaps;
   Matrix<Real> evec_sub;
-  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev_sub, is_real, c0_overlaps, evec_sub);
+  const std::vector<bool> all_active(N - 1, true);
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev_sub, is_real, c0_overlaps,
+                                                    evec_sub);
 
   REQUIRE(ev_sub.size() == N);
   REQUIRE(is_real.size() == N);
@@ -280,7 +282,9 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace singular and collinear", "[driver
   std::vector<bool> is_real;
   std::vector<Real> c0_overlaps;
   Matrix<Real> evec_sub;
-  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev_sub, is_real, c0_overlaps, evec_sub);
+  const std::vector<bool> all_active(N - 1, true);
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev_sub, is_real, c0_overlaps,
+                                                    evec_sub);
 
   // Active parameters = {1, 2, 4}; rank of (1, 2) is 1, rank of (4) is 1 => r = 2, M = 3
   REQUIRE(ev_sub.size() == 3);
@@ -336,7 +340,9 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace complex eigenvalues", "[drivers]"
   std::vector<bool> is_real;
   std::vector<Real> c0_overlaps;
   Matrix<Real> evec_sub;
-  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev_sub, is_real, c0_overlaps, evec_sub);
+  const std::vector<bool> all_active(N - 1, true);
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev_sub, is_real, c0_overlaps,
+                                                    evec_sub);
 
   REQUIRE(ev_sub.size() == 3);
   int num_real    = 0;
@@ -373,7 +379,8 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     std::vector<bool> is_real;
     std::vector<Real> c0_overlaps;
     Matrix<Real> evec;
-    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev, is_real, c0_overlaps, evec);
+    const std::vector<bool> active_params;
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, active_params, 1e-8, ev, is_real, c0_overlaps, evec);
 
     REQUIRE(ev.size() == 1);
     CHECK(ev[0] == Approx(-7.5));
@@ -399,7 +406,8 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     std::vector<bool> is_real;
     std::vector<Real> c0_overlaps;
     Matrix<Real> evec;
-    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev, is_real, c0_overlaps, evec);
+    const std::vector<bool> all_active(N - 1, true);
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev, is_real, c0_overlaps, evec);
 
     REQUIRE(ev.size() == 1);
     CHECK(ev[0] == Approx(-4.25));
@@ -428,7 +436,8 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     std::vector<Real> c0_overlaps;
     Matrix<Real> evec;
     // tol > 1 filters out all eigenvalues of B_hat
-    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 2.0, ev, is_real, c0_overlaps, evec);
+    const std::vector<bool> all_active(N - 1, true);
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 2.0, ev, is_real, c0_overlaps, evec);
 
     REQUIRE(ev.size() == 1);
     CHECK(ev[0] == Approx(-6.0));
@@ -437,6 +446,57 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     CHECK(evec(0, 0) == Approx(1.0));
     CHECK(evec(0, 1) == Approx(0.0));
     CHECK(evec(0, 2) == Approx(0.0));
+  }
+
+  SECTION("active_params mask freezes selected parameters before Jacobi scaling")
+  {
+    const int N = 4;
+    Matrix<Real> Ovlp(N, N), Ham(N, N);
+    Ovlp       = Real(0);
+    Ham        = Real(0);
+    Ovlp(0, 0) = 1.0;
+    Ovlp(1, 1) = 1.0;
+    Ovlp(2, 2) = Real(1e-6); // tiny noisy parameter to freeze via mask
+    Ovlp(3, 3) = 2.0;
+
+    Ham(0, 0) = -3.0;
+    Ham(0, 1) = 0.2;
+    Ham(1, 0) = 0.2;
+    Ham(1, 1) = 1.0;
+    // Spurious negative diagonal on param 2 that would blow up if unfrozen
+    Ham(0, 2) = Real(1e-3);
+    Ham(2, 0) = Real(1e-3);
+    Ham(2, 2) = Real(-1e-2);
+    Ham(0, 3) = -0.15;
+    Ham(3, 0) = -0.15;
+    Ham(3, 3) = 3.0;
+
+    // Mask out parameter index 1 (matrix index 2)
+    std::vector<bool> active_params{true, false, true};
+    std::vector<Real> ev;
+    std::vector<bool> is_real;
+    std::vector<Real> c0_overlaps;
+    Matrix<Real> evec;
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, active_params, 1e-8, ev, is_real, c0_overlaps, evec);
+
+    REQUIRE(ev.size() == 3);
+    REQUIRE(evec.rows() == 3);
+    REQUIRE(evec.cols() == N);
+    for (int k = 0; k < 3; ++k)
+    {
+      CHECK(evec(k, 2) == Approx(0.0).margin(1e-12));
+      CHECK(ev[k] > -10.0); // spurious -10000 mode completely excluded
+    }
+
+    // Masking all parameters returns trivial state
+    std::vector<bool> all_frozen{false, false, false};
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_frozen, 1e-8, ev, is_real, c0_overlaps, evec);
+    REQUIRE(ev.size() == 1);
+    CHECK(ev[0] == Approx(-3.0));
+    CHECK(evec(0, 0) == Approx(1.0));
+    CHECK(evec(0, 1) == Approx(0.0));
+    CHECK(evec(0, 2) == Approx(0.0));
+    CHECK(evec(0, 3) == Approx(0.0));
   }
 }
 

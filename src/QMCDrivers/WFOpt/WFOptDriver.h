@@ -139,6 +139,8 @@ private:
   FullPrecRealType svd_tol_;
   /// Minimum whitened/S-norm |c_tilde_0| overlap for ground-state selection in subspace solver
   RealType min_c0_;
+  /// Minimum overlap-diagonal effective sample count N_eff (approx SNR(S_ii)^2) for subspace solver
+  FullPrecRealType min_overlap_neff_;
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;

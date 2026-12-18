@@ -94,12 +94,14 @@ public:
    *  subspace of B and select the ground-state eigenvector using S-norm overlap |c_tilde_0|.
    * @param[in] A Hamiltonian matrix
    * @param[in] B Overlap matrix
+   * @param[in] active_params Per-parameter mask (size N - 1); false entries are frozen
    * @param[out] ev Scaled eigenvector (size N)
    * @param[in] tol Relative eigenvalue cutoff for scaled overlap block (default 1e-8)
    * @param[in] min_c0 Minimum required |c_tilde_0| overlap (default 0.1)
    */
   static Real getLowestEigenvector_Subspace(const Matrix<Real>& A,
                                             const Matrix<Real>& B,
+                                            const std::vector<bool>& active_params,
                                             std::vector<Real>& ev,
                                             FullPrecReal tol = FullPrecReal(1e-8),
                                             Real min_c0      = Real(0.1));

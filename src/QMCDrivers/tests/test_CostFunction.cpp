@@ -348,5 +348,64 @@ TEST_CASE("fillfromText", "[drivers]")
   }
 }
 
+TEST_CASE("overlapEffectiveSamples", "[drivers]")
+{
+  Communicate& comm(*OHMMS::Controller);
+  if (comm.size() > 1)
+    return;
+
+  using Return_rt = qmcplusplus::QMCTraits::RealType;
+
+  std::vector<int> walkers_per_crowd{1};
+  testing::LinearMethodTestSupport lin(walkers_per_crowd, comm);
+
+  const int numSamples = 20;
+  const int numParam   = 4;
+  lin.set_samples_and_param(numSamples, numParam);
+
+  std::vector<Return_rt>& SumValue    = lin.getSumValue();
+  SumValue[CostFunction::SUM_WGT]     = static_cast<Return_rt>(numSamples);
+  SumValue[CostFunction::SUM_E_WGT]   = -20.0;
+  SumValue[CostFunction::SUM_ESQ_WGT] = 20.0;
+
+  auto& RecordsOnNode = lin.getRecordsOnNode();
+  for (int iw = 0; iw < numSamples; ++iw)
+  {
+    RecordsOnNode(iw, CostFunction::REWEIGHT)   = 1.0;
+    RecordsOnNode(iw, CostFunction::ENERGY_NEW) = -1.0;
+  }
+
+  auto& derivRecords  = lin.getDerivRecords();
+  auto& HDerivRecords = lin.getHDerivRecords();
+  derivRecords        = 0.0;
+  HDerivRecords       = 0.0;
+
+  // Param 0: unsampled (all zeros) -> N_eff = 0
+  // Param 1: single-sample spike -> N_eff = N^2*(N-1)/((N-1)^3 + 1) ~= 1.108
+  derivRecords(0, 1) = 1.0;
+  // Param 2: evenly sampled +/- 1 -> N_eff = numSamples (20)
+  // Param 3: same as Param 2 scaled by 1e-4 -> scale-invariant N_eff = numSamples (20)
+  for (int iw = 0; iw < numSamples; ++iw)
+  {
+    const Return_rt sgn = (iw % 2 == 0) ? Return_rt(1.0) : Return_rt(-1.0);
+    derivRecords(iw, 2) = sgn;
+    derivRecords(iw, 3) = Return_rt(1e-4) * sgn;
+  }
+
+  const int N = numParam + 1;
+  Matrix<Return_rt> ham(N, N);
+  Matrix<Return_rt> ovlp(N, N);
+  lin.costFn.fillOverlapHamiltonianMatrices(ham, ovlp);
+
+  const auto& neff = lin.costFn.getOverlapEffectiveSamples();
+  REQUIRE(neff.size() == numParam);
+  CHECK(neff[0] == Approx(0.0));
+  const double expected_spike =
+      (double(numSamples) * numSamples * (numSamples - 1)) / (std::pow(numSamples - 1, 3) + 1.0);
+  CHECK(neff[1] == Approx(expected_spike).epsilon(1e-4));
+  CHECK(neff[2] == Approx(double(numSamples)).epsilon(1e-4));
+  CHECK(neff[3] == Approx(double(numSamples)).epsilon(1e-4));
+}
+
 
 } // namespace qmcplusplus
