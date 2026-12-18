@@ -49,8 +49,8 @@ void OneBodyDensityMatricesInput::OneBodyDensityMatricesInputSection::checkParti
   using namespace estimatorinput;
   const std::string error_tag{"OneBodyDensityMatrices input: "};
   checkCenterCorner(*this, error_tag);
-  if (has("warmup") && get<int>("warmup") <= 0)
-    throw UniformCommunicateError(error_tag + "warmup must be greater than zero");
+  if (has("warmup") && get<int>("warmup") < 0)
+    throw UniformCommunicateError(error_tag + "warmup must be non-negative");
   if (has("scale"))
   {
     Real scale = get<Real>("scale");

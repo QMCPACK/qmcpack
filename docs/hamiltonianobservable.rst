@@ -1859,7 +1859,8 @@ Additional information:
    (active for ``integrator=uniform/ density``).
 
 -  ``warmup:`` Number of warmup Metropolis steps at the start of the run
-   before data collection (active for ``integrator=density``).
+   before data collection (active for ``integrator=density``). A value of
+   zero discards one initial batch of ``samples`` proposals.
 
 -  ``timestep:`` Drift-diffusion time step used in Metropolis sampling
    (active for ``integrator=density``).

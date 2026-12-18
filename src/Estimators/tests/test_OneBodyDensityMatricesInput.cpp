@@ -80,12 +80,15 @@ TEST_CASE("OneBodyDensityMatricesInput::warmup", "[estimators]")
            "<parameter name=\"integrator\">density</parameter><parameter name=\"warmup\">" +
         std::to_string(warmup) + "</parameter></estimator>";
   };
-  Libxml2Document doc;
-  REQUIRE(doc.parseFromString(make_xml(7)));
-  CHECK(OneBodyDensityMatricesInput(doc.getRoot()).get_warmup_samples() == 7);
+  for (const int warmup : {0, 7})
+  {
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(make_xml(warmup)));
+    CHECK(OneBodyDensityMatricesInput(doc.getRoot()).get_warmup_samples() == warmup);
+  }
 
   Libxml2Document invalid_doc;
-  REQUIRE(invalid_doc.parseFromString(make_xml(0)));
+  REQUIRE(invalid_doc.parseFromString(make_xml(-1)));
   CHECK_THROWS_AS(OneBodyDensityMatricesInput(invalid_doc.getRoot()), UniformCommunicateError);
 }
 
