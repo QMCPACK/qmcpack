@@ -12,6 +12,8 @@
 #include "Utilities/for_testing/Catch2Approx.h"
 #include "QMCDrivers/WFOpt/Eigensolver.h"
 #include "Utilities/RuntimeOptions.h"
+#include <algorithm>
+#include <cmath>
 #include <random>
 
 
@@ -140,6 +142,301 @@ TEST_CASE("solveGeneralizedEigenvaluesCompare", "[drivers]")
   for (int i = 0; i < N; i++)
   {
     CHECK(ev1[i] == Approx(ev2[i]));
+  }
+}
+
+TEST_CASE("solveGeneralizedEigenvaluesSubspace well-conditioned", "[drivers]")
+{
+  const int N = 4;
+  Matrix<Real> Ovlp(N, N);
+  Matrix<Real> Ham(N, N);
+  Ovlp = Real(0);
+  Ham  = Real(0);
+
+  // Block-diagonal symmetric positive-definite overlap: diag(1, S_pp)
+  Ovlp(0, 0) = 1.0;
+  Ovlp(1, 1) = 2.0;
+  Ovlp(2, 2) = 0.5;
+  Ovlp(3, 3) = 4.0;
+  Ovlp(1, 2) = Ovlp(2, 1) = 0.3;
+  Ovlp(1, 3) = Ovlp(3, 1) = -0.4;
+  Ovlp(2, 3) = Ovlp(3, 2) = 0.25;
+
+  // Non-symmetric Hamiltonian with well-separated real eigenvalues
+  Ham(0, 0) = -5.0;
+  Ham(0, 1) = 0.2;
+  Ham(0, 2) = -0.15;
+  Ham(0, 3) = 0.1;
+  Ham(1, 0) = 0.25;
+  Ham(2, 0) = -0.1;
+  Ham(3, 0) = 0.08;
+  Ham(1, 1) = 1.5;
+  Ham(2, 2) = 3.2;
+  Ham(3, 3) = 6.0;
+  Ham(1, 2) = 0.12;
+  Ham(2, 1) = 0.18;
+  Ham(1, 3) = -0.2;
+  Ham(3, 1) = -0.15;
+  Ham(2, 3) = 0.05;
+  Ham(3, 2) = 0.09;
+
+  std::vector<Real> ev_sub;
+  std::vector<bool> is_real;
+  std::vector<Real> c0_overlaps;
+  Matrix<Real> evec_sub;
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev_sub, is_real, c0_overlaps, evec_sub);
+
+  REQUIRE(ev_sub.size() == N);
+  REQUIRE(is_real.size() == N);
+  REQUIRE(c0_overlaps.size() == N);
+  REQUIRE(evec_sub.rows() == N);
+  REQUIRE(evec_sub.cols() == N);
+
+  // Reference solve via ggev and Inv
+  Matrix<Real> Ham_ggev(Ham), Ovlp_ggev(Ovlp);
+  std::vector<Real> ev_ggev(N);
+  Matrix<Real> evec_ggev(N, N);
+  Eigensolver::solveGeneralizedEigenvalues(Ham_ggev, Ovlp_ggev, ev_ggev, evec_ggev);
+
+  Matrix<Real> Ham_inv(Ham), Ovlp_inv(Ovlp);
+  std::vector<Real> ev_inv(N);
+  Matrix<Real> evec_inv(N, N);
+  Eigensolver::solveGeneralizedEigenvalues_Inv(Ham_inv, Ovlp_inv, ev_inv, evec_inv);
+
+  std::vector<Real> ev_sub_sorted(ev_sub), ev_ggev_sorted(ev_ggev), ev_inv_sorted(ev_inv);
+  std::sort(ev_sub_sorted.begin(), ev_sub_sorted.end());
+  std::sort(ev_ggev_sorted.begin(), ev_ggev_sorted.end());
+  std::sort(ev_inv_sorted.begin(), ev_inv_sorted.end());
+
+  for (int k = 0; k < N; ++k)
+  {
+    CHECK(ev_sub_sorted[k] == Approx(ev_ggev_sorted[k]).epsilon(1e-4));
+    CHECK(ev_sub_sorted[k] == Approx(ev_inv_sorted[k]).epsilon(1e-4));
+  }
+
+  // Verify every eigenpair satisfies H c = lambda S c, c^T S c = 1, and c0_overlap = |c_0|
+  for (int k = 0; k < N; ++k)
+  {
+    REQUIRE(is_real[k]);
+    double s_norm2 = 0.0;
+    for (int i = 0; i < N; ++i)
+    {
+      double hc = 0.0;
+      double sc = 0.0;
+      for (int j = 0; j < N; ++j)
+      {
+        hc += static_cast<double>(Ham(i, j)) * static_cast<double>(evec_sub(k, j));
+        sc += static_cast<double>(Ovlp(i, j)) * static_cast<double>(evec_sub(k, j));
+      }
+      CHECK(hc == Approx(static_cast<double>(ev_sub[k]) * sc).margin(1e-4));
+      s_norm2 += static_cast<double>(evec_sub(k, i)) * sc;
+    }
+    CHECK(s_norm2 == Approx(1.0).epsilon(1e-4));
+    CHECK(c0_overlaps[k] == Approx(std::abs(evec_sub(k, 0))).epsilon(1e-4));
+  }
+}
+
+TEST_CASE("solveGeneralizedEigenvaluesSubspace singular and collinear", "[drivers]")
+{
+  // N = 5: index 0 is |Psi_0>,
+  // index 1 & 2 are collinear (d_2 = 2 * d_1),
+  // index 3 is a zero row/column (unsampled parameter),
+  // index 4 is an independent active parameter with tiny scale (tests Jacobi scaling).
+  const int N = 5;
+  Matrix<Real> Ovlp(N, N);
+  Matrix<Real> Ham(N, N);
+  Ovlp = Real(0);
+  Ham  = Real(0);
+
+  Ovlp(0, 0) = 1.0;
+  // Rank-1 block on (1, 2): v = [1, 2]^T => v v^T
+  Ovlp(1, 1) = 1.0;
+  Ovlp(1, 2) = 2.0;
+  Ovlp(2, 1) = 2.0;
+  Ovlp(2, 2) = 4.0;
+  // Index 3: zero row & column
+  // Index 4: tiny diagonal scale 1e-6 (still well-conditioned after Jacobi scaling)
+  Ovlp(4, 4) = Real(1e-6);
+
+  Ham(0, 0) = -3.0;
+  Ham(0, 1) = 0.2;
+  Ham(1, 0) = 0.25;
+  Ham(0, 2) = 0.4;
+  Ham(2, 0) = 0.5;
+  Ham(1, 1) = 0.5;
+  Ham(1, 2) = 1.0;
+  Ham(2, 1) = 1.0;
+  Ham(2, 2) = 2.0;
+  // Put non-zero entries in row/col 3 of H to ensure they are projected out cleanly
+  Ham(3, 3) = 10.0;
+  Ham(0, 3) = 1.0;
+  Ham(3, 0) = 1.0;
+  // Scale-consistent coupling for parameter 4 (d_4 has norm 1e-3)
+  Ham(0, 4) = Real(3e-4);
+  Ham(4, 0) = Real(3e-4);
+  Ham(4, 4) = Real(2e-6);
+
+  std::vector<Real> ev_sub;
+  std::vector<bool> is_real;
+  std::vector<Real> c0_overlaps;
+  Matrix<Real> evec_sub;
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev_sub, is_real, c0_overlaps, evec_sub);
+
+  // Active parameters = {1, 2, 4}; rank of (1, 2) is 1, rank of (4) is 1 => r = 2, M = 3
+  REQUIRE(ev_sub.size() == 3);
+  REQUIRE(is_real.size() == 3);
+  REQUIRE(c0_overlaps.size() == 3);
+  REQUIRE(evec_sub.rows() == 3);
+  REQUIRE(evec_sub.cols() == N);
+
+  for (int k = 0; k < 3; ++k)
+  {
+    CHECK(std::isfinite(ev_sub[k]));
+    REQUIRE(is_real[k]);
+    CHECK(evec_sub(k, 3) == Approx(0.0).margin(1e-12));
+
+    // In Jacobi-scaled coordinates, the retained direction for (1, 2) has s_1*u_1 == s_2*u_2,
+    // i.e. 1*c_1 / 1 == 2*c_2 / 1 => c_1 == 2 * c_2 (nullspace direction [-2, 1] has zero weight).
+    CHECK(evec_sub(k, 1) == Approx(2.0 * evec_sub(k, 2)).margin(1e-5));
+
+    // S-norm must be 1 and c0_overlap must equal |c_0| despite 1e-6 scale on param 4
+    double s_norm2 = 0.0;
+    for (int i = 0; i < N; ++i)
+    {
+      CHECK(std::isfinite(evec_sub(k, i)));
+      for (int j = 0; j < N; ++j)
+        s_norm2 += static_cast<double>(evec_sub(k, i)) * static_cast<double>(Ovlp(i, j)) *
+            static_cast<double>(evec_sub(k, j));
+    }
+    CHECK(s_norm2 == Approx(1.0).epsilon(1e-4));
+    CHECK(c0_overlaps[k] == Approx(std::abs(evec_sub(k, 0))).epsilon(1e-4));
+  }
+}
+
+TEST_CASE("solveGeneralizedEigenvaluesSubspace complex eigenvalues", "[drivers]")
+{
+  const int N = 3;
+  Matrix<Real> Ovlp(N, N);
+  Matrix<Real> Ham(N, N);
+  Ovlp = Real(0);
+  Ham  = Real(0);
+
+  Ovlp(0, 0) = 1.0;
+  Ovlp(1, 1) = 1.0;
+  Ovlp(2, 2) = 1.0;
+
+  // Real eigenvalue -2 at index 0; complex conjugate pair 1 +/- 2i on (1, 2) block
+  Ham(0, 0) = -2.0;
+  Ham(1, 1) = 1.0;
+  Ham(1, 2) = -2.0;
+  Ham(2, 1) = 2.0;
+  Ham(2, 2) = 1.0;
+
+  std::vector<Real> ev_sub;
+  std::vector<bool> is_real;
+  std::vector<Real> c0_overlaps;
+  Matrix<Real> evec_sub;
+  Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev_sub, is_real, c0_overlaps, evec_sub);
+
+  REQUIRE(ev_sub.size() == 3);
+  int num_real    = 0;
+  int num_complex = 0;
+  for (int k = 0; k < 3; ++k)
+  {
+    if (is_real[k])
+    {
+      ++num_real;
+      CHECK(ev_sub[k] == Approx(-2.0));
+      CHECK(c0_overlaps[k] == Approx(1.0));
+      CHECK(std::abs(evec_sub(k, 0)) == Approx(1.0));
+    }
+    else
+    {
+      ++num_complex;
+      CHECK(ev_sub[k] == Approx(1.0));
+      CHECK(c0_overlaps[k] == Approx(0.0));
+    }
+  }
+  CHECK(num_real == 1);
+  CHECK(num_complex == 2);
+}
+
+TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
+{
+  SECTION("Single dimension N=1")
+  {
+    Matrix<Real> Ovlp(1, 1), Ham(1, 1);
+    Ovlp(0, 0) = 1.0;
+    Ham(0, 0)  = -7.5;
+
+    std::vector<Real> ev;
+    std::vector<bool> is_real;
+    std::vector<Real> c0_overlaps;
+    Matrix<Real> evec;
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev, is_real, c0_overlaps, evec);
+
+    REQUIRE(ev.size() == 1);
+    CHECK(ev[0] == Approx(-7.5));
+    CHECK(is_real[0] == true);
+    CHECK(c0_overlaps[0] == Approx(1.0));
+    REQUIRE(evec.rows() == 1);
+    REQUIRE(evec.cols() == 1);
+    CHECK(evec(0, 0) == Approx(1.0));
+  }
+
+  SECTION("All parameter overlaps zero (n_act == 0)")
+  {
+    const int N = 3;
+    Matrix<Real> Ovlp(N, N), Ham(N, N);
+    Ovlp       = Real(0);
+    Ham        = Real(0);
+    Ovlp(0, 0) = 1.0;
+    Ham(0, 0)  = -4.25;
+    Ham(1, 1)  = 1.0;
+    Ham(2, 2)  = 2.0;
+
+    std::vector<Real> ev;
+    std::vector<bool> is_real;
+    std::vector<Real> c0_overlaps;
+    Matrix<Real> evec;
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 1e-8, ev, is_real, c0_overlaps, evec);
+
+    REQUIRE(ev.size() == 1);
+    CHECK(ev[0] == Approx(-4.25));
+    CHECK(is_real[0] == true);
+    CHECK(c0_overlaps[0] == Approx(1.0));
+    REQUIRE(evec.rows() == 1);
+    REQUIRE(evec.cols() == N);
+    CHECK(evec(0, 0) == Approx(1.0));
+    CHECK(evec(0, 1) == Approx(0.0));
+    CHECK(evec(0, 2) == Approx(0.0));
+  }
+
+  SECTION("Cutoff filters all parameter modes (r == 0)")
+  {
+    const int N = 3;
+    Matrix<Real> Ovlp(N, N), Ham(N, N);
+    Ovlp       = Real(0);
+    Ham        = Real(0);
+    Ovlp(0, 0) = 1.0;
+    Ovlp(1, 1) = 1.0;
+    Ovlp(2, 2) = 1.0;
+    Ham(0, 0)  = -6.0;
+
+    std::vector<Real> ev;
+    std::vector<bool> is_real;
+    std::vector<Real> c0_overlaps;
+    Matrix<Real> evec;
+    // tol > 1 filters out all eigenvalues of B_hat
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, 2.0, ev, is_real, c0_overlaps, evec);
+
+    REQUIRE(ev.size() == 1);
+    CHECK(ev[0] == Approx(-6.0));
+    CHECK(is_real[0] == true);
+    CHECK(c0_overlaps[0] == Approx(1.0));
+    CHECK(evec(0, 0) == Approx(1.0));
+    CHECK(evec(0, 1) == Approx(0.0));
+    CHECK(evec(0, 2) == Approx(0.0));
   }
 }
 
