@@ -17,11 +17,13 @@
 #include <bitset>
 #include <iomanip>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "EstimatorInputDelegates.h"
+#include "Host/OutputManager.h"
 #include "Message/Communicate.h"
 #include "Message/UniformCommunicateError.h"
 #include "MinimalHamiltonianPool.h"
@@ -48,6 +50,7 @@ class WFOptDriverTest
 {
 public:
   static const std::string& getEigensolver(const WFOptDriver& driver) { return driver.eigensolver_; }
+  static QMCTraits::RealType getBestShiftI(const WFOptDriver& driver) { return driver.bestShift_i; }
   static QMCTraits::RealType getBestShiftS(const WFOptDriver& driver) { return driver.bestShift_s; }
   static std::bitset<2> getAcceptHistory(const WFOptDriver& driver) { return driver.accept_history; }
   static void setAcceptHistory(WFOptDriver& driver, std::bitset<2> history) { driver.accept_history = history; }
@@ -118,7 +121,8 @@ std::string makeWFOptXml(const std::string& eigensolver,
                          int blocks,
                          int steps,
                          QMCTraits::FullPrecRealType min_overlap_neff,
-                         QMCTraits::RealType shift_s = 1.0)
+                         QMCTraits::RealType shift_s               = 1.0,
+                         std::optional<QMCTraits::RealType> shift_i = std::nullopt)
 {
   std::ostringstream xml;
   xml << std::setprecision(10)
@@ -131,13 +135,38 @@ std::string makeWFOptXml(const std::string& eigensolver,
       << "<parameter name=\"substeps\"> 1 </parameter>"
       << "<parameter name=\"timestep\"> 0.5 </parameter>"
       << "<parameter name=\"MinMethod\"> OneShiftOnly </parameter>"
-      << (eigensolver.empty() ? "" : "<parameter name=\"eigensolver\"> " + eigensolver + " </parameter>")
-      << "<parameter name=\"shift_i\"> 0.01 </parameter>"
-      << "<parameter name=\"shift_s\"> " << shift_s << " </parameter>"
+      << (eigensolver.empty() ? "" : "<parameter name=\"eigensolver\"> " + eigensolver + " </parameter>");
+  if (shift_i)
+    xml << "<parameter name=\"shift_i\"> " << *shift_i << " </parameter>";
+  xml << "<parameter name=\"shift_s\"> " << shift_s << " </parameter>"
       << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
       << "</qmc>";
   return xml.str();
 }
+
+class InfoLogCapture
+{
+public:
+  InfoLogCapture() : active_(infoLog.isActive()), prev_(active_ ? &infoLog.getStream() : nullptr)
+  {
+    if (active_)
+      infoLog.setStream(&stream_);
+  }
+
+  ~InfoLogCapture()
+  {
+    if (active_)
+      infoLog.setStream(prev_);
+  }
+
+  bool isActive() const { return active_; }
+  std::string str() const { return stream_.str(); }
+
+private:
+  bool active_;
+  std::ostream* prev_;
+  std::ostringstream stream_;
+};
 } // namespace
 
 TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[drivers]")
@@ -185,6 +214,33 @@ TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[driver
     auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_default_solver");
     REQUIRE_NOTHROW(driver->process(doc.getRoot()));
     CHECK(testing::WFOptDriverTest::getEigensolver(*driver) == "subspace");
+  }
+
+  SECTION("warns and ignores explicit shift_i for subspace")
+  {
+    const auto valid_neff = static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5;
+    {
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, valid_neff)));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_no_shift_i");
+      InfoLogCapture capture;
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      CHECK(testing::WFOptDriverTest::getBestShiftI(*driver) == QMCTraits::RealType(0));
+      if (capture.isActive())
+        CHECK(capture.str().find("'shift_i' is ignored") == std::string::npos);
+    }
+    {
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, valid_neff, 1.0, 50.0)));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_ignore_shift_i");
+      InfoLogCapture capture;
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      CHECK(testing::WFOptDriverTest::getBestShiftI(*driver) == QMCTraits::RealType(0));
+      if (capture.isActive())
+        CHECK(capture.str().find("'shift_i' is ignored") != std::string::npos);
+    }
   }
 
   SECTION("does not enforce total-sample bound for non-subspace eigensolvers")
@@ -266,6 +322,31 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     REQUIRE(max_neff > min_overlap_neff);
     CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) != initial_shift_s);
     CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) != initial_history);
+  }
+
+  SECTION("subspace parameter update is unaffected by explicit shift_i")
+  {
+    const QMCTraits::FullPrecRealType min_overlap_neff = 0.5;
+    auto run_subspace = [&](std::optional<QMCTraits::RealType> shift_i) {
+      Random.init(7919 + comm.rank());
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, min_overlap_neff, initial_shift_s, shift_i)));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_shift_i_invariance");
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      driver->run();
+      auto& cost_fn = testing::WFOptDriverTest::getCostFunction(*driver);
+      std::vector<QMCTraits::RealType> params(cost_fn.getNumParams());
+      for (int i = 0; i < cost_fn.getNumParams(); ++i)
+        params[i] = std::real(cost_fn.Params(i));
+      return params;
+    };
+
+    const auto params_default = run_subspace(std::nullopt);
+    const auto params_shifted = run_subspace(100.0);
+    REQUIRE(params_default.size() == params_shifted.size());
+    for (std::size_t i = 0; i < params_default.size(); ++i)
+      CHECK(params_shifted[i] == params_default[i]);
   }
 }
 } // namespace qmcplusplus

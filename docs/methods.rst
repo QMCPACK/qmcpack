@@ -698,8 +698,8 @@ and adjustment on ``minwalkers`` can be made if needed.
   +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
   | **Name**         | **Datatype** | **Values**                 | **Default** | **Description**                                   |
   +==================+==============+============================+=============+===================================================+
-  | ``shift_i``      | real         | :math:`> 0` (:math:`\ge 0` | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
-  |                  |              | for ``subspace``)          |             |                                                   |
+  | ``shift_i``      | real         | :math:`> 0`                | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
+  |                  |              | (ignored for ``subspace``) |             | (used by ``inverse`` and ``general`` only)        |
   +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
   | ``shift_s``      | real         | :math:`> 0`                | 1.00        | Initial stabilizer based on the overlap matrix    |
   +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
@@ -709,8 +709,11 @@ and adjustment on ``minwalkers`` can be made if needed.
 Additional information:
 
 -  ``shift_i`` This is the direct term added to the diagonal of the Hamiltonian
-   matrix. It provides more stable but slower optimization with a large
-   value.
+   matrix for ``eigensolver="inverse"`` and ``"general"``. It provides more
+   stable but slower optimization with a large value. It is ignored (with a
+   warning if explicitly set) when ``eigensolver="subspace"``, where
+   ``shift_s`` already provides a scale-invariant identity shift in the
+   whitened subspace.
 
 -  ``shift_s`` This is the initial value of the stabilizer based on the overlap
    matrix added to the Hamiltonian matrix. It provides more stable but

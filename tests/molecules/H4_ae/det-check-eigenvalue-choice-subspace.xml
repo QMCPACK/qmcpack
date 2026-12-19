@@ -25,7 +25,6 @@
     <parameter name="svd_tol"> 1e-8 </parameter>
     <parameter name="min_c0"> 0.1 </parameter>
     <parameter name="min_overlap_neff"> 1.0 </parameter>
-    <parameter name="shift_i"> 0.0 </parameter>
          <cost name="energy">                   1.00 </cost>
          <cost name="unreweightedvariance">     0.00 </cost>
          <cost name="reweightedvariance">       0.00 </cost>

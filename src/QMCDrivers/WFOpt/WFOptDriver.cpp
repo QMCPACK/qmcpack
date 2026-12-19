@@ -19,6 +19,7 @@
 #include "WFOptDriver.h"
 #include "Particle/HDFWalkerIO.h"
 #include "OhmmsData/AttributeSet.h"
+#include "ModernStringUtils.hpp"
 #include "Message/CommOperators.h"
 #include "QMCDrivers/WFOpt/CostFunction.h"
 #include "QMCDrivers/WFOpt/CostFunction.h"
@@ -571,11 +572,20 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
   if (current_optimizer_type_ == OptimizerType::DESCENT && !descentEngineObj)
     descentEngineObj = std::make_unique<DescentEngine>(myComm, opt_xml);
 
+  bool has_shift_i_input = false;
+  processChildren(opt_xml, [&](const std::string& cname, const xmlNodePtr element) {
+    const std::string lname = lowerCase(cname);
+    if (lname == "shift_i" || (lname == "parameter" && lowerCase(getXMLAttributeValue(element, "name")) == "shift_i"))
+      has_shift_i_input = true;
+  });
+
   // check shift sanity
-  if (!doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace")
+  const bool use_subspace =
+      !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace";
+  if (use_subspace)
   {
-    if (shift_i_input < 0.0)
-      throw std::runtime_error("shift_i must be non-negative in WFOptDriver::put");
+    if (has_shift_i_input)
+      app_warning() << "WFOptDriver: parameter 'shift_i' is ignored when eigensolver=\"subspace\"." << std::endl;
   }
   else if (shift_i_input <= 0.0)
     throw std::runtime_error("shift_i must be positive in WFOptDriver::put");
@@ -589,8 +599,9 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
     throw std::runtime_error("min_overlap_neff must be positive in WFOptDriver::put");
 
   // if this is the first time this function has been called, set the initial shifts
-  if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
-      current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
+  if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY)
+    bestShift_i = (eigensolver_ == "subspace") ? RealType(0) : shift_i_input;
+  else if (current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
     bestShift_i = shift_i_input;
   if (bestShift_s < 0.0)
     bestShift_s = shift_s_input;
@@ -635,7 +646,7 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
 
   vmcEngine->enable_sample_collection();
 
-  if (!doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace")
+  if (use_subspace)
   {
     unsigned long total_samples = samples_.getMaxSamples();
     myComm.allreduce(total_samples);
@@ -750,12 +761,12 @@ void WFOptDriver::one_shift_run()
               << "Solving eigenvalue problem" << std::endl
               << "**************************" << std::endl;
 
-    // apply the identity shift
-    for (int i = 1; i < N; i++)
-      hamMat(i, i) += bestShift_i;
-
     if (eigensolver_ != "subspace")
     {
+      // apply the identity shift
+      for (int i = 1; i < N; i++)
+        hamMat(i, i) += bestShift_i;
+
       invMat.copy(ovlMat);
       for (int i = 1; i < N; i++)
         if (invMat(i, i) == 0)
@@ -907,11 +918,15 @@ void WFOptDriver::one_shift_run()
   }
 
   app_log() << std::endl
-            << "*****************************************************************************" << std::endl
-            << "Applying the update for shift_i = " << std::scientific << std::right << std::setw(12)
-            << std::setprecision(4) << bestShift_i << "     and shift_s = " << std::scientific << std::right
-            << std::setw(12) << std::setprecision(4) << bestShift_s << std::endl
             << "*****************************************************************************" << std::endl;
+  if (eigensolver_ == "subspace")
+    app_log() << "Applying the update for shift_s = " << std::scientific << std::right << std::setw(12)
+              << std::setprecision(4) << bestShift_s << std::endl;
+  else
+    app_log() << "Applying the update for shift_i = " << std::scientific << std::right << std::setw(12)
+              << std::setprecision(4) << bestShift_i << "     and shift_s = " << std::scientific << std::right
+              << std::setw(12) << std::setprecision(4) << bestShift_s << std::endl;
+  app_log() << "*****************************************************************************" << std::endl;
 
   // perform some finishing touches for this linear method iteration
   finish();
