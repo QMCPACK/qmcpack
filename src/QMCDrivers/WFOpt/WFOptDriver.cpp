@@ -35,6 +35,7 @@
 #include <cassert>
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 
 
@@ -634,6 +635,19 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
 
   vmcEngine->enable_sample_collection();
 
+  if (eigensolver_ == "subspace")
+  {
+    unsigned long total_samples = samples_.getMaxSamples();
+    myComm.allreduce(total_samples);
+    if (min_overlap_neff_ >= static_cast<FullPrecRealType>(total_samples))
+    {
+      std::ostringstream msg;
+      msg << "WFOptDriver: min_overlap_neff (" << min_overlap_neff_ << ") must be less than total samples ("
+          << total_samples << ") for eigensolver=\"subspace\". Increase samples or reduce min_overlap_neff.";
+      throw UniformCommunicateError(msg.str());
+    }
+  }
+
   auto& qmcdriver_input = vmcEngine->getQMCDriverInput();
   QMCDriverNew::AdjustedWalkerCounts awc =
       adjustGlobalWalkerCount(myComm, walker_configs_ref_.getActiveWalkers(), qmcdriver_input_.get_total_walkers(),
@@ -726,6 +740,7 @@ void WFOptDriver::one_shift_run()
   }
 
   // Solve eigenvalue problem on one rank.
+  bool all_params_frozen = false;
   if (is_manager())
   {
     ScopedTimer local(eigenvalue_timer_);
@@ -769,9 +784,12 @@ void WFOptDriver::one_shift_run()
       const auto& overlap_neff = optTarget->getOverlapEffectiveSamples();
       assert(static_cast<int>(overlap_neff.size()) == numParams);
       std::vector<bool> active_params(numParams, false);
-      int num_frozen = 0;
+      int num_frozen                    = 0;
+      FullPrecRealType max_overlap_neff = 0.0;
       for (int i = 0; i < numParams; ++i)
       {
+        if (overlap_neff[i] > max_overlap_neff)
+          max_overlap_neff = overlap_neff[i];
         if (overlap_neff[i] > min_overlap_neff_)
           active_params[i] = true;
         else
@@ -779,7 +797,16 @@ void WFOptDriver::one_shift_run()
       }
       app_log() << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
                 << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
-      if (num_frozen > 0)
+      if (numParams > 0 && num_frozen == numParams)
+      {
+        all_params_frozen = true;
+        app_warning() << "  All " << numParams << " parameters were frozen because max(overlap N_eff) = "
+                      << max_overlap_neff << " <= min_overlap_neff (" << min_overlap_neff_
+                      << "). Skipping parameter update and shift_s adjustment; increase samples or lower "
+                         "min_overlap_neff."
+                      << std::endl;
+      }
+      else if (num_frozen > 0)
         app_log() << "  Frozen " << num_frozen << " / " << numParams
                   << " under-sampled parameters with overlap N_eff <= " << min_overlap_neff_ << std::endl;
       lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
@@ -813,9 +840,16 @@ void WFOptDriver::one_shift_run()
       parameterDirections.at(i + 1) *= lambda;
   }
   myComm.bcast(parameterDirections);
+  myComm.bcast(all_params_frozen);
 
   // now that we are done building the matrices, prevent further computation of derivative vectors
   optTarget->setneedGrads(false);
+
+  if (all_params_frozen)
+  {
+    finish();
+    return;
+  }
 
   // prepare to use the middle shift's update as the guiding function for a new sample
   if (!freeze_parameters_)
