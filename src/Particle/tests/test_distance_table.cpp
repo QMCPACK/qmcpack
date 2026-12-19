@@ -1044,4 +1044,53 @@ TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
     check_mw_evalDists({dt0.get(), dt1.get()}, {&tgt0, &tgt1}, mw_dist, offload_input);
   }
 }
+
+TEST_CASE("distance_table_mw_evaluate_and_recompute", "[distance_table]")
+{
+  const SimulationCell simulation_cell;
+  ParticleSet ions(simulation_cell);
+  ions.setName("i");
+  ions.create({2});
+  ions.R[0] = {0.0, 0.0, 0.0};
+  ions.R[1] = {2.0, 0.0, 0.0};
+  ions.update();
+
+  ParticleSet elec0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+  elec0.setName("e");
+  elec0.create({2});
+  elec0.R[0]       = {0.0, 1.0, 0.0};
+  elec0.R[1]       = {2.0, 1.0, 0.0};
+  const int ei_tid = elec0.addTable(ions);
+  elec0.addTable(elec0);
+  elec0.update();
+
+  ParticleSet elec1(elec0);
+  elec1.R[0] = {0.0, 3.0, 0.0};
+  elec1.update();
+
+  RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1});
+  ResourceCollection pset_res("test_dt_no_resource");
+  elec0.createResource(pset_res);
+  // Only ParticleSetMultiWalkerMem and DynamicCoordinates MultiWalkerMem (no DistanceTable resources)
+  CHECK(pset_res.size() == 2);
+  ResourceCollectionTeamLock<ParticleSet> pset_lock(pset_res, p_list);
+
+  // Move both walkers' coordinates and test mw_evaluate
+  elec0.R[0] = {0.0, 4.0, 0.0};
+  elec1.R[0] = {0.0, 5.0, 0.0};
+  ParticleSet::mw_update(p_list);
+  CHECK(elec0.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(4.0));
+  CHECK(elec1.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(5.0));
+
+  // Change both positions, selectively mw_recompute only walker 1
+  elec0.R[0] = {0.0, 6.0, 0.0};
+  elec1.R[0] = {0.0, 7.0, 0.0};
+  auto coords_list = ParticleSet::extractCoordsRefList(p_list);
+  for (size_t iw = 0; iw < p_list.size(); ++iw)
+    coords_list[iw].setAllParticlePos(p_list[iw].R);
+  auto dt_list = ParticleSet::extractDTRefList(p_list, ei_tid);
+  dt_list.getLeader().mw_recompute(dt_list, p_list, {false, true});
+  CHECK(elec0.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(4.0));
+  CHECK(elec1.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(7.0));
+}
 } // namespace qmcplusplus

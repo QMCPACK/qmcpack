@@ -27,8 +27,6 @@
 
 namespace qmcplusplus
 {
-class ResourceCollection;
-
 /** @ingroup nnlist
  * @brief Abstract class to manage operations on pair data between two sets of particles
  * 'target' always refers to the set of particles being moved during random walking.
@@ -112,21 +110,21 @@ public:
    * @param coords the coordinates of target particles
    */
   virtual void evaluate(const DynamicCoordinates& coords) = 0;
-  virtual void mw_evaluate(const RefVectorWithLeader<DistanceTable>& dt_list,
-                           const RefVectorWithLeader<const DynamicCoordinates>& coords_list) const
+  void mw_evaluate(const RefVectorWithLeader<DistanceTable>& dt_list,
+                   const RefVectorWithLeader<const DynamicCoordinates>& coords_list) const
   {
     for (int iw = 0; iw < dt_list.size(); iw++)
       dt_list[iw].evaluate(coords_list[iw]);
   }
 
-  /** recompute multi walker internal data, recompute
+  /** recompute multi-walker distance tables for walkers marked in recompute
    * @param dt_list the distance table batch
    * @param p_list the target particle set batch
-   * @param recompute if true, must recompute. Otherwise, implementation dependent.
+   * @param recompute if true, recompute that walker's distance table
    */
-  virtual void mw_recompute(const RefVectorWithLeader<DistanceTable>& dt_list,
-                            const RefVectorWithLeader<ParticleSet>& p_list,
-                            const std::vector<bool>& recompute) const
+  void mw_recompute(const RefVectorWithLeader<DistanceTable>& dt_list,
+                    const RefVectorWithLeader<ParticleSet>& p_list,
+                    const std::vector<bool>& recompute) const
   {
     for (int iw = 0; iw < dt_list.size(); iw++)
       if (recompute[iw])
@@ -221,17 +219,6 @@ public:
   {
     throw std::runtime_error("DistanceTable::print is not supported");
   }
-
-  /// initialize a shared resource and hand it to a collection
-  virtual void createResource(ResourceCollection& collection) const {}
-
-  /// acquire a shared resource from a collection
-  virtual void acquireResource(ResourceCollection& collection, const RefVectorWithLeader<DistanceTable>& dt_list) const
-  {}
-
-  /// return a shared resource to a collection
-  virtual void releaseResource(ResourceCollection& collection, const RefVectorWithLeader<DistanceTable>& dt_list) const
-  {}
 };
 
 /** AA type of DistanceTable. 'source' and 'target' are the same set of particles.

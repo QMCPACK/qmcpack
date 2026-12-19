@@ -1119,8 +1119,6 @@ void ParticleSet::createResource(ResourceCollection& collection) const
 {
   collection.addResource(std::make_unique<ParticleSetMultiWalkerMem>());
   coordinates_->createResource(collection);
-  for (int i = 0; i < DistTables.size(); i++)
-    DistTables[i]->createResource(collection);
 }
 
 void ParticleSet::acquireResource(ResourceCollection& collection, const RefVectorWithLeader<ParticleSet>& p_list)
@@ -1128,8 +1126,6 @@ void ParticleSet::acquireResource(ResourceCollection& collection, const RefVecto
   auto& ps_leader          = p_list.getLeader();
   ps_leader.mw_mem_handle_ = collection.lendResource<ParticleSetMultiWalkerMem>();
   ps_leader.coordinates_->acquireResource(collection, extractCoordsRefList(p_list));
-  for (int i = 0; i < ps_leader.DistTables.size(); i++)
-    ps_leader.DistTables[i]->acquireResource(collection, extractDTRefList(p_list, i));
 }
 
 void ParticleSet::releaseResource(ResourceCollection& collection, const RefVectorWithLeader<ParticleSet>& p_list)
@@ -1137,8 +1133,6 @@ void ParticleSet::releaseResource(ResourceCollection& collection, const RefVecto
   auto& ps_leader = p_list.getLeader();
   collection.takebackResource(ps_leader.mw_mem_handle_);
   ps_leader.coordinates_->releaseResource(collection, extractCoordsRefList(p_list));
-  for (int i = 0; i < ps_leader.DistTables.size(); i++)
-    ps_leader.DistTables[i]->releaseResource(collection, extractDTRefList(p_list, i));
 }
 
 RefVectorWithLeader<DistanceTable> ParticleSet::extractDTRefList(const RefVectorWithLeader<ParticleSet>& p_list, int id)
