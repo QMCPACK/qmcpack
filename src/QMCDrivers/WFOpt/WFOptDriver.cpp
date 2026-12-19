@@ -33,9 +33,11 @@
 #include "Numerics/DeterminantOperators.h"
 #include "LinearMethod.h"
 #include "Utilities/RunTimeManager.h"
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -593,6 +595,10 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
     throw std::runtime_error("shift_s must be positive in WFOptDriver::put");
   if (svd_tol_ < 0.0)
     throw std::runtime_error("svd_tol must be non-negative in WFOptDriver::put");
+  if (use_subspace && svd_tol_ >= 1.0)
+    app_warning() << "WFOptDriver: svd_tol = " << svd_tol_
+                  << " >= 1.0 will truncate most or all overlap eigenmodes in eigensolver=\"subspace\"."
+                  << std::endl;
   if (min_c0_ < 0.0 || min_c0_ > 1.0)
     throw std::runtime_error("min_c0 must be in [0, 1] in WFOptDriver::put");
   if (min_overlap_neff_ <= 0.0)
@@ -795,19 +801,30 @@ void WFOptDriver::one_shift_run()
       const auto& overlap_neff = optTarget->getOverlapEffectiveSamples();
       assert(static_cast<int>(overlap_neff.size()) == numParams);
       std::vector<bool> active_params(numParams, false);
-      int num_frozen                    = 0;
-      FullPrecRealType max_overlap_neff = 0.0;
+      std::vector<int> frozen_indices;
+      frozen_indices.reserve(numParams);
+      FullPrecRealType min_overlap_neff_val =
+          numParams > 0 ? std::numeric_limits<FullPrecRealType>::max() : FullPrecRealType(0);
+      FullPrecRealType max_overlap_neff = FullPrecRealType(0);
       for (int i = 0; i < numParams; ++i)
       {
+        if (overlap_neff[i] < min_overlap_neff_val)
+          min_overlap_neff_val = overlap_neff[i];
         if (overlap_neff[i] > max_overlap_neff)
           max_overlap_neff = overlap_neff[i];
         if (overlap_neff[i] > min_overlap_neff_)
           active_params[i] = true;
         else
-          ++num_frozen;
+          frozen_indices.push_back(i);
       }
+      const int num_frozen = static_cast<int>(frozen_indices.size());
+      const int num_active = numParams - num_frozen;
       app_log() << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
                 << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
+      if (numParams > 0)
+        app_log() << "  Overlap N_eff summary: active = " << num_active << " / " << numParams << " (> "
+                  << min_overlap_neff_ << "), frozen = " << num_frozen << " (<= " << min_overlap_neff_
+                  << "), min = " << min_overlap_neff_val << ", max = " << max_overlap_neff << std::endl;
       if (numParams > 0 && num_frozen == numParams)
       {
         all_params_frozen = true;
@@ -818,8 +835,21 @@ void WFOptDriver::one_shift_run()
                       << std::endl;
       }
       else if (num_frozen > 0)
-        app_log() << "  Frozen " << num_frozen << " / " << numParams
-                  << " under-sampled parameters with overlap N_eff <= " << min_overlap_neff_ << std::endl;
+      {
+        const auto& opt_vars            = optTarget->getOptVariables();
+        constexpr int max_listed_frozen = 8;
+        app_log() << "  Frozen parameters (overlap N_eff <= " << min_overlap_neff_ << "): ";
+        for (int k = 0; k < std::min(num_frozen, max_listed_frozen); ++k)
+        {
+          if (k > 0)
+            app_log() << ", ";
+          const int idx = frozen_indices[k];
+          app_log() << opt_vars.name(idx) << " (" << overlap_neff[idx] << ")";
+        }
+        if (num_frozen > max_listed_frozen)
+          app_log() << ", ... (+" << (num_frozen - max_listed_frozen) << " more)";
+        app_log() << std::endl;
+      }
       lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
                                                              svd_tol_, min_c0_);
     }

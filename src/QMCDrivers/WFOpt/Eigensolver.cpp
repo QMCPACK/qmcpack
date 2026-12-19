@@ -17,6 +17,7 @@
 
 
 #include "Eigensolver.h"
+#include "Host/OutputManager.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -161,10 +162,12 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
   std::vector<FullPrecReal> scale;
   active.reserve(Np);
   scale.reserve(Np);
+  int n_requested = 0;
   for (int i = 1; i < N; ++i)
   {
     if (!active_params[i - 1])
       continue;
+    ++n_requested;
     const FullPrecReal sii = static_cast<FullPrecReal>(B(i, i));
     if (sii > FullPrecReal(0))
     {
@@ -176,6 +179,11 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
   const int n_act = static_cast<int>(active.size());
   if (n_act == 0)
   {
+    if (n_requested > 0)
+      app_warning() << "  All " << n_requested
+                    << " active parameters have non-positive overlap diagonal (S_ii <= 0). Returning zero parameter "
+                       "update."
+                    << std::endl;
     return_trivial();
     return;
   }
@@ -244,9 +252,27 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
     if (w[k] > FullPrecReal(0) && w[k] >= cutoff)
       kept.push_back(k);
 
-  const int r = static_cast<int>(kept.size());
+  const int r         = static_cast<int>(kept.size());
+  const int n_dropped = n_act - r;
+  if (lambda_max > FullPrecReal(0))
+  {
+    app_log() << "  Subspace overlap modes: kept = " << r << " / " << n_act << ", dropped = " << n_dropped
+              << " (svd_tol = " << tol << ", lambda_min/lambda_max = " << (w[0] / lambda_max);
+    if (r > 0 && n_dropped > 0)
+      app_log() << ", max_dropped/lambda_max = " << (w[kept.front() - 1] / lambda_max)
+                << ", min_kept/lambda_max = " << (w[kept.front()] / lambda_max);
+    app_log() << ")" << std::endl;
+  }
+  else
+  {
+    app_log() << "  Subspace overlap modes: kept = " << r << " / " << n_act << ", dropped = " << n_dropped
+              << " (svd_tol = " << tol << ", lambda_max = " << lambda_max << ")" << std::endl;
+  }
   if (r == 0)
   {
+    app_warning() << "  All " << n_act << " active overlap modes were dropped by svd_tol = " << tol
+                  << " (lambda_max = " << lambda_max << ", cutoff = " << cutoff
+                  << "). Returning zero parameter update; lower svd_tol." << std::endl;
     return_trivial();
     return;
   }

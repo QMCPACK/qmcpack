@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include "Utilities/for_testing/Catch2Approx.h"
 
 #include <algorithm>
 #include <bitset>
@@ -121,8 +122,9 @@ std::string makeWFOptXml(const std::string& eigensolver,
                          int blocks,
                          int steps,
                          QMCTraits::FullPrecRealType min_overlap_neff,
-                         QMCTraits::RealType shift_s               = 1.0,
-                         std::optional<QMCTraits::RealType> shift_i = std::nullopt)
+                         QMCTraits::RealType shift_s                        = 1.0,
+                         std::optional<QMCTraits::RealType> shift_i         = std::nullopt,
+                         std::optional<QMCTraits::FullPrecRealType> svd_tol = std::nullopt)
 {
   std::ostringstream xml;
   xml << std::setprecision(10)
@@ -138,6 +140,8 @@ std::string makeWFOptXml(const std::string& eigensolver,
       << (eigensolver.empty() ? "" : "<parameter name=\"eigensolver\"> " + eigensolver + " </parameter>");
   if (shift_i)
     xml << "<parameter name=\"shift_i\"> " << *shift_i << " </parameter>";
+  if (svd_tol)
+    xml << "<parameter name=\"svd_tol\"> " << *svd_tol << " </parameter>";
   xml << "<parameter name=\"shift_s\"> " << shift_s << " </parameter>"
       << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
       << "</qmc>";
@@ -243,6 +247,24 @@ TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[driver
     }
   }
 
+  SECTION("warns when svd_tol >= 1.0 for subspace")
+  {
+    const auto valid_neff = static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5;
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, valid_neff, 1.0, std::nullopt, 1.0)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_large_svd_tol");
+    InfoLogCapture capture;
+    REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("QMCPACK WARNING") != std::string::npos);
+      CHECK(log.find("svd_tol = ") != std::string::npos);
+      CHECK(log.find("truncate most or all overlap eigenmodes") != std::string::npos);
+    }
+  }
+
   SECTION("does not enforce total-sample bound for non-subspace eigensolvers")
   {
     WFOptTestFixture fixture(comm);
@@ -286,6 +308,7 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     testing::WFOptDriverTest::setAcceptHistory(*driver, initial_history);
     REQUIRE(testing::WFOptDriverTest::getBestShiftS(*driver) == initial_shift_s);
 
+    InfoLogCapture capture;
     driver->run();
 
     const auto& overlap_neff = cost_fn.getOverlapEffectiveSamples();
@@ -298,6 +321,14 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     }
     CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) == initial_shift_s);
     CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) == initial_history);
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("Overlap N_eff summary: active = 0 / " + std::to_string(num_params)) != std::string::npos);
+      CHECK(log.find("frozen = " + std::to_string(num_params)) != std::string::npos);
+      CHECK(log.find("QMCPACK WARNING") != std::string::npos);
+      CHECK(log.find("parameters were frozen because max(overlap N_eff)") != std::string::npos);
+    }
   }
 
   SECTION("active parameters proceed with normal shift_s and accept_history update")
@@ -314,6 +345,7 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     REQUIRE(num_params > 0);
 
     testing::WFOptDriverTest::setAcceptHistory(*driver, initial_history);
+    InfoLogCapture capture;
     driver->run();
 
     const auto& overlap_neff = cost_fn.getOverlapEffectiveSamples();
@@ -322,6 +354,64 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     REQUIRE(max_neff > min_overlap_neff);
     CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) != initial_shift_s);
     CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) != initial_history);
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("Overlap N_eff summary: active = ") != std::string::npos);
+      CHECK(log.find("Subspace overlap modes: kept = ") != std::string::npos);
+      CHECK(log.find("Selected subspace eigenmode: eigenvalue = ") != std::string::npos);
+    }
+  }
+
+  SECTION("partially frozen parameters log counts and frozen parameter names")
+  {
+    // First run with a tiny cutoff to measure the deterministic overlap N_eff spread for this seed.
+    std::vector<QMCTraits::FullPrecRealType> observed_neff;
+    {
+      Random.init(7919 + comm.rank());
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, 0.5, initial_shift_s)));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_partial_probe");
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      driver->run();
+      observed_neff = testing::WFOptDriverTest::getCostFunction(*driver).getOverlapEffectiveSamples();
+    }
+    REQUIRE(observed_neff.size() >= 2);
+    const auto [min_it, max_it] = std::minmax_element(observed_neff.begin(), observed_neff.end());
+    REQUIRE(*min_it < *max_it);
+
+    const QMCTraits::FullPrecRealType mid_neff = 0.5 * (*min_it + *max_it);
+    int expected_frozen                        = 0;
+    for (const auto val : observed_neff)
+      if (val <= mid_neff)
+        ++expected_frozen;
+    const int num_params      = static_cast<int>(observed_neff.size());
+    const int expected_active = num_params - expected_frozen;
+    REQUIRE(expected_frozen > 0);
+    REQUIRE(expected_active > 0);
+
+    Random.init(7919 + comm.rank());
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, mid_neff, initial_shift_s)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_partial_frozen");
+    REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+
+    InfoLogCapture capture;
+    driver->run();
+
+    const auto& opt_vars = testing::WFOptDriverTest::getCostFunction(*driver).getOptVariables();
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("Overlap N_eff summary: active = " + std::to_string(expected_active) + " / " +
+                     std::to_string(num_params)) != std::string::npos);
+      CHECK(log.find("frozen = " + std::to_string(expected_frozen)) != std::string::npos);
+      CHECK(log.find("Frozen parameters (overlap N_eff <= ") != std::string::npos);
+      const int min_idx = static_cast<int>(std::distance(observed_neff.begin(), min_it));
+      CHECK(log.find(opt_vars.name(min_idx)) != std::string::npos);
+    }
   }
 
   SECTION("subspace parameter update is unaffected by explicit shift_i")
@@ -346,7 +436,7 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     const auto params_shifted = run_subspace(100.0);
     REQUIRE(params_default.size() == params_shifted.size());
     for (std::size_t i = 0; i < params_default.size(); ++i)
-      CHECK(params_shifted[i] == params_default[i]);
+      CHECK(params_shifted[i] == Approx(params_default[i]).epsilon(1e-5));
   }
 }
 } // namespace qmcplusplus

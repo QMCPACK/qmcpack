@@ -10,17 +10,47 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
+#include "Host/OutputManager.h"
 #include "QMCDrivers/WFOpt/Eigensolver.h"
 #include "Utilities/RuntimeOptions.h"
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <sstream>
+#include <string>
 
 
 namespace qmcplusplus
 {
 
 using Real = QMCTraits::RealType;
+
+namespace
+{
+class InfoLogCapture
+{
+public:
+  InfoLogCapture() : active_(infoLog.isActive()), prev_(active_ ? &infoLog.getStream() : nullptr)
+  {
+    if (active_)
+      infoLog.setStream(&stream_);
+  }
+
+  ~InfoLogCapture()
+  {
+    if (active_)
+      infoLog.setStream(prev_);
+  }
+
+  bool isActive() const { return active_; }
+  std::string str() const { return stream_.str(); }
+
+private:
+  bool active_;
+  std::ostream* prev_;
+  std::ostringstream stream_;
+};
+} // namespace
 
 TEST_CASE("solveGeneralizedEigenvalues", "[drivers]")
 {
@@ -185,8 +215,17 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace well-conditioned", "[drivers]")
   std::vector<Real> c0_overlaps;
   Matrix<Real> evec_sub;
   const std::vector<bool> all_active(N - 1, true);
+  InfoLogCapture capture;
   Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev_sub, is_real, c0_overlaps,
                                                     evec_sub);
+
+  if (capture.isActive())
+  {
+    const std::string log = capture.str();
+    CHECK(log.find("Subspace overlap modes: kept = 3 / 3, dropped = 0") != std::string::npos);
+    CHECK(log.find("max_dropped/lambda_max = ") == std::string::npos);
+    CHECK(log.find("QMCPACK WARNING") == std::string::npos);
+  }
 
   REQUIRE(ev_sub.size() == N);
   REQUIRE(is_real.size() == N);
@@ -283,8 +322,18 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace singular and collinear", "[driver
   std::vector<Real> c0_overlaps;
   Matrix<Real> evec_sub;
   const std::vector<bool> all_active(N - 1, true);
+  InfoLogCapture capture;
   Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev_sub, is_real, c0_overlaps,
                                                     evec_sub);
+
+  if (capture.isActive())
+  {
+    const std::string log = capture.str();
+    CHECK(log.find("Subspace overlap modes: kept = 2 / 3, dropped = 1") != std::string::npos);
+    CHECK(log.find("max_dropped/lambda_max = ") != std::string::npos);
+    CHECK(log.find("min_kept/lambda_max = ") != std::string::npos);
+    CHECK(log.find("QMCPACK WARNING") == std::string::npos);
+  }
 
   // Active parameters = {1, 2, 4}; rank of (1, 2) is 1, rank of (4) is 1 => r = 2, M = 3
   REQUIRE(ev_sub.size() == 3);
@@ -407,7 +456,15 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     std::vector<Real> c0_overlaps;
     Matrix<Real> evec;
     const std::vector<bool> all_active(N - 1, true);
+    InfoLogCapture capture;
     Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev, is_real, c0_overlaps, evec);
+
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("QMCPACK WARNING") != std::string::npos);
+      CHECK(log.find("non-positive overlap diagonal") != std::string::npos);
+    }
 
     REQUIRE(ev.size() == 1);
     CHECK(ev[0] == Approx(-4.25));
@@ -437,7 +494,16 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     Matrix<Real> evec;
     // tol > 1 filters out all eigenvalues of B_hat
     const std::vector<bool> all_active(N - 1, true);
+    InfoLogCapture capture;
     Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 2.0, ev, is_real, c0_overlaps, evec);
+
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("Subspace overlap modes: kept = 0 / 2, dropped = 2") != std::string::npos);
+      CHECK(log.find("QMCPACK WARNING") != std::string::npos);
+      CHECK(log.find("All 2 active overlap modes were dropped by svd_tol") != std::string::npos);
+    }
 
     REQUIRE(ev.size() == 1);
     CHECK(ev[0] == Approx(-6.0));

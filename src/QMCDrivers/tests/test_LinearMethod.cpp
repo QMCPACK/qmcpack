@@ -10,17 +10,47 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
+#include "Host/OutputManager.h"
 #include "QMCDrivers/WFOpt/LinearMethod.h"
 #include "Utilities/RuntimeOptions.h"
 #include <cmath>
 #include <random>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 
 
 namespace qmcplusplus
 {
 
 using Real = QMCTraits::RealType;
+
+namespace
+{
+class InfoLogCapture
+{
+public:
+  InfoLogCapture() : active_(infoLog.isActive()), prev_(active_ ? &infoLog.getStream() : nullptr)
+  {
+    if (active_)
+      infoLog.setStream(&stream_);
+  }
+
+  ~InfoLogCapture()
+  {
+    if (active_)
+      infoLog.setStream(prev_);
+  }
+
+  bool isActive() const { return active_; }
+  std::string str() const { return stream_.str(); }
+
+private:
+  bool active_;
+  std::ostream* prev_;
+  std::ostringstream stream_;
+};
+} // namespace
 
 TEST_CASE("selectEigenvalues", "[drivers]")
 {
@@ -79,12 +109,21 @@ TEST_CASE("selectGroundStateEigenvector", "[drivers]")
     evecs(3, 2) = 0.2;
 
     std::vector<Real> ev(N, Real(0));
+    InfoLogCapture capture;
     Real selected = LinearMethod::selectGroundStateEigenvector(evals, is_real, c0_overlaps, evecs, ev, Real(0.1));
 
     CHECK(selected == Approx(-10.5));
     CHECK(ev[0] == Approx(1.0));
     CHECK(ev[1] == Approx(-0.5));
     CHECK(ev[2] == Approx(1.5));
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("Selected subspace eigenmode: eigenvalue = ") != std::string::npos);
+      CHECK(log.find("real modes >= min_c0: 2 / 3") != std::string::npos);
+      CHECK(log.find("skipped 1 lower-eigenvalue real mode(s) with |c_tilde_0| < min_c0") != std::string::npos);
+      CHECK(log.find("QMCPACK WARNING") == std::string::npos);
+    }
   }
 
   SECTION("Scale-free selection outside legacy 100 Ha window")
@@ -126,11 +165,20 @@ TEST_CASE("selectGroundStateEigenvector", "[drivers]")
     evecs(2, 1) = -0.14;
 
     std::vector<Real> ev(N, Real(0));
+    InfoLogCapture capture;
     Real selected = LinearMethod::selectGroundStateEigenvector(evals, is_real, c0_overlaps, evecs, ev, Real(0.1));
 
     CHECK(selected == Approx(-5.0));
     CHECK(ev[0] == Approx(1.0));
     CHECK(ev[1] == Approx(-2.0));
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("QMCPACK WARNING") != std::string::npos);
+      CHECK(log.find("No real eigenvector reached min_c0 = ") != std::string::npos);
+      CHECK(log.find("real modes >= min_c0: 0 / 2") != std::string::npos);
+      CHECK(log.find("skipped 1 lower-eigenvalue real mode(s) with |c_tilde_0| < min_c0") != std::string::npos);
+    }
   }
 
   SECTION("Throws when no real mode with non-zero c0 exists")

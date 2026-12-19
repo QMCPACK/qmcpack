@@ -121,17 +121,56 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
   {
     if (fallback_idx < 0)
       throw std::runtime_error("selectGroundStateEigenvector: no real eigenvector with non-zero c0 found");
-    app_log() << "No real eigenvector reached min_c0 = " << min_c0
-              << ". Falling back to real mode with largest |c_tilde_0| = " << fallback_c0 << std::endl;
+    app_warning() << "  No real eigenvector reached min_c0 = " << min_c0
+                  << " (max |c_tilde_0| = " << fallback_c0
+                  << "). Falling back to real mode with largest |c_tilde_0|; consider lowering min_c0 or increasing "
+                     "shift_s / samples."
+                  << std::endl;
     selected_idx = fallback_idx;
   }
+
+  const Real selected_eval = eigenvals[selected_idx];
+  const Real selected_c0   = c0_overlaps[selected_idx];
+  int num_real_valid       = 0;
+  int num_above_min_c0     = 0;
+  int num_skipped_lower    = 0;
+  Real max_skipped_c0      = Real(-1);
+  Real min_skipped_eval    = std::numeric_limits<Real>::max();
+  for (int k = 0; k < M; ++k)
+  {
+    if (!is_real[k] || !std::isfinite(eigenvals[k]))
+      continue;
+    const Real c0_raw = eigenvectors(k, 0);
+    if (c0_raw == Real(0) || !std::isfinite(c0_raw))
+      continue;
+    ++num_real_valid;
+    if (c0_overlaps[k] >= min_c0)
+      ++num_above_min_c0;
+    else if (eigenvals[k] < selected_eval)
+    {
+      ++num_skipped_lower;
+      if (c0_overlaps[k] > max_skipped_c0)
+        max_skipped_c0 = c0_overlaps[k];
+      if (eigenvals[k] < min_skipped_eval)
+        min_skipped_eval = eigenvals[k];
+    }
+  }
+
+  app_log() << "  Selected subspace eigenmode: eigenvalue = " << selected_eval << ", |c_tilde_0| = " << selected_c0
+            << " (min_c0 = " << min_c0 << ", real modes >= min_c0: " << num_above_min_c0 << " / " << num_real_valid
+            << ")";
+  if (num_skipped_lower > 0)
+    app_log() << "; skipped " << num_skipped_lower
+              << " lower-eigenvalue real mode(s) with |c_tilde_0| < min_c0 (lowest eigenvalue = " << min_skipped_eval
+              << ", max skipped |c_tilde_0| = " << max_skipped_c0 << ")";
+  app_log() << std::endl;
 
   const Real c0 = eigenvectors(selected_idx, 0);
   ev[0]         = Real(1);
   for (int i = 1; i < N; ++i)
     ev[i] = eigenvectors(selected_idx, i) / c0;
 
-  return eigenvals[selected_idx];
+  return selected_eval;
 }
 
 // Input
