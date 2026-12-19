@@ -341,7 +341,17 @@ public:
                                                   const int iel,
                                                   const RealType r,
                                                   const PosType& dr,
-                                                  std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>& Bstrain);
+                                                  std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>& Bstrain,
+                                                  const ValueMatrix* phi_pre = nullptr,
+                                                  const GradMatrix* grad_pre = nullptr,
+                                                  int pre_row                = 0);
+
+  /// append the quadrature points of electron iel about the ion at displacement dr (|dr| = r) to positions
+  void appendQuadraturePositions(const ParticleSet& W,
+                                 int iel,
+                                 RealType r,
+                                 const PosType& dr,
+                                 std::vector<PosType>& positions);
   void print(std::ostream& os);
 
   inline void setRmax(int rmax) { Rmax = rmax; }

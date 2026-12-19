@@ -139,6 +139,16 @@ public:
     }
   }
 
+  /// splines depend only on the position: evaluate all virtual positions through (possibly batched) evaluate_notranspose
+  bool evaluateVGLAtVirtualPositions(const VirtualParticleSet& VP,
+                                     ValueMatrix& psi,
+                                     GradMatrix& dpsi,
+                                     ValueMatrix& d2psi) override
+  {
+    evaluate_notranspose(VP, 0, VP.getTotalNum(), psi, dpsi, d2psi);
+    return true;
+  }
+
   void mw_evaluate_notranspose(const RefVectorWithLeader<SPOSet>& spo_list,
                                const RefVectorWithLeader<ParticleSet>& P_list,
                                int first,
