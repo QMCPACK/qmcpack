@@ -2474,6 +2474,62 @@ class Supercomputer(Machine):
 
 
 class FluxMachine(Supercomputer):
+    """Represent a batch machine using the Flux scheduler.
+
+    This class supplies Flux-specific state mappings, launcher options,
+    submission filenames and quoting, submission error handling, job-ID
+    conversion, monitoring, and cancellation. New Flux machines can inherit
+    these behaviors without changing :class:`Supercomputer`'s scheduler
+    dispatch. See :class:`Eldorado` for a registered machine and site-specific
+    setup examples.
+
+    Parameters
+    ----------
+    nodes : int
+        Total number of compute nodes on the machine.
+    procs_per_node : int
+        Number of processors or sockets per node.
+    cores_per_proc : int
+        Number of CPU cores per processor or socket.
+    ram_per_node : int or float
+        Memory per node, in the same units used by other Nexus machines.
+    queue_size : int, default=1000
+        Maximum number of concurrent submitted jobs tracked by Nexus.
+    **kwargs
+        Additional :class:`Supercomputer` constructor arguments, such as
+        ``name``. The default commands are ``flux run``, ``flux batch``,
+        ``flux jobs``, and ``flux cancel``.
+
+    Notes
+    -----
+    Flux must be available in the environment where Nexus runs, and that
+    environment must be connected to the system Flux instance. A job's
+    ``presub`` commands run inside the allocation, not before Nexus invokes
+    Flux. Use ``postsub`` for commands after the application, or ``template``
+    for a complete custom script.
+
+    Nexus writes ``<job-name>.flux`` and submits it with
+    ``flux batch <job-name>.flux``. The script requests the node count and
+    walltime without adding batch ``--exclusive``. The generic launcher is
+    ``flux run -N <nodes> -n <processes> -c <threads> -x``; subclasses can
+    override the launcher options for their site's resource and binding rules.
+    Output paths, optional ``queue``, ``account`` (as ``--bank``), and
+    ``constraint`` (as ``--requires``) are included in ``#FLUX:`` directives.
+    Additional batch and launcher options can be supplied through
+    ``sub_options`` and ``run_options``. GPU resource or binding options should
+    be supplied explicitly when required by the site. Slurm-specific fields
+    such as ``qos`` and ``reservation`` are not translated to Flux options.
+
+    Printable Flux job IDs are converted to decimal with
+    ``flux job id --to=dec``, so submission, monitoring, and restarted Nexus
+    runs use consistent IDs. Monitoring uses ``flux jobs --json -a -c 0`` to
+    include inactive jobs and avoid the default result limit. A failed query
+    or malformed response raises an error without marking tracked jobs
+    finished. Inactive or missing jobs finish Nexus's scheduler tracking; this
+    does not imply application success, which simulation output analysis
+    determines. ``generate_only=True`` writes scripts without invoking Flux.
+    """
+
     name = 'flux'
     batch_capable = True
 
@@ -2637,6 +2693,75 @@ class FluxMachine(Supercomputer):
 
 
 class Eldorado(FluxMachine):
+    """Represent Sandia's MI300A Eldorado machine using Flux.
+
+    The registered ``eldorado`` machine has 384 compute nodes, each containing
+    four MI300As, 96 CPU cores (24 per MI300A), and 512 GiB of memory. Nexus
+    allows up to 1000 concurrent submitted jobs and imposes no queue or
+    walltime limits; the scheduler still enforces any site policies.
+    Output and error files use the ``.output`` and ``.error`` extensions.
+    See :class:`FluxMachine` for shared submission, monitoring, and
+    cancellation behavior.
+
+    Notes
+    -----
+    An account/bank is required for every job, either through ``account`` on
+    the job or a machine default in ``machine_info``. Nexus writes this as
+    ``#FLUX: --bank=<account>``.
+
+    Parallel jobs launch with ``flux run -N <nodes> -n <4 * nodes> -x`` by
+    default: one MPI rank per GPU. No ``-c`` or binding options are added;
+    binding is handled by the site's mpibind setup. ``threads`` sets
+    ``OMP_NUM_THREADS`` after ``presub``, and an explicit
+    ``processes_per_node`` overrides the rank default. Serial jobs use one
+    process on one node and run the application without the Flux launcher.
+
+    Modules, ROCm variables, and temporary library workarounds are not
+    hardcoded into the machine class, as these change as the machine gets upgrades. However, 
+    due to the complexity of getting a successful build an example is shown below.
+
+    We also note that even though there are nominally 24 CPU cores per MI300A, we should only request at most 21 threads 
+    since 3 are reserved by the system. 
+
+    The example below assumes you've built QMCPACK with USM support. 
+
+    Examples
+    --------
+    .. code-block:: python
+
+        from nexus import job, settings
+
+        settings(machine='eldorado')
+
+        qmc_job = job(
+            account='YOUR_BANK',
+            nodes=16,
+            threads=21,
+            hours=24,
+            presub='''
+        module reset
+        modules=(PrgEnv-amd cray-fftw cray-hdf5-parallel cray-python amd/6.4.3 rocm/6.4.3 cmake/3.29.2)
+        for module_name in "${modules[@]}"; do
+          if [[ "$module_name" == PrgEnv-* ]]; then
+            module swap "PrgEnv-${PE_ENV,,}" "$module_name"
+            unset HIP_PATH
+          else
+            module load "$module_name"
+          fi
+        done
+        export LD_LIBRARY_PATH="${CRAY_LD_LIBRARY_PATH:?}:${LD_LIBRARY_PATH:-}"
+        export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
+        if [ ! -d qmc_rocblas ]; then
+          mkdir qmc_rocblas
+          cp -rs "$ROCM_PATH"/lib/rocblas/library/* qmc_rocblas
+          rm -f qmc_rocblas/*-xnack-*
+        fi
+        export ROCBLAS_TENSILE_LIBPATH="$PWD/qmc_rocblas"
+        export HSA_XNACK=1
+        ''',
+        )
+    """
+
     name = 'eldorado'
     requires_account = True
     gpu_machine = True
