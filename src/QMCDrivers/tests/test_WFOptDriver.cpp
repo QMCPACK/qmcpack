@@ -357,6 +357,7 @@ TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[
     if (capture.isActive())
     {
       const std::string log = capture.str();
+      CHECK(log.find("svd_tol = 1.0e-08, min_c0 = 1.0e-01, min_overlap_neff = 5.0e-01") != std::string::npos);
       CHECK(log.find("Overlap N_eff summary: active = ") != std::string::npos);
       CHECK(log.find("Subspace overlap modes: kept = ") != std::string::npos);
       CHECK(log.find("Selected subspace eigenmode: eigenvalue = ") != std::string::npos);

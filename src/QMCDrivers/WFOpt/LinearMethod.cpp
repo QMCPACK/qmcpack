@@ -18,8 +18,10 @@
 
 #include "LinearMethod.h"
 #include "Eigensolver.h"
+#include "Host/ScopedStreamFormat.h"
 #include <cassert>
 #include <cmath>
+#include <iomanip>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -121,7 +123,8 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
   {
     if (fallback_idx < 0)
       throw std::runtime_error("selectGroundStateEigenvector: no real eigenvector with non-zero c0 found");
-    app_warning() << "  No real eigenvector reached min_c0 = " << min_c0
+    ScopedStreamFormat fmt_guard(app_log());
+    app_warning() << std::scientific << std::setprecision(1) << "  No real eigenvector reached min_c0 = " << min_c0
                   << " (max |c_tilde_0| = " << fallback_c0
                   << "). Falling back to real mode with largest |c_tilde_0|; consider lowering min_c0 or increasing "
                      "shift_s / samples."
@@ -156,13 +159,20 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
     }
   }
 
-  app_log() << "  Selected subspace eigenmode: eigenvalue = " << selected_eval << ", |c_tilde_0| = " << selected_c0
-            << " (min_c0 = " << min_c0 << ", real modes >= min_c0: " << num_above_min_c0 << " / " << num_real_valid
-            << ")";
+  app_log() << "  Selected subspace eigenmode: eigenvalue = " << selected_eval;
+  {
+    ScopedStreamFormat fmt_guard(app_log());
+    app_log() << std::scientific << std::setprecision(1) << ", |c_tilde_0| = " << selected_c0
+              << " (min_c0 = " << min_c0 << ", real modes >= min_c0: " << num_above_min_c0 << " / " << num_real_valid
+              << ")";
+  }
   if (num_skipped_lower > 0)
+  {
     app_log() << "; skipped " << num_skipped_lower
-              << " lower-eigenvalue real mode(s) with |c_tilde_0| < min_c0 (lowest eigenvalue = " << min_skipped_eval
-              << ", max skipped |c_tilde_0| = " << max_skipped_c0 << ")";
+              << " lower-eigenvalue real mode(s) with |c_tilde_0| < min_c0 (lowest eigenvalue = " << min_skipped_eval;
+    ScopedStreamFormat fmt_guard(app_log());
+    app_log() << std::scientific << std::setprecision(1) << ", max skipped |c_tilde_0| = " << max_skipped_c0 << ")";
+  }
   app_log() << std::endl;
 
   const Real c0 = eigenvectors(selected_idx, 0);

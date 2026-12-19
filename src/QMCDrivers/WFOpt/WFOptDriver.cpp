@@ -17,6 +17,7 @@
 
 
 #include "WFOptDriver.h"
+#include "Host/ScopedStreamFormat.h"
 #include "Particle/HDFWalkerIO.h"
 #include "OhmmsData/AttributeSet.h"
 #include "ModernStringUtils.hpp"
@@ -35,6 +36,7 @@
 #include "Utilities/RunTimeManager.h"
 #include <algorithm>
 #include <cassert>
+#include <iomanip>
 #include <iostream>
 #include <fstream>
 #include <limits>
@@ -596,9 +598,12 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
   if (svd_tol_ < 0.0)
     throw std::runtime_error("svd_tol must be non-negative in WFOptDriver::put");
   if (use_subspace && svd_tol_ >= 1.0)
-    app_warning() << "WFOptDriver: svd_tol = " << svd_tol_
+  {
+    ScopedStreamFormat fmt_guard(app_log());
+    app_warning() << std::scientific << std::setprecision(1) << "WFOptDriver: svd_tol = " << svd_tol_
                   << " >= 1.0 will truncate most or all overlap eigenmodes in eigensolver=\"subspace\"."
                   << std::endl;
+  }
   if (min_c0_ < 0.0 || min_c0_ > 1.0)
     throw std::runtime_error("min_c0 must be in [0, 1] in WFOptDriver::put");
   if (min_overlap_neff_ <= 0.0)
@@ -819,36 +824,40 @@ void WFOptDriver::one_shift_run()
       }
       const int num_frozen = static_cast<int>(frozen_indices.size());
       const int num_active = numParams - num_frozen;
-      app_log() << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
-                << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
-      if (numParams > 0)
-        app_log() << "  Overlap N_eff summary: active = " << num_active << " / " << numParams << " (> "
-                  << min_overlap_neff_ << "), frozen = " << num_frozen << " (<= " << min_overlap_neff_
-                  << "), min = " << min_overlap_neff_val << ", max = " << max_overlap_neff << std::endl;
-      if (numParams > 0 && num_frozen == numParams)
       {
-        all_params_frozen = true;
-        app_warning() << "  All " << numParams << " parameters were frozen because max(overlap N_eff) = "
-                      << max_overlap_neff << " <= min_overlap_neff (" << min_overlap_neff_
-                      << "). Skipping parameter update and shift_s adjustment; increase samples or lower "
-                         "min_overlap_neff."
-                      << std::endl;
-      }
-      else if (num_frozen > 0)
-      {
-        const auto& opt_vars            = optTarget->getOptVariables();
-        constexpr int max_listed_frozen = 8;
-        app_log() << "  Frozen parameters (overlap N_eff <= " << min_overlap_neff_ << "): ";
-        for (int k = 0; k < std::min(num_frozen, max_listed_frozen); ++k)
+        ScopedStreamFormat fmt_guard(app_log());
+        app_log() << std::scientific << std::setprecision(1)
+                  << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
+                  << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
+        if (numParams > 0)
+          app_log() << "  Overlap N_eff summary: active = " << num_active << " / " << numParams << " (> "
+                    << min_overlap_neff_ << "), frozen = " << num_frozen << " (<= " << min_overlap_neff_
+                    << "), min = " << min_overlap_neff_val << ", max = " << max_overlap_neff << std::endl;
+        if (numParams > 0 && num_frozen == numParams)
         {
-          if (k > 0)
-            app_log() << ", ";
-          const int idx = frozen_indices[k];
-          app_log() << opt_vars.name(idx) << " (" << overlap_neff[idx] << ")";
+          all_params_frozen = true;
+          app_warning() << "  All " << numParams << " parameters were frozen because max(overlap N_eff) = "
+                        << max_overlap_neff << " <= min_overlap_neff (" << min_overlap_neff_
+                        << "). Skipping parameter update and shift_s adjustment; increase samples or lower "
+                           "min_overlap_neff."
+                        << std::endl;
         }
-        if (num_frozen > max_listed_frozen)
-          app_log() << ", ... (+" << (num_frozen - max_listed_frozen) << " more)";
-        app_log() << std::endl;
+        else if (num_frozen > 0)
+        {
+          const auto& opt_vars            = optTarget->getOptVariables();
+          constexpr int max_listed_frozen = 8;
+          app_log() << "  Frozen parameters (overlap N_eff <= " << min_overlap_neff_ << "): ";
+          for (int k = 0; k < std::min(num_frozen, max_listed_frozen); ++k)
+          {
+            if (k > 0)
+              app_log() << ", ";
+            const int idx = frozen_indices[k];
+            app_log() << opt_vars.name(idx) << " (" << overlap_neff[idx] << ")";
+          }
+          if (num_frozen > max_listed_frozen)
+            app_log() << ", ... (+" << (num_frozen - max_listed_frozen) << " more)";
+          app_log() << std::endl;
+        }
       }
       lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
                                                              svd_tol_, min_c0_);

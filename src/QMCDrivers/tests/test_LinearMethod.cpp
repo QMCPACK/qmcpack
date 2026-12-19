@@ -120,8 +120,9 @@ TEST_CASE("selectGroundStateEigenvector", "[drivers]")
     {
       const std::string log = capture.str();
       CHECK(log.find("Selected subspace eigenmode: eigenvalue = ") != std::string::npos);
-      CHECK(log.find("real modes >= min_c0: 2 / 3") != std::string::npos);
+      CHECK(log.find("|c_tilde_0| = 8.5e-01 (min_c0 = 1.0e-01, real modes >= min_c0: 2 / 3)") != std::string::npos);
       CHECK(log.find("skipped 1 lower-eigenvalue real mode(s) with |c_tilde_0| < min_c0") != std::string::npos);
+      CHECK(log.find("max skipped |c_tilde_0| = 2.0e-02") != std::string::npos);
       CHECK(log.find("QMCPACK WARNING") == std::string::npos);
     }
   }

@@ -329,7 +329,7 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace singular and collinear", "[driver
   if (capture.isActive())
   {
     const std::string log = capture.str();
-    CHECK(log.find("Subspace overlap modes: kept = 2 / 3, dropped = 1") != std::string::npos);
+    CHECK(log.find("Subspace overlap modes: kept = 2 / 3, dropped = 1 (svd_tol = 1.0e-08") != std::string::npos);
     CHECK(log.find("max_dropped/lambda_max = ") != std::string::npos);
     CHECK(log.find("min_kept/lambda_max = ") != std::string::npos);
     CHECK(log.find("QMCPACK WARNING") == std::string::npos);
