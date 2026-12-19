@@ -1,0 +1,259 @@
+//////////////////////////////////////////////////////////////////////////////////////
+// This file is distributed under the University of Illinois/NCSA Open Source License.
+// See LICENSE file in top directory for details.
+//
+// Copyright (c) 2026 QMCPACK developers.
+//
+// File developed by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
+//
+// File created by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
+//////////////////////////////////////////////////////////////////////////////////////
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <algorithm>
+#include <bitset>
+#include <iomanip>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "EstimatorInputDelegates.h"
+#include "Message/Communicate.h"
+#include "Message/UniformCommunicateError.h"
+#include "MinimalHamiltonianPool.h"
+#include "MinimalParticlePool.h"
+#include "MinimalWaveFunctionPool.h"
+#include "OhmmsData/Libxml2Doc.h"
+#include "Particle/SampleStack.h"
+#include "Particle/WalkerConfigurations.h"
+#include "ProjectData.h"
+#include "QMCDrivers/MCPopulation.h"
+#include "QMCDrivers/QMCDriverInput.h"
+#include "QMCDrivers/VMC/VMCDriverInput.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
+#include "QMCDrivers/WFOpt/WFOptDriver.h"
+#include "QMCWaveFunctions/Jastrow/RadialJastrowBuilder.h"
+#include "Utilities/RandomGenerator.h"
+#include "Utilities/StdRandom.h"
+
+namespace qmcplusplus
+{
+namespace testing
+{
+class WFOptDriverTest
+{
+public:
+  static QMCTraits::RealType getBestShiftS(const WFOptDriver& driver) { return driver.bestShift_s; }
+  static std::bitset<2> getAcceptHistory(const WFOptDriver& driver) { return driver.accept_history; }
+  static void setAcceptHistory(WFOptDriver& driver, std::bitset<2> history) { driver.accept_history = history; }
+  static CostFunction& getCostFunction(WFOptDriver& driver) { return *driver.optTarget; }
+};
+} // namespace testing
+
+namespace
+{
+struct WFOptTestFixture
+{
+  Communicate& comm;
+  ProjectData project_data;
+  ParticleSetPool particle_pool;
+  WaveFunctionPool wavefunction_pool;
+  HamiltonianPool hamiltonian_pool;
+  WalkerConfigurations walker_confs;
+  SampleStack samples;
+  StdRandom<QMCTraits::FullPrecRealType> rng;
+  RefVector<RandomBase<QMCTraits::FullPrecRealType>> rng_refs;
+  Libxml2Document wf_doc;
+
+  explicit WFOptTestFixture(Communicate& comm_in)
+      : comm(comm_in),
+        project_data("test_wfopt", ProjectData::DriverVersion::BATCH),
+        particle_pool(MinimalParticlePool::make_diamondC_1x1x1(comm)),
+        wavefunction_pool(
+            MinimalWaveFunctionPool::make_diamondC_1x1x1(project_data.getRuntimeOptions(), comm, particle_pool)),
+        hamiltonian_pool(MinimalHamiltonianPool::make_hamWithEE(comm, particle_pool, wavefunction_pool)),
+        rng(static_cast<StdRandom<QMCTraits::FullPrecRealType>::uint_type>(7919 + 104729 * comm.rank())),
+        rng_refs{rng}
+  {
+    auto& pset = *particle_pool.getParticleSet("e");
+    auto& psi  = wavefunction_pool.getWaveFunction().value().get();
+    Libxml2Document jastrow_doc;
+    REQUIRE(jastrow_doc.parseFromString(R"(
+      <jastrow name="J2" type="Two-Body" function="Bspline">
+        <correlation rcut="1.5" size="4" speciesA="u" speciesB="d">
+          <coefficients id="ud" type="Array">0.1 0.08 0.04 0.01</coefficients>
+        </correlation>
+      </jastrow>)"));
+    RadialJastrowBuilder builder(comm, pset);
+    psi.addComponent(builder.buildComponent(jastrow_doc.getRoot()));
+    particle_pool.reset();
+    REQUIRE(wf_doc.parseFromString(R"(<wavefunction name="psi0" target="e"/>)"));
+  }
+
+  std::unique_ptr<WFOptDriver> createDriver(xmlNodePtr node, const std::string& root_name)
+  {
+    QMCDriverInput qmcdriver_input;
+    VMCDriverInput vmcdriver_input;
+    qmcdriver_input.readXML(node);
+    vmcdriver_input.readXML(node);
+    auto driver = std::make_unique<WFOptDriver>(project_data, std::move(qmcdriver_input), std::move(vmcdriver_input),
+                                                walker_confs,
+                                                MCPopulation(comm.size(), comm.rank(),
+                                                             *particle_pool.getParticleSet("e"),
+                                                             wavefunction_pool.getWaveFunction().value(),
+                                                             hamiltonian_pool.getHamiltonian().value()),
+                                                rng_refs, samples, comm);
+    driver->setWaveFunctionNode(wf_doc.getRoot());
+    driver->setStatus(root_name, "", false);
+    return driver;
+  }
+};
+
+std::string makeWFOptXml(const std::string& eigensolver,
+                         int blocks,
+                         int steps,
+                         QMCTraits::FullPrecRealType min_overlap_neff,
+                         QMCTraits::RealType shift_s = 1.0)
+{
+  std::ostringstream xml;
+  xml << std::setprecision(10)
+      << R"(<qmc method="linear_batch" move="pbyp" checkpoint="-1">)"
+      << "<parameter name=\"crowds\"> 1 </parameter>"
+      << "<parameter name=\"walkers_per_rank\"> 1 </parameter>"
+      << "<parameter name=\"warmupsteps\"> 0 </parameter>"
+      << "<parameter name=\"blocks\"> " << blocks << " </parameter>"
+      << "<parameter name=\"steps\"> " << steps << " </parameter>"
+      << "<parameter name=\"substeps\"> 1 </parameter>"
+      << "<parameter name=\"timestep\"> 0.5 </parameter>"
+      << "<parameter name=\"MinMethod\"> OneShiftOnly </parameter>"
+      << "<parameter name=\"eigensolver\"> " << eigensolver << " </parameter>"
+      << "<parameter name=\"shift_i\"> 0.01 </parameter>"
+      << "<parameter name=\"shift_s\"> " << shift_s << " </parameter>"
+      << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
+      << "</qmc>";
+  return xml.str();
+}
+} // namespace
+
+TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[drivers]")
+{
+  Communicate& comm = *OHMMS::Controller;
+  Random.init(7919 + comm.rank());
+
+  constexpr int blocks = 2;
+  constexpr int steps  = 2;
+  const unsigned long total_samples = static_cast<unsigned long>(blocks * steps * comm.size());
+
+  SECTION("throws when min_overlap_neff equals or exceeds total samples for subspace")
+  {
+    for (const auto bad_neff : {static_cast<QMCTraits::FullPrecRealType>(total_samples),
+                                static_cast<QMCTraits::FullPrecRealType>(total_samples) + 1.0})
+    {
+      CAPTURE(bad_neff, total_samples);
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, bad_neff)));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_fail_fast");
+      CHECK_THROWS_MATCHES(driver->process(doc.getRoot()), UniformCommunicateError,
+                           Catch::Matchers::MessageMatches(
+                               Catch::Matchers::ContainsSubstring("min_overlap_neff") &&
+                               Catch::Matchers::ContainsSubstring("must be less than total samples")));
+    }
+  }
+
+  SECTION("accepts min_overlap_neff below total samples for subspace")
+  {
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(
+        makeWFOptXml("subspace", blocks, steps, static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_valid_neff");
+    CHECK_NOTHROW(driver->process(doc.getRoot()));
+  }
+
+  SECTION("does not enforce total-sample bound for non-subspace eigensolvers")
+  {
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(
+        makeWFOptXml("inverse", blocks, steps, static_cast<QMCTraits::FullPrecRealType>(total_samples) + 10.0)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_inverse_neff");
+    CHECK_NOTHROW(driver->process(doc.getRoot()));
+  }
+}
+
+TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[drivers]")
+{
+  Communicate& comm = *OHMMS::Controller;
+  Random.init(7919 + comm.rank());
+
+  constexpr int blocks = 2;
+  constexpr int steps  = 4;
+  const unsigned long total_samples = static_cast<unsigned long>(blocks * steps * comm.size());
+  constexpr QMCTraits::RealType initial_shift_s = 1.0;
+  // Use 0b01 so accepted (0b11), rejected (0b10), and skipped (0b01) outcomes are all distinct.
+  const std::bitset<2> initial_history(1);
+
+  SECTION("all parameters frozen leaves parameters, shift_s, and accept_history unchanged")
+  {
+    // Overlap N_eff <= total_samples with strict inequality for non-constant sample contributions.
+    const QMCTraits::FullPrecRealType min_overlap_neff = static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.01;
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, min_overlap_neff, initial_shift_s)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_all_frozen");
+    REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+
+    auto& cost_fn       = testing::WFOptDriverTest::getCostFunction(*driver);
+    const int num_params = cost_fn.getNumParams();
+    REQUIRE(num_params > 0);
+    std::vector<QMCTraits::RealType> initial_params(num_params);
+    for (int i = 0; i < num_params; ++i)
+      initial_params[i] = std::real(cost_fn.Params(i));
+
+    testing::WFOptDriverTest::setAcceptHistory(*driver, initial_history);
+    REQUIRE(testing::WFOptDriverTest::getBestShiftS(*driver) == initial_shift_s);
+
+    driver->run();
+
+    const auto& overlap_neff = cost_fn.getOverlapEffectiveSamples();
+    REQUIRE(static_cast<int>(overlap_neff.size()) == num_params);
+    for (int i = 0; i < num_params; ++i)
+    {
+      CAPTURE(i, overlap_neff[i], min_overlap_neff);
+      REQUIRE(overlap_neff[i] <= min_overlap_neff);
+      CHECK(std::real(cost_fn.Params(i)) == initial_params[i]);
+    }
+    CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) == initial_shift_s);
+    CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) == initial_history);
+  }
+
+  SECTION("active parameters proceed with normal shift_s and accept_history update")
+  {
+    const QMCTraits::FullPrecRealType min_overlap_neff = 0.5;
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, min_overlap_neff, initial_shift_s)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_active_params");
+    REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+
+    auto& cost_fn       = testing::WFOptDriverTest::getCostFunction(*driver);
+    const int num_params = cost_fn.getNumParams();
+    REQUIRE(num_params > 0);
+
+    testing::WFOptDriverTest::setAcceptHistory(*driver, initial_history);
+    driver->run();
+
+    const auto& overlap_neff = cost_fn.getOverlapEffectiveSamples();
+    REQUIRE(static_cast<int>(overlap_neff.size()) == num_params);
+    const auto max_neff = *std::max_element(overlap_neff.begin(), overlap_neff.end());
+    REQUIRE(max_neff > min_overlap_neff);
+    CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) != initial_shift_s);
+    CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) != initial_history);
+  }
+}
+} // namespace qmcplusplus

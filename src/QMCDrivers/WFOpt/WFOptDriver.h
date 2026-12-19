@@ -43,6 +43,7 @@ class GradientTest;
 namespace testing
 {
 class WFOptDriverInputTest;
+class WFOptDriverTest;
 }
 
 
@@ -88,6 +89,7 @@ public:
 
 private:
   friend class testing::WFOptDriverInputTest;
+  friend class testing::WFOptDriverTest;
 
   NRCOptimization<RealType> nrc_opt_;
 
