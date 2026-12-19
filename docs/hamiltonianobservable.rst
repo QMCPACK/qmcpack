@@ -542,7 +542,7 @@ Estimators are generally not accumulated during wavefunction optimization sectio
 ``estimator`` factory element:
 
   +------------------+----------------------+
-  | parent elements: | ``estimators`` |
+  | parent elements: | ``estimators``       |
   +------------------+----------------------+
   | type selector:   | ``type`` attribute   |
   +------------------+----------------------+
@@ -1582,7 +1582,7 @@ Additional information:
    ``spacegrid`` element) used to collect energy densities.
 
 .. _table8:
-.. table::
+.. table:: Reference points available by default. Vectors :math:`a_1`, :math:`a_2`, and :math:`a_3` refer to the simulation cell axes. The representation of the cell is centered around ``zero``.
 
      ========= ======================== =================
      ``label`` ``point``                ``description``
@@ -1606,8 +1606,6 @@ Additional information:
      ``cmmp``  :math:`(-a_1-a_2+a_3)/2` Cell corner -,-,+
      ``cmmm``  :math:`(-a_1-a_2-a_3)/2` Cell corner -,-,-
      ========= ======================== =================
-
-.. centered:: Table 8 Reference points available by default. Vectors :math:`a_1`, :math:`a_2`, and :math:`a_3` refer to the simulation cell axes. The representation of the cell is centered around ``zero``.
 
 The ``<spacegrid/>`` element is used to specify a spatial histogramming
 grid for the energy density. Grids are constructed based on a set of,
@@ -1991,7 +1989,7 @@ minimize the weighted mean square error between the bare force estimate
 and the s-wave filtered estimator. Specifically,
 
 .. math::
-  :label: eq46
+  :label: ccz-force-fit-error
 
   \chi^2 = \int_0^\mathcal{R}dr\,r^m\,[f_z(r) - \tilde{f}_z(r)]^2\:.
 
