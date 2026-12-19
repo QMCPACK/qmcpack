@@ -860,10 +860,8 @@ The following is a growing list of useful advice for new users, followed by a sa
 
 .. centered:: ``afqmc`` method
 
-parameters in ``AFQMCInfo``
-
 .. _table13:
-.. table::
+.. table:: Parameters in ``AFQMCInfo``.
 
   +----------+--------------+---------------------------+-------------+-----------------------------------------+
   | **Name** | **Datatype** | **Values**                | **Default** | **Description**                         |

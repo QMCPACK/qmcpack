@@ -1332,7 +1332,7 @@ Main input parameters are given in :numref:`table9`, additional in :numref:`tabl
 Parameters:
 
 .. _table9:
-.. table::
+.. table:: Main DMC input parameters.
 
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
   | **Name**                       | **Datatype** | **Values**              | **Default** | **Description**                               |
@@ -1364,10 +1364,8 @@ Parameters:
   | ``debug_checks``               | text         | see additional info     | dep.        | Turn on/off additional recompute and checks   |
   +--------------------------------+--------------+-------------------------+-------------+-----------------------------------------------+
 
-.. centered:: Table 9 Main DMC input parameters.
-
 .. _table10:
-.. table::
+.. table:: Additional DMC input parameters.
 
   +-----------------------------+--------------+-------------------------+-------------+-----------------------------------------+
   | **Name**                    | **Datatype** | **Values**              | **Default** | **Description**                         |
@@ -1403,8 +1401,6 @@ Parameters:
   | ``debug_disable_branching`` | string       | yes/no                  | no          | Disable branching for debugging         |
   |                             |              |                         |             | without correctness guarantee           |
   +-----------------------------+--------------+-------------------------+-------------+-----------------------------------------+
-
-.. centered:: Table 10 Additional DMC input parameters.
 
 Additional information:
 
