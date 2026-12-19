@@ -51,8 +51,7 @@ target_link_libraries(qmcparticle PRIVATE platform_cpu_LA)
 target_link_libraries(qmcparticle PUBLIC qmcnumerics qmcutil platform_runtime)
 set(PARTICLE_OMPTARGET_SRCS
     createDistanceTableAA.cpp
-    createDistanceTableAB.cpp
-    createDistanceTableABOMPTarget.cpp)
+    createDistanceTableAB.cpp)
 
 add_library(qmcparticle_omptarget OBJECT ${PARTICLE_OMPTARGET_SRCS})
 

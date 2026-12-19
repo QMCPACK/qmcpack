@@ -450,18 +450,6 @@ public:
     return index;
   }
 
-  /// return multi-walker full (all pairs) distance table data pointer
-  [[noreturn]] virtual const RealType* getMultiWalkerDataPtr() const
-  {
-    throw std::runtime_error(name_ + " multi walker data pointer not supported");
-  }
-
-  /// return stride of per target pctl data. full table data = stride * num of target particles
-  [[noreturn]] virtual size_t getPerTargetPctlStrideSize() const
-  {
-    throw std::runtime_error(name_ + " getPerTargetPctlStrideSize not supported");
-  }
-
   /** compute multi-walker distances from source particles to target coordinates into caller-provided buffer
    * @param dt_list distance tables across walkers (source particle sets must use DC_POS_OFFLOAD)
    * @param coords_list target particle coordinates across walkers
@@ -469,13 +457,10 @@ public:
    *        with layout [total_targets][num_padded] where targets are flattened across walkers
    * @param offload_input caller-owned offload pinned scratch buffer for packed H2D inputs
    */
-  [[noreturn]] virtual void mw_evalDists(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
-                                         const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
-                                         OffloadVector& mw_dist,
-                                         OffloadPinnedBuffer& offload_input) const
-  {
-    throw std::runtime_error(name_ + " mw_evalDists not supported");
-  }
+  virtual void mw_evalDists(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
+                            const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
+                            OffloadVector& mw_dist,
+                            OffloadPinnedBuffer& offload_input) const = 0;
 };
 } // namespace qmcplusplus
 #endif
