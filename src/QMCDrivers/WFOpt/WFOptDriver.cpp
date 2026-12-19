@@ -506,9 +506,9 @@ void WFOptDriver::process(xmlNodePtr q)
 
   m_param.add(eigensolver_, "eigensolver",
               {
-                  "inverse", // Inverse + nonsymmetric eigenvalue solver
-                  "general", // General eigenvalue problem solver
-                  "subspace" // Jacobi-scaled subspace eigenvalue solver
+                  "subspace", // Jacobi-scaled subspace eigenvalue solver
+                  "inverse",  // Inverse + nonsymmetric eigenvalue solver
+                  "general"   // General eigenvalue problem solver
               });
 
   oAttrib.put(q);
@@ -572,7 +572,7 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
     descentEngineObj = std::make_unique<DescentEngine>(myComm, opt_xml);
 
   // check shift sanity
-  if (eigensolver_ == "subspace")
+  if (!doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace")
   {
     if (shift_i_input < 0.0)
       throw std::runtime_error("shift_i must be non-negative in WFOptDriver::put");
@@ -635,7 +635,7 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
 
   vmcEngine->enable_sample_collection();
 
-  if (eigensolver_ == "subspace")
+  if (!doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace")
   {
     unsigned long total_samples = samples_.getMaxSamples();
     myComm.allreduce(total_samples);

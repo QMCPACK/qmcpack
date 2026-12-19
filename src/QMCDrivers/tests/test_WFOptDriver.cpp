@@ -47,6 +47,7 @@ namespace testing
 class WFOptDriverTest
 {
 public:
+  static const std::string& getEigensolver(const WFOptDriver& driver) { return driver.eigensolver_; }
   static QMCTraits::RealType getBestShiftS(const WFOptDriver& driver) { return driver.bestShift_s; }
   static std::bitset<2> getAcceptHistory(const WFOptDriver& driver) { return driver.accept_history; }
   static void setAcceptHistory(WFOptDriver& driver, std::bitset<2> history) { driver.accept_history = history; }
@@ -130,7 +131,7 @@ std::string makeWFOptXml(const std::string& eigensolver,
       << "<parameter name=\"substeps\"> 1 </parameter>"
       << "<parameter name=\"timestep\"> 0.5 </parameter>"
       << "<parameter name=\"MinMethod\"> OneShiftOnly </parameter>"
-      << "<parameter name=\"eigensolver\"> " << eigensolver << " </parameter>"
+      << (eigensolver.empty() ? "" : "<parameter name=\"eigensolver\"> " + eigensolver + " </parameter>")
       << "<parameter name=\"shift_i\"> 0.01 </parameter>"
       << "<parameter name=\"shift_s\"> " << shift_s << " </parameter>"
       << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
@@ -173,6 +174,17 @@ TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[driver
         makeWFOptXml("subspace", blocks, steps, static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5)));
     auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_valid_neff");
     CHECK_NOTHROW(driver->process(doc.getRoot()));
+  }
+
+  SECTION("defaults eigensolver to subspace")
+  {
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(
+        makeWFOptXml("", blocks, steps, static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_default_solver");
+    REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+    CHECK(testing::WFOptDriverTest::getEigensolver(*driver) == "subspace");
   }
 
   SECTION("does not enforce total-sample bound for non-subspace eigensolvers")

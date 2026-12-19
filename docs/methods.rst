@@ -695,15 +695,16 @@ and adjustment on ``minwalkers`` can be made if needed.
 
   parameters:
 
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
-  | **Name**         | **Datatype** | **Values**       | **Default** | **Description**                                   |
-  +==================+==============+==================+=============+===================================================+
-  | ``shift_i``      | real         | :math:`> 0`      | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
-  | ``shift_s``      | real         | :math:`> 0`      | 1.00        | Initial stabilizer based on the overlap matrix    |
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
-  | ``eigensolver``  | string       | inverse, general | inverse     | Eigensolver for linear method                     |
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
+  +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
+  | **Name**         | **Datatype** | **Values**                 | **Default** | **Description**                                   |
+  +==================+==============+============================+=============+===================================================+
+  | ``shift_i``      | real         | :math:`> 0` (:math:`\ge 0` | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
+  |                  |              | for ``subspace``)          |             |                                                   |
+  +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
+  | ``shift_s``      | real         | :math:`> 0`                | 1.00        | Initial stabilizer based on the overlap matrix    |
+  +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
+  | ``eigensolver``  | string       | subspace, inverse, general | subspace    | Eigensolver for linear method                     |
+  +------------------+--------------+----------------------------+-------------+---------------------------------------------------+
 
 Additional information:
 
@@ -718,6 +719,7 @@ Additional information:
 
 -  ``eigensolver`` Choice of eigensolver for the linear method.  Option only implemented for the batched optimizer driver.
 
+   - ``subspace`` Jacobi-scaled subspace eigenvalue solver that filters poorly conditioned overlap directions and freezes under-sampled parameters based on overlap effective sample count (``min_overlap_neff``).
    - ``general`` Use solver specific to the generalized eigenvalue problem (LAPACK dggev).
    - ``inverse`` Compute :math:`S^{-1} H` and use regular eigenvalue solver (LAPACK dgeev). This is faster than the general eigensolver option.
 
