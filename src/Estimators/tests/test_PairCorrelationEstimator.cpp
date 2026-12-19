@@ -6,6 +6,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 #include "Estimators/PairCorrelationEstimator.h"
+#include "Message/UniformCommunicateError.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "Utilities/FakeRandom.h"
 
@@ -49,6 +50,35 @@ TEST_CASE("PairCorrelation excludes distances beyond the allocated bins", "[esti
   electrons.update();
   accumulate();
   CHECK(bins.back() > 0);
+}
+
+TEST_CASE("PairCorrelation rejects invalid bin parameters", "[estimators]")
+{
+  const SimulationCell cell;
+  ParticleSet electrons(cell);
+  electrons.setName("e");
+  electrons.getSpeciesSet().addSpecies("u");
+  electrons.create({2});
+
+  const char* invalid_inputs[] = {
+      R"(<estimator type="PairCorrelation" rmax="0"/>)",
+      R"(<estimator type="PairCorrelation" rmax="-1"/>)",
+      R"(<estimator type="PairCorrelation" dr="0" rmax="3"/>)",
+      R"(<estimator type="PairCorrelation" dr="-0.4" rmax="3"/>)",
+      R"(<estimator type="PairCorrelation" num_bin="0" rmax="3"/>)",
+      R"(<estimator type="PairCorrelation" num_bin="-2" rmax="3"/>)",
+      R"(<estimator type="PairCorrelation" dr="3" rmax="2"/>)",
+      R"(<estimator type="PairCorrelation" dr="1e-12" rmax="1e3"/>)",
+  };
+
+  for (const char* input_xml : invalid_inputs)
+  {
+    CAPTURE(input_xml);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(input_xml));
+    PairCorrelationInput input(doc.getRoot());
+    CHECK_THROWS_AS(PairCorrelationEstimator(input, {}, electrons), UniformCommunicateError);
+  }
 }
 
 } // namespace qmcplusplus
