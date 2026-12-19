@@ -21,8 +21,9 @@ enum class DTModes : uint_fast8_t
 {
   ALL_OFF = 0x0,
   /** whether full table needs to be ready at anytime or not during PbyP (DistanceTableAB only)
-   * Optimization can be implemented during forward PbyP move when the full table is not needed all the time.
-   * DT consumers should know if full table is needed or not and request via addTable.
+   * When unset, ParticleSet::loadWalker skips full-table evaluation and row iat is populated on demand
+   * during PbyP moves (in DistanceTableAB::move when prepare_old is true).
+   * DT consumers should know if the full table is needed at anytime and request via addTable.
    */
   NEED_FULL_TABLE_ANYTIME = 0x1,
   /** For distance tables of virtual particle (VP) sets constructed based on this table, whether full table is needed on host.

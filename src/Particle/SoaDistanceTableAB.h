@@ -180,7 +180,7 @@ struct SoaDistanceTableAB : public DTD_BConds<T, D, SC>, public DistanceTableAB
                                              distances_[iat].data(), displacements_[iat], 0, num_sources_);
   }
 
-  ///update the stripe for jat-th particle
+  ///update the row for iat-th particle
   inline void update(IndexType iat) override
   {
     ScopedTimer local_timer(update_timer_);
