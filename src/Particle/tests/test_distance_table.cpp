@@ -19,6 +19,8 @@
 #include "ParticleIO/XMLParticleIO.h"
 #include "ParticleIO/LatticeIO.h"
 #include "Particle/DistanceTable.h"
+#include "Particle/createDistanceTable.h"
+#include "Particle/RealSpacePositions.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include <ResourceCollection.h>
 #include <MinimalParticlePool.h>
@@ -927,6 +929,119 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
         CHECK(dev_row[jcol] == Approx(host_r[j]));
       }
     }
+  }
+}
+
+TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
+{
+  auto check_mw_evalDists = [](const std::vector<const DistanceTableAB*>& dts,
+                               const std::vector<const DynamicCoordinates*>& coords_ptrs,
+                               DistanceTable::OffloadVector& mw_dist,
+                               DistanceTable::OffloadPinnedBuffer& offload_input) {
+    RefVectorWithLeader<const DistanceTableAB> dt_list(*dts[0]);
+    RefVectorWithLeader<const DynamicCoordinates> coords_list(*coords_ptrs[0]);
+    for (size_t iw = 0; iw < dts.size(); ++iw)
+    {
+      dt_list.push_back(*dts[iw]);
+      coords_list.push_back(*coords_ptrs[iw]);
+    }
+
+    dts[0]->mw_evalDists(dt_list, coords_list, mw_dist, offload_input);
+    mw_dist.updateFrom();
+
+    const size_t n_src      = dts[0]->sources();
+    const size_t num_padded = getAlignedSize<DistanceTable::RealType>(n_src);
+    size_t flat_target      = 0;
+    for (size_t iw = 0; iw < dts.size(); ++iw)
+    {
+      std::ostream null_out(nullptr);
+      auto ref_dt = createDistanceTableAB(dts[iw]->get_origin(), "ref_target", null_out);
+      ref_dt->evaluate(*coords_ptrs[iw]);
+      for (size_t iat = 0; iat < coords_ptrs[iw]->size(); ++iat, ++flat_target)
+      {
+        const auto* dev_row = mw_dist.data() + flat_target * num_padded;
+        for (size_t j = 0; j < n_src; ++j)
+          CHECK(dev_row[j] == Approx(ref_dt->getDistRow(iat)[j]));
+      }
+    }
+  };
+
+  DistanceTable::OffloadVector mw_dist;
+  DistanceTable::OffloadPinnedBuffer offload_input;
+  std::ostream null_out(nullptr);
+
+  // 1. FCC PBC: single shared source (ions -> ragged virtual targets) and distinct per-walker sources (elecs -> targets)
+  {
+    const SimulationCell simulation_cell(parse_pbc_fcc_lattice());
+    ParticleSet ions(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    ParticleSet elecs0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    parse_electron_ion_pbc_z(ions, elecs0);
+    ions.update();
+    elecs0.update();
+
+    ParticleSet elecs1(elecs0);
+    elecs1.R[0] += ParticleSet::SingleParticlePos(0.15, -0.2, 0.35);
+    elecs1.R[1] += ParticleSet::SingleParticlePos(-0.1, 0.25, -0.15);
+    elecs1.update();
+
+    RealSpacePositions vp_coords0, vp_coords1, empty_coords;
+    ParticleSet::ParticlePos pos0(3);
+    pos0[0] = {0.1, 0.2, 0.3};
+    pos0[1] = {1.4, -0.5, 2.2};
+    pos0[2] = {-0.7, 1.1, 0.8};
+    vp_coords0.setAllParticlePos(pos0);
+
+    ParticleSet::ParticlePos pos1(2);
+    pos1[0] = {0.6, 0.9, -0.4};
+    pos1[1] = {2.1, 1.3, 1.7};
+    vp_coords1.setAllParticlePos(pos1);
+
+    auto dt_ion0 = createDistanceTableAB(ions, "virtual", null_out);
+    auto dt_ion1 = createDistanceTableAB(ions, "virtual", null_out);
+    check_mw_evalDists({dt_ion0.get(), dt_ion1.get()}, {&vp_coords0, &vp_coords1}, mw_dist, offload_input);
+
+    // Zero total targets should be a safe no-op
+    RefVectorWithLeader<const DistanceTableAB> empty_dt_list(*dt_ion0, {*dt_ion0, *dt_ion1});
+    RefVectorWithLeader<const DynamicCoordinates> empty_coords_list(empty_coords, {empty_coords, empty_coords});
+    dt_ion0->mw_evalDists(empty_dt_list, empty_coords_list, mw_dist, offload_input);
+
+    // Distinct per-walker sources (elecs0, elecs1) reusing/growing caller buffers
+    auto dt_elec0 = createDistanceTableAB(elecs0, "virtual", null_out);
+    auto dt_elec1 = createDistanceTableAB(elecs1, "virtual", null_out);
+    check_mw_evalDists({dt_elec0.get(), dt_elec1.get()}, {&vp_coords0, &vp_coords1}, mw_dist, offload_input);
+  }
+
+  // 2. Open BC with per-walker offload sources
+  {
+    const SimulationCell simulation_cell;
+    ParticleSet src0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    src0.setName("e");
+    src0.create({4});
+    src0.R[0] = {0.0, 0.0, 0.0};
+    src0.R[1] = {1.0, 0.5, -0.5};
+    src0.R[2] = {-0.3, 2.0, 0.7};
+    src0.R[3] = {0.2, -1.2, 1.5};
+    src0.update();
+
+    ParticleSet src1(src0);
+    src1.R[2] = {0.4, 1.8, -0.9};
+    src1.update();
+
+    RealSpacePositions tgt0, tgt1;
+    ParticleSet::ParticlePos p0(2);
+    p0[0] = {0.5, -0.5, 0.2};
+    p0[1] = {-1.1, 0.3, 1.4};
+    tgt0.setAllParticlePos(p0);
+
+    ParticleSet::ParticlePos p1(3);
+    p1[0] = {0.2, 0.4, 0.6};
+    p1[1] = {-0.8, -0.2, 0.9};
+    p1[2] = {1.5, 1.2, -0.3};
+    tgt1.setAllParticlePos(p1);
+
+    auto dt0 = createDistanceTableAB(src0, "virtual", null_out);
+    auto dt1 = createDistanceTableAB(src1, "virtual", null_out);
+    check_mw_evalDists({dt0.get(), dt1.get()}, {&tgt0, &tgt1}, mw_dist, offload_input);
   }
 }
 } // namespace qmcplusplus

@@ -26,7 +26,6 @@ set(PARTICLE
     WalkerConfigurations.cpp
     SpeciesSet.cpp
     SampleStack.cpp
-    createDistanceTableAB.cpp
     HDFWalkerInputManager.cpp
     Lattice/CrystalLattice.cpp
     LongRange/KContainer.cpp
@@ -52,6 +51,7 @@ target_link_libraries(qmcparticle PRIVATE platform_cpu_LA)
 target_link_libraries(qmcparticle PUBLIC qmcnumerics qmcutil platform_runtime)
 set(PARTICLE_OMPTARGET_SRCS
     createDistanceTableAA.cpp
+    createDistanceTableAB.cpp
     createDistanceTableABOMPTarget.cpp)
 
 add_library(qmcparticle_omptarget OBJECT ${PARTICLE_OMPTARGET_SRCS})

@@ -41,11 +41,13 @@ class DistanceTable
 public:
   static constexpr unsigned DIM = OHMMS_DIM;
 
-  using IndexType = QMCTraits::IndexType;
-  using RealType  = QMCTraits::RealType;
-  using PosType   = QMCTraits::PosType;
-  using DistRow   = Vector<RealType, aligned_allocator<RealType>>;
-  using DisplRow  = VectorSoaContainer<RealType, DIM>;
+  using IndexType           = QMCTraits::IndexType;
+  using RealType            = QMCTraits::RealType;
+  using PosType             = QMCTraits::PosType;
+  using DistRow             = Vector<RealType, aligned_allocator<RealType>>;
+  using DisplRow            = VectorSoaContainer<RealType, DIM>;
+  using OffloadVector       = Vector<RealType, OffloadAllocator<RealType>>;
+  using OffloadPinnedBuffer = Vector<char, OffloadPinnedAllocator<char>>;
 
 protected:
   /// source particleset
@@ -273,8 +275,6 @@ public:
    */
   const DisplRow& getOldDispls() const { return old_dr_; }
 
-  using OffloadVector = Vector<RealType, OffloadAllocator<RealType>>;
-
   /** compute multi-walker new and old distances & displacements for moving particle iat into caller-provided buffer
    * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
    * @param iat moving particle index
@@ -460,6 +460,21 @@ public:
   [[noreturn]] virtual size_t getPerTargetPctlStrideSize() const
   {
     throw std::runtime_error(name_ + " getPerTargetPctlStrideSize not supported");
+  }
+
+  /** compute multi-walker distances from source particles to target coordinates into caller-provided buffer
+   * @param dt_list distance tables across walkers (source particle sets must use DC_POS_OFFLOAD)
+   * @param coords_list target particle coordinates across walkers
+   * @param mw_dist caller-owned offload output buffer, resized to at least total_targets * num_padded
+   *        with layout [total_targets][num_padded] where targets are flattened across walkers
+   * @param offload_input caller-owned offload pinned scratch buffer for packed H2D inputs
+   */
+  [[noreturn]] virtual void mw_evalDists(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
+                                         const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
+                                         OffloadVector& mw_dist,
+                                         OffloadPinnedBuffer& offload_input) const
+  {
+    throw std::runtime_error(name_ + " mw_evalDists not supported");
   }
 };
 } // namespace qmcplusplus
