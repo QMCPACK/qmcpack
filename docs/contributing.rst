@@ -16,9 +16,11 @@ documentation in a pull request is usually available within a few minutes as one
 documentation can be built locally: ``make html`` builds the HTML documentation, ``make clean`` removes prior builds, and ``make``
 gives help and lists additional build options.
 
-Building the documentation requires sphinx, BibTeX support, and the readthedocs theme. If using pypi (pip) for python package
-management, these are available via the ``sphinx``, ``sphinxcontrib-bibtex``, and ``sphinx-rtd-theme`` packages. If using the spack
-package manager, these are available via the ``py-sphinx``, ``py-sphinxcontrib-bibtex``, and ``py-sphinx-rtd-theme`` packages.
+Building the documentation requires Sphinx, BibTeX support, and the Read the Docs theme. To match the hosted build, use a
+Python 3.12 virtual environment and run ``pip install -r requirements.txt`` from ``docs/``, then run
+``make html SPHINXOPTS=-W`` to treat warnings as errors. To refresh the pinned dependencies, run
+``pip-compile --upgrade --strip-extras requirements.in`` with pip-tools under Python 3.12. If using Spack, the packages are available as
+``py-sphinx``, ``py-sphinxcontrib-bibtex``, and ``py-sphinx-rtd-theme``.
 
 **Desirable:**
 
