@@ -865,7 +865,6 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
     for (int iw = 0; iw < rank_local_num_samples_; iw++)
     {
       const Return_rt* restrict saved = RecordsOnNode_[iw];
-      //      Return_t weight=saved[REWEIGHT]*wgt_tot;
       Return_rt eloc_new = saved[ENERGY_NEW];
       Return_rt delE     = std::pow(std::abs(eloc_new - EtargetEff), PowerE);
       SumValue[SUM_E_BARE] += eloc_new;
