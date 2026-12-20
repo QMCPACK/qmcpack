@@ -128,7 +128,7 @@ ACForce::Return_t ACForce::evaluate(TrialWaveFunction& psi, ParticleSet& P)
   //WE ASSUME THAT psi.evaluateLog(P) HAS ALREADY BEEN CALLED AND Grad(logPsi)
   //IS ALREADY UP TO DATE FOR THIS CONFIGURATION.
 
-  f_epsilon_ = compute_regularizer_f(psi.G, reg_epsilon_);
+  f_epsilon_ = compute_regularizer_f(psi.getG(), reg_epsilon_);
 
   return 0.0;
 };

@@ -63,8 +63,8 @@ void CSUpdateBase::resizeWorkSpace(int nw, int nptcls)
 
   for (int ipsi = 0; ipsi < nPsi; ipsi++)
   {
-    Psi1[ipsi]->G.resize(nptcls);
-    Psi1[ipsi]->L.resize(nptcls);
+    Psi1[ipsi]->getG().resize(nptcls);
+    Psi1[ipsi]->getL().resize(nptcls);
     G1.push_back(new ParticleSet::ParticleGradient(nptcls));
     L1.push_back(new ParticleSet::ParticleLaplacian(nptcls));
   }
@@ -203,7 +203,7 @@ void CSUpdateBase::initCSWalkers(WalkerIter_t it, WalkerIter_t it_end, bool rese
     for (int ipsi = 0; ipsi < nPsi; ipsi++)
     {
       logpsi[ipsi]                            = Psi1[ipsi]->evaluateLog(W);
-      Psi1[ipsi]->G                           = W.G;
+      Psi1[ipsi]->getG()                      = W.G;
       thisWalker.Properties(ipsi, WP::LOGPSI) = logpsi[ipsi];
       RealType e = thisWalker.Properties(ipsi, WP::LOCALENERGY) = H1[ipsi]->evaluate(*Psi1[ipsi], W);
       H1[ipsi]->saveProperty(thisWalker.getPropertyBase(ipsi));
@@ -280,10 +280,10 @@ void CSUpdateBase::initCSWalkersForPbyP(WalkerIter_t it, WalkerIter_t it_end, bo
       Psi1[ipsi]->copyFromBuffer(W, awalker.DataSet);
       Psi1[ipsi]->evaluateLog(W);
       logpsi[ipsi]  = Psi1[ipsi]->updateBuffer(W, awalker.DataSet, false);
-      Psi1[ipsi]->G = W.G;
-      *G1[ipsi]     = W.G;
-      Psi1[ipsi]->L = W.L;
-      *L1[ipsi]     = W.L;
+      Psi1[ipsi]->getG() = W.G;
+      *G1[ipsi]          = W.G;
+      Psi1[ipsi]->getL() = W.L;
+      *L1[ipsi]          = W.L;
 
       awalker.Properties(ipsi, WP::LOGPSI)      = logpsi[ipsi];
       awalker.Properties(ipsi, WP::LOCALENERGY) = H1[ipsi]->evaluate(*Psi1[ipsi], W);
@@ -338,7 +338,7 @@ void CSUpdateBase::updateCSWalkers(WalkerIter_t it, WalkerIter_t it_end)
     {
       //Need to modify the return value of WaveFunctionComponent::registerData
       logpsi[ipsi]                                 = Psi1[ipsi]->updateBuffer(W, (*it)->DataSet);
-      Psi1[ipsi]->G                                = W.G;
+      Psi1[ipsi]->getG()                           = W.G;
       thisWalker.Properties(ipsi, WP::LOGPSI)      = logpsi[ipsi];
       thisWalker.Properties(ipsi, WP::LOCALENERGY) = H1[ipsi]->evaluate(*Psi1[ipsi], W);
       H1[ipsi]->saveProperty(thisWalker.getPropertyBase(ipsi));

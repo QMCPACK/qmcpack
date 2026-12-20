@@ -59,8 +59,8 @@ void CSVMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
   for (int ipsi = 0; ipsi < nPsi; ipsi++)
   {
     logpsi[ipsi]  = Psi1[ipsi]->evaluateLog(W);
-    Psi1[ipsi]->L = W.L;
-    Psi1[ipsi]->G = W.G;
+    Psi1[ipsi]->getL() = W.L;
+    Psi1[ipsi]->getG() = W.G;
 
     *G1[ipsi]      = W.G;
     *L1[ipsi]      = W.L;
@@ -153,8 +153,8 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
   for (int ipsi = 0; ipsi < nPsi; ipsi++)
   {
     logpsi[ipsi]   = Psi1[ipsi]->evaluateLog(W);
-    Psi1[ipsi]->L  = W.L;
-    Psi1[ipsi]->G  = W.G;
+    Psi1[ipsi]->getL() = W.L;
+    Psi1[ipsi]->getG() = W.G;
     *G1[ipsi]      = W.G;
     *L1[ipsi]      = W.L;
     sumratio[ipsi] = 1.0;
@@ -172,7 +172,7 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
   for (int ipsi = 0; ipsi < nPsi; ipsi++)
   {
     invsumratio[ipsi] = 1.0 / sumratio[ipsi];
-    cumGrad += Psi1[ipsi]->G * static_cast<Walker_t::SingleParticleValue>(invsumratio[ipsi]);
+    cumGrad += Psi1[ipsi]->getG() * static_cast<Walker_t::SingleParticleValue>(invsumratio[ipsi]);
   }
 
   for (int ipsi = 0; ipsi < nPsi; ipsi++)

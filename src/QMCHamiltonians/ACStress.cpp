@@ -107,7 +107,7 @@ ACStress::Return_t ACStress::evaluate(TrialWaveFunction& psi, ParticleSet& P)
   // remaining AC-style pieces explicitly in setObservables().
   pulay_stress_ = 0.0;
 
-  f_epsilon_ = compute_regularizer_f(psi.G, reg_epsilon_);
+  f_epsilon_ = compute_regularizer_f(psi.getG(), reg_epsilon_);
   return 0.0;
 }
 

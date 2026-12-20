@@ -115,8 +115,8 @@ void CSVMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
     *G1[ipsi] = thisWalker.G;
     *L1[ipsi] = thisWalker.L;
     //Set G and L for this wavefunction.
-    Psi1[ipsi]->G = W.G;
-    Psi1[ipsi]->L = W.L;
+    Psi1[ipsi]->getG() = W.G;
+    Psi1[ipsi]->getL() = W.L;
   }
 
   computeSumRatio(logpsi, avgNorm, sumratio);

@@ -773,8 +773,8 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
           for (int ib = 0; ib < current_batch_size; ib++)
           {
             const int is = base_sample_index + ib;
-            wf_list[ib].G += *gradPsi[is];
-            wf_list[ib].L += *lapPsi[is];
+            wf_list[ib].getG() += *gradPsi[is];
+            wf_list[ib].getL() += *lapPsi[is];
             // This is needed to get the KE correct in QMCHamiltonian::mw_evaluate below
             p_list[ib].G += *gradPsi[is];
             p_list[ib].L += *lapPsi[is];

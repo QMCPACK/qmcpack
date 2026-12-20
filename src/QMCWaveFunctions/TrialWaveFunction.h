@@ -91,10 +91,32 @@ public:
     NONFERMIONIC
   };
 
-  ///differential gradients
-  ParticleSet::ParticleGradient G;
-  ///differential laplacians
-  ParticleSet::ParticleLaplacian L;
+  /// wavefunction log value, gradient, and laplacian
+  struct LogGL
+  {
+    LogValue log_psi_{0.0};
+    ParticleSet::ParticleGradient G;
+    ParticleSet::ParticleLaplacian L;
+
+    void resize(size_t n)
+    {
+      G.resize(n);
+      L.resize(n);
+    }
+
+    void reset()
+    {
+      log_psi_ = LogValue(0.0);
+      G        = 0.0;
+      L        = 0.0;
+    }
+
+    void resizeAndReset(size_t n)
+    {
+      resize(n);
+      reset();
+    }
+  };
 
   TrialWaveFunction(const RuntimeOptions& runtime_options, const std::string_view aname = "psi0", bool tasking = false);
 
@@ -106,16 +128,28 @@ public:
   ~TrialWaveFunction();
 
   inline int size() const { return Z.size(); }
-  inline RealType getPhase() const { return PhaseValue; }
+  inline RealType getPhase() const { return std::imag(log_gl_.log_psi_); }
 
-  inline void setPhase(RealType PhaseValue_new) { PhaseValue = PhaseValue_new; }
+  inline void setPhase(RealType PhaseValue_new)
+  {
+    log_gl_.log_psi_ = LogValue(std::real(log_gl_.log_psi_), PhaseValue_new);
+  }
   void getLogs(std::vector<RealType>& lvals);
   void getPhases(std::vector<RealType>& pvals);
 
   inline RealType getPhaseDiff() const { return PhaseDiff; }
   inline void resetPhaseDiff() { PhaseDiff = 0.0; }
-  inline RealType getLogPsi() const { return log_real_; }
-  inline void setLogPsi(RealType LogPsi_new) { log_real_ = LogPsi_new; }
+  inline RealType getLogPsi() const { return std::real(log_gl_.log_psi_); }
+  inline void setLogPsi(RealType LogPsi_new)
+  {
+    log_gl_.log_psi_ = LogValue(LogPsi_new, std::imag(log_gl_.log_psi_));
+  }
+  inline LogValue getLogPsiValue() const { return log_gl_.log_psi_; }
+
+  inline ParticleSet::ParticleGradient& getG() { return log_gl_.G; }
+  inline const ParticleSet::ParticleGradient& getG() const { return log_gl_.G; }
+  inline ParticleSet::ParticleLaplacian& getL() { return log_gl_.L; }
+  inline const ParticleSet::ParticleLaplacian& getL() const { return log_gl_.L; }
 
   /** add a WaveFunctionComponent
    * @param aterm a WaveFunctionComponent pointer
@@ -592,14 +626,11 @@ private:
   ///starting index of the scalar buffer
   size_t BufferCursor_scalar;
 
-  ///sign of the trial wave function
-  RealType PhaseValue;
-
   ///diff of the phase of the trial wave function during ratio calls
   RealType PhaseDiff;
 
-  ///real part of trial wave function log
-  RealType log_real_;
+  ///log psi value, gradient, and laplacian of the trial wave function
+  LogGL log_gl_;
 
   /// if true, using internal tasking implementation
   const bool use_tasking_;
