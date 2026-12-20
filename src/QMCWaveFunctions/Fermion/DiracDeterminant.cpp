@@ -706,10 +706,11 @@ void DiracDeterminant<PL, VT, FPVT>::recompute(const ParticleSet& P)
 
 template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminant<PL, VT, FPVT>::evaluateDerivatives(ParticleSet& P,
+                                                         const LogGL& log_gl,
                                                          const OptVariables& active,
                                                          Vector<ValueType>& dlogpsi,
                                                          Vector<ValueType>& dhpsioverpsi)
-{ phi_.evaluateDerivatives(P, active, dlogpsi, dhpsioverpsi, FirstIndex, LastIndex); }
+{ phi_.evaluateDerivatives(P, log_gl.G, log_gl.L, active, dlogpsi, dhpsioverpsi, FirstIndex, LastIndex); }
 
 template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminant<PL, VT, FPVT>::evaluateDerivativesWF(ParticleSet& P,

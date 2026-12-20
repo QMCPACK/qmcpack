@@ -870,6 +870,7 @@ void TwoBodyJastrow<T>::evaluateHessian(ParticleSet& P, HessVector& grad_grad_ps
 
 template<typename T>
 void TwoBodyJastrow<T>::evaluateDerivatives(ParticleSet& P,
+                                             const LogGL& log_gl,
                                              const OptVariables& active,
                                              Vector<ValueType>& dlogpsi,
                                              Vector<ValueType>& dhpsioverpsi)
@@ -897,7 +898,7 @@ void TwoBodyJastrow<T>::evaluateDerivatives(ParticleSet& P,
         continue;
       if (rcsingles[k])
       {
-        dhpsioverpsi[kk] = -RealType(0.5) * ValueType(Sum(lapLogPsi[k])) - ValueType(Dot(P.G, gradLogPsi[k]));
+        dhpsioverpsi[kk] = -RealType(0.5) * ValueType(Sum(lapLogPsi[k])) - ValueType(Dot(log_gl.G, gradLogPsi[k]));
       }
     }
   }

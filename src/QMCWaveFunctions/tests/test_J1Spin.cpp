@@ -124,8 +124,14 @@ TEST_CASE("J1 spin evaluate derivatives Jastrow", "[wavefunction]")
   Vector<ValueType> cloned_dlogpsi(nparam);
   Vector<ValueType> cloned_dhpsioverpsi(nparam);
 
-  twf_component_list[0]->evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
-  cloned_j1spin->evaluateDerivatives(elec_, active, cloned_dlogpsi, cloned_dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec_.G;
+  _d_log_gl_0.L = elec_.L;
+  twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_1;
+  _d_log_gl_1.G = elec_.G;
+  _d_log_gl_1.L = elec_.L;
+  cloned_j1spin->evaluateDerivatives(elec_, _d_log_gl_1, active, cloned_dlogpsi, cloned_dhpsioverpsi);
   // Numbers not validated
   std::vector<ValueType> expected_dlogpsi      = {-0.46681472435, -0.5098025897, -0.46681472435, -0.5098025897};
   std::vector<ValueType> expected_dhpsioverpsi = {-0.5798216548, 0.37977462695, -0.5798216548, 0.37977462695};
@@ -251,8 +257,14 @@ TEST_CASE("J1 spin evaluate derivatives multiparticle Jastrow", "[wavefunction]"
   Vector<ValueType> cloned_dlogpsi(nparam);
   Vector<ValueType> cloned_dhpsioverpsi(nparam);
 
-  twf_component_list[0]->evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
-  cloned_j1spin->evaluateDerivatives(elec_, active, cloned_dlogpsi, cloned_dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_2;
+  _d_log_gl_2.G = elec_.G;
+  _d_log_gl_2.L = elec_.L;
+  twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_2, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_3;
+  _d_log_gl_3.G = elec_.G;
+  _d_log_gl_3.L = elec_.L;
+  cloned_j1spin->evaluateDerivatives(elec_, _d_log_gl_3, active, cloned_dlogpsi, cloned_dhpsioverpsi);
   // Numbers not validated
   std::vector<ValueType> expected_dlogpsi      = {-2.544, -4.70578, -2.544, -4.70578, -0.055314, -0.770138};
   std::vector<ValueType> expected_dhpsioverpsi = {-2.45001, 0.0794429, -2.45001, 0.0794429, 0.0462761, -0.330801};

@@ -131,6 +131,7 @@ public:
   LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

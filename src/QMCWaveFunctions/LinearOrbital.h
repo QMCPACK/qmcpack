@@ -77,6 +77,7 @@ public:
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

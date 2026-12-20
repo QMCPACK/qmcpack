@@ -175,7 +175,10 @@ TEST_CASE("Jastrow 2D", "[wavefunction]")
   j2->checkOutVariables(optvars);
   dlogpsi.resize(NumOptimizables);
   dhpsioverpsi.resize(NumOptimizables);
-  j2->evaluateDerivatives(elec, optvars, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec.G;
+  _d_log_gl_0.L = elec.L;
+  j2->evaluateDerivatives(elec, _d_log_gl_0, optvars, dlogpsi, dhpsioverpsi);
   app_log() << std::endl << "reporting dlogpsi and dhpsioverpsi" << std::scientific << std::endl;
   for (int iparam = 0; iparam < NumOptimizables; iparam++)
     app_log() << "param=" << iparam << " : " << dlogpsi[iparam] << "  " << dhpsioverpsi[iparam] << std::endl;

@@ -367,7 +367,10 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
   optVars.print(app_log());
 
   // test evaluateDerivatives
-  cj->evaluateDerivatives(elec, optVars, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec.G;
+  _d_log_gl_0.L = elec.L;
+  cj->evaluateDerivatives(elec, _d_log_gl_0, optVars, dlogpsi, dhpsioverpsi);
   for (int p = 0; p < num_derivs; ++p)
   {
     CHECK(dlogpsi_exact[p] == Approx(std::real(dlogpsi[p])).epsilon(1e-3));
@@ -390,7 +393,10 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
   cj2->checkOutVariables(optVars2);
   optVars2.print(app_log());
 
-  cj2->evaluateDerivatives(elec, optVars2, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_1;
+  _d_log_gl_1.G = elec.G;
+  _d_log_gl_1.L = elec.L;
+  cj2->evaluateDerivatives(elec, _d_log_gl_1, optVars2, dlogpsi, dhpsioverpsi);
   for (int p = 0; p < num_derivs; ++p)
   {
     CHECK(dlogpsi_exact[p] == Approx(std::real(dlogpsi[p])).epsilon(1e-3));

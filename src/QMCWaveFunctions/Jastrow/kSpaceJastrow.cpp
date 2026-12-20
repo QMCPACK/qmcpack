@@ -879,6 +879,7 @@ void kSpaceJastrow::evaluateDerivativesWF(ParticleSet& P, const OptVariables& ac
 }
 
 void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
+                                        const LogGL& log_gl,
                                         const OptVariables& active,
                                         Vector<ValueType>& dlogpsi,
                                         Vector<ValueType>& dhpsioverpsi)
@@ -901,7 +902,7 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
           const ComplexType z = qmcplusplus::conj(one_body_e2iGr_[i]);
           // Real part of coeff
           dlogpsi[kk] += ValueType(prefactor_ * real(z));
-          convertToReal(dot(P.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
+          convertToReal(dot(log_gl.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
           dhpsioverpsi[kk] +=
               ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(z) +
                         prefactor_ * real(z * eye) * tmp_dot);
@@ -946,7 +947,7 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
         const int kk = two_body_opt_.varIndex(two_body_var_map_[i]);
         if (kk >= 0)
         {
-          convertToReal(dot(P.G[iat], two_body_G_.Gvecs[i]), tmp_dot);
+          convertToReal(dot(log_gl.G[iat], two_body_G_.Gvecs[i]), tmp_dot);
           dhpsioverpsi[kk] += ValueType(prefactor_ * RealType(2) * tmp_dot *
                                         imag(qmcplusplus::conj(two_body_rhoG_[i]) * two_body_e2iGr_new_[i]));
         }

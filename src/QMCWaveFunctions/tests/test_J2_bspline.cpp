@@ -111,7 +111,10 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
   j2->checkOutVariables(optvars);
   dlogpsi.resize(num_opt_vars);
   dhpsioverpsi.resize(num_opt_vars);
-  j2->evaluateDerivatives(elec_, optvars, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec_.G;
+  _d_log_gl_0.L = elec_.L;
+  j2->evaluateDerivatives(elec_, _d_log_gl_0, optvars, dlogpsi, dhpsioverpsi);
 
   app_log() << std::endl << "reporting dlogpsi and dhpsioverpsi" << std::scientific << std::endl;
   for (int iparam = 0; iparam < num_opt_vars; iparam++)

@@ -577,7 +577,10 @@ TEST_CASE("DiracDeterminantWithBackflow evaluateDerivatives", "[wavefunction]")
   dlogpsi      = 0.0;
   dhpsioverpsi = 0.0;
   bf->evaluateDerivatives(elec);
-  det.evaluateDerivatives(elec, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec.G;
+  _d_log_gl_0.L = elec.L;
+  det.evaluateDerivatives(elec, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
 
   // Precomputed double-precision reference values (verified against central finite differences)
 #ifdef QMC_COMPLEX

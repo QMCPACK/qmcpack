@@ -1277,7 +1277,7 @@ void TrialWaveFunction::evaluateDerivatives(ParticleSet& P,
   for (int i = 0; i < Z.size(); i++)
   {
     ScopedTimer z_timer(WFC_timers_[DERIVS_TIMER + TIMER_SKIP * i]);
-    Z[i]->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi);
+    Z[i]->evaluateDerivatives(P, log_gl_, optvars, dlogpsi, dhpsioverpsi);
   }
 }
 

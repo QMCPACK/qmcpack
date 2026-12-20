@@ -331,7 +331,10 @@ void test_J3_polynomial3D(const DynamicCoordinateKind kind_selected)
   j3->checkOutVariables(optvars);
   dlogpsi.resize(num_opt_vars);
   dhpsioverpsi.resize(num_opt_vars);
-  j3->evaluateDerivatives(elec_, optvars, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec_.G;
+  _d_log_gl_0.L = elec_.L;
+  j3->evaluateDerivatives(elec_, _d_log_gl_0, optvars, dlogpsi, dhpsioverpsi);
 
   app_log() << std::endl << "reporting dlogpsi and dhpsioverpsi" << std::scientific << std::endl;
   for (int iparam = 0; iparam < num_opt_vars; iparam++)

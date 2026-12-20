@@ -692,6 +692,7 @@ public:
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
   using DiracDeterminantBase::evaluateDerivatives;
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

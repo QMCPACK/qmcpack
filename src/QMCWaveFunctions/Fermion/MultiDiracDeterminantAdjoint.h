@@ -145,6 +145,8 @@ public:
   void buildOptVariables(const std::vector<size_t>& C2node);
 
   void evaluateDerivatives(ParticleSet& P,
+                           const ParticleSet::ParticleGradient& G,
+                           const ParticleSet::ParticleLaplacian& L,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi,

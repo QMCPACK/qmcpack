@@ -325,7 +325,10 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
     CHECK(std::real(dlogpsi[i]) == Approx(refvals1[i]));
 
   dlogpsi = 0;
-  jas->evaluateDerivatives(elec_, opt_vars, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec_.G;
+  _d_log_gl_0.L = elec_.L;
+  jas->evaluateDerivatives(elec_, _d_log_gl_0, opt_vars, dlogpsi, dhpsioverpsi);
   for (int i = 0; i < nopt; i++)
     CHECK(std::real(dlogpsi[i]) == Approx(refvals1[i]));
   for (int i = 0; i < nopt; i++)
@@ -397,7 +400,10 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
 
   dlogpsi2      = 0.0;
   dhpsioverpsi2 = 0.0;
-  j2->evaluateDerivatives(elec_, opt_vars2, dlogpsi2, dhpsioverpsi2);
+  WaveFunctionComponent::LogGL _d_log_gl_1;
+  _d_log_gl_1.G = elec_.G;
+  _d_log_gl_1.L = elec_.L;
+  j2->evaluateDerivatives(elec_, _d_log_gl_1, opt_vars2, dlogpsi2, dhpsioverpsi2);
   for (int i = 0; i < nopt2; i++)
     CHECK(std::real(dlogpsi2[i]) == Approx(refvals3[i]));
   for (int i = 0; i < nopt2; i++)
@@ -662,7 +668,10 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   dlogpsi      = 0;
   dhpsioverpsi = 0;
   jas->evaluateDerivativesWF(elec, opt_vars, dlogpsi_wf);
-  jas->evaluateDerivatives(elec, opt_vars, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_2;
+  _d_log_gl_2.G = elec.G;
+  _d_log_gl_2.L = elec.L;
+  jas->evaluateDerivatives(elec, _d_log_gl_2, opt_vars, dlogpsi, dhpsioverpsi);
 
   for (int p = 0; p < nopt; ++p)
     CHECK(std::real(dlogpsi_wf[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
@@ -680,7 +689,10 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   dlogpsi_j1      = 0;
   dhpsioverpsi_j1 = 0;
   jas->evaluateDerivativesWF(elec, opt_vars_j1, dlogpsi_j1_wf);
-  jas->evaluateDerivatives(elec, opt_vars_j1, dlogpsi_j1, dhpsioverpsi_j1);
+  WaveFunctionComponent::LogGL _d_log_gl_3;
+  _d_log_gl_3.G = elec.G;
+  _d_log_gl_3.L = elec.L;
+  jas->evaluateDerivatives(elec, _d_log_gl_3, opt_vars_j1, dlogpsi_j1, dhpsioverpsi_j1);
   for (int p = 0; p < nopt_j1; ++p)
   {
     CHECK(std::real(dlogpsi_j1_wf[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
@@ -700,7 +712,10 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   dlogpsi_j2      = 0;
   dhpsioverpsi_j2 = 0;
   jas->evaluateDerivativesWF(elec, opt_vars_j2, dlogpsi_j2_wf);
-  jas->evaluateDerivatives(elec, opt_vars_j2, dlogpsi_j2, dhpsioverpsi_j2);
+  WaveFunctionComponent::LogGL _d_log_gl_4;
+  _d_log_gl_4.G = elec.G;
+  _d_log_gl_4.L = elec.L;
+  jas->evaluateDerivatives(elec, _d_log_gl_4, opt_vars_j2, dlogpsi_j2, dhpsioverpsi_j2);
   for (int p = 0; p < nopt_j2; ++p)
   {
     CHECK(std::real(dlogpsi_j2_wf[p]) == Approx(std::real(dlogpsi[nopt_j1 + p])).margin(tol));

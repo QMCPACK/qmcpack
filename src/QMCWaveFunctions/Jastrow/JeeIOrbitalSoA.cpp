@@ -782,6 +782,7 @@ void JeeIOrbitalSoA<FT>::registerData(ParticleSet& P, WFBufferType& buf)
 
 template<class FT>
 void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
+                                             const LogGL& log_gl,
                                              const OptVariables& optvars,
                                              Vector<ValueType>& dlogpsi,
                                              Vector<ValueType>& dhpsioverpsi)
@@ -827,7 +828,7 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
         const auto& eI_dist  = eI_table.getDistRow(jel);
         const auto& eI_displ = eI_table.getDisplRow(jel);
         posT G_jel;
-        convertToReal(P.G[jel], G_jel);
+        convertToReal(log_gl.G[jel], G_jel);
         bool row_ready = false;
         for (int iat = 0; iat < Nion; ++iat)
         {
@@ -864,7 +865,7 @@ void JeeIOrbitalSoA<FT>::evaluateDerivatives(ParticleSet& P,
                 const valT r_jk_inv = cone / r_jk;
 
                 posT G_kel;
-                convertToReal(P.G[kel], G_kel);
+                convertToReal(log_gl.G[kel], G_kel);
                 const valT c_g0  = (lapfac + dot(G_kel - G_jel, disp_jk)) * r_jk_inv;
                 const valT c_g2  = (chalf * lapfac + dot(G_kel, disp_Ik)) * r_Ik_inv;
                 const valT c_h01 = -dot(disp_jk, disp_Ij) * r_jk_inv * r_Ij_inv;

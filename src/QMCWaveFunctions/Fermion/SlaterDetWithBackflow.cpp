@@ -213,6 +213,7 @@ void SlaterDetWithBackflow::testDerivGL(ParticleSet& P)
 
 
 void SlaterDetWithBackflow::evaluateDerivatives(ParticleSet& P,
+                                                const LogGL& log_gl,
                                                 const OptVariables& optvars,
                                                 Vector<ValueType>& dlogpsi,
                                                 Vector<ValueType>& dhpsioverpsi)
@@ -223,7 +224,7 @@ void SlaterDetWithBackflow::evaluateDerivatives(ParticleSet& P,
     // build QP,Amat,Bmat_full,Xmat,Cmat,Ymat
     BFTrans->evaluateDerivatives(P);
     for (int i = 0; i < Dets.size(); i++)
-      Dets[i]->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi);
+      Dets[i]->evaluateDerivatives(P, log_gl, optvars, dlogpsi, dhpsioverpsi);
   }
 }
 

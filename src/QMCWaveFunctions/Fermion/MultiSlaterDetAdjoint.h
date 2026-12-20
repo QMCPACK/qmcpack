@@ -120,6 +120,7 @@ public:
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override;
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override;
@@ -145,6 +146,7 @@ private:
                               unsigned vp_det_id               = 0,
                               ValueType vp_psi                 = ValueType(0)) const;
   void evaluateMultiDiracDeterminantDerivatives(ParticleSet& P,
+                                                const LogGL& log_gl,
                                                 const OptVariables& optvars,
                                                 Vector<ValueType>& dlogpsi,
                                                 Vector<ValueType>& dhpsioverpsi,

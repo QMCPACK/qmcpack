@@ -196,7 +196,10 @@ TEST_CASE("Pade2 Jastrow", "[wavefunction]")
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
-  twf_component_list[0]->evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec_.G;
+  _d_log_gl_0.L = elec_.L;
+  twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated
   std::vector<ValueType> expected_dlogpsi      = {-0.3249548841, 0.0376658437, -0.2814191847};

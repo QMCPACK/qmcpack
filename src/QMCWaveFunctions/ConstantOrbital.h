@@ -53,6 +53,7 @@ public:
   { return std::make_unique<ConstantOrbital>(); }
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

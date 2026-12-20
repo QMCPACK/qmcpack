@@ -147,6 +147,8 @@ public:
 
 
   void evaluateDerivatives(ParticleSet& P,
+                           const ParticleSet::ParticleGradient& G,
+                           const ParticleSet::ParticleLaplacian& L,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi,
@@ -160,6 +162,8 @@ public:
                              int LastIndex) override;
 
   void evaluateDerivatives(ParticleSet& P,
+                           const ParticleSet::ParticleGradient& G,
+                           const ParticleSet::ParticleLaplacian& L,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi,

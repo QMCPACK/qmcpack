@@ -89,7 +89,7 @@ public:
   void registerData(ParticleSet&, WFBufferType&) override {}
   LogValue updateBuffer(ParticleSet&, WFBufferType&, bool) override { return LogValue(0); }
   void copyFromBuffer(ParticleSet&, WFBufferType&) override {}
-  void evaluateDerivatives(ParticleSet&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
+  void evaluateDerivatives(ParticleSet&, const LogGL&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet&) const override
   { return std::make_unique<CountingWaveFunctionComponent>(); }
 

@@ -584,6 +584,7 @@ void DiracDeterminantWithBackflow::acceptMove(ParticleSet& P, int iat, bool safe
 void DiracDeterminantWithBackflow::restore(int iat) { curRatio = 1.0; }
 
 void DiracDeterminantWithBackflow::evaluateDerivatives(ParticleSet& P,
+                                                       const LogGL& log_gl,
                                                        const OptVariables& active,
                                                        Vector<ValueType>& dlogpsi,
                                                        Vector<ValueType>& dhpsioverpsi)
@@ -716,10 +717,10 @@ void DiracDeterminantWithBackflow::evaluateDerivatives(ParticleSet& P,
     //dlogpsi[kk] += real(dpsia);
     dlogpsi[kk] += dpsia;
     //dhpsioverpsi[kk] -= real(0.5 * static_cast<ParticleSet::SingleParticleValue>(dLa) + Dot(P.G, Gtemp));
-    dhpsioverpsi[kk] -= 0.5 * static_cast<ParticleSet::SingleParticleValue>(dLa) + Dot(P.G, Gtemp);
+    dhpsioverpsi[kk] -= 0.5 * static_cast<ParticleSet::SingleParticleValue>(dLa) + Dot(log_gl.G, Gtemp);
 #else
     dlogpsi[kk] += dpsia;
-    dhpsioverpsi[kk] -= (0.5 * static_cast<ParticleSet::SingleParticleValue>(dLa) + Dot(P.G, Gtemp));
+    dhpsioverpsi[kk] -= (0.5 * static_cast<ParticleSet::SingleParticleValue>(dLa) + Dot(log_gl.G, Gtemp));
 #endif
   }
 }
@@ -970,10 +971,10 @@ void DiracDeterminantWithBackflow::evaluateDerivatives(ParticleSet& P,
     int kk = pa; //BFTrans_.optIndexMap[pa];
 #if defined(QMC_COMPLEX)
     dlogpsi[kk] += real(dpsia);
-    dhpsioverpsi[kk] -= real(0.5 * static_cast<ParticleSet::SingleParticleValue>(La1 + La2 + La3) + Dot(P.G, Gtemp));
+    dhpsioverpsi[kk] -= real(0.5 * static_cast<ParticleSet::SingleParticleValue>(La1 + La2 + La3) + Dot(myG, Gtemp));
 #else
     dlogpsi[kk] += dpsia;
-    dhpsioverpsi[kk] -= (0.5 * static_cast<ParticleSet::SingleParticleValue>(La1 + La2 + La3) + Dot(P.G, Gtemp));
+    dhpsioverpsi[kk] -= (0.5 * static_cast<ParticleSet::SingleParticleValue>(La1 + La2 + La3) + Dot(myG, Gtemp));
 #endif
     *G0 += Gtemp;
     (*L0)[0] += La1 + La2 + La3;

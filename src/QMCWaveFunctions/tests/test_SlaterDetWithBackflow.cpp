@@ -438,7 +438,10 @@ TEST_CASE("SlaterDetWithBackflow evaluateDerivatives", "[wavefunction]")
   Vector<Value> dlogpsi(nvars), dhpsioverpsi(nvars);
   dlogpsi      = 0.0;
   dhpsioverpsi = 0.0;
-  sd->evaluateDerivatives(elec, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = elec.G;
+  _d_log_gl_0.L = elec.L;
+  sd->evaluateDerivatives(elec, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
 
   // Precomputed double-precision reference values (verified against central finite differences)
 #ifdef QMC_COMPLEX

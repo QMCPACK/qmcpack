@@ -473,12 +473,13 @@ void SlaterDet::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComponent>& w
 }
 
 void SlaterDet::evaluateDerivatives(ParticleSet& P,
+                                    const LogGL& log_gl,
                                     const OptVariables& active,
                                     Vector<ValueType>& dlogpsi,
                                     Vector<ValueType>& dhpsioverpsi)
 {
   for (int i = 0; i < Dets.size(); i++)
-    Dets[i]->evaluateDerivatives(P, active, dlogpsi, dhpsioverpsi);
+    Dets[i]->evaluateDerivatives(P, log_gl, active, dlogpsi, dhpsioverpsi);
 }
 
 void SlaterDet::evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi)
