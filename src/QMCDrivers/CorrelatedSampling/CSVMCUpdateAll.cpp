@@ -59,11 +59,8 @@ void CSVMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
   for (int ipsi = 0; ipsi < nPsi; ipsi++)
   {
     logpsi[ipsi]  = Psi1[ipsi]->evaluateLog(W);
-    Psi1[ipsi]->getL() = W.L;
-    Psi1[ipsi]->getG() = W.G;
-
-    *G1[ipsi]      = W.G;
-    *L1[ipsi]      = W.L;
+    *G1[ipsi]      = Psi1[ipsi]->getG();
+    *L1[ipsi]      = Psi1[ipsi]->getL();
     sumratio[ipsi] = 1.0;
   }
   // Compute the sum over j of Psi^2[j]/Psi^2[i] for each i
@@ -101,8 +98,8 @@ void CSVMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
     thisWalker.R            = W.R;
     for (int ipsi = 0; ipsi < nPsi; ipsi++)
     {
-      W.L = *L1[ipsi];
-      W.G = *G1[ipsi];
+      Psi1[ipsi]->getL() = *L1[ipsi];
+      Psi1[ipsi]->getG() = *G1[ipsi];
 
       RealType et                                     = H1[ipsi]->evaluate(*Psi1[ipsi], W);
       thisWalker.Properties(ipsi, WP::LOGPSI)         = logpsi[ipsi];
@@ -130,10 +127,10 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
 {
   //create a 3N-Dimensional Gaussian with variance=1
   W.loadWalker(thisWalker, false);
-  assignDrift(Tau, MassInvP, W.G, drift);
+  assignDrift(Tau, MassInvP, thisWalker.G, drift);
   makeGaussRandomWithEngine(deltaR, RandomGen);
 
-  Walker_t::ParticleGradient cumGrad(W.G);
+  Walker_t::ParticleGradient cumGrad(thisWalker.G);
   cumGrad = 0.0;
 
   RealType tau_over_mass = std::sqrt(Tau * MassInvS[0]);
@@ -153,10 +150,8 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
   for (int ipsi = 0; ipsi < nPsi; ipsi++)
   {
     logpsi[ipsi]   = Psi1[ipsi]->evaluateLog(W);
-    Psi1[ipsi]->getL() = W.L;
-    Psi1[ipsi]->getG() = W.G;
-    *G1[ipsi]      = W.G;
-    *L1[ipsi]      = W.L;
+    *G1[ipsi]      = Psi1[ipsi]->getG();
+    *L1[ipsi]      = Psi1[ipsi]->getL();
     sumratio[ipsi] = 1.0;
   }
   // Compute the sum over j of Psi^2[j]/Psi^2[i] for each i
@@ -202,8 +197,8 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
     thisWalker.G            = cumGrad;
     for (int ipsi = 0; ipsi < nPsi; ipsi++)
     {
-      W.L                                             = *L1[ipsi];
-      W.G                                             = *G1[ipsi];
+      Psi1[ipsi]->getL() = *L1[ipsi];
+      Psi1[ipsi]->getG() = *G1[ipsi];
       RealType et                                     = H1[ipsi]->evaluate(*Psi1[ipsi], W);
       thisWalker.Properties(ipsi, WP::LOGPSI)         = logpsi[ipsi];
       thisWalker.Properties(ipsi, WP::SIGN)           = Psi1[ipsi]->getPhase();

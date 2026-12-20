@@ -775,9 +775,6 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
             const int is = base_sample_index + ib;
             wf_list[ib].getG() += *gradPsi[is];
             wf_list[ib].getL() += *lapPsi[is];
-            // This is needed to get the KE correct in QMCHamiltonian::mw_evaluate below
-            p_list[ib].G += *gradPsi[is];
-            p_list[ib].L += *lapPsi[is];
             Return_rt weight = vmc_or_dmc * (opt_data.get_log_psi_opt()[ib] - RecordsOnNode[is][LOGPSI_FREE]);
             RecordsOnNode[is][REWEIGHT] = weight;
             // move to opt_data

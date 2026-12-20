@@ -227,9 +227,9 @@ void QMCUpdateBase::initWalkers(WalkerIter_t it, WalkerIter_t it_end)
     W.R          = walker->R;
     W.update();
     RealType logpsi(Psi.evaluateLog(W));
-    walker->G         = W.G;
-    walker->L         = W.L;
-    RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+    walker->G         = Psi.getG();
+    walker->L         = Psi.getL();
+    RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, Psi.getG(), drift);
     RealType ene      = H.evaluate(Psi, W);
     // cannot call auxHevalate() here because walkers are not initialized
     // for example, DensityEstimator needs the weights of the walkers

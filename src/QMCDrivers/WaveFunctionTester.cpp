@@ -724,8 +724,8 @@ bool WaveFunctionTester::checkGradientAtConfiguration(MCWalkerConfiguration::Wal
 
   // compute analytic values
   Psi.evaluateLog(W);
-  G = W.G;
-  L = W.L;
+  G = Psi.getG();
+  L = Psi.getL();
 
   // Use a single delta with a fairly large tolerance
   //computeNumericalGrad(delta, G1, L1);
@@ -1006,8 +1006,8 @@ void WaveFunctionTester::runBasicTest()
       for (int i = 0; i < 20; i++)
       {
         // compute analytic values
-        G = W.G;
-        L = W.L;
+        G = Psi.getG();
+        L = Psi.getL();
         Psi.evaluateLog(W);
 
         computeNumericalGrad(delta, G1, L1);
@@ -1140,7 +1140,7 @@ void WaveFunctionTester::runRatioTest()
         W.dG=0;
         W.dL=0;
         RealType ratio=Psi.ratio(W,iat,W.dG,W.dL);
-        Gp = W.G + W.dG;
+        Gp = Psi.getG() + W.dG;
         //RealType enew = H.evaluatePbyP(W,iat);
         if (checkHam)
           enew = H.evaluatePbyP(W,iat);
@@ -1148,8 +1148,8 @@ void WaveFunctionTester::runRatioTest()
         {
           fout << " Accepting a move for " << iat << std::endl;
           fout << " Energy after a move " << enew << std::endl;
-          W.G += W.dG;
-          W.L += W.dL;
+          Psi.getG() += W.dG;
+          Psi.getL() += W.dL;
           W.acceptMove(iat);
           Psi.acceptMove(W,iat);
           if (checkHam)
@@ -1172,8 +1172,8 @@ void WaveFunctionTester::runRatioTest()
         ene_up= H.evaluate(W,w_buffer);
       else
         ene_up = H.evaluate(Psi, W);
-      Gp=W.G;
-      Lp=W.L;
+      Gp=Psi.getG();
+      Lp=Psi.getL();
       W.R=thisWalker.R;
       W.update();
       RealType newlogpsi=Psi.updateBuffer(W,w_buffer,false);
@@ -1189,10 +1189,10 @@ void WaveFunctionTester::runRatioTest()
             << " old log(psi) " << logpsi << std::endl;
       fout << " Gradients " << std::endl;
       for (int iat=0; iat<nat; iat++)
-        fout << W.G[iat]-Gp[iat] << W.G[iat] << std::endl; //W.G[iat] << G[iat] << std::endl;
+        fout << Psi.getG()[iat]-Gp[iat] << Psi.getG()[iat] << std::endl; //Psi.getG()[iat] << G[iat] << std::endl;
       fout << " Laplacians " << std::endl;
       for (int iat=0; iat<nat; iat++)
-        fout << W.L[iat]-Lp[iat] << " " << W.L[iat] << std::endl;
+        fout << Psi.getL()[iat]-Lp[iat] << " " << Psi.getL()[iat] << std::endl;
       ++it;
     }
   }
@@ -1242,8 +1242,8 @@ void WaveFunctionTester::runRatioTest()
         RealType ene = H.evaluate(Psi, W);
         thisWalker.resetProperty(logpsi_up,Psi.getPhase(),ene);
       }
-      Gp=W.G;
-      Lp=W.L;
+      Gp=Psi.getG();
+      Lp=Psi.getL();
       W.update();
       RealType newlogpsi=Psi.evaluateLog(W);
       fout << iter << " Ratio " << ratio_accum*ratio_accum
@@ -1254,12 +1254,12 @@ void WaveFunctionTester::runRatioTest()
       fout << " Gradients " << std::endl;
       for (int iat=0; iat<nat; iat++)
       {
-        fout << W.G[iat]-Gp[iat] << W.G[iat] << std::endl; //W.G[iat] << G[iat] << std::endl;
+        fout << Psi.getG()[iat]-Gp[iat] << Psi.getG()[iat] << std::endl; //Psi.getG()[iat] << G[iat] << std::endl;
       }
       fout << " Laplacians " << std::endl;
       for (int iat=0; iat<nat; iat++)
       {
-        fout << W.L[iat]-Lp[iat] << " " << W.L[iat] << std::endl;
+        fout << Psi.getL()[iat]-Lp[iat] << " " << Psi.getL()[iat] << std::endl;
       }
       ++it;
     }
@@ -1323,7 +1323,7 @@ void WaveFunctionTester::runRatioTest2()
       RealType eold(thisWalker.Properties(WP::LOCALENERGY));
       RealType logpsi(thisWalker.Properties(WP::LOGPSI));
       Psi.evaluateLog(W);
-      ParticleSet::ParticleGradient realGrad(W.G);
+      ParticleSet::ParticleGradient realGrad(Psi.getG());
       makeGaussRandom(deltaR);
       if (ndim < 3)
       {
@@ -1468,8 +1468,8 @@ void WaveFunctionTester::runGradSourceTest()
   //RealType psi = Psi.evaluateLog(W);
   ParticleSet::ParticleGradient G(nat), G1(nat);
   ParticleSet::ParticleLaplacian L(nat), L1(nat);
-  G = W.G;
-  L = W.L;
+  G = Psi.getG();
+  L = Psi.getL();
 
   //This code computes d/dR \ln \Psi_T using the evalGradSource method, and
   // by finite difference.  Results are saved in grad_ion and grad_ion_FD respectively.
@@ -1610,8 +1610,8 @@ void WaveFunctionTester::runZeroVarianceTest()
   RealType eloc    = H.evaluate(Psi, W);
   ParticleSet::ParticleGradient G(nat), G1(nat);
   ParticleSet::ParticleLaplacian L(nat), L1(nat);
-  G = W.G;
-  L = W.L;
+  G = Psi.getG();
+  L = Psi.getL();
   PosType r1(5.0, 2.62, 2.55);
   W.R[1] = PosType(4.313, 5.989, 4.699);
   W.R[2] = PosType(5.813, 4.321, 4.893);
@@ -1650,7 +1650,7 @@ void WaveFunctionTester::runZeroVarianceTest()
 #endif
     double E = H.evaluate(Psi, W);
     //double KE = E - W.PropertyList[LOCALPOTENTIAL];
-    double KE = -0.5 * (Sum(W.L) + Dot(W.G, W.G));
+    double KE = -0.5 * (Sum(Psi.getL()) + Dot(Psi.getG(), Psi.getG()));
 #if defined(QMC_COMPLEX)
     fprintf(fzout, "%16.12e %16.12e %16.12e ", psi.real(), psi.imag(), KE);
 #else
@@ -1661,7 +1661,7 @@ void WaveFunctionTester::runZeroVarianceTest()
       GradType grad_log = Psi.evalGradSource(W, source, isrc, grad_grad, lapl_grad);
       for (int dim = 0; dim < OHMMS_DIM; dim++)
       {
-        double ZV = 0.5 * Sum(lapl_grad[dim]) + Dot(grad_grad[dim], W.G);
+        double ZV = 0.5 * Sum(lapl_grad[dim]) + Dot(grad_grad[dim], Psi.getG());
 #if defined(QMC_COMPLEX)
         fprintf(fzout, "%16.12e %16.12e %16.12e ", ZV, grad_log[dim].real(), grad_log[dim].imag());
 #else
@@ -1722,19 +1722,19 @@ void WaveFunctionTester::runDerivTest()
   //RealType psi = Psi.evaluateLog(W);
   ParticleSet::ParticleGradient G(nat), G1(nat);
   ParticleSet::ParticleLaplacian L(nat), L1(nat);
-  G = W.G;
-  L = W.L;
+  G = Psi.getG();
+  L = Psi.getL();
   fout << "Gradients" << std::endl;
   for (int iat = 0; iat < W.R.size(); iat++)
   {
     for (int i = 0; i < 3; i++)
-      fout << W.G[iat][i] << "  ";
+      fout << Psi.getG()[iat][i] << "  ";
     fout << std::endl;
   }
   fout << "Laplaians" << std::endl;
   for (int iat = 0; iat < W.R.size(); iat++)
   {
-    fout << W.L[iat] << "  ";
+    fout << Psi.getL()[iat] << "  ";
     fout << std::endl;
   }
   OptVariables wfVars, wfvar_prime;
@@ -1768,8 +1768,8 @@ void WaveFunctionTester::runDerivTest()
     //     Psi.checkOutVariables(wfvar_prime);
     Psi.resetParameters(wfvar_prime);
     W.update();
-    W.G                 = 0;
-    W.L                 = 0;
+    Psi.getG()          = 0;
+    Psi.getL()          = 0;
     RealType logpsiPlus = Psi.evaluateLog(W);
     H.evaluate(Psi, W);
     RealType elocPlus = H.getLocalEnergy() - H.getLocalPotential();
@@ -1777,8 +1777,8 @@ void WaveFunctionTester::runDerivTest()
     //     Psi.checkOutVariables(wfvar_prime);
     Psi.resetParameters(wfvar_prime);
     W.update();
-    W.G                  = 0;
-    W.L                  = 0;
+    Psi.getG()           = 0;
+    Psi.getL()           = 0;
     RealType logpsiMinus = Psi.evaluateLog(W);
     H.evaluate(Psi, W);
     RealType elocMinus = H.getLocalEnergy() - H.getLocalPotential();
@@ -1827,19 +1827,19 @@ void WaveFunctionTester::runDerivNLPPTest()
   //RealType psi = Psi.evaluateLog(W);
   ParticleSet::ParticleGradient G(nat), G1(nat);
   ParticleSet::ParticleLaplacian L(nat), L1(nat);
-  G = W.G;
-  L = W.L;
+  G = Psi.getG();
+  L = Psi.getL();
   nlout << "Gradients" << std::endl;
   for (int iat = 0; iat < W.R.size(); iat++)
   {
     for (int i = 0; i < 3; i++)
-      nlout << W.G[iat][i] << "  ";
+      nlout << Psi.getG()[iat][i] << "  ";
     nlout << std::endl;
   }
   nlout << "Laplaians" << std::endl;
   for (int iat = 0; iat < W.R.size(); iat++)
   {
-    nlout << W.L[iat] << "  ";
+    nlout << Psi.getL()[iat] << "  ";
     nlout << std::endl;
   }
   OptVariables wfVars, wfvar_prime;
@@ -1877,8 +1877,8 @@ void WaveFunctionTester::runDerivNLPPTest()
     wfvar_prime[i] = wfVars[i] + FiniteDiff;
     Psi.resetParameters(wfvar_prime);
     W.update();
-    W.G                 = 0;
-    W.L                 = 0;
+    Psi.getG()          = 0;
+    Psi.getL()          = 0;
     RealType logpsiPlus = Psi.evaluateLog(W);
     RealType elocPlus   = H.evaluateVariableEnergy(Psi, W, true);
 
@@ -1888,8 +1888,8 @@ void WaveFunctionTester::runDerivNLPPTest()
     wfvar_prime[i] = wfVars[i] - FiniteDiff;
     Psi.resetParameters(wfvar_prime);
     W.update();
-    W.G                  = 0;
-    W.L                  = 0;
+    Psi.getG()           = 0;
+    Psi.getL()           = 0;
     RealType logpsiMinus = Psi.evaluateLog(W);
     RealType elocMinus   = H.evaluateVariableEnergy(Psi, W, true);
 
@@ -1978,16 +1978,16 @@ void WaveFunctionTester::runDerivCloneTest()
     wfvar_prime[i] = wfVars[i] + FiniteDiff;
     psi_clone->resetParameters(wfvar_prime);
     w_clone->update();
-    w_clone->G          = 0;
-    w_clone->L          = 0;
+    psi_clone->getG()   = 0;
+    psi_clone->getL()   = 0;
     RealType logpsiPlus = psi_clone->evaluateLog(*w_clone);
     h_clone->evaluate(*psi_clone, *w_clone);
     RealType elocPlus = h_clone->getLocalEnergy() - h_clone->getLocalPotential();
     wfvar_prime[i]    = wfVars[i] - FiniteDiff;
     psi_clone->resetParameters(wfvar_prime);
     w_clone->update();
-    w_clone->G           = 0;
-    w_clone->L           = 0;
+    psi_clone->getG()    = 0;
+    psi_clone->getL()    = 0;
     RealType logpsiMinus = psi_clone->evaluateLog(*w_clone);
     h_clone->evaluate(*psi_clone, *w_clone);
     RealType elocMinus = h_clone->getLocalEnergy() - h_clone->getLocalPotential();
@@ -2010,16 +2010,16 @@ void WaveFunctionTester::runDerivCloneTest()
     wfvar_prime[i] = wfVars[i] + FiniteDiff;
     Psi.resetParameters(wfvar_prime);
     W.update();
-    W.G                 = 0;
-    W.L                 = 0;
+    Psi.getG()          = 0;
+    Psi.getL()          = 0;
     RealType logpsiPlus = Psi.evaluateLog(W);
     H.evaluate(Psi, W);
     RealType elocPlus = H.getLocalEnergy() - H.getLocalPotential();
     wfvar_prime[i]    = wfVars[i] - FiniteDiff;
     Psi.resetParameters(wfvar_prime);
     W.update();
-    W.G                  = 0;
-    W.L                  = 0;
+    Psi.getG()           = 0;
+    Psi.getL()           = 0;
     RealType logpsiMinus = Psi.evaluateLog(W);
     H.evaluate(Psi, W);
     RealType elocMinus = H.getLocalEnergy() - H.getLocalPotential();

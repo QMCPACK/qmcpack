@@ -45,7 +45,7 @@ void DMCUpdateAllWithRejection::advanceWalker(Walker_t& thisWalker, bool recompu
 {
   W.loadWalker(thisWalker, false);
   //create a 3N-Dimensional Gaussian with variance=1
-  RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+  RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, thisWalker.G, drift);
   //RealType nodecorr = setScaledDriftPbyPandNodeCorr(m_tauovermass,W.G,drift);
   makeGaussRandomWithEngine(deltaR, RandomGen);
   //save old local energy
@@ -64,7 +64,7 @@ void DMCUpdateAllWithRejection::advanceWalker(Walker_t& thisWalker, bool recompu
     if (!branchEngine->phaseChanged(Psi.getPhaseDiff()))
     {
       RealType logGf = -0.5 * Dot(deltaR, deltaR);
-      nodecorr       = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+      nodecorr       = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, Psi.getG(), drift);
       deltaR         = thisWalker.R - W.R - drift;
       RealType logGb = logBackwardGF(deltaR);
       //RealType logGb = -m_oneover2tau*Dot(deltaR,deltaR);
@@ -153,7 +153,7 @@ void DMCUpdateAllWithKill::advanceWalker(Walker_t& thisWalker, bool recompute)
 {
   W.loadWalker(thisWalker, false);
   //RealType nodecorr = setScaledDriftPbyPandNodeCorr(m_tauovermass,W.G,drift);
-  RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+  RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, thisWalker.G, drift);
   //create a 3N-Dimensional Gaussian with variance=1
   makeGaussRandomWithEngine(deltaR, RandomGen);
   //if(!W.makeMoveAllParticlesWithDrift(thisWalker,drift,deltaR, m_sqrttau))
@@ -179,7 +179,7 @@ void DMCUpdateAllWithKill::advanceWalker(Walker_t& thisWalker, bool recompute)
     enew           = H.evaluate(Psi, W);
     RealType logGf = -0.5 * Dot(deltaR, deltaR);
     //nodecorr = setScaledDriftPbyPandNodeCorr(m_tauovermass,W.G,drift);
-    nodecorr       = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+    nodecorr       = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, Psi.getG(), drift);
     deltaR         = thisWalker.R - W.R - drift;
     RealType logGb = logBackwardGF(deltaR);
     //RealType logGb = -m_oneover2tau*Dot(deltaR,deltaR);

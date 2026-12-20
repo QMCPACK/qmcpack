@@ -115,8 +115,7 @@ void CSVMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
     *G1[ipsi] = thisWalker.G;
     *L1[ipsi] = thisWalker.L;
     //Set G and L for this wavefunction.
-    Psi1[ipsi]->getG() = W.G;
-    Psi1[ipsi]->getL() = W.L;
+    // Psi1[ipsi]->updateBuffer already populated Psi1[ipsi]->getG()/getL()
   }
 
   computeSumRatio(logpsi, avgNorm, sumratio);
@@ -132,8 +131,8 @@ void CSVMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
     //This is required for correct calculation of kinetic energy.
     thisWalker.G                                    = *G1[ipsi];
     thisWalker.L                                    = *L1[ipsi];
-    W.L                                             = thisWalker.L;
-    W.G                                             = thisWalker.G;
+    Psi1[ipsi]->getL() = thisWalker.L;
+    Psi1[ipsi]->getG() = thisWalker.G;
     thisWalker.Properties(ipsi, WP::LOCALENERGY)    = H1[ipsi]->evaluate(*Psi1[ipsi], W);
     thisWalker.Properties(ipsi, WP::LOGPSI)         = logpsi[ipsi];
     thisWalker.Properties(ipsi, WP::SIGN)           = Psi1[ipsi]->getPhase();

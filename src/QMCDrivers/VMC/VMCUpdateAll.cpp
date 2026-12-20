@@ -60,7 +60,7 @@ void VMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
       { // W.R = thisWalker.R + drift + deltaR; W.DistTables,SK are updated; W.G,L are now stale
         RealType logpsi = Psi.evaluateLog(W); // update W.G,L; update Psi.PhaseValue,log_real_
         RealType logGf  = -0.5 * Dot(deltaR, deltaR);
-        assignDrift(Tau, MassInvP, W.G, drift);      // update drift at proposed configuration
+        assignDrift(Tau, MassInvP, Psi.getG(), drift); // update drift at proposed configuration
         deltaR         = thisWalker.R - W.R - drift; // hijack deltaR to hold reverse move
         RealType logGb = logBackwardGF(deltaR);
 
@@ -69,7 +69,7 @@ void VMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
         if (RandomGen() <= g)
         {
           thisWalker.R = W.R;
-          thisWalker.G = W.G;
+          thisWalker.G = Psi.getG();
           ++nAccept;
           logpsi_old = logpsi;
           updated    = true;

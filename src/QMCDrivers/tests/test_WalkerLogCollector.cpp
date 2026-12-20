@@ -57,6 +57,7 @@ TEST_CASE("WalkerLogCollector::collect", "[estimators]")
     psets.emplace_back(pset);
     psets.back().randomizeFromSource(*particle_pool.getParticleSet("ion"));
     twfs.emplace_back(twf.makeClone(psets.back()));
+    twfs.back()->evaluateLog(psets.back());
     hams.emplace_back(ham.makeClone(psets.back(), *twfs.back()));
   }
 
