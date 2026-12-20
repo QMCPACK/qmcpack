@@ -38,8 +38,7 @@ struct VPMultiWalkerMem : public Resource
   std::unique_ptr<Resource> makeClone() const override { return std::make_unique<VPMultiWalkerMem>(*this); }
 };
 
-VirtualParticleSet::VirtualParticleSet(const ParticleSet& p, size_t dt_count_limit, bool host_distance_tables)
-    : ParticleSet(p.getSimulationCell())
+VirtualParticleSet::VirtualParticleSet(const ParticleSet& p, size_t dt_count_limit) : ParticleSet(p.getSimulationCell())
 {
   setName("virtual");
 
