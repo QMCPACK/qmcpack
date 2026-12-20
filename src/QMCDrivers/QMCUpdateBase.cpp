@@ -270,6 +270,8 @@ void QMCUpdateBase::initWalkersForPbyP(WalkerIter_t it, WalkerIter_t it_end)
     Psi.evaluateLog(W);
     RealType logpsi = Psi.updateBuffer(W, awalker.DataSet, false);
     W.saveWalker(awalker);
+    awalker.G = Psi.getG();
+    awalker.L = Psi.getL();
     RealType eloc = H.evaluate(Psi, W);
     awalker.resetProperty(logpsi, Psi.getPhase(), eloc);
     H.auxHevaluate(Psi, W, awalker);

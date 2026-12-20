@@ -97,6 +97,8 @@ void DMCUpdateAllWithRejection::advanceWalker(Walker_t& thisWalker, bool recompu
   if (accepted)
   {
     W.saveWalker(thisWalker);
+    thisWalker.G = Psi.getG();
+    thisWalker.L = Psi.getL();
     thisWalker.resetProperty(logpsi, Psi.getPhase(), enew, rr_accepted, rr_proposed, nodecorr);
   }
   else
@@ -110,6 +112,8 @@ void DMCUpdateAllWithRejection::advanceWalker(Walker_t& thisWalker, bool recompu
   if (NonLocalMoveAcceptedTemp > 0)
   {
     W.saveWalker(thisWalker);
+    thisWalker.G = Psi.getG();
+    thisWalker.L = Psi.getL();
     thisWalker.resetProperty(Psi.getLogPsi(), Psi.getPhase(), enew);
     // debugging lines
     //logpsi = Psi.getLogPsi();
@@ -200,7 +204,9 @@ void DMCUpdateAllWithKill::advanceWalker(Walker_t& thisWalker, bool recompute)
       thisWalker.Age = 0;
       accepted       = true;
       W.saveWalker(thisWalker);
-      rr_accepted = rr_proposed;
+      thisWalker.G = Psi.getG();
+      thisWalker.L = Psi.getL();
+      rr_accepted  = rr_proposed;
       thisWalker.resetProperty(logpsi, Psi.getPhase(), enew, rr_accepted, rr_proposed, nodecorr);
       H.auxHevaluate(Psi, W, thisWalker);
       H.saveProperty(thisWalker.getPropertyBase());

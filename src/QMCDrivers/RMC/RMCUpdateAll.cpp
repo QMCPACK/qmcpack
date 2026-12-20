@@ -241,6 +241,8 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
     MCWalkerConfiguration::Walker_t& overwriteWalker(W.reptile->getNewHead());
 
     W.saveWalker(overwriteWalker);
+    overwriteWalker.G = Psi.getG();
+    overwriteWalker.L = Psi.getL();
     overwriteWalker.Properties(WP::LOCALENERGY)                = eloc;
     overwriteWalker.Properties(W.reptile->Action[forward])     = 0;
     overwriteWalker.Properties(W.reptile->Action[backward])    = W.Properties(W.reptile->Action[backward]);
@@ -491,6 +493,8 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
       equilToDoSteps = equilSteps;
     }
     W.saveWalker(overwriteWalker);
+    overwriteWalker.G = Psi.getG();
+    overwriteWalker.L = Psi.getL();
     overwriteWalker.Properties(WP::LOCALENERGY)             = eloc;
     overwriteWalker.Properties(W.reptile->Action[forward])  = 0;
     overwriteWalker.Properties(W.reptile->Action[backward]) = W.Properties(W.reptile->Action[backward]);

@@ -112,8 +112,8 @@ void CSVMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
     logpsi[ipsi] = Psi1[ipsi]->updateBuffer(W, thisWalker.DataSet, recompute);
     W.saveWalker(thisWalker);
     //Save G and L for this wavefunction in the working G1, L1 arrays.
-    *G1[ipsi] = thisWalker.G;
-    *L1[ipsi] = thisWalker.L;
+    *G1[ipsi] = Psi1[ipsi]->getG();
+    *L1[ipsi] = Psi1[ipsi]->getL();
     //Set G and L for this wavefunction.
     // Psi1[ipsi]->updateBuffer already populated Psi1[ipsi]->getG()/getL()
   }
