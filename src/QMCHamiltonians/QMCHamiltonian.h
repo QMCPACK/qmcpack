@@ -231,7 +231,7 @@ public:
    * @param P ParticleSet
    * @return the local energy
    *
-   * P.R, P.G and P.L are used to evaluate the LocalEnergy.
+   * P.R, psi.getG() and psi.getL() are used to evaluate the LocalEnergy.
    */
   FullPrecRealType evaluate(TrialWaveFunction& psi, ParticleSet& P);
 

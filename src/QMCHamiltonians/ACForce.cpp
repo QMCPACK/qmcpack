@@ -121,7 +121,7 @@ ACForce::Return_t ACForce::evaluate(TrialWaveFunction& psi, ParticleSet& P)
     el_grad = 0;
 
     ham_.evaluateElecGrad(psi, P, el_grad, delta_);
-    swt_.computeSWT(P, ions_, el_grad, P.G, sw_pulay_, sw_grad_);
+    swt_.computeSWT(P, ions_, el_grad, psi.getG(), sw_pulay_, sw_grad_);
   }
 
   //Now we compute the regularizer.

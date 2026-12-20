@@ -10,6 +10,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "SpeciesKineticEnergy.h"
+#include "QMCWaveFunctions/TrialWaveFunction.h"
 #include "BareKineticHelper.h"
 #include "OhmmsData/AttributeSet.h"
 
@@ -95,15 +96,17 @@ void SpeciesKineticEnergy::setObservables(PropertySetType& plist)
   copy(species_kinetic.begin(), species_kinetic.end(), plist.begin() + my_index_);
 }
 
-SpeciesKineticEnergy::Return_t SpeciesKineticEnergy::evaluate(ParticleSet& P)
+SpeciesKineticEnergy::Return_t SpeciesKineticEnergy::evaluate(TrialWaveFunction& psi, ParticleSet& P)
 {
   std::fill(species_kinetic.begin(), species_kinetic.end(), 0.0);
-  RealType wgt = t_walker_->Weight;
+  RealType wgt  = t_walker_->Weight;
+  const auto& G = psi.getG();
+  const auto& L = psi.getL();
 
   for (int iat = 0; iat < P.getTotalNum(); iat++)
   {
     int ispec           = P.GroupID[iat];
-    RealType my_kinetic = vec_minus_over_2m[ispec] * laplacian(P.G[iat], P.L[iat]);
+    RealType my_kinetic = vec_minus_over_2m[ispec] * laplacian(G[iat], L[iat]);
     if (hdf5_out)
     {
       P.Collectables[h5_index + ispec] += my_kinetic * wgt;
@@ -115,7 +118,7 @@ SpeciesKineticEnergy::Return_t SpeciesKineticEnergy::evaluate(ParticleSet& P)
   return value_;
 }
 
-std::unique_ptr<OperatorBase> SpeciesKineticEnergy::makeClone(ParticleSet& qp) const
+std::unique_ptr<OperatorBase> SpeciesKineticEnergy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
 {
   return std::make_unique<SpeciesKineticEnergy>(*this);
 }

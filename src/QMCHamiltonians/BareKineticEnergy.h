@@ -136,10 +136,10 @@ public:
                                            const TWFFastDerivWrapper& psi,
                                            StrainBMatrices& Bstrain) override;
 #if !defined(REMOVE_TRACEMANAGER)
-  Return_t evaluate_sp(ParticleSet& P);
+  Return_t evaluate_sp(TrialWaveFunction& psi, ParticleSet& P);
 #endif
 
-  Return_t evaluate_orig(ParticleSet& P);
+  Return_t evaluate_orig(TrialWaveFunction& psi, ParticleSet& P);
 
   /** implements the virtual function.
    *
