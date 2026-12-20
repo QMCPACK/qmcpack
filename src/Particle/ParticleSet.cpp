@@ -139,9 +139,6 @@ ParticleSet::ParticleSet(const ParticleSet& p)
   if (p.structure_factor_)
     structure_factor_ = std::make_unique<StructFact>(*p.structure_factor_);
   myTwist = p.myTwist;
-
-  G = p.G;
-  L = p.L;
 }
 
 ParticleSet::~ParticleSet() = default;
@@ -976,10 +973,6 @@ void ParticleSet::loadWalker(Walker_t& awalker, bool pbyp)
   R     = awalker.R;
   spins = awalker.spins;
   coordinates_->setAllParticlePos(R);
-#if !defined(SOA_MEMORY_OPTIMIZED)
-  G = awalker.G;
-  L = awalker.L;
-#endif
   if (pbyp)
   {
     // in certain cases, full tables must be ready
@@ -1023,10 +1016,6 @@ void ParticleSet::saveWalker(Walker_t& awalker)
 {
   awalker.R     = R;
   awalker.spins = spins;
-#if !defined(SOA_MEMORY_OPTIMIZED)
-  awalker.G = G;
-  awalker.L = L;
-#endif
 }
 
 void ParticleSet::mw_saveWalker(const RefVectorWithLeader<ParticleSet>& psets, const RefVector<Walker_t>& walkers)

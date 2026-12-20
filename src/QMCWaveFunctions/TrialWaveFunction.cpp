@@ -140,8 +140,6 @@ TrialWaveFunction::RealType TrialWaveFunction::evaluateLog(ParticleSet& P)
     log_psi_ += Z[i]->evaluateLog(P, log_gl_);
   }
 
-  P.G = log_gl_.G;
-  P.L = log_gl_.L;
   return std::real(log_psi_);
 }
 
@@ -155,9 +153,6 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
   const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
   const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
 
-  // due to historic design issue, ParticleSet holds G and L instead of TrialWaveFunction.
-  // TrialWaveFunction now also holds G and L to move forward but they need to be copied to P.G and P.L
-  // to be compatible with legacy use pattern.
   const int num_particles = p_leader.getTotalNum();
   for (int iw = 0; iw < wf_list.size(); iw++)
   {
@@ -176,16 +171,10 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
 
   for (int iw = 0; iw < wf_list.size(); iw++)
   {
-    ParticleSet& pset      = p_list[iw];
     TrialWaveFunction& twf = wf_list[iw];
 
     for (int i = 0; i < num_wfc; ++i)
       twf.log_psi_ += twf.Z[i]->get_log_value();
-
-    // Ye: temporal workaround to have P.G/L always defined.
-    // remove when KineticEnergy use WF.G/L instead of P.G/L
-    pset.G = twf.log_gl_.G;
-    pset.L = twf.log_gl_.L;
   }
 }
 
@@ -218,12 +207,9 @@ void TrialWaveFunction::mw_evaluateLogAllParticles(const RefVectorWithLeader<Tri
   for (int iw = 0; iw < wf_list.size(); ++iw)
     if (evaluate_mask[iw])
     {
-      ParticleSet& pset      = p_list[iw];
       TrialWaveFunction& twf = wf_list[iw];
       for (int i = 0; i < num_wfc; ++i)
         twf.log_psi_ += twf.Z[i]->get_log_value();
-      pset.G = twf.log_gl_.G;
-      pset.L = twf.log_gl_.L;
     }
 }
 
@@ -257,12 +243,9 @@ void TrialWaveFunction::mw_accept_rejectMoveAllParticles(const RefVectorWithLead
   for (int iw = 0; iw < wf_list.size(); ++iw)
     if (!accepted[iw])
     {
-      ParticleSet& pset      = p_list[iw];
       TrialWaveFunction& twf = wf_list[iw];
       for (int i = 0; i < num_wfc; ++i)
         twf.log_psi_ += twf.Z[i]->get_log_value();
-      pset.G = twf.log_gl_.G;
-      pset.L = twf.log_gl_.L;
     }
 }
 
@@ -305,8 +288,6 @@ TrialWaveFunction::RealType TrialWaveFunction::evaluateDeltaLog(ParticleSet& P, 
     if (Z[i]->isOptimizable())
       log_psi_ += Z[i]->evaluateLog(P, log_gl_);
   }
-  P.G = log_gl_.G;
-  P.L = log_gl_.L;
 
   //In case we need to recompute orbitals, initialize dummy vectors for G and L.
   //evaluateLog dumps into these variables, and logPsi contribution is discarded.
@@ -349,8 +330,8 @@ void TrialWaveFunction::evaluateDeltaLogSetup(ParticleSet& P,
   }
   fixedG = fixed_log_gl.G;
   fixedL = fixed_log_gl.L;
-  P.G    = log_gl_.G + fixedG;
-  P.L    = log_gl_.L + fixedL;
+  log_gl_.G += fixedG;
+  log_gl_.L += fixedL;
   convertToReal(logpsi_fixed, logpsi_fixed_r);
   convertToReal(log_psi_, logpsi_opt_r);
 }
@@ -395,15 +376,11 @@ void TrialWaveFunction::mw_evaluateDeltaLogSetup(const RefVectorWithLeader<Trial
     }
   }
 
-  // Temporary workaround to have P.G/L always defined.
-  // remove when KineticEnergy use WF.G/L instead of P.G/L
-  auto addAndCopyToP = [](ParticleSet& pset, TrialWaveFunction& twf, ParticleSet::ParticleGradient& grad,
-                          ParticleSet::ParticleLaplacian& lapl) {
-    pset.G = twf.log_gl_.G + grad;
-    pset.L = twf.log_gl_.L + lapl;
-  };
   for (int iw = 0; iw < wf_list.size(); iw++)
-    addAndCopyToP(p_list[iw], wf_list[iw], fixedG_list[iw], fixedL_list[iw]);
+  {
+    wf_list[iw].log_gl_.G += fixedG_list[iw].get();
+    wf_list[iw].log_gl_.L += fixedL_list[iw].get();
+  }
 }
 
 
@@ -442,15 +419,6 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
       for (int iw = 0; iw < wf_list.size(); iw++)
         logpsi_list[iw] += std::real(wfc_list[iw].get_log_value());
     }
-
-  // Temporary workaround to have P.G/L always defined.
-  // remove when KineticEnergy use WF.G/L instead of P.G/L
-  auto copyToP = [](ParticleSet& pset, TrialWaveFunction& twf) {
-    pset.G = twf.log_gl_.G;
-    pset.L = twf.log_gl_.L;
-  };
-  for (int iw = 0; iw < wf_list.size(); iw++)
-    copyToP(p_list[iw], wf_list[iw]);
 
   // Recompute is usually used to prepare the wavefunction for NLPP derivatives.
   // (e.g compute the matrix inverse for determinants)
@@ -891,10 +859,6 @@ TrialWaveFunction::LogValue TrialWaveFunction::evaluateGL(ParticleSet& P, bool f
     log_psi_ += Z[i]->evaluateGL(P, log_gl_, fromscratch);
   }
 
-  // Ye: temporal workaround to have P.G/L always defined.
-  // remove when KineticEnergy use WF.G/L instead of P.G/L
-  P.G = log_gl_.G;
-  P.L = log_gl_.L;
   return log_psi_;
 }
 
@@ -928,16 +892,10 @@ void TrialWaveFunction::mw_evaluateGL(const RefVectorWithLeader<TrialWaveFunctio
 
   for (int iw = 0; iw < wf_list.size(); iw++)
   {
-    ParticleSet& pset      = p_list[iw];
     TrialWaveFunction& twf = wf_list[iw];
 
     for (int i = 0; i < num_wfc; ++i)
       twf.log_psi_ += twf.Z[i]->get_log_value();
-
-    // Ye: temporal workaround to have P.G/L always defined.
-    // remove when KineticEnergy use WF.G/L instead of P.G/L
-    pset.G = twf.log_gl_.G;
-    pset.L = twf.log_gl_.L;
   }
 }
 
@@ -1039,11 +997,8 @@ TrialWaveFunction::RealType TrialWaveFunction::updateBuffer(ParticleSet& P, WFBu
     log_psi_ += Z[i]->updateBuffer(P, log_gl_, buf, fromscratch);
   }
 
-  P.G               = log_gl_.G;
-  P.L               = log_gl_.L;
   RealType phase    = std::imag(log_psi_);
   RealType log_real = std::real(log_psi_);
-  //printGL(P.G,P.L);
   buf.put(phase);
   buf.put(log_real);
   // Ye: temperal added check, to be removed
