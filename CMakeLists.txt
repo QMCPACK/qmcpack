@@ -2,9 +2,6 @@
 # CMake version and policies
 ######################################################################
 cmake_minimum_required(VERSION 3.28.0)
-if(BUILD_AFQMC)
-  message(FATAL_ERROR "The AFQMC implementation has been removed. Use QMCPACK v4.4 if AFQMC is needed or disable BUILD_AFQMC")
-endif()
 
 # Note that cmake_minimum_required affects policy defaults.
 # All policies known to the running version of CMake and introduced in
@@ -203,6 +200,9 @@ set(ENABLE_SANITIZER "" CACHE STRING "Valid input: ${VALID_SANITIZERS} or left e
 option(QMC_INSTALL_NEXUS "Install Nexus alongside QMCPACK" ON)
 option(QMC_DOXYGEN "Enable use of Doxygen documentation generator tool" ON)
 
+if(BUILD_AFQMC)
+  message(FATAL_ERROR "The AFQMC implementation has been removed. Use QMCPACK v4.4 if AFQMC is needed or disable BUILD_AFQMC")
+endif()
 ######################################################################
 # Set compiler specific options/flags
 ######################################################################
