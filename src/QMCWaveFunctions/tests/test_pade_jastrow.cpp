@@ -109,11 +109,8 @@ TEST_CASE("Pade Jastrow", "[wavefunction]")
   elec_.update();
 
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G           = elec_.G;
-  log_gl.L           = elec_.L;
+  log_gl.resizeAndReset(elec_.getTotalNum());
   double logpsi_real = std::real(jas->evaluateLog(elec_, log_gl));
-  elec_.G            = log_gl.G;
-  elec_.L            = log_gl.L;
   CHECK(logpsi_real == Approx(-1.862821769493147));
 }
 
@@ -197,8 +194,8 @@ TEST_CASE("Pade2 Jastrow", "[wavefunction]")
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
   WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec_.G;
-  _d_log_gl_0.L = elec_.L;
+  _d_log_gl_0.G = twf.getG();
+  _d_log_gl_0.L = twf.getL();
   twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated

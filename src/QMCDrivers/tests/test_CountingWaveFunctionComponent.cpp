@@ -29,13 +29,15 @@ struct CountingCrowd
       particles.push_back(std::make_unique<ParticleSet>(simulation_cell));
       components.push_back(std::make_unique<testing::CountingWaveFunctionComponent>());
     }
+    G_vecs.resize(size);
+    L_vecs.resize(size);
     for (auto& component : components)
       wfc_list.push_back(*component);
-    for (auto& particle : particles)
+    for (std::size_t i = 0; i < size; ++i)
     {
-      p_list.push_back(*particle);
-      G_list.push_back(particle->G);
-      L_list.push_back(particle->L);
+      p_list.push_back(*particles[i]);
+      G_list.push_back(G_vecs[i]);
+      L_list.push_back(L_vecs[i]);
     }
     component_list = std::make_unique<RefVectorWithLeader<WaveFunctionComponent>>(*components.front(), wfc_list);
     particle_list  = std::make_unique<RefVectorWithLeader<ParticleSet>>(*particles.front(), p_list);
@@ -44,6 +46,8 @@ struct CountingCrowd
   const SimulationCell simulation_cell;
   std::vector<std::unique_ptr<ParticleSet>> particles;
   std::vector<std::unique_ptr<testing::CountingWaveFunctionComponent>> components;
+  std::vector<ParticleSet::ParticleGradient> G_vecs;
+  std::vector<ParticleSet::ParticleLaplacian> L_vecs;
   RefVectorWithLeader<WaveFunctionComponent>::BaseVec wfc_list;
   RefVectorWithLeader<ParticleSet>::BaseVec p_list;
   RefVector<ParticleSet::ParticleGradient> G_list;

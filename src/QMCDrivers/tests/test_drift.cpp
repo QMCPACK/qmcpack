@@ -38,6 +38,7 @@ TEST_CASE("drift pbyp and node correction real", "[drivers][drift]")
   ParticleSet::RealType mass = 0.85;
   std::vector<ParticleSet::RealType> massinv(1, 1. / mass);
   ParticleSet::ParticlePos drift(1);
+  ParticleSet::ParticleGradient G(1);
 
   // check from -xtot/2 to xtot/2 in step size of dx i.e. np.arange(-xtot/2,xtot/2,dx)
   double xtot  = 10.;
@@ -48,8 +49,8 @@ TEST_CASE("drift pbyp and node correction real", "[drivers][drift]")
   //app_log() << " begin printing" << std::endl;
   for (int ix = 0; ix < nx; ix++)
   {
-    elec.G[0][0] = gradx;
-    setScaledDriftPbyPandNodeCorr(tau, massinv, elec.G, drift);
+    G[0][0] = gradx;
+    setScaledDriftPbyPandNodeCorr(tau, massinv, G, drift);
     double dval = drift[0][0];
 
     double scale_factor = (-1. + std::sqrt(1. + 2. * gradx * gradx * tau / mass)) / (gradx * gradx * tau / mass);
@@ -76,6 +77,7 @@ TEST_CASE("drift pbyp and node correction complex", "[drivers][drift]")
   ParticleSet::RealType mass = 0.85;
   std::vector<ParticleSet::RealType> massinv(1, 1. / mass);
   ParticleSet::ParticlePos drift(1);
+  ParticleSet::ParticleGradient G(1);
 
   // check from -xtot/2 to xtot/2 in step size of dx i.e. np.arange(-xtot/2,xtot/2,dx)
   double xtot  = 10.;
@@ -87,8 +89,8 @@ TEST_CASE("drift pbyp and node correction complex", "[drivers][drift]")
   std::complex<double> myi(0, 1.9);
   for (int ix = 0; ix < nx; ix++)
   {
-    elec.G[0][0] = gradx + myi;
-    setScaledDriftPbyPandNodeCorr(tau, massinv, elec.G, drift);
+    G[0][0] = gradx + myi;
+    setScaledDriftPbyPandNodeCorr(tau, massinv, G, drift);
     double dval = drift[0][0];
 
     double scale_factor = (-1. + std::sqrt(1. + 2. * gradx * gradx * tau / mass)) / (gradx * gradx * tau / mass);

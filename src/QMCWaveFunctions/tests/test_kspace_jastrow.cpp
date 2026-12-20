@@ -105,11 +105,8 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
   elec_.update();
 
   WaveFunctionComponent::LogGL _log_gl_p0;
-  _log_gl_p0.G = elec_.G;
-  _log_gl_p0.L = elec_.L;
+  _log_gl_p0.resizeAndReset(elec_.getTotalNum());
   double logpsi_real = std::real(jas->evaluateLog(elec_, _log_gl_p0));
-  elec_.G = _log_gl_p0.G;
-  elec_.L = _log_gl_p0.L;
   CHECK(logpsi_real == Approx(-4.4088303951));
 
   // Cached accepted/rejected moves must match independent full evaluations.
@@ -129,7 +126,7 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
   // The cutoff includes the first two shells, with one vector from each +/- pair.
   const std::array<std::array<int, 3>, 9> reciprocal_indices = {
       {{0, 0, 1}, {0, 1, -1}, {0, 1, 0}, {0, 1, 1}, {1, -1, 0}, {1, 0, -1}, {1, 0, 0}, {1, 0, 1}, {1, 1, 0}}};
-  const auto check_full_evaluation = [&](double log_value) {
+  const auto check_full_evaluation = [&](double log_value, const WaveFunctionComponent::LogGL& ref_log_gl) {
     const double wave_number = 2.0 * M_PI / 6.0;
     double expected_log = 0.0, expected_laplacian = 0.0;
     std::array<double, 3> expected_gradient{};
@@ -150,8 +147,8 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
     {
       const double sign = particle == 0 ? 1.0 : -1.0;
       for (int dim = 0; dim < 3; ++dim)
-        CHECK(std::real(reference.G[particle][dim]) == Approx(sign * expected_gradient[dim]).margin(tolerance));
-      CHECK(std::real(reference.L[particle]) == Approx(expected_laplacian).margin(tolerance));
+        CHECK(std::real(ref_log_gl.G[particle][dim]) == Approx(sign * expected_gradient[dim]).margin(tolerance));
+      CHECK(std::real(ref_log_gl.L[particle]) == Approx(expected_laplacian).margin(tolerance));
     }
   };
   CHECK(std::real(jas->get_log_value()) == Approx(logpsi_real));
@@ -161,28 +158,18 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
     const int iat = step % 2;
     reference.R   = elec_.R;
     reference.update();
-    reference.G          = 0;
-    reference.L          = 0;
     WaveFunctionComponent::LogGL _log_gl_p1;
-    _log_gl_p1.G = reference.G;
-    _log_gl_p1.L = reference.L;
+    _log_gl_p1.resizeAndReset(reference.getTotalNum());
     const double old_log = std::real(reference_jas->evaluateLog(reference, _log_gl_p1));
-    reference.G = _log_gl_p1.G;
-    reference.L = _log_gl_p1.L;
-    check_full_evaluation(old_log);
+    check_full_evaluation(old_log, _log_gl_p1);
     const ParticleSet::PosType displacement(0.11 + 0.02 * step, -0.09, 0.07);
     elec_.makeMove(iat, displacement);
     reference.R[iat] += displacement;
     reference.update();
-    reference.G          = 0;
-    reference.L          = 0;
     WaveFunctionComponent::LogGL _log_gl_p2;
-    _log_gl_p2.G = reference.G;
-    _log_gl_p2.L = reference.L;
+    _log_gl_p2.resizeAndReset(reference.getTotalNum());
     const double new_log = std::real(reference_jas->evaluateLog(reference, _log_gl_p2));
-    reference.G = _log_gl_p2.G;
-    reference.L = _log_gl_p2.L;
-    check_full_evaluation(new_log);
+    check_full_evaluation(new_log, _log_gl_p2);
     const double expected_ratio = std::exp(new_log - old_log);
     if (step % 2 == 0)
       CHECK(std::real(jas->ratio(elec_, iat)) == Approx(expected_ratio).epsilon(tolerance));
@@ -192,7 +179,7 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
       proposed_gradient = 0;
       CHECK(std::real(jas->ratioGrad(elec_, iat, proposed_gradient)) == Approx(expected_ratio).epsilon(tolerance));
       for (int dim = 0; dim < 3; ++dim)
-        CHECK(std::real(proposed_gradient[dim]) == Approx(std::real(reference.G[iat][dim])).margin(tolerance));
+        CHECK(std::real(proposed_gradient[dim]) == Approx(std::real(_log_gl_p2.G[iat][dim])).margin(tolerance));
     }
     if (step % 3 == 2)
     {
@@ -283,20 +270,17 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
   elec_.update();
 
   WaveFunctionComponent::LogGL _log_gl_p3;
-  _log_gl_p3.G = elec_.G;
-  _log_gl_p3.L = elec_.L;
+  _log_gl_p3.resizeAndReset(elec_.getTotalNum());
   double logpsi_real = std::real(jas->evaluateLog(elec_, _log_gl_p3));
-  elec_.G = _log_gl_p3.G;
-  elec_.L = _log_gl_p3.L;
   CHECK(logpsi_real == Approx(0.7137163755813973));
-  CHECK(std::real(elec_.G[0][0]) == Approx(0.0));
-  CHECK(std::real(elec_.G[0][1]) == Approx(-0.35067397));
-  CHECK(std::real(elec_.G[0][2]) == Approx(-1.18746358));
-  CHECK(std::real(elec_.G[1][0]) == Approx(0.0));
-  CHECK(std::real(elec_.G[1][1]) == Approx(-0.5971649));
-  CHECK(std::real(elec_.G[1][2]) == Approx(-1.30622405));
-  CHECK(std::real(elec_.L[0]) == Approx(-9.23735526));
-  CHECK(std::real(elec_.L[1]) == Approx(2.37396869));
+  CHECK(std::real(_log_gl_p3.G[0][0]) == Approx(0.0));
+  CHECK(std::real(_log_gl_p3.G[0][1]) == Approx(-0.35067397));
+  CHECK(std::real(_log_gl_p3.G[0][2]) == Approx(-1.18746358));
+  CHECK(std::real(_log_gl_p3.G[1][0]) == Approx(0.0));
+  CHECK(std::real(_log_gl_p3.G[1][1]) == Approx(-0.5971649));
+  CHECK(std::real(_log_gl_p3.G[1][2]) == Approx(-1.30622405));
+  CHECK(std::real(_log_gl_p3.L[0]) == Approx(-9.23735526));
+  CHECK(std::real(_log_gl_p3.L[1]) == Approx(2.37396869));
 
   OptVariables opt_vars;
   UniqueOptObjRefs opt_objs;
@@ -325,10 +309,7 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
     CHECK(std::real(dlogpsi[i]) == Approx(refvals1[i]));
 
   dlogpsi = 0;
-  WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec_.G;
-  _d_log_gl_0.L = elec_.L;
-  jas->evaluateDerivatives(elec_, _d_log_gl_0, opt_vars, dlogpsi, dhpsioverpsi);
+  jas->evaluateDerivatives(elec_, _log_gl_p3, opt_vars, dlogpsi, dhpsioverpsi);
   for (int i = 0; i < nopt; i++)
     CHECK(std::real(dlogpsi[i]) == Approx(refvals1[i]));
   for (int i = 0; i < nopt; i++)
@@ -356,24 +337,19 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
 
   // update all distance tables
   elec_.update();
-  elec_.G = 0;
-  elec_.L = 0;
   //reference values from python code in test directory
   WaveFunctionComponent::LogGL _log_gl_p4;
-  _log_gl_p4.G = elec_.G;
-  _log_gl_p4.L = elec_.L;
+  _log_gl_p4.resizeAndReset(elec_.getTotalNum());
   logpsi_real = std::real(j2->evaluateLog(elec_, _log_gl_p4));
-  elec_.G = _log_gl_p4.G;
-  elec_.L = _log_gl_p4.L;
   CHECK(logpsi_real == Approx(1.3399793683));
-  CHECK(std::real(elec_.G[0][0]) == Approx(0.0));
-  CHECK(std::real(elec_.G[0][1]) == Approx(1.37913407));
-  CHECK(std::real(elec_.G[0][2]) == Approx(2.47457664));
-  CHECK(std::real(elec_.G[1][0]) == Approx(0.0));
-  CHECK(std::real(elec_.G[1][1]) == Approx(-1.37913407));
-  CHECK(std::real(elec_.G[1][2]) == Approx(-2.47457664));
-  CHECK(std::real(elec_.L[0]) == Approx(-1.13586493));
-  CHECK(std::real(elec_.L[1]) == Approx(-1.13586493));
+  CHECK(std::real(_log_gl_p4.G[0][0]) == Approx(0.0));
+  CHECK(std::real(_log_gl_p4.G[0][1]) == Approx(1.37913407));
+  CHECK(std::real(_log_gl_p4.G[0][2]) == Approx(2.47457664));
+  CHECK(std::real(_log_gl_p4.G[1][0]) == Approx(0.0));
+  CHECK(std::real(_log_gl_p4.G[1][1]) == Approx(-1.37913407));
+  CHECK(std::real(_log_gl_p4.G[1][2]) == Approx(-2.47457664));
+  CHECK(std::real(_log_gl_p4.L[0]) == Approx(-1.13586493));
+  CHECK(std::real(_log_gl_p4.L[1]) == Approx(-1.13586493));
 
   OptVariables opt_vars2;
   UniqueOptObjRefs opt_objs2;
@@ -400,10 +376,7 @@ TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
 
   dlogpsi2      = 0.0;
   dhpsioverpsi2 = 0.0;
-  WaveFunctionComponent::LogGL _d_log_gl_1;
-  _d_log_gl_1.G = elec_.G;
-  _d_log_gl_1.L = elec_.L;
-  j2->evaluateDerivatives(elec_, _d_log_gl_1, opt_vars2, dlogpsi2, dhpsioverpsi2);
+  j2->evaluateDerivatives(elec_, _log_gl_p4, opt_vars2, dlogpsi2, dhpsioverpsi2);
   for (int i = 0; i < nopt2; i++)
     CHECK(std::real(dlogpsi2[i]) == Approx(refvals3[i]));
   for (int i = 0; i < nopt2; i++)
@@ -487,22 +460,12 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   const double tol = 1e-10;
 #endif
 
-  elec.G               = 0;
-  elec.L               = 0;
   WaveFunctionComponent::LogGL _log_gl_p5;
-  _log_gl_p5.G = elec.G;
-  _log_gl_p5.L = elec.L;
+  _log_gl_p5.resizeAndReset(elec.getTotalNum());
   const double init_log = std::real(jas->evaluateLog(elec, _log_gl_p5));
-  elec.G = _log_gl_p5.G;
-  elec.L = _log_gl_p5.L;
-  ref_elec.G           = 0;
-  ref_elec.L           = 0;
   WaveFunctionComponent::LogGL _log_gl_p6;
-  _log_gl_p6.G = ref_elec.G;
-  _log_gl_p6.L = ref_elec.L;
+  _log_gl_p6.resizeAndReset(ref_elec.getTotalNum());
   const double ref_log = std::real(ref_jas->evaluateLog(ref_elec, _log_gl_p6));
-  ref_elec.G = _log_gl_p6.G;
-  ref_elec.L = _log_gl_p6.L;
   CHECK(init_log == Approx(ref_log).margin(tol));
 
   // Verify initial evalGrad for every electron.
@@ -510,7 +473,7 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   {
     const auto g = jas->evalGrad(elec, iat);
     for (int dim = 0; dim < 3; ++dim)
-      CHECK(std::real(g[dim]) == Approx(std::real(ref_elec.G[iat][dim])).margin(tol));
+      CHECK(std::real(g[dim]) == Approx(std::real(_log_gl_p6.G[iat][dim])).margin(tol));
   }
 
   // Exercise PbyP sequence: evalGrad -> ratio / ratioGrad -> acceptMove / restore.
@@ -521,32 +484,22 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
 
     ref_elec.R = elec.R;
     ref_elec.update();
-    ref_elec.G           = 0;
-    ref_elec.L           = 0;
     WaveFunctionComponent::LogGL _log_gl_p7;
-    _log_gl_p7.G = ref_elec.G;
-    _log_gl_p7.L = ref_elec.L;
+    _log_gl_p7.resizeAndReset(ref_elec.getTotalNum());
     const double old_log = std::real(ref_jas->evaluateLog(ref_elec, _log_gl_p7));
-    ref_elec.G = _log_gl_p7.G;
-    ref_elec.L = _log_gl_p7.L;
 
     // Check evalGrad before move (must use current cached TwoBody_rhoG).
     const auto grad_before = jas->evalGrad(elec, iat);
     for (int dim = 0; dim < 3; ++dim)
-      CHECK(std::real(grad_before[dim]) == Approx(std::real(ref_elec.G[iat][dim])).margin(tol));
+      CHECK(std::real(grad_before[dim]) == Approx(std::real(_log_gl_p7.G[iat][dim])).margin(tol));
 
     const ParticleSet::PosType disp(0.13 - 0.02 * step, -0.07 + 0.03 * step, 0.09);
     elec.makeMove(iat, disp);
     ref_elec.R[iat] += disp;
     ref_elec.update();
-    ref_elec.G           = 0;
-    ref_elec.L           = 0;
     WaveFunctionComponent::LogGL _log_gl_p8;
-    _log_gl_p8.G = ref_elec.G;
-    _log_gl_p8.L = ref_elec.L;
+    _log_gl_p8.resizeAndReset(ref_elec.getTotalNum());
     const double new_log = std::real(ref_jas->evaluateLog(ref_elec, _log_gl_p8));
-    ref_elec.G = _log_gl_p8.G;
-    ref_elec.L = _log_gl_p8.L;
     const double exp_rat = std::exp(new_log - old_log);
 
     if (step % 2 == 0)
@@ -559,9 +512,9 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
       WaveFunctionComponent::GradType grad_iat(0.5, -0.25, 0.75);
       const auto rat = jas->ratioGrad(elec, iat, grad_iat);
       CHECK(std::real(rat) == Approx(exp_rat).epsilon(tol));
-      CHECK(std::real(grad_iat[0]) == Approx(0.5 + std::real(ref_elec.G[iat][0])).margin(tol));
-      CHECK(std::real(grad_iat[1]) == Approx(-0.25 + std::real(ref_elec.G[iat][1])).margin(tol));
-      CHECK(std::real(grad_iat[2]) == Approx(0.75 + std::real(ref_elec.G[iat][2])).margin(tol));
+      CHECK(std::real(grad_iat[0]) == Approx(0.5 + std::real(_log_gl_p8.G[iat][0])).margin(tol));
+      CHECK(std::real(grad_iat[1]) == Approx(-0.25 + std::real(_log_gl_p8.G[iat][1])).margin(tol));
+      CHECK(std::real(grad_iat[2]) == Approx(0.75 + std::real(_log_gl_p8.G[iat][2])).margin(tol));
     }
 
     if (step % 3 == 1)
@@ -581,19 +534,14 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   // Verify evalGrad for all electrons after PbyP moves.
   ref_elec.R = elec.R;
   ref_elec.update();
-  ref_elec.G               = 0;
-  ref_elec.L               = 0;
   WaveFunctionComponent::LogGL _log_gl_p9;
-  _log_gl_p9.G = ref_elec.G;
-  _log_gl_p9.L = ref_elec.L;
+  _log_gl_p9.resizeAndReset(ref_elec.getTotalNum());
   const double post_pbyp_log = std::real(ref_jas->evaluateLog(ref_elec, _log_gl_p9));
-  ref_elec.G = _log_gl_p9.G;
-  ref_elec.L = _log_gl_p9.L;
   for (int iat = 0; iat < elec.getTotalNum(); ++iat)
   {
     const auto g = jas->evalGrad(elec, iat);
     for (int dim = 0; dim < 3; ++dim)
-      CHECK(std::real(g[dim]) == Approx(std::real(ref_elec.G[iat][dim])).margin(tol));
+      CHECK(std::real(g[dim]) == Approx(std::real(_log_gl_p9.G[iat][dim])).margin(tol));
   }
 
   // Verify evaluateRatiosAlltoOne against single-particle ratio() and full evaluateLog().
@@ -612,14 +560,9 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
     ref_elec.R      = elec.R;
     ref_elec.R[iat] = vpos;
     ref_elec.update();
-    ref_elec.G           = 0;
-    ref_elec.L           = 0;
     WaveFunctionComponent::LogGL _log_gl_p10;
-    _log_gl_p10.G = ref_elec.G;
-    _log_gl_p10.L = ref_elec.L;
+    _log_gl_p10.resizeAndReset(ref_elec.getTotalNum());
     const double v_log = std::real(ref_jas->evaluateLog(ref_elec, _log_gl_p10));
-    ref_elec.G = _log_gl_p10.G;
-    ref_elec.L = _log_gl_p10.L;
     CHECK(std::real(all_ratios[iat]) == Approx(std::exp(v_log - post_pbyp_log)).epsilon(tol));
   }
 
@@ -641,14 +584,9 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
 
   // Verify combined One-Body + Two-Body evaluateDerivativesWF and evaluateDerivatives
   // against central finite differences, as well as independent One-Body-only and Two-Body-only optimization.
-  elec.G = 0;
-  elec.L = 0;
   WaveFunctionComponent::LogGL _log_gl_p11;
-  _log_gl_p11.G = elec.G;
-  _log_gl_p11.L = elec.L;
+  _log_gl_p11.resizeAndReset(elec.getTotalNum());
   jas->evaluateLog(elec, _log_gl_p11);
-  elec.G = _log_gl_p11.G;
-  elec.L = _log_gl_p11.L;
 
   OptVariables opt_vars;
   UniqueOptObjRefs opt_objs;
@@ -668,10 +606,7 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   dlogpsi      = 0;
   dhpsioverpsi = 0;
   jas->evaluateDerivativesWF(elec, opt_vars, dlogpsi_wf);
-  WaveFunctionComponent::LogGL _d_log_gl_2;
-  _d_log_gl_2.G = elec.G;
-  _d_log_gl_2.L = elec.L;
-  jas->evaluateDerivatives(elec, _d_log_gl_2, opt_vars, dlogpsi, dhpsioverpsi);
+  jas->evaluateDerivatives(elec, _log_gl_p11, opt_vars, dlogpsi, dhpsioverpsi);
 
   for (int p = 0; p < nopt; ++p)
     CHECK(std::real(dlogpsi_wf[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
@@ -689,10 +624,7 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   dlogpsi_j1      = 0;
   dhpsioverpsi_j1 = 0;
   jas->evaluateDerivativesWF(elec, opt_vars_j1, dlogpsi_j1_wf);
-  WaveFunctionComponent::LogGL _d_log_gl_3;
-  _d_log_gl_3.G = elec.G;
-  _d_log_gl_3.L = elec.L;
-  jas->evaluateDerivatives(elec, _d_log_gl_3, opt_vars_j1, dlogpsi_j1, dhpsioverpsi_j1);
+  jas->evaluateDerivatives(elec, _log_gl_p11, opt_vars_j1, dlogpsi_j1, dhpsioverpsi_j1);
   for (int p = 0; p < nopt_j1; ++p)
   {
     CHECK(std::real(dlogpsi_j1_wf[p]) == Approx(std::real(dlogpsi[p])).margin(tol));
@@ -712,10 +644,7 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   dlogpsi_j2      = 0;
   dhpsioverpsi_j2 = 0;
   jas->evaluateDerivativesWF(elec, opt_vars_j2, dlogpsi_j2_wf);
-  WaveFunctionComponent::LogGL _d_log_gl_4;
-  _d_log_gl_4.G = elec.G;
-  _d_log_gl_4.L = elec.L;
-  jas->evaluateDerivatives(elec, _d_log_gl_4, opt_vars_j2, dlogpsi_j2, dhpsioverpsi_j2);
+  jas->evaluateDerivatives(elec, _log_gl_p11, opt_vars_j2, dlogpsi_j2, dhpsioverpsi_j2);
   for (int p = 0; p < nopt_j2; ++p)
   {
     CHECK(std::real(dlogpsi_j2_wf[p]) == Approx(std::real(dlogpsi[nopt_j1 + p])).margin(tol));
@@ -732,17 +661,12 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
       obj.resetParametersExclusive(v);
     ref_elec.R = elec.R;
     ref_elec.update();
-    ref_elec.G       = 0;
-    ref_elec.L       = 0;
     WaveFunctionComponent::LogGL _log_gl_p12;
-    _log_gl_p12.G = ref_elec.G;
-    _log_gl_p12.L = ref_elec.L;
+    _log_gl_p12.resizeAndReset(ref_elec.getTotalNum());
     const double lv = std::real(ref_jas->evaluateLog(ref_elec, _log_gl_p12));
-    ref_elec.G = _log_gl_p12.G;
-    ref_elec.L = _log_gl_p12.L;
     double ke        = 0.0;
     for (int iat = 0; iat < ref_elec.getTotalNum(); ++iat)
-      ke += -0.5 * (std::real(ref_elec.L[iat]) + std::real(dot(ref_elec.G[iat], ref_elec.G[iat])));
+      ke += -0.5 * (std::real(_log_gl_p12.L[iat]) + std::real(dot(_log_gl_p12.G[iat], _log_gl_p12.G[iat])));
     ke_out = ke;
     return lv;
   };
@@ -822,22 +746,16 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   // Full WFBuffer lifecycle matching QMCUpdateBase:
   // registerData -> allocate -> copyFromBuffer -> evaluateLog -> updateBuffer -> copyFromBuffer -> PbyP -> updateBuffer.
   WaveFunctionComponent::WFBufferType buf;
-  elec.G = 0;
-  elec.L = 0;
   jas->registerData(elec, buf);
   buf.allocate();
   buf.rewind();
   jas->copyFromBuffer(elec, buf);
   WaveFunctionComponent::LogGL _log_gl_p13;
-  _log_gl_p13.G = elec.G;
-  _log_gl_p13.L = elec.L;
+  _log_gl_p13.resizeAndReset(elec.getTotalNum());
   jas->evaluateLog(elec, _log_gl_p13);
-  elec.G = _log_gl_p13.G;
-  elec.L = _log_gl_p13.L;
   buf.rewind();
-  elec.G = 0;
-  elec.L = 0;
-  jas->updateBuffer(elec, buf, false);
+  _log_gl_p13.reset();
+  jas->updateBuffer(elec, _log_gl_p13, buf, false);
   buf.rewind();
   jas->copyFromBuffer(elec, buf);
 
@@ -863,9 +781,8 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   elec.acceptMove(2);
 
   buf.rewind();
-  elec.G              = 0;
-  elec.L              = 0;
-  const double upd_lv = std::real(jas->updateBuffer(elec, buf));
+  _log_gl_p13.reset();
+  const double upd_lv = std::real(jas->updateBuffer(elec, _log_gl_p13, buf));
 
   // Verify against a fresh clone evaluated from scratch and loaded via copyFromBuffer.
   ParticleSet elec_clone(simulation_cell);
@@ -875,21 +792,16 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   elec_clone.update();
 
   auto clone = jas->makeClone(elec_clone);
-  elec_clone.G       = 0;
-  elec_clone.L       = 0;
   WaveFunctionComponent::LogGL _log_gl_p14;
-  _log_gl_p14.G = elec_clone.G;
-  _log_gl_p14.L = elec_clone.L;
+  _log_gl_p14.resizeAndReset(elec_clone.getTotalNum());
   const double ref_lv = std::real(clone->evaluateLog(elec_clone, _log_gl_p14));
-  elec_clone.G = _log_gl_p14.G;
-  elec_clone.L = _log_gl_p14.L;
 
   CHECK(upd_lv == Approx(ref_lv).margin(tol));
   for (int iat = 0; iat < elec.getTotalNum(); ++iat)
   {
     for (int dim = 0; dim < 3; ++dim)
-      CHECK(std::real(elec.G[iat][dim]) == Approx(std::real(elec_clone.G[iat][dim])).margin(tol));
-    CHECK(std::real(elec.L[iat]) == Approx(std::real(elec_clone.L[iat])).margin(tol));
+      CHECK(std::real(_log_gl_p13.G[iat][dim]) == Approx(std::real(_log_gl_p14.G[iat][dim])).margin(tol));
+    CHECK(std::real(_log_gl_p13.L[iat]) == Approx(std::real(_log_gl_p14.L[iat])).margin(tol));
   }
 
   // Test evaluateGL consistency.
@@ -907,8 +819,8 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   for (int iat = 0; iat < elec.getTotalNum(); ++iat)
   {
     for (int dim = 0; dim < 3; ++dim)
-      CHECK(std::real(gl_G[iat][dim]) == Approx(std::real(elec_clone.G[iat][dim])).margin(tol));
-    CHECK(std::real(gl_L[iat]) == Approx(std::real(elec_clone.L[iat])).margin(tol));
+      CHECK(std::real(gl_G[iat][dim]) == Approx(std::real(_log_gl_p14.G[iat][dim])).margin(tol));
+    CHECK(std::real(gl_L[iat]) == Approx(std::real(_log_gl_p14.L[iat])).margin(tol));
   }
 
   // Test copyFromBuffer on the clone followed by evalGrad and ratioGrad.
@@ -1015,17 +927,12 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
   for (OptimizableObject& obj : opt_objs)
     obj.resetParametersExclusive(vars);
 
-  elec.G              = 0;
-  elec.L              = 0;
   WaveFunctionComponent::LogGL _log_gl_0;
-  _log_gl_0.G = elec.G;
-  _log_gl_0.L = elec.L;
+  _log_gl_0.resizeAndReset(elec.getTotalNum());
   const double old_lv = std::real(j_nosymm.evaluateLog(elec, _log_gl_0));
-  elec.G = _log_gl_0.G;
-  elec.L = _log_gl_0.L;
   const auto g_eval   = j_nosymm.evalGrad(elec, 0);
   for (int dim = 0; dim < 3; ++dim)
-    CHECK(std::real(g_eval[dim]) == Approx(std::real(elec.G[0][dim])).margin(tol));
+    CHECK(std::real(g_eval[dim]) == Approx(std::real(_log_gl_0.G[0][dim])).margin(tol));
 
   const ParticleSet::PosType disp(0.14, -0.19, 0.11);
   elec.makeMove(0, disp);
@@ -1034,16 +941,11 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
   j_nosymm.acceptMove(elec, 0);
   elec.acceptMove(0);
 
-  elec.G              = 0;
-  elec.L              = 0;
   WaveFunctionComponent::LogGL _log_gl_1;
-  _log_gl_1.G = elec.G;
-  _log_gl_1.L = elec.L;
+  _log_gl_1.resizeAndReset(elec.getTotalNum());
   const double new_lv = std::real(j_nosymm.evaluateLog(elec, _log_gl_1));
-  elec.G = _log_gl_1.G;
-  elec.L = _log_gl_1.L;
   CHECK(rat == Approx(std::exp(new_lv - old_lv)).epsilon(tol));
   for (int dim = 0; dim < 3; ++dim)
-    CHECK(std::real(g_new[dim]) == Approx(std::real(elec.G[0][dim])).margin(tol));
+    CHECK(std::real(g_new[dim]) == Approx(std::real(_log_gl_1.G[0][dim])).margin(tol));
 }
 } // namespace qmcplusplus

@@ -465,10 +465,6 @@ TEST_CASE("DiracDeterminantWithBackflow buffer operations and makeCopyWithBF", "
   DiracDeterminantWithBackflow det(spo, *bf, 0, 3);
 
   const int nat = elec.getTotalNum();
-  elec.G.resize(nat);
-  elec.L.resize(nat);
-  elec.G = 0.0;
-  elec.L = 0.0;
 
   elec.update();
   WaveFunctionComponent::WFBufferType buf;
@@ -477,13 +473,13 @@ TEST_CASE("DiracDeterminantWithBackflow buffer operations and makeCopyWithBF", "
   buf.allocate();
   buf.rewind();
 
-  elec.G = 0.0;
-  elec.L = 0.0;
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(nat);
   bf->updateBuffer(elec, buf, true);
-  const LogValue log_buf = det.updateBuffer(elec, buf, true);
+  const LogValue log_buf = det.updateBuffer(elec, log_gl, buf, true);
 
-  ParticleSet::ParticleGradient G_saved = elec.G;
-  ParticleSet::ParticleLaplacian L_saved = elec.L;
+  ParticleSet::ParticleGradient G_saved = log_gl.G;
+  ParticleSet::ParticleLaplacian L_saved = log_gl.L;
   const Grad grad0_saved = det.evalGrad(elec, 0);
 
   // Clone and verify identical evaluation
@@ -559,28 +555,18 @@ TEST_CASE("DiracDeterminantWithBackflow evaluateDerivatives", "[wavefunction]")
   REQUIRE(nvars == 12);
 
   const int nat = elec.getTotalNum();
-  elec.G.resize(nat);
-  elec.L.resize(nat);
-  elec.G = 0.0;
-  elec.L = 0.0;
 
   elec.update();
   bf->evaluate(elec);
   WaveFunctionComponent::LogGL _log_gl_6;
-  _log_gl_6.G = elec.G;
-  _log_gl_6.L = elec.L;
+  _log_gl_6.resizeAndReset(nat);
   det.evaluateLog(elec, _log_gl_6);
-  elec.G = _log_gl_6.G;
-  elec.L = _log_gl_6.L;
 
   Vector<Value> dlogpsi(nvars), dhpsioverpsi(nvars);
   dlogpsi      = 0.0;
   dhpsioverpsi = 0.0;
   bf->evaluateDerivatives(elec);
-  WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec.G;
-  _d_log_gl_0.L = elec.L;
-  det.evaluateDerivatives(elec, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
+  det.evaluateDerivatives(elec, _log_gl_6, active, dlogpsi, dhpsioverpsi);
 
   // Precomputed double-precision reference values (verified against central finite differences)
 #ifdef QMC_COMPLEX

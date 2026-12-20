@@ -228,8 +228,8 @@ TEST_CASE("ExampleHe", "[wavefunction]")
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec.G;
-  _d_log_gl_0.L = elec.L;
+  _d_log_gl_0.G = all_grad;
+  _d_log_gl_0.L = all_lap;
   example_he->evaluateDerivatives(elec, _d_log_gl_0, var_param, dlogpsi, dhpsioverpsi);
 
   CHECK(dlogpsi[0] == ValueApprox(std::real(fd_logpsi)).epsilon(h));

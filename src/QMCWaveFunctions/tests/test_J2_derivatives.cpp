@@ -207,8 +207,7 @@ TEST_CASE("TwoBodyJastrow variables fail", "[wavefunction]")
   Vector<ValueType> dhpsioverpsi(num_vars);
 
   WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec.G;
-  _d_log_gl_0.L = elec.L;
+  _d_log_gl_0.resizeAndReset(elec.getTotalNum());
   jorb.evaluateDerivatives(elec, _d_log_gl_0, global_active, dlogpsi2, dhpsioverpsi);
   CHECK(dlogpsi2[0] == ValueApprox(-2.0));
 }
@@ -282,8 +281,7 @@ TEST_CASE("TwoBodyJastrow other variables", "[wavefunction]")
   Vector<ValueType> dhpsioverpsi(num_vars);
 
   WaveFunctionComponent::LogGL _d_log_gl_1;
-  _d_log_gl_1.G = elec.G;
-  _d_log_gl_1.L = elec.L;
+  _d_log_gl_1.resizeAndReset(elec.getTotalNum());
   jorb.evaluateDerivatives(elec, _d_log_gl_1, global_active, dlogpsi2, dhpsioverpsi);
   CHECK(dlogpsi2[1] == ValueApprox(-2.0));
 }

@@ -86,14 +86,11 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
   elec_.update();
 
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G           = elec_.G;
-  log_gl.L           = elec_.L;
+  log_gl.resizeAndReset(elec_.getTotalNum());
   double logpsi_real = std::real(j2->evaluateLog(elec_, log_gl));
-  elec_.G            = log_gl.G;
-  elec_.L            = log_gl.L;
   CHECK(logpsi_real == Approx(0.1012632641)); // note: number not validated
 
-  double KE = -0.5 * (Dot(elec_.G, elec_.G) + Sum(elec_.L));
+  double KE = -0.5 * (Dot(log_gl.G, log_gl.G) + Sum(log_gl.L));
   CHECK(KE == Approx(-0.1616624771)); // note: number not validated
 
   UniqueOptObjRefs opt_obj_refs;
@@ -111,10 +108,7 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
   j2->checkOutVariables(optvars);
   dlogpsi.resize(num_opt_vars);
   dhpsioverpsi.resize(num_opt_vars);
-  WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec_.G;
-  _d_log_gl_0.L = elec_.L;
-  j2->evaluateDerivatives(elec_, _d_log_gl_0, optvars, dlogpsi, dhpsioverpsi);
+  j2->evaluateDerivatives(elec_, log_gl, optvars, dlogpsi, dhpsioverpsi);
 
   app_log() << std::endl << "reporting dlogpsi and dhpsioverpsi" << std::scientific << std::endl;
   for (int iparam = 0; iparam < num_opt_vars; iparam++)
@@ -209,11 +203,8 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
     elec_.R[0][0] = r;
     elec_.update();
     WaveFunctionComponent::LogGL log_gl;
-  log_gl.G           = elec_.G;
-  log_gl.L           = elec_.L;
-  double logpsi_real = std::real(j2->evaluateLog(elec_, log_gl));
-  elec_.G            = log_gl.G;
-  elec_.L            = log_gl.L;
+    log_gl.resizeAndReset(elec_.getTotalNum());
+    double logpsi_real = std::real(j2->evaluateLog(elec_, log_gl));
     //double alt_val = bf->evaluate(r);
     double dv      = 0.0;
     double ddv     = 0.0;

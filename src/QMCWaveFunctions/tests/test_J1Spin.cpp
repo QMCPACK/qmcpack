@@ -96,25 +96,15 @@ TEST_CASE("J1 spin evaluate derivatives Jastrow", "[wavefunction]")
 
   // check logs
   //evaluateLog += into G + L so reset
-  elec_.G      = 0.0;
-  elec_.L      = 0.0;
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G     = elec_.G;
-  log_gl.L     = elec_.L;
+  log_gl.resizeAndReset(elec_.getTotalNum());
   LogValue log = twf_component_list[0]->evaluateLog(elec_, log_gl);
-  elec_.G      = log_gl.G;
-  elec_.L      = log_gl.L;
   LogValue expected_log{-0.568775, 0.0};
   CHECK(log == LogComplexApprox(expected_log));
   //evaluateLog += into G + L so reset
-  elec_.G             = 0.0;
-  elec_.L             = 0.0;
   WaveFunctionComponent::LogGL log_gl_clone;
-  log_gl_clone.G      = elec_.G;
-  log_gl_clone.L      = elec_.L;
+  log_gl_clone.resizeAndReset(elec_.getTotalNum());
   LogValue cloned_log = cloned_j1spin->evaluateLog(elec_, log_gl_clone);
-  elec_.G             = log_gl_clone.G;
-  elec_.L             = log_gl_clone.L;
   CHECK(cloned_log == LogComplexApprox(expected_log));
 
   // check derivatives
@@ -125,12 +115,12 @@ TEST_CASE("J1 spin evaluate derivatives Jastrow", "[wavefunction]")
   Vector<ValueType> cloned_dhpsioverpsi(nparam);
 
   WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec_.G;
-  _d_log_gl_0.L = elec_.L;
+  _d_log_gl_0.G = twf.getG();
+  _d_log_gl_0.L = twf.getL();
   twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
   WaveFunctionComponent::LogGL _d_log_gl_1;
-  _d_log_gl_1.G = elec_.G;
-  _d_log_gl_1.L = elec_.L;
+  _d_log_gl_1.G = twf.getG();
+  _d_log_gl_1.L = twf.getL();
   cloned_j1spin->evaluateDerivatives(elec_, _d_log_gl_1, active, cloned_dlogpsi, cloned_dhpsioverpsi);
   // Numbers not validated
   std::vector<ValueType> expected_dlogpsi      = {-0.46681472435, -0.5098025897, -0.46681472435, -0.5098025897};
@@ -229,25 +219,15 @@ TEST_CASE("J1 spin evaluate derivatives multiparticle Jastrow", "[wavefunction]"
 
   // check logs
   //evaluateLog += into G + L so reset
-  elec_.G      = 0.0;
-  elec_.L      = 0.0;
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G     = elec_.G;
-  log_gl.L     = elec_.L;
+  log_gl.resizeAndReset(elec_.getTotalNum());
   LogValue log = twf_component_list[0]->evaluateLog(elec_, log_gl);
-  elec_.G      = log_gl.G;
-  elec_.L      = log_gl.L;
   LogValue expected_log{-3.58983, 0.0};
   CHECK(log == LogComplexApprox(expected_log));
   //evaluateLog += into G + L so reset
-  elec_.G             = 0.0;
-  elec_.L             = 0.0;
   WaveFunctionComponent::LogGL log_gl_clone;
-  log_gl_clone.G      = elec_.G;
-  log_gl_clone.L      = elec_.L;
+  log_gl_clone.resizeAndReset(elec_.getTotalNum());
   LogValue cloned_log = cloned_j1spin->evaluateLog(elec_, log_gl_clone);
-  elec_.G             = log_gl_clone.G;
-  elec_.L             = log_gl_clone.L;
   CHECK(cloned_log == LogComplexApprox(expected_log));
 
   // check derivatives
@@ -258,12 +238,12 @@ TEST_CASE("J1 spin evaluate derivatives multiparticle Jastrow", "[wavefunction]"
   Vector<ValueType> cloned_dhpsioverpsi(nparam);
 
   WaveFunctionComponent::LogGL _d_log_gl_2;
-  _d_log_gl_2.G = elec_.G;
-  _d_log_gl_2.L = elec_.L;
+  _d_log_gl_2.G = twf.getG();
+  _d_log_gl_2.L = twf.getL();
   twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_2, active, dlogpsi, dhpsioverpsi);
   WaveFunctionComponent::LogGL _d_log_gl_3;
-  _d_log_gl_3.G = elec_.G;
-  _d_log_gl_3.L = elec_.L;
+  _d_log_gl_3.G = twf.getG();
+  _d_log_gl_3.L = twf.getL();
   cloned_j1spin->evaluateDerivatives(elec_, _d_log_gl_3, active, cloned_dlogpsi, cloned_dhpsioverpsi);
   // Numbers not validated
   std::vector<ValueType> expected_dlogpsi      = {-2.544, -4.70578, -2.544, -4.70578, -0.055314, -0.770138};

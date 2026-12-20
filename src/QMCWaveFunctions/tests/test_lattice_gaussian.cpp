@@ -112,11 +112,8 @@ TEST_CASE("lattice gaussian", "[wavefunction]")
   elec.update();
 
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G        = elec.G;
-  log_gl.L        = elec.L;
+  log_gl.resizeAndReset(elec.getTotalNum());
   LogValue logpsi = LGP->evaluateLog(elec, log_gl);
-  elec.G          = log_gl.G;
-  elec.L          = log_gl.L;
   // check answer
   RealType r2  = Dot(elec.R, elec.R);
   double wfval = std::exp(-alpha * r2);

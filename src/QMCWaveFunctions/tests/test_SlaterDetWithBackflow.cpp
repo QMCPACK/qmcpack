@@ -305,10 +305,6 @@ TEST_CASE("SlaterDetWithBackflow pbyp moves, buffer, and makeClone", "[wavefunct
   auto sd = fx.makeSlaterDetWithBackflow(SlaterDetBackflowFixture::defaultBackflowXML());
 
   const int nat = elec.getTotalNum();
-  elec.G.resize(nat);
-  elec.L.resize(nat);
-  elec.G = 0.0;
-  elec.L = 0.0;
 
   elec.update();
   WaveFunctionComponent::WFBufferType buf;
@@ -316,9 +312,9 @@ TEST_CASE("SlaterDetWithBackflow pbyp moves, buffer, and makeClone", "[wavefunct
   buf.allocate();
   buf.rewind();
 
-  elec.G = 0.0;
-  elec.L = 0.0;
-  const LogValue log_init = sd->updateBuffer(elec, buf, true);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(nat);
+  const LogValue log_init = sd->updateBuffer(elec, log_gl, buf, true);
 
   // Clone via makeClone and verify identical values
   ParticleSet elec_clone(elec);
@@ -342,8 +338,8 @@ TEST_CASE("SlaterDetWithBackflow pbyp moves, buffer, and makeClone", "[wavefunct
   for (int i = 0; i < nat; ++i)
   {
     for (int d = 0; d < OHMMS_DIM; ++d)
-      CHECK(G_clone[i][d] == ValueApprox(elec.G[i][d]));
-    CHECK(L_clone[i] == ValueApprox(elec.L[i]));
+      CHECK(G_clone[i][d] == ValueApprox(log_gl.G[i][d]));
+    CHECK(L_clone[i] == ValueApprox(log_gl.L[i]));
   }
 
   // Test sequential pbyp moves across both up-spin (0) and down-spin (4) particles
@@ -396,9 +392,9 @@ TEST_CASE("SlaterDetWithBackflow pbyp moves, buffer, and makeClone", "[wavefunct
   buf.rewind();
   sd->copyFromBuffer(elec, buf);
   const Grad grad0_restored = sd->evalGrad(elec, 0);
-  CHECK(grad0_restored[0] == ValueApprox(elec.G[0][0]));
-  CHECK(grad0_restored[1] == ValueApprox(elec.G[0][1]));
-  CHECK(grad0_restored[2] == ValueApprox(elec.G[0][2]));
+  CHECK(grad0_restored[0] == ValueApprox(log_gl.G[0][0]));
+  CHECK(grad0_restored[1] == ValueApprox(log_gl.G[0][1]));
+  CHECK(grad0_restored[2] == ValueApprox(log_gl.G[0][2]));
   CHECK(std::abs(grad0_restored[0] - grad0_after_moves[0]) > 1e-4);
 }
 
@@ -422,26 +418,16 @@ TEST_CASE("SlaterDetWithBackflow evaluateDerivatives", "[wavefunction]")
   REQUIRE(nvars == 12);
 
   const int nat = elec.getTotalNum();
-  elec.G.resize(nat);
-  elec.L.resize(nat);
-  elec.G = 0.0;
-  elec.L = 0.0;
 
   elec.update();
   WaveFunctionComponent::LogGL _log_gl_p4;
-  _log_gl_p4.G = elec.G;
-  _log_gl_p4.L = elec.L;
+  _log_gl_p4.resizeAndReset(nat);
   sd->evaluateLog(elec, _log_gl_p4);
-  elec.G = _log_gl_p4.G;
-  elec.L = _log_gl_p4.L;
 
   Vector<Value> dlogpsi(nvars), dhpsioverpsi(nvars);
   dlogpsi      = 0.0;
   dhpsioverpsi = 0.0;
-  WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec.G;
-  _d_log_gl_0.L = elec.L;
-  sd->evaluateDerivatives(elec, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
+  sd->evaluateDerivatives(elec, _log_gl_p4, active, dlogpsi, dhpsioverpsi);
 
   // Precomputed double-precision reference values (verified against central finite differences)
 #ifdef QMC_COMPLEX

@@ -216,16 +216,13 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
 
   // test evaluateLog for cj
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G        = elec.G;
-  log_gl.L        = elec.L;
+  log_gl.resizeAndReset(elec.getTotalNum());
   LogValue logval = cj->evaluateLog(elec, log_gl);
-  elec.G          = log_gl.G;
-  elec.L          = log_gl.L;
   for (int i = 0; i < num_els; ++i)
   {
     for (int k = 0; k < 3; ++k)
-      CHECK(Jgrad_exact[i][k] == Approx(std::real(elec.G[i][k])));
-    CHECK(Jlap_exact[i] == Approx(std::real(elec.L[i])));
+      CHECK(Jgrad_exact[i][k] == Approx(std::real(log_gl.G[i][k])));
+    CHECK(Jlap_exact[i] == Approx(std::real(log_gl.L[i])));
   }
   CHECK(ComplexApprox(Jval_exact) == logval);
 
@@ -253,24 +250,14 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
   auto cjv_uptr                                = cjvb.buildComponent(cjv_root);
   CountingJastrow<CountingGaussianRegion>* cjv = dynamic_cast<CountingJastrow<CountingGaussianRegion>*>(cjv_uptr.get());
 
-  for (int i = 0; i < num_els; ++i)
-  {
-    for (int k = 0; k < 3; ++k)
-      elec.G[i][k] = 0;
-    elec.L[i] = 0;
-  }
-
   WaveFunctionComponent::LogGL log_gl_v;
-  log_gl_v.G = elec.G;
-  log_gl_v.L = elec.L;
+  log_gl_v.resizeAndReset(elec.getTotalNum());
   logval = cjv->evaluateLog(elec, log_gl_v);
-  elec.G     = log_gl_v.G;
-  elec.L     = log_gl_v.L;
   for (int i = 0; i < num_els; ++i)
   {
     for (int k = 0; k < 3; ++k)
-      CHECK(Jgrad_exact[i][k] == Approx(std::real(elec.G[i][k])));
-    CHECK(Jlap_exact[i] == Approx(std::real(elec.L[i])));
+      CHECK(Jgrad_exact[i][k] == Approx(std::real(log_gl_v.G[i][k])));
+    CHECK(Jlap_exact[i] == Approx(std::real(log_gl_v.L[i])));
   }
   CHECK(ComplexApprox(Jval_exact) == logval);
 
@@ -322,11 +309,13 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
                   PosType(-7.0561066397e-01, 1.7863210008e-01, 3.5677994771e-01),
                   PosType(-9.2302398033e-01, -5.0740272660e-01, -2.6078603626e-01),
                   PosType(-8.3764545416e-01, -4.9181684009e-01, 1.0675382607e-01)};
+  WaveFunctionComponent::LogGL deriv_log_gl;
+  deriv_log_gl.resizeAndReset(elec.getTotalNum());
   for (int i = 0; i < num_els; ++i)
     for (int k = 0; k < 3; ++k)
     {
-      elec.R[i][k] = R2[i][k];
-      elec.G[i][k] = G2[i][k];
+      elec.R[i][k]         = R2[i][k];
+      deriv_log_gl.G[i][k] = G2[i][k];
     }
 
   int num_derivs                = 39;
@@ -367,10 +356,7 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
   optVars.print(app_log());
 
   // test evaluateDerivatives
-  WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec.G;
-  _d_log_gl_0.L = elec.L;
-  cj->evaluateDerivatives(elec, _d_log_gl_0, optVars, dlogpsi, dhpsioverpsi);
+  cj->evaluateDerivatives(elec, deriv_log_gl, optVars, dlogpsi, dhpsioverpsi);
   for (int p = 0; p < num_derivs; ++p)
   {
     CHECK(dlogpsi_exact[p] == Approx(std::real(dlogpsi[p])).epsilon(1e-3));
@@ -393,10 +379,7 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
   cj2->checkOutVariables(optVars2);
   optVars2.print(app_log());
 
-  WaveFunctionComponent::LogGL _d_log_gl_1;
-  _d_log_gl_1.G = elec.G;
-  _d_log_gl_1.L = elec.L;
-  cj2->evaluateDerivatives(elec, _d_log_gl_1, optVars2, dlogpsi, dhpsioverpsi);
+  cj2->evaluateDerivatives(elec, deriv_log_gl, optVars2, dlogpsi, dhpsioverpsi);
   for (int p = 0; p < num_derivs; ++p)
   {
     CHECK(dlogpsi_exact[p] == Approx(std::real(dlogpsi[p])).epsilon(1e-3));

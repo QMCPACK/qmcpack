@@ -129,11 +129,8 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
   elec_.update();
 
   WaveFunctionComponent::LogGL log_gl;
-  log_gl.G           = elec_.G;
-  log_gl.L           = elec_.L;
+  log_gl.resizeAndReset(elec_.getTotalNum());
   double logpsi_real = std::real(j1->evaluateLog(elec_, log_gl));
-  elec_.G            = log_gl.G;
-  elec_.L            = log_gl.L;
   CHECK(logpsi_real == Approx(0.3160552244)); // note: number not validated
 
   //Ionic Derivative Test.
@@ -207,11 +204,8 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
         CHECK(std::real(grad_grad_psi[n](i, j)) == Approx(hess_values[m]));
       }
 
-  log_gl.G = elec_.G;
-  log_gl.L = elec_.L;
+  log_gl.reset();
   j1->evaluateLog(elec_, log_gl); // evaluateHessian has side effects
-  elec_.G = log_gl.G;
-  elec_.L = log_gl.L;
 
 
   struct JValues
@@ -277,11 +271,8 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
     elec_.R[0][0] = r;
     elec_.update();
     WaveFunctionComponent::LogGL log_gl;
-  log_gl.G           = elec_.G;
-  log_gl.L           = elec_.L;
-  double logpsi_real = std::real(j1->evaluateLog(elec_, log_gl));
-  elec_.G            = log_gl.G;
-  elec_.L            = log_gl.L;
+    log_gl.resizeAndReset(elec_.getTotalNum());
+    double logpsi_real = std::real(j1->evaluateLog(elec_, log_gl));
     //double alt_val = bf->evaluate(r);
     double dv      = 0.0;
     double ddv     = 0.0;

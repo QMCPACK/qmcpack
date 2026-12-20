@@ -281,8 +281,8 @@ TEST_CASE("all-particle TWF dispatch recovers rejected walkers only", "[wavefunc
   TWFdispatcher dispatcher(true);
   dispatcher.flex_evaluateLogAllParticles(wf_list, p_list, {true, true});
   const auto accepted_log = twf0.getLogPsi();
-  const ParticleSet::ParticleGradient accepted_g(elec0.G);
-  const ParticleSet::ParticleLaplacian accepted_l(elec0.L);
+  const ParticleSet::ParticleGradient accepted_g(twf0.getG());
+  const ParticleSet::ParticleLaplacian accepted_l(twf0.getL());
   ParticleSet::mw_accept_rejectMoveAllParticles(p_list, {true, false});
   dispatcher.flex_accept_rejectMoveAllParticles(wf_list, p_list, {true, false});
   CHECK(bridge->call_count == 2);
@@ -290,8 +290,8 @@ TEST_CASE("all-particle TWF dispatch recovers rejected walkers only", "[wavefunc
   CHECK(twf0.getLogPsi() == Approx(accepted_log));
   CHECK(twf1.getLogPsi() == Approx(2.0));
   for (int idim = 0; idim < OHMMS_DIM; ++idim)
-    CHECK(elec0.G[0][idim] == Approx(accepted_g[0][idim]));
-  CHECK(elec0.L[0] == Approx(accepted_l[0]));
+    CHECK(twf0.getG()[0][idim] == Approx(accepted_g[0][idim]));
+  CHECK(twf0.getL()[0] == Approx(accepted_l[0]));
 
   ParticleSet::mw_makeMoveAllParticles(p_list, displacements, valid);
   dispatcher.flex_evaluateLogAllParticles(wf_list, p_list, {true, true});

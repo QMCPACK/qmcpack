@@ -355,14 +355,6 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
 
     CHECK(fixedL1[0] == ValueApprox(fixedL_list[0].get()[0]));
     CHECK(fixedL1[1] == ValueApprox(fixedL_list[0].get()[1]));
-
-    // Compare the ParticleSet gradient and laplacian storage
-    // This should be temporary until these get removed from ParticleSet
-    CHECK(elec1b.L[0] == ValueApprox(elec1.L[0]));
-    CHECK(elec1b.L[1] == ValueApprox(elec1.L[1]));
-
-    CHECK(elec1b.G[0][0] == ValueApprox(elec1.G[0][0]));
-    CHECK(elec1b.G[1][1] == ValueApprox(elec1.G[1][1]));
   }
 
   { // Prepare to compare using list with two wavefunctions and particlesets
@@ -446,16 +438,6 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
     CHECK(fixedG2[1][0] == ValueApprox(fixedG_list2[1].get()[1][0]));
     CHECK(fixedG2[1][1] == ValueApprox(fixedG_list2[1].get()[1][1]));
     CHECK(fixedG2[1][2] == ValueApprox(fixedG_list2[1].get()[1][2]));
-
-    // Compare the ParticleSet gradient and laplacian storage
-    // This should be temporary until these get removed from ParticleSet
-    CHECK(elec1b.L[0] == ValueApprox(elec1.L[0]));
-    CHECK(elec1b.L[1] == ValueApprox(elec1.L[1]));
-    CHECK(elec2b.L[0] == ValueApprox(elec2.L[0]));
-    CHECK(elec2b.L[1] == ValueApprox(elec2.L[1]));
-
-    CHECK(elec2b.G[0][0] == ValueApprox(elec2.G[0][0]));
-    CHECK(elec2b.G[1][1] == ValueApprox(elec2.G[1][1]));
 
 
     // these lists not used if 'recompute' is false

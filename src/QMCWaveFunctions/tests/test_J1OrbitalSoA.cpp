@@ -101,8 +101,8 @@ TEST_CASE("J1 evaluate derivatives Jastrow", "[wavefunction]")
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
   WaveFunctionComponent::LogGL _d_log_gl_0;
-  _d_log_gl_0.G = elec_.G;
-  _d_log_gl_0.L = elec_.L;
+  _d_log_gl_0.G = twf.getG();
+  _d_log_gl_0.L = twf.getL();
   twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated
@@ -205,8 +205,8 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species", "[wavefunction]")
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
   WaveFunctionComponent::LogGL _d_log_gl_1;
-  _d_log_gl_1.G = elec_.G;
-  _d_log_gl_1.L = elec_.L;
+  _d_log_gl_1.G = twf.getG();
+  _d_log_gl_1.L = twf.getL();
   twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_1, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated independently
@@ -331,8 +331,8 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow"
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
   WaveFunctionComponent::LogGL _d_log_gl_2;
-  _d_log_gl_2.G = elec_.G;
-  _d_log_gl_2.L = elec_.L;
+  _d_log_gl_2.G = twf.getG();
+  _d_log_gl_2.L = twf.getL();
   twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_2, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated independently
