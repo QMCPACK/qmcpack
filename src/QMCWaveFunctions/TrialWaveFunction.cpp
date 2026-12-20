@@ -387,8 +387,6 @@ void TrialWaveFunction::mw_evaluateDeltaLogSetup(const RefVectorWithLeader<Trial
 void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
                                             const RefVectorWithLeader<ParticleSet>& p_list,
                                             std::vector<RealType>& logpsi_list,
-                                            RefVector<ParticleSet::ParticleGradient>& dummyG_list,
-                                            RefVector<ParticleSet::ParticleLaplacian>& dummyL_list,
                                             bool recompute)
 {
   auto& p_leader  = p_list.getLeader();
@@ -425,6 +423,19 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
   // Call mw_evaluateLog for the wavefunction components that were skipped previously.
   // Ignore logPsi, G and L.
   if (recompute)
+  {
+    std::vector<LogGL> dummy_log_gl(wf_list.size());
+    RefVector<ParticleSet::ParticleGradient> dummyG_list;
+    RefVector<ParticleSet::ParticleLaplacian> dummyL_list;
+    dummyG_list.reserve(wf_list.size());
+    dummyL_list.reserve(wf_list.size());
+    for (auto& log_gl : dummy_log_gl)
+    {
+      log_gl.resizeAndReset(num_particles);
+      dummyG_list.push_back(log_gl.G);
+      dummyL_list.push_back(log_gl.L);
+    }
+
     for (int i = 0; i < num_wfc; ++i)
       if (!wavefunction_components[i]->isOptimizable())
       {
@@ -432,6 +443,7 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
         const auto wfc_list(extractWFCRefList(wf_list, i));
         wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, dummyG_list, dummyL_list);
       }
+  }
 }
 
 

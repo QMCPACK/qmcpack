@@ -440,12 +440,8 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
     CHECK(fixedG2[1][2] == ValueApprox(fixedG_list2[1].get()[1][2]));
 
 
-    // these lists not used if 'recompute' is false
-    RefVector<ParticleSet::ParticleGradient> dummyG_list;
-    RefVector<ParticleSet::ParticleLaplacian> dummyL_list;
-
     std::vector<RealType> logpsi_variable_list(nentry);
-    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list, dummyG_list, dummyL_list, false);
+    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list, false);
 
     RealType logpsi1 = psi.evaluateDeltaLog(p_list[0], false);
     CHECK(logpsi1 == Approx(logpsi_variable_list[0]));
@@ -455,14 +451,9 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
 
 
     // Now check with 'recompute = true'
-    auto dummyG_list2_ptr = create_particle_gradient(nelec, nentry);
-    auto dummyL_list2_ptr = create_particle_laplacian(nelec, nentry);
-    auto dummyG_list2     = convertUPtrToRefVector(dummyG_list2_ptr);
-    auto dummyL_list2     = convertUPtrToRefVector(dummyL_list2_ptr);
-
     std::vector<RealType> logpsi_variable_list2(nentry);
 
-    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list2, dummyG_list2, dummyL_list2, true);
+    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list2, true);
 
     RealType logpsi1b = psi.evaluateDeltaLog(p_list[0], true);
     CHECK(logpsi1b == Approx(logpsi_variable_list2[0]));
