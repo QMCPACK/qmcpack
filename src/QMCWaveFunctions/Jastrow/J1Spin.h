@@ -168,12 +168,10 @@ struct J1Spin : public WaveFunctionComponent
     }
   }
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
     recompute(P);
-    return log_value_ = computeGL(G, L);
+    return log_value_ = computeGL(log_gl.G, log_gl.L);
   }
 
   void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi) override
@@ -375,11 +373,10 @@ struct J1Spin : public WaveFunctionComponent
     return -simd::accumulate_n(Vat.data(), Nelec, QTFull::RealType());
   }
 
-  inline LogValue evaluateGL(const ParticleSet& P,
-                             ParticleSet::ParticleGradient& G,
-                             ParticleSet::ParticleLaplacian& L,
-                             bool fromscratch = false) override
-  { return log_value_ = computeGL(G, L); }
+  inline LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch = false) override
+  {
+    return log_value_ = computeGL(log_gl.G, log_gl.L);
+  }
 
   /** compute gradient and lap
    * @return lap

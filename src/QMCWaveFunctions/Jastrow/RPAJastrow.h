@@ -67,9 +67,7 @@ public:
     ShortRangeRPA->extractOptimizableObjectRefs(opt_obj_refs);
   }
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   PsiValue ratio(ParticleSet& P, int iat) override;
   GradType evalGrad(ParticleSet& P, int iat) override;

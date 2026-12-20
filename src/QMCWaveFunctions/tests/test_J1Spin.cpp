@@ -98,13 +98,23 @@ TEST_CASE("J1 spin evaluate derivatives Jastrow", "[wavefunction]")
   //evaluateLog += into G + L so reset
   elec_.G      = 0.0;
   elec_.L      = 0.0;
-  LogValue log = twf_component_list[0]->evaluateLog(elec_, elec_.G, elec_.L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G     = elec_.G;
+  log_gl.L     = elec_.L;
+  LogValue log = twf_component_list[0]->evaluateLog(elec_, log_gl);
+  elec_.G      = log_gl.G;
+  elec_.L      = log_gl.L;
   LogValue expected_log{-0.568775, 0.0};
   CHECK(log == LogComplexApprox(expected_log));
   //evaluateLog += into G + L so reset
   elec_.G             = 0.0;
   elec_.L             = 0.0;
-  LogValue cloned_log = cloned_j1spin->evaluateLog(elec_, elec_.G, elec_.L);
+  WaveFunctionComponent::LogGL log_gl_clone;
+  log_gl_clone.G      = elec_.G;
+  log_gl_clone.L      = elec_.L;
+  LogValue cloned_log = cloned_j1spin->evaluateLog(elec_, log_gl_clone);
+  elec_.G             = log_gl_clone.G;
+  elec_.L             = log_gl_clone.L;
   CHECK(cloned_log == LogComplexApprox(expected_log));
 
   // check derivatives
@@ -215,13 +225,23 @@ TEST_CASE("J1 spin evaluate derivatives multiparticle Jastrow", "[wavefunction]"
   //evaluateLog += into G + L so reset
   elec_.G      = 0.0;
   elec_.L      = 0.0;
-  LogValue log = twf_component_list[0]->evaluateLog(elec_, elec_.G, elec_.L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G     = elec_.G;
+  log_gl.L     = elec_.L;
+  LogValue log = twf_component_list[0]->evaluateLog(elec_, log_gl);
+  elec_.G      = log_gl.G;
+  elec_.L      = log_gl.L;
   LogValue expected_log{-3.58983, 0.0};
   CHECK(log == LogComplexApprox(expected_log));
   //evaluateLog += into G + L so reset
   elec_.G             = 0.0;
   elec_.L             = 0.0;
-  LogValue cloned_log = cloned_j1spin->evaluateLog(elec_, elec_.G, elec_.L);
+  WaveFunctionComponent::LogGL log_gl_clone;
+  log_gl_clone.G      = elec_.G;
+  log_gl_clone.L      = elec_.L;
+  LogValue cloned_log = cloned_j1spin->evaluateLog(elec_, log_gl_clone);
+  elec_.G             = log_gl_clone.G;
+  elec_.L             = log_gl_clone.L;
   CHECK(cloned_log == LogComplexApprox(expected_log));
 
   // check derivatives

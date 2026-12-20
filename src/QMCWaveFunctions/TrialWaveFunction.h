@@ -102,23 +102,17 @@ public:
   ~TrialWaveFunction();
 
   inline int size() const { return Z.size(); }
-  inline RealType getPhase() const { return std::imag(log_gl_.log_psi_); }
+  inline RealType getPhase() const { return std::imag(log_psi_); }
 
-  inline void setPhase(RealType PhaseValue_new)
-  {
-    log_gl_.log_psi_ = LogValue(std::real(log_gl_.log_psi_), PhaseValue_new);
-  }
+  inline void setPhase(RealType PhaseValue_new) { log_psi_ = LogValue(std::real(log_psi_), PhaseValue_new); }
   void getLogs(std::vector<RealType>& lvals);
   void getPhases(std::vector<RealType>& pvals);
 
   inline RealType getPhaseDiff() const { return PhaseDiff; }
   inline void resetPhaseDiff() { PhaseDiff = 0.0; }
-  inline RealType getLogPsi() const { return std::real(log_gl_.log_psi_); }
-  inline void setLogPsi(RealType LogPsi_new)
-  {
-    log_gl_.log_psi_ = LogValue(LogPsi_new, std::imag(log_gl_.log_psi_));
-  }
-  inline LogValue getLogPsiValue() const { return log_gl_.log_psi_; }
+  inline RealType getLogPsi() const { return std::real(log_psi_); }
+  inline void setLogPsi(RealType LogPsi_new) { log_psi_ = LogValue(LogPsi_new, std::imag(log_psi_)); }
+  inline LogValue getLogPsiValue() const { return log_psi_; }
 
   inline ParticleSet::ParticleGradient& getG() { return log_gl_.G; }
   inline const ParticleSet::ParticleGradient& getG() const { return log_gl_.G; }
@@ -603,7 +597,10 @@ private:
   ///diff of the phase of the trial wave function during ratio calls
   RealType PhaseDiff;
 
-  ///log psi value, gradient, and laplacian of the trial wave function
+  ///log psi value of the trial wave function
+  LogValue log_psi_{0.0};
+
+  ///gradient and laplacian of the trial wave function
   LogGL log_gl_;
 
   /// if true, using internal tasking implementation

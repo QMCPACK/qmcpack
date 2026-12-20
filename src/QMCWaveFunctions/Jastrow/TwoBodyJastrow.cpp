@@ -763,12 +763,10 @@ void TwoBodyJastrow<T>::mw_recompute(const RefVectorWithLeader<WaveFunctionCompo
 }
 
 template<typename T>
-typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::evaluateLog(const ParticleSet& P,
-                                                                      ParticleSet::ParticleGradient& G,
-                                                                      ParticleSet::ParticleLaplacian& L)
+typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   recompute(P);
-  return log_value_ = computeGL(G, L);
+  return log_value_ = computeGL(log_gl.G, log_gl.L);
 }
 
 template<typename T>
@@ -809,11 +807,10 @@ typename TwoBodyJastrow<T>::QTFull::RealType TwoBodyJastrow<T>::computeGL(Partic
 }
 
 template<typename T>
-WaveFunctionComponent::LogValue TwoBodyJastrow<T>::evaluateGL(const ParticleSet& P,
-                                                               ParticleSet::ParticleGradient& G,
-                                                               ParticleSet::ParticleLaplacian& L,
-                                                               bool fromscratch)
-{ return log_value_ = computeGL(G, L); }
+WaveFunctionComponent::LogValue TwoBodyJastrow<T>::evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch)
+{
+  return log_value_ = computeGL(log_gl.G, log_gl.L);
+}
 
 template<typename T>
 void TwoBodyJastrow<T>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,

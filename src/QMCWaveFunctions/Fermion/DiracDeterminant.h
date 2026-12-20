@@ -218,9 +218,7 @@ public:
   void restore(int iat) override;
 
   ///evaluate log of a determinant for a particle set
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   //Ye: TODO, good performance needs batched SPO evaluation.
   //void mw_evaluateLog(const std::vector<WaveFunctionComponent*>& wfc_list,
@@ -230,10 +228,7 @@ public:
 
   void recompute(const ParticleSet& P) override;
 
-  LogValue evaluateGL(const ParticleSet& P,
-                      ParticleSet::ParticleGradient& G,
-                      ParticleSet::ParticleLaplacian& L,
-                      bool fromscratch) override;
+  LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch) override;
 
   void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi) override;
 

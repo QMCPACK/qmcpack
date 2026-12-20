@@ -124,10 +124,7 @@ class SerialAllParticleWF : public WaveFunctionComponent
 {
 public:
   std::string getClassName() const override { return "SerialAllParticleWF"; }
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
-  {
-    return LogValue(0);
-  }
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override { return LogValue(0); }
   void acceptMove(ParticleSet&, int, bool) override {}
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }
@@ -338,8 +335,17 @@ TEST_CASE("DeepQMCWF batched PbyP methods", "[wavefunction][deepqmc]")
   G1 = 0.0;
   L0 = 0.0;
   L1 = 0.0;
-  comp0.evaluateLog(elec0, G0, L0);
-  comp1.evaluateLog(elec1, G1, L1);
+  WaveFunctionComponent::LogGL log_gl0, log_gl1;
+  log_gl0.G = G0;
+  log_gl0.L = L0;
+  log_gl1.G = G1;
+  log_gl1.L = L1;
+  comp0.evaluateLog(elec0, log_gl0);
+  comp1.evaluateLog(elec1, log_gl1);
+  G0 = log_gl0.G;
+  L0 = log_gl0.L;
+  G1 = log_gl1.G;
+  L1 = log_gl1.L;
   const auto old_log0 = std::real(comp0.get_log_value());
   const auto old_log1 = std::real(comp1.get_log_value());
 
@@ -639,7 +645,12 @@ TEST_CASE("DeepQMCWF single walker delegates to batched evaluateLog", "[wavefunc
   G = 0.0;
   L = 0.0;
 
-  auto log_value = comp.evaluateLog(elec, G, L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G       = G;
+  log_gl.L       = L;
+  auto log_value = comp.evaluateLog(elec, log_gl);
+  G              = log_gl.G;
+  L              = log_gl.L;
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_batch_size == 1);

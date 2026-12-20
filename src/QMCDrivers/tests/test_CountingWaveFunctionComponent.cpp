@@ -57,14 +57,13 @@ TEST_CASE("CountingWaveFunctionComponent clones have independent state", "[drive
   testing::CountingWaveFunctionComponent original;
   const SimulationCell simulation_cell;
   ParticleSet particles(simulation_cell);
-  ParticleSet::ParticleGradient gradient;
-  ParticleSet::ParticleLaplacian laplacian;
-  original.evaluateLog(particles, gradient, laplacian);
+  WaveFunctionComponent::LogGL log_gl;
+  original.evaluateLog(particles, log_gl);
   auto clone          = original.makeClone(particles);
   auto& counted_clone = static_cast<testing::CountingWaveFunctionComponent&>(*clone);
   REQUIRE(original.getEvaluationCount() == 1);
   REQUIRE(counted_clone.getEvaluationCount() == 0);
-  counted_clone.evaluateLog(particles, gradient, laplacian);
+  counted_clone.evaluateLog(particles, log_gl);
   REQUIRE(original.getEvaluationCount() == 1);
   REQUIRE(counted_clone.getEvaluationCount() == 1);
   REQUIRE(original.getProposals().empty());

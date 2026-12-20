@@ -132,26 +132,17 @@ RefVector<MultiSlaterDetBase> TrialWaveFunction::findMSD() const
 TrialWaveFunction::RealType TrialWaveFunction::evaluateLog(ParticleSet& P)
 {
   ScopedTimer local_timer(TWF_timers_[RECOMPUTE_TIMER]);
-  P.G = 0.0;
-  P.L = 0.0;
-  LogValue logpsi(0.0);
+  log_psi_ = LogValue(0.0);
+  log_gl_.resizeAndReset(P.getTotalNum());
   for (int i = 0; i < Z.size(); ++i)
   {
     ScopedTimer z_timer(WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
-#ifndef NDEBUG
-    // Best way I've found yet to quickly see if WFC made it over the wire successfully
-    auto subterm = Z[i]->evaluateLog(P, P.G, P.L);
-    // std::cerr << "evaluate log Z element:" <<  i << "  value: " << subterm << '\n';
-    logpsi += subterm;
-#else
-    logpsi += Z[i]->evaluateLog(P, P.G, P.L);
-#endif
+    log_psi_ += Z[i]->evaluateLog(P, log_gl_);
   }
 
-  log_gl_.G       = P.G;
-  log_gl_.L       = P.L;
-  log_gl_.log_psi_ = logpsi;
-  return std::real(log_gl_.log_psi_);
+  P.G = log_gl_.G;
+  P.L = log_gl_.L;
+  return std::real(log_psi_);
 }
 
 void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
@@ -169,7 +160,10 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
   // to be compatible with legacy use pattern.
   const int num_particles = p_leader.getTotalNum();
   for (int iw = 0; iw < wf_list.size(); iw++)
+  {
+    wf_list[iw].log_psi_ = LogValue(0.0);
     wf_list[iw].log_gl_.resizeAndReset(num_particles);
+  }
 
   auto& wavefunction_components = wf_leader.Z;
   const int num_wfc             = wf_leader.Z.size();
@@ -186,7 +180,7 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
     TrialWaveFunction& twf = wf_list[iw];
 
     for (int i = 0; i < num_wfc; ++i)
-      twf.log_gl_.log_psi_ += twf.Z[i]->get_log_value();
+      twf.log_psi_ += twf.Z[i]->get_log_value();
 
     // Ye: temporal workaround to have P.G/L always defined.
     // remove when KineticEnergy use WF.G/L instead of P.G/L
@@ -207,7 +201,10 @@ void TrialWaveFunction::mw_evaluateLogAllParticles(const RefVectorWithLeader<Tri
   // Keep all RefVector lists in their original crowd order. Only selected walkers are reset.
   for (int iw = 0; iw < wf_list.size(); ++iw)
     if (evaluate_mask[iw])
+    {
+      wf_list[iw].log_psi_ = LogValue(0.0);
       wf_list[iw].log_gl_.resizeAndReset(p_list[iw].getTotalNum());
+    }
 
   auto& wavefunction_components = wf_leader.Z;
   const int num_wfc             = wavefunction_components.size();
@@ -224,7 +221,7 @@ void TrialWaveFunction::mw_evaluateLogAllParticles(const RefVectorWithLeader<Tri
       ParticleSet& pset      = p_list[iw];
       TrialWaveFunction& twf = wf_list[iw];
       for (int i = 0; i < num_wfc; ++i)
-        twf.log_gl_.log_psi_ += twf.Z[i]->get_log_value();
+        twf.log_psi_ += twf.Z[i]->get_log_value();
       pset.G = twf.log_gl_.G;
       pset.L = twf.log_gl_.L;
     }
@@ -243,7 +240,10 @@ void TrialWaveFunction::mw_accept_rejectMoveAllParticles(const RefVectorWithLead
   // Accepted walker state, including its proposed TWF value, is deliberately retained.
   for (int iw = 0; iw < wf_list.size(); ++iw)
     if (!accepted[iw])
+    {
+      wf_list[iw].log_psi_ = LogValue(0.0);
       wf_list[iw].log_gl_.resizeAndReset(p_list[iw].getTotalNum());
+    }
 
   auto& wavefunction_components = wf_leader.Z;
   const int num_wfc             = wavefunction_components.size();
@@ -260,7 +260,7 @@ void TrialWaveFunction::mw_accept_rejectMoveAllParticles(const RefVectorWithLead
       ParticleSet& pset      = p_list[iw];
       TrialWaveFunction& twf = wf_list[iw];
       for (int i = 0; i < num_wfc; ++i)
-        twf.log_gl_.log_psi_ += twf.Z[i]->get_log_value();
+        twf.log_psi_ += twf.Z[i]->get_log_value();
       pset.G = twf.log_gl_.G;
       pset.L = twf.log_gl_.L;
     }
@@ -297,33 +297,33 @@ void TrialWaveFunction::mw_recompute(const RefVectorWithLeader<TrialWaveFunction
 TrialWaveFunction::RealType TrialWaveFunction::evaluateDeltaLog(ParticleSet& P, bool recomputeall)
 {
   ScopedTimer local_timer(TWF_timers_[RECOMPUTE_TIMER]);
-  P.G = 0.0;
-  P.L = 0.0;
-  LogValue logpsi(0.0);
+  log_psi_ = LogValue(0.0);
+  log_gl_.resizeAndReset(P.getTotalNum());
   for (int i = 0; i < Z.size(); ++i)
   {
     ScopedTimer z_timer(WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
     if (Z[i]->isOptimizable())
-      logpsi += Z[i]->evaluateLog(P, P.G, P.L);
+      log_psi_ += Z[i]->evaluateLog(P, log_gl_);
   }
-  log_gl_.log_psi_ = logpsi;
+  P.G = log_gl_.G;
+  P.L = log_gl_.L;
 
   //In case we need to recompute orbitals, initialize dummy vectors for G and L.
   //evaluateLog dumps into these variables, and logPsi contribution is discarded.
   //Only called for non-optimizable orbitals.
   if (recomputeall)
   {
-    ParticleSet::ParticleGradient dummyG(P.G);
-    ParticleSet::ParticleLaplacian dummyL(P.L);
+    LogGL dummy_log_gl;
+    dummy_log_gl.resizeAndReset(P.getTotalNum());
 
     for (int i = 0; i < Z.size(); ++i)
     {
       //update orbitals if its not flagged optimizable, AND recomputeall is true
       if (!Z[i]->isOptimizable())
-        Z[i]->evaluateLog(P, dummyG, dummyL);
+        Z[i]->evaluateLog(P, dummy_log_gl);
     }
   }
-  return std::real(log_gl_.log_psi_);
+  return std::real(log_psi_);
 }
 
 void TrialWaveFunction::evaluateDeltaLogSetup(ParticleSet& P,
@@ -333,25 +333,26 @@ void TrialWaveFunction::evaluateDeltaLogSetup(ParticleSet& P,
                                               ParticleSet::ParticleLaplacian& fixedL)
 {
   ScopedTimer local_timer(TWF_timers_[RECOMPUTE_TIMER]);
-  P.G    = 0.0;
-  P.L    = 0.0;
-  fixedL = 0.0;
-  fixedG = 0.0;
+  log_psi_ = LogValue(0.0);
+  log_gl_.resizeAndReset(P.getTotalNum());
+  LogGL fixed_log_gl;
+  fixed_log_gl.resizeAndReset(P.getTotalNum());
   LogValue logpsi_fixed(0.0);
-  LogValue logpsi_opt(0.0);
 
   for (int i = 0; i < Z.size(); ++i)
   {
     ScopedTimer z_timer(WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
     if (Z[i]->isOptimizable())
-      logpsi_opt += Z[i]->evaluateLog(P, P.G, P.L);
+      log_psi_ += Z[i]->evaluateLog(P, log_gl_);
     else
-      logpsi_fixed += Z[i]->evaluateLog(P, fixedG, fixedL);
+      logpsi_fixed += Z[i]->evaluateLog(P, fixed_log_gl);
   }
-  P.G += fixedG;
-  P.L += fixedL;
+  fixedG = fixed_log_gl.G;
+  fixedL = fixed_log_gl.L;
+  P.G    = log_gl_.G + fixedG;
+  P.L    = log_gl_.L + fixedL;
   convertToReal(logpsi_fixed, logpsi_fixed_r);
-  convertToReal(logpsi_opt, logpsi_opt_r);
+  convertToReal(log_psi_, logpsi_opt_r);
 }
 
 
@@ -370,7 +371,10 @@ void TrialWaveFunction::mw_evaluateDeltaLogSetup(const RefVectorWithLeader<Trial
   const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
 
   for (int iw = 0; iw < wf_list.size(); iw++)
+  {
+    wf_list[iw].log_psi_ = LogValue(0.0);
     wf_list[iw].log_gl_.resizeAndReset(num_particles);
+  }
   auto& wavefunction_components = wf_leader.Z;
   const int num_wfc             = wf_leader.Z.size();
   for (int i = 0; i < num_wfc; ++i)
@@ -419,7 +423,10 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
 
   // Initialize various members of the wavefunction, grad, and laplacian
   for (int iw = 0; iw < wf_list.size(); iw++)
+  {
+    wf_list[iw].log_psi_ = LogValue(0.0);
     wf_list[iw].log_gl_.resizeAndReset(num_particles);
+  }
 
   // Get wavefunction components (assumed the same for every WF in the list)
   auto& wavefunction_components = wf_leader.Z;
@@ -813,12 +820,12 @@ void TrialWaveFunction::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
     ScopedTimer z_timer(WFC_timers_[ACCEPT_TIMER + TIMER_SKIP * i]);
     Z[i]->acceptMove(P, iat, safe_to_delay);
   }
-  RealType phase_new = std::imag(log_gl_.log_psi_) + PhaseDiff;
+  RealType phase_new = std::imag(log_psi_) + PhaseDiff;
   PhaseDiff          = 0.0;
   RealType log_real  = 0;
   for (int i = 0; i < Z.size(); i++)
     log_real += std::real(Z[i]->get_log_value());
-  log_gl_.log_psi_ = LogValue(log_real, phase_new);
+  log_psi_ = LogValue(log_real, phase_new);
 }
 
 void TrialWaveFunction::mw_accept_rejectMove(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
@@ -834,7 +841,7 @@ void TrialWaveFunction::mw_accept_rejectMove(const RefVectorWithLeader<TrialWave
 
   for (int iw = 0; iw < wf_list.size(); iw++)
     if (isAccepted[iw])
-      wf_list[iw].log_gl_.log_psi_ = LogValue(0.0);
+      wf_list[iw].log_psi_ = LogValue(0.0);
 
   PRAGMA_OMP_TASKLOOP("omp taskloop default(shared) if (wf_leader.use_tasking_)")
   for (int i = 0; i < num_wfc; i++)
@@ -844,7 +851,7 @@ void TrialWaveFunction::mw_accept_rejectMove(const RefVectorWithLeader<TrialWave
     wavefunction_components[i]->mw_accept_rejectMove(wfc_list, p_list, iat, isAccepted, safe_to_delay);
     for (int iw = 0; iw < wf_list.size(); iw++)
       if (isAccepted[iw])
-        wf_list[iw].log_gl_.log_psi_ += wfc_list[iw].get_log_value();
+        wf_list[iw].log_psi_ += wfc_list[iw].get_log_value();
   }
 }
 
@@ -876,21 +883,19 @@ void TrialWaveFunction::mw_completeUpdates(const RefVectorWithLeader<TrialWaveFu
 TrialWaveFunction::LogValue TrialWaveFunction::evaluateGL(ParticleSet& P, bool fromscratch)
 {
   ScopedTimer local_timer(TWF_timers_[BUFFER_TIMER]);
-  P.G = 0.0;
-  P.L = 0.0;
-  LogValue logpsi(0.0);
+  log_psi_ = LogValue(0.0);
+  log_gl_.resizeAndReset(P.getTotalNum());
   for (int i = 0; i < Z.size(); ++i)
   {
     ScopedTimer z_timer(WFC_timers_[BUFFER_TIMER + TIMER_SKIP * i]);
-    logpsi += Z[i]->evaluateGL(P, P.G, P.L, fromscratch);
+    log_psi_ += Z[i]->evaluateGL(P, log_gl_, fromscratch);
   }
 
-  // Ye: temporal workaround to have WF.G/L always defined.
+  // Ye: temporal workaround to have P.G/L always defined.
   // remove when KineticEnergy use WF.G/L instead of P.G/L
-  log_gl_.G        = P.G;
-  log_gl_.L        = P.L;
-  log_gl_.log_psi_ = logpsi;
-  return logpsi;
+  P.G = log_gl_.G;
+  P.L = log_gl_.L;
+  return log_psi_;
 }
 
 void TrialWaveFunction::mw_evaluateGL(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
@@ -906,7 +911,10 @@ void TrialWaveFunction::mw_evaluateGL(const RefVectorWithLeader<TrialWaveFunctio
 
   const int num_particles = p_leader.getTotalNum();
   for (TrialWaveFunction& wfs : wf_list)
+  {
+    wfs.log_psi_ = LogValue(0.0);
     wfs.log_gl_.resizeAndReset(num_particles);
+  }
 
   auto& wavefunction_components = wf_leader.Z;
   const int num_wfc             = wf_leader.Z.size();
@@ -924,7 +932,7 @@ void TrialWaveFunction::mw_evaluateGL(const RefVectorWithLeader<TrialWaveFunctio
     TrialWaveFunction& twf = wf_list[iw];
 
     for (int i = 0; i < num_wfc; ++i)
-      twf.log_gl_.log_psi_ += twf.Z[i]->get_log_value();
+      twf.log_psi_ += twf.Z[i]->get_log_value();
 
     // Ye: temporal workaround to have P.G/L always defined.
     // remove when KineticEnergy use WF.G/L instead of P.G/L
@@ -998,8 +1006,8 @@ void TrialWaveFunction::registerData(ParticleSet& P, WFBufferType& buf)
     ScopedTimer z_timer(WFC_timers_[BUFFER_TIMER + TIMER_SKIP * i]);
     Z[i]->registerData(P, buf);
   }
-  RealType phase    = std::imag(log_gl_.log_psi_);
-  RealType log_real = std::real(log_gl_.log_psi_);
+  RealType phase    = std::imag(log_psi_);
+  RealType log_real = std::real(log_psi_);
   buf.add(phase);
   buf.add(log_real);
 }
@@ -1032,11 +1040,11 @@ TrialWaveFunction::RealType TrialWaveFunction::updateBuffer(ParticleSet& P, WFBu
     logpsi += Z[i]->updateBuffer(P, buf, fromscratch);
   }
 
-  log_gl_.G        = P.G;
-  log_gl_.L        = P.L;
-  log_gl_.log_psi_ = logpsi;
-  RealType phase    = std::imag(log_gl_.log_psi_);
-  RealType log_real = std::real(log_gl_.log_psi_);
+  log_gl_.G         = P.G;
+  log_gl_.L         = P.L;
+  log_psi_          = logpsi;
+  RealType phase    = std::imag(log_psi_);
+  RealType log_real = std::real(log_psi_);
   //printGL(P.G,P.L);
   buf.put(phase);
   buf.put(log_real);
@@ -1059,7 +1067,7 @@ void TrialWaveFunction::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
   RealType log_real = 0.0;
   buf.get(phase);
   buf.get(log_real);
-  log_gl_.log_psi_ = LogValue(log_real, phase);
+  log_psi_ = LogValue(log_real, phase);
   debugOnlyCheckBuffer(buf);
 }
 

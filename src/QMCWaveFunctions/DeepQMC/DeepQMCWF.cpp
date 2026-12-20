@@ -143,9 +143,7 @@ DeepQMCBridge::BatchResult DeepQMCWF::evaluateOne(const ParticleSet& electrons, 
   return evaluateBatch(wfc_list, p_list, active_iat);
 }
 
-DeepQMCWF::LogValue DeepQMCWF::evaluateLog(const ParticleSet& P,
-                                           ParticleSet::ParticleGradient& G,
-                                           ParticleSet::ParticleLaplacian& L)
+DeepQMCWF::LogValue DeepQMCWF::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   auto& mutable_p = const_cast<ParticleSet&>(P);
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(*this);
@@ -153,9 +151,9 @@ DeepQMCWF::LogValue DeepQMCWF::evaluateLog(const ParticleSet& P,
   RefVectorWithLeader<ParticleSet> p_list(mutable_p);
   p_list.push_back(mutable_p);
   RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G);
+  G_list.push_back(log_gl.G);
   RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L);
+  L_list.push_back(log_gl.L);
 
   mw_evaluateLog(wfc_list, p_list, G_list, L_list);
   return log_value_;
@@ -368,7 +366,13 @@ DeepQMCWF::PsiValue DeepQMCWF::ratioGrad(ParticleSet& P, int iat, GradType& grad
 
 DeepQMCWF::LogValue DeepQMCWF::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
 {
-  return evaluateLog(P, P.G, P.L);
+  LogGL temp_log_gl;
+  temp_log_gl.G = P.G;
+  temp_log_gl.L = P.L;
+  evaluateLog(P, temp_log_gl);
+  P.G = temp_log_gl.G;
+  P.L = temp_log_gl.L;
+  return log_value_;
 }
 
 void DeepQMCWF::evaluateDerivatives(ParticleSet& P,

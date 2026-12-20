@@ -173,13 +173,11 @@ void SlaterDet::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
                                                                 dhpsioverpsi);
 }
 
-SlaterDet::LogValue SlaterDet::evaluateLog(const ParticleSet& P,
-                                           ParticleSet::ParticleGradient& G,
-                                           ParticleSet::ParticleLaplacian& L)
+SlaterDet::LogValue SlaterDet::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->evaluateLog(P, G, L);
+    log_value_ += Dets[i]->evaluateLog(P, log_gl);
   return log_value_;
 }
 
@@ -202,14 +200,11 @@ void SlaterDet::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>&
   }
 }
 
-SlaterDet::LogValue SlaterDet::evaluateGL(const ParticleSet& P,
-                                          ParticleSet::ParticleGradient& G,
-                                          ParticleSet::ParticleLaplacian& L,
-                                          bool from_scratch)
+SlaterDet::LogValue SlaterDet::evaluateGL(const ParticleSet& P, LogGL& log_gl, bool from_scratch)
 {
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->evaluateGL(P, G, L, from_scratch);
+    log_value_ += Dets[i]->evaluateGL(P, log_gl, from_scratch);
   return log_value_;
 }
 

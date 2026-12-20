@@ -80,10 +80,7 @@ public:
   void checkOutVariables(const OptVariables& active) override { myVars.getIndex(active); }
   void resetParametersExclusive(const OptVariables& active) override {}
 
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
-  {
-    return 0;
-  }
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override { return 0; }
   void acceptMove(ParticleSet&, int, bool) override {}
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }

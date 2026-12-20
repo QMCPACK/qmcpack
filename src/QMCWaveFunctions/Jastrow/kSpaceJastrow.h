@@ -191,14 +191,9 @@ public:
   void checkOutVariables(const OptVariables& active) override;
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
-  LogValue evaluateGL(const ParticleSet& P,
-                      ParticleSet::ParticleGradient& G,
-                      ParticleSet::ParticleLaplacian& L,
-                      bool fromscratch = false) override;
+  LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch = false) override;
 
   PsiValue ratio(ParticleSet& P, int iat) override;
   GradType evalGrad(ParticleSet& P, int iat) override;

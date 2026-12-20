@@ -377,16 +377,14 @@ void DiracDeterminant<PL, VT, FPVT>::registerData(ParticleSet& P, WFBufferType& 
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>::evaluateGL(
-    const ParticleSet& P,
-    ParticleSet::ParticleGradient& G,
-    ParticleSet::ParticleLaplacian& L,
-    bool fromscratch)
+typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>::evaluateGL(const ParticleSet& P,
+                                                                                             LogGL& log_gl,
+                                                                                             bool fromscratch)
 {
   if (fromscratch)
-    evaluateLog(P, G, L);
+    evaluateLog(P, log_gl);
   else
-    updateAfterSweep(P, G, L);
+    updateAfterSweep(P, log_gl.G, log_gl.L);
   return log_value_;
 }
 
@@ -395,7 +393,12 @@ typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>
                                                                                                WFBufferType& buf,
                                                                                                bool fromscratch)
 {
-  evaluateGL(P, P.G, P.L, fromscratch);
+  LogGL temp_log_gl;
+  temp_log_gl.G = P.G;
+  temp_log_gl.L = P.L;
+  evaluateGL(P, temp_log_gl, fromscratch);
+  P.G = temp_log_gl.G;
+  P.L = temp_log_gl.L;
   {
     ScopedTimer local_timer(BufferTimer);
     buf.forward(Bytes_in_WFBuffer);
@@ -671,10 +674,8 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
  *for local energy calculations.
  */
 template<PlatformKind PL, typename VT, typename FPVT>
-typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>::evaluateLog(
-    const ParticleSet& P,
-    ParticleSet::ParticleGradient& G,
-    ParticleSet::ParticleLaplacian& L)
+typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>::evaluateLog(const ParticleSet& P,
+                                                                                              LogGL& log_gl)
 {
   recompute(P);
 
@@ -682,8 +683,8 @@ typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>
   {
     mGradType rv   = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
     mValueType lap = simd::dot(psiM[i], d2psiM[i], NumOrbitals);
-    G[iat] += rv;
-    L[iat] += lap - dot(rv, rv);
+    log_gl.G[iat] += rv;
+    log_gl.L[iat] += lap - dot(rv, rv);
   }
   return log_value_;
 }

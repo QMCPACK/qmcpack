@@ -110,9 +110,7 @@ public:
    */
   void restore(int iat) override;
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   /** cloning function
    * @param tqp target particleset

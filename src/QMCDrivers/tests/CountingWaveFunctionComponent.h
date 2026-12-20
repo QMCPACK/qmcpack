@@ -41,7 +41,7 @@ public:
 
   CountingWaveFunctionComponent() = default;
   std::string getClassName() const override { return "CountingWaveFunctionComponent"; }
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override
   {
     ++evaluation_count_;
     log_value_ = 0;

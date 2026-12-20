@@ -244,7 +244,12 @@ void test_J3_polynomial3D(const DynamicCoordinateKind kind_selected)
   // update all distance tables
   elec_.update();
 
-  double logpsi_real = std::real(j3->evaluateLog(elec_, elec_.G, elec_.L));
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G           = elec_.G;
+  log_gl.L           = elec_.L;
+  double logpsi_real = std::real(j3->evaluateLog(elec_, log_gl));
+  elec_.G            = log_gl.G;
+  elec_.L            = log_gl.L;
   CHECK(logpsi_real == Approx(-1.193457749)); // note: number not validated
 
   double KE = -0.5 * (Dot(elec_.G, elec_.G) + Sum(elec_.L));

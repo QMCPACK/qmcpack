@@ -554,9 +554,7 @@ void kSpaceJastrow::checkOutVariables(const OptVariables& active)
 //                  Evaluation functions                     //
 ///////////////////////////////////////////////////////////////
 
-kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P,
-                                                   ParticleSet::ParticleGradient& G,
-                                                   ParticleSet::ParticleLaplacian& L)
+kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   const int n_elec   = P.getTotalNum();
   const size_t n_two = two_body_G_.Gvecs.size();
@@ -568,16 +566,16 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P,
     for (size_t iG = 0; iG < n_two; iG++)
       two_body_rhoG_[iG] += two_body_e2iGr_new_[iG];
   }
-  return evaluateGL(P, G, L, false);
+  return evaluateGL(P, log_gl, false);
 }
 
-kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P,
-                                                  ParticleSet::ParticleGradient& G,
-                                                  ParticleSet::ParticleLaplacian& L,
-                                                  bool fromscratch)
+kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch)
 {
   if (fromscratch)
-    return evaluateLog(P, G, L);
+    return evaluateLog(P, log_gl);
+
+  auto& G = log_gl.G;
+  auto& L = log_gl.L;
 
   RealType j1(0), j2(0);
   const int n_elec           = P.getTotalNum();
@@ -812,7 +810,12 @@ void kSpaceJastrow::registerData(ParticleSet& P, WFBufferType& buf)
 
 kSpaceJastrow::LogValue kSpaceJastrow::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
 {
-  log_value_ = evaluateGL(P, P.G, P.L, fromscratch);
+  LogGL temp_log_gl;
+  temp_log_gl.G = P.G;
+  temp_log_gl.L = P.L;
+  evaluateGL(P, temp_log_gl, fromscratch);
+  P.G = temp_log_gl.G;
+  P.L = temp_log_gl.L;
   buf.put(two_body_rhoG_.data(), two_body_rhoG_.data() + two_body_rhoG_.size());
   buf.put(one_body_uat_.data(), one_body_uat_.data() + one_body_uat_.size());
   return log_value_;

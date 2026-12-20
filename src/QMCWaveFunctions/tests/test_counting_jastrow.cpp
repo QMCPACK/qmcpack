@@ -215,7 +215,12 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
 
 
   // test evaluateLog for cj
-  LogValue logval = cj->evaluateLog(elec, elec.G, elec.L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G        = elec.G;
+  log_gl.L        = elec.L;
+  LogValue logval = cj->evaluateLog(elec, log_gl);
+  elec.G          = log_gl.G;
+  elec.L          = log_gl.L;
   for (int i = 0; i < num_els; ++i)
   {
     for (int k = 0; k < 3; ++k)
@@ -255,7 +260,12 @@ TEST_CASE("CountingJastrow", "[wavefunction]")
     elec.L[i] = 0;
   }
 
-  logval = cjv->evaluateLog(elec, elec.G, elec.L);
+  WaveFunctionComponent::LogGL log_gl_v;
+  log_gl_v.G = elec.G;
+  log_gl_v.L = elec.L;
+  logval = cjv->evaluateLog(elec, log_gl_v);
+  elec.G     = log_gl_v.G;
+  elec.L     = log_gl_v.L;
   for (int i = 0; i < num_els; ++i)
   {
     for (int k = 0; k < 3; ++k)

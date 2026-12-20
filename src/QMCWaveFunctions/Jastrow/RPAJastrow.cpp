@@ -206,13 +206,11 @@ void RPAJastrow::checkOutVariables(const OptVariables& active)
   ShortRangeRPA->checkOutVariables(active);
 }
 
-RPAJastrow::LogValue RPAJastrow::evaluateLog(const ParticleSet& P,
-                                             ParticleSet::ParticleGradient& G,
-                                             ParticleSet::ParticleLaplacian& L)
+RPAJastrow::LogValue RPAJastrow::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   log_value_ = 0.0;
   for (int i = 0; i < Psi.size(); i++)
-    log_value_ += Psi[i]->evaluateLog(P, G, L);
+    log_value_ += Psi[i]->evaluateLog(P, log_gl);
   return log_value_;
 }
 

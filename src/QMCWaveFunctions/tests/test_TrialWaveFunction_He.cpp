@@ -113,10 +113,7 @@ class SerialAllParticleWF : public WaveFunctionComponent
 {
 public:
   std::string getClassName() const override { return "SerialAllParticleWF"; }
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
-  {
-    return LogValue(0);
-  }
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override { return LogValue(0); }
   void acceptMove(ParticleSet&, int, bool) override {}
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }

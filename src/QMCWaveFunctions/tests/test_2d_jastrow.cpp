@@ -91,7 +91,11 @@ TEST_CASE("Jastrow 2D", "[wavefunction]")
   REQUIRE(j2);
 
   // Step 2: test Jastrow vglh
-  double logpsi = real(j2->evaluateLog(elec, elec.G, elec.L));
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(elec.getTotalNum());
+  double logpsi = real(j2->evaluateLog(elec, log_gl));
+  elec.G        = log_gl.G;
+  elec.L        = log_gl.L;
   CHECK(real(logpsi) == Approx(-1.51908));
   CHECK(real(elec.G[0][0]) == Approx(0.08490220791));
   CHECK(real(elec.G[0][1]) == Approx(-0.006958062051));

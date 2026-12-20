@@ -37,7 +37,14 @@ void WaveFunctionComponent::mw_evaluateLog(const RefVectorWithLeader<WaveFunctio
 {
   assert(this == &wfc_list.getLeader());
   for (int iw = 0; iw < wfc_list.size(); iw++)
-    wfc_list[iw].evaluateLog(p_list[iw], G_list[iw], L_list[iw]);
+  {
+    LogGL log_gl;
+    log_gl.G = G_list[iw].get();
+    log_gl.L = L_list[iw].get();
+    wfc_list[iw].evaluateLog(p_list[iw], log_gl);
+    G_list[iw].get() = log_gl.G;
+    L_list[iw].get() = log_gl.L;
+  }
 }
 
 void WaveFunctionComponent::mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -48,7 +55,14 @@ void WaveFunctionComponent::mw_evaluateLogAllParticles(const RefVectorWithLeader
 {
   for (int iw = 0; iw < wfc_list.size(); ++iw)
     if (evaluate_mask[iw])
-      wfc_list[iw].evaluateLog(p_list[iw], G_list[iw], L_list[iw]);
+    {
+      LogGL log_gl;
+      log_gl.G = G_list[iw].get();
+      log_gl.L = L_list[iw].get();
+      wfc_list[iw].evaluateLog(p_list[iw], log_gl);
+      G_list[iw].get() = log_gl.G;
+      L_list[iw].get() = log_gl.L;
+    }
 }
 
 void WaveFunctionComponent::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -59,15 +73,21 @@ void WaveFunctionComponent::mw_accept_rejectMoveAllParticles(const RefVectorWith
 {
   for (int iw = 0; iw < wfc_list.size(); ++iw)
     if (!accepted[iw])
-      wfc_list[iw].evaluateLog(p_list[iw], G_list[iw], L_list[iw]);
+    {
+      LogGL log_gl;
+      log_gl.G = G_list[iw].get();
+      log_gl.L = L_list[iw].get();
+      wfc_list[iw].evaluateLog(p_list[iw], log_gl);
+      G_list[iw].get() = log_gl.G;
+      L_list[iw].get() = log_gl.L;
+    }
 }
 
 void WaveFunctionComponent::recompute(const ParticleSet& P)
 {
-  ParticleSet::ParticleGradient temp_G(P.getTotalNum());
-  ParticleSet::ParticleLaplacian temp_L(P.getTotalNum());
-
-  evaluateLog(P, temp_G, temp_L);
+  LogGL temp_log_gl;
+  temp_log_gl.resize(P.getTotalNum());
+  evaluateLog(P, temp_log_gl);
 }
 
 void WaveFunctionComponent::mw_recompute(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -230,11 +250,10 @@ void WaveFunctionComponent::mw_completeUpdates(const RefVectorWithLeader<WaveFun
 }
 
 WaveFunctionComponent::LogValue WaveFunctionComponent::evaluateGL(const ParticleSet& P,
-                                                                  ParticleSet::ParticleGradient& G,
-                                                                  ParticleSet::ParticleLaplacian& L,
+                                                                  LogGL& log_gl,
                                                                   bool fromscratch)
 {
-  return evaluateLog(P, G, L);
+  return evaluateLog(P, log_gl);
 }
 
 void WaveFunctionComponent::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -245,7 +264,14 @@ void WaveFunctionComponent::mw_evaluateGL(const RefVectorWithLeader<WaveFunction
 {
   assert(this == &wfc_list.getLeader());
   for (int iw = 0; iw < wfc_list.size(); iw++)
-    wfc_list[iw].evaluateGL(p_list[iw], G_list[iw], L_list[iw], fromscratch);
+  {
+    LogGL log_gl;
+    log_gl.G = G_list[iw].get();
+    log_gl.L = L_list[iw].get();
+    wfc_list[iw].evaluateGL(p_list[iw], log_gl, fromscratch);
+    G_list[iw].get() = log_gl.G;
+    L_list[iw].get() = log_gl.L;
+  }
 }
 
 void WaveFunctionComponent::extractOptimizableObjectRefs(UniqueOptObjRefs&)

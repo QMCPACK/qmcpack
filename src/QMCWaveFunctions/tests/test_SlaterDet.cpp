@@ -28,12 +28,10 @@ public:
       : DiracDeterminantBase(getClassName(), spos, first, last)
   {}
   std::string getClassName() const override { return "DummyDiracDetWithMW"; }
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
-    G = 0.0;
-    L = 0.0;
+    log_gl.G = 0.0;
+    log_gl.L = 0.0;
     return 0.0;
   }
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override {}

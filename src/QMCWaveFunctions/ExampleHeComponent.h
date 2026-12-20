@@ -41,9 +41,7 @@ public:
   void checkOutVariables(const OptVariables& active) override { my_vars_.getIndex(active); }
   void resetParametersExclusive(const OptVariables& active) override;
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override {}
 

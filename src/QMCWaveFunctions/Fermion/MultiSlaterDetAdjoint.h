@@ -67,9 +67,7 @@ public:
   int getDetSize() const { return static_cast<int>(Dets.size()); }
   std::vector<TWFFastDerivWrapper::MultiDiracDetView> getMultiDiracDetViews() const override;
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   void prepareGroup(ParticleSet& P, int ig) override;
 

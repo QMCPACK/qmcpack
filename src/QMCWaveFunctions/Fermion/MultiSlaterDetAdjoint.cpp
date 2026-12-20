@@ -94,9 +94,7 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateVGLFromDets(const
   return total_log;
 }
 
-WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateLog(const ParticleSet& P,
-                                                                   ParticleSet::ParticleGradient& G,
-                                                                   ParticleSet::ParticleLaplacian& L)
+WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   ScopedTimer local_timer(EvaluateTimer_);
   for (size_t id = 0; id < Dets.size(); ++id)
@@ -109,10 +107,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateLog(const Particl
 
   log_value_ = evaluateVGLFromDets(P, myG, myL);
 
-  G += myG;
-  for (size_t i = 0; i < L.size(); ++i)
-    L[i] += myL[i] - dot(myG[i], myG[i]);
-
+  log_gl.G += myG;
+  for (size_t i = 0; i < log_gl.L.size(); ++i)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
   return log_value_;
 }
 

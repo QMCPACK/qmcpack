@@ -783,9 +783,13 @@ bool WaveFunctionTester::checkGradientAtConfiguration(MCWalkerConfiguration::Wal
 
     ParticleSet::ParticleGradient G(nat), tmpG(nat), G1(nat);
     ParticleSet::ParticleLaplacian L(nat), tmpL(nat), L1(nat);
+    WaveFunctionComponent::LogGL log_gl, tmp_log_gl;
+    log_gl.resizeAndReset(nat);
+    tmp_log_gl.resizeAndReset(nat);
 
-
-    LogValue logpsi1 = orb->evaluateLog(W, G, L);
+    LogValue logpsi1 = orb->evaluateLog(W, log_gl);
+    G                = log_gl.G;
+    L                = log_gl.L;
 
     fail_log << "WaveFunctionComponent " << iorb << " " << orb->getClassName() << " log psi = " << logpsi1 << std::endl;
 
@@ -799,7 +803,8 @@ bool WaveFunctionTester::checkGradientAtConfiguration(MCWalkerConfiguration::Wal
       ParticleSet::SingleParticlePos zeroR;
       W.makeMove(it->index, zeroR);
 
-      LogValue logpsi0 = orb->evaluateLog(W, tmpG, tmpL);
+      tmp_log_gl.reset();
+      LogValue logpsi0 = orb->evaluateLog(W, tmp_log_gl);
 #if defined(QMC_COMPLEX)
       ValueType logpsi(logpsi0.real(), logpsi0.imag());
 #else
@@ -830,8 +835,13 @@ bool WaveFunctionTester::checkGradientAtConfiguration(MCWalkerConfiguration::Wal
       {
         ParticleSet::ParticleGradient G(nat), tmpG(nat), G1(nat);
         ParticleSet::ParticleLaplacian L(nat), tmpL(nat), L1(nat);
+        WaveFunctionComponent::LogGL log_gl, tmp_log_gl;
+        log_gl.resizeAndReset(nat);
+        tmp_log_gl.resizeAndReset(nat);
         DiracDeterminantBase& det = sd->getDet(isd);
-        LogValue logpsi2          = det.evaluateLog(W, G, L); // this won't work with backflow
+        LogValue logpsi2 = det.evaluateLog(W, log_gl); // this won't work with backflow
+        G                         = log_gl.G;
+        L                         = log_gl.L;
         fail_log << "  Slater Determiant " << isd << " (for particles " << det.getFirstIndex() << " to "
                  << det.getLastIndex() << ") log psi = " << logpsi2 << std::endl;
         // Should really check the condition number on the matrix determinant.
@@ -848,7 +858,8 @@ bool WaveFunctionTester::checkGradientAtConfiguration(MCWalkerConfiguration::Wal
           W.R[it->index] = it->r;
           W.update();
 
-          LogValue logpsi0 = det.evaluateLog(W, tmpG, tmpL);
+          tmp_log_gl.reset();
+          LogValue logpsi0 = det.evaluateLog(W, tmp_log_gl);
 #if defined(QMC_COMPLEX)
           ValueType logpsi(logpsi0.real(), logpsi0.imag());
 #else

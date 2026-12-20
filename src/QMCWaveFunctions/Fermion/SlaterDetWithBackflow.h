@@ -55,9 +55,7 @@ public:
     }
   }
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   void registerData(ParticleSet& P, WFBufferType& buf) override;
   LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;

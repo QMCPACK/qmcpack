@@ -173,8 +173,18 @@ TEST_CASE("DiracDeterminantWithBackflow zero backflow matches DiracDeterminant",
 
   elec.update();
   bf->evaluate(elec);
-  const LogValue log_bf  = det_bf.evaluateLog(elec, G_bf, L_bf);
-  const LogValue log_ref = det_ref.evaluateLog(elec, G_ref, L_ref);
+  WaveFunctionComponent::LogGL _log_gl_0;
+  _log_gl_0.G = G_bf;
+  _log_gl_0.L = L_bf;
+  const LogValue log_bf = det_bf.evaluateLog(elec, _log_gl_0);
+  G_bf = _log_gl_0.G;
+  L_bf = _log_gl_0.L;
+  WaveFunctionComponent::LogGL _log_gl_1;
+  _log_gl_1.G = G_ref;
+  _log_gl_1.L = L_ref;
+  const LogValue log_ref = det_ref.evaluateLog(elec, _log_gl_1);
+  G_ref = _log_gl_1.G;
+  L_ref = _log_gl_1.L;
 
   CHECK(log_bf == LogComplexApprox(log_ref));
   for (int i = 0; i < elec.getTotalNum(); ++i)
@@ -235,7 +245,12 @@ TEST_CASE("DiracDeterminantWithBackflow evaluateLog", "[wavefunction]")
 
   elec.update();
   bf->evaluate(elec);
-  const LogValue log_val = det.evaluateLog(elec, G, L);
+  WaveFunctionComponent::LogGL _log_gl_2;
+  _log_gl_2.G = G;
+  _log_gl_2.L = L;
+  const LogValue log_val = det.evaluateLog(elec, _log_gl_2);
+  G = _log_gl_2.G;
+  L = _log_gl_2.L;
 
   // Also check evalGrad matches G for all particles (including opposite-spin particles)
   for (int i = 0; i < nat; ++i)
@@ -320,7 +335,12 @@ TEST_CASE("DiracDeterminantWithBackflow pbyp ratio, ratioGrad, acceptMove, resto
 
   elec.update();
   bf->evaluate(elec);
-  const LogValue log_init = det.evaluateLog(elec, G_init, L_init);
+  WaveFunctionComponent::LogGL _log_gl_3;
+  _log_gl_3.G = G_init;
+  _log_gl_3.L = L_init;
+  const LogValue log_init = det.evaluateLog(elec, _log_gl_3);
+  G_init = _log_gl_3.G;
+  L_init = _log_gl_3.L;
 
   // Reference ParticleSet for full recomputation at proposed positions
   ParticleSet elec_ref(elec);
@@ -341,7 +361,12 @@ TEST_CASE("DiracDeterminantWithBackflow pbyp ratio, ratioGrad, acceptMove, resto
       bf_ref->evaluate(elec_ref);
       G_ref = 0.0;
       L_ref = 0.0;
-      const LogValue log_moved = det_ref->evaluateLog(elec_ref, G_ref, L_ref);
+      WaveFunctionComponent::LogGL _log_gl_p0;
+      _log_gl_p0.G = G_ref;
+      _log_gl_p0.L = L_ref;
+      const LogValue log_moved = det_ref->evaluateLog(elec_ref, _log_gl_p0);
+      G_ref = _log_gl_p0.G;
+      L_ref = _log_gl_p0.L;
       const PsiValue expected_ratio = LogToValue<PsiValue>::convert(log_moved - det.get_log_value());
 
       // Propose and reject
@@ -370,7 +395,12 @@ TEST_CASE("DiracDeterminantWithBackflow pbyp ratio, ratioGrad, acceptMove, resto
       bf->evaluate(elec);
       G_init = 0.0;
       L_init = 0.0;
-      det.evaluateLog(elec, G_init, L_init);
+      WaveFunctionComponent::LogGL _log_gl_4;
+      _log_gl_4.G = G_init;
+      _log_gl_4.L = L_init;
+      det.evaluateLog(elec, _log_gl_4);
+      G_init = _log_gl_4.G;
+      L_init = _log_gl_4.L;
       elec_ref.R[iat] = orig_r;
     }
   }
@@ -385,7 +415,12 @@ TEST_CASE("DiracDeterminantWithBackflow pbyp ratio, ratioGrad, acceptMove, resto
     bf_ref->evaluate(elec_ref);
     G_ref = 0.0;
     L_ref = 0.0;
-    const LogValue log_moved = det_ref->evaluateLog(elec_ref, G_ref, L_ref);
+    WaveFunctionComponent::LogGL _log_gl_p1;
+    _log_gl_p1.G = G_ref;
+    _log_gl_p1.L = L_ref;
+    const LogValue log_moved = det_ref->evaluateLog(elec_ref, _log_gl_p1);
+    G_ref = _log_gl_p1.G;
+    L_ref = _log_gl_p1.L;
     const PsiValue expected_ratio = LogToValue<PsiValue>::convert(log_moved - log_init);
 
     // Propose and reject
@@ -463,7 +498,12 @@ TEST_CASE("DiracDeterminantWithBackflow buffer operations and makeCopyWithBF", "
   L_clone = 0.0;
   elec_clone.update();
   bf_clone->evaluate(elec_clone);
-  const LogValue log_clone = det_clone->evaluateLog(elec_clone, G_clone, L_clone);
+  WaveFunctionComponent::LogGL _log_gl_p2;
+  _log_gl_p2.G = G_clone;
+  _log_gl_p2.L = L_clone;
+  const LogValue log_clone = det_clone->evaluateLog(elec_clone, _log_gl_p2);
+  G_clone = _log_gl_p2.G;
+  L_clone = _log_gl_p2.L;
   CHECK(log_clone == LogComplexApprox(log_buf));
   for (int i = 0; i < nat; ++i)
   {
@@ -481,7 +521,12 @@ TEST_CASE("DiracDeterminantWithBackflow buffer operations and makeCopyWithBF", "
   ParticleSet::ParticleLaplacian L_pert(nat);
   G_pert = 0.0;
   L_pert = 0.0;
-  det.evaluateLog(elec, G_pert, L_pert);
+  WaveFunctionComponent::LogGL _log_gl_5;
+  _log_gl_5.G = G_pert;
+  _log_gl_5.L = L_pert;
+  det.evaluateLog(elec, _log_gl_5);
+  G_pert = _log_gl_5.G;
+  L_pert = _log_gl_5.L;
   REQUIRE(std::abs(det.get_log_value() - log_buf) > 1e-3);
 
   elec.R[0] = saved_r0;
@@ -521,7 +566,12 @@ TEST_CASE("DiracDeterminantWithBackflow evaluateDerivatives", "[wavefunction]")
 
   elec.update();
   bf->evaluate(elec);
-  det.evaluateLog(elec, elec.G, elec.L);
+  WaveFunctionComponent::LogGL _log_gl_6;
+  _log_gl_6.G = elec.G;
+  _log_gl_6.L = elec.L;
+  det.evaluateLog(elec, _log_gl_6);
+  elec.G = _log_gl_6.G;
+  elec.L = _log_gl_6.L;
 
   Vector<Value> dlogpsi(nvars), dhpsioverpsi(nvars);
   dlogpsi      = 0.0;

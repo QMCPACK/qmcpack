@@ -112,7 +112,12 @@ void check_strain_derivatives(WaveFunctionComponent& wfc,
     L.resize(nel);
     G = 0.0;
     L = 0.0;
-    wfc.evaluateLog(sys.elec, G, L);
+    WaveFunctionComponent::LogGL log_gl;
+    log_gl.G = G;
+    log_gl.L = L;
+    wfc.evaluateLog(sys.elec, log_gl);
+    G = log_gl.G;
+    L = log_gl.L;
   }
 
   std::vector<ParticleSet::PosType> moves(sys.deltaV.begin(), sys.deltaV.end());

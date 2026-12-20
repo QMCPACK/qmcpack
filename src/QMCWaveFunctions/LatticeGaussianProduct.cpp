@@ -49,10 +49,10 @@ LatticeGaussianProduct::~LatticeGaussianProduct() = default;
      *such that \f[ G[i]+={\bf \nabla}_i J({\bf R}) \f]
      *and \f[ L[i]+=\nabla^2_i J({\bf R}). \f]
      */
-LatticeGaussianProduct::LogValue LatticeGaussianProduct::evaluateLog(const ParticleSet& P,
-                                                                     ParticleSet::ParticleGradient& G,
-                                                                     ParticleSet::ParticleLaplacian& L)
+LatticeGaussianProduct::LogValue LatticeGaussianProduct::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
+  auto& G = log_gl.G;
+  auto& L = log_gl.L;
   const auto& d_table = P.getDistTableAB(myTableID);
   int icent           = 0;
   log_value_          = 0.0;

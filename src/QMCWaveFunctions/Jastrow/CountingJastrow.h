@@ -216,15 +216,13 @@ public:
   }
 
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
     evaluateExponents(P);
     for (int i = 0; i < num_els; ++i)
     {
-      G[i] += Jgrad[i];
-      L[i] += Jlap[i];
+      log_gl.G[i] += Jgrad[i];
+      log_gl.L[i] += Jlap[i];
     }
     log_value_ = Jval;
     return log_value_;
@@ -421,7 +419,12 @@ public:
 
   void registerData(ParticleSet& P, WFBufferType& buf) override
   {
-    LogValue logValue     = evaluateLog(P, P.G, P.L);
+    LogGL temp_log_gl;
+    temp_log_gl.G = P.G;
+    temp_log_gl.L = P.L;
+    evaluateLog(P, temp_log_gl);
+    P.G               = temp_log_gl.G;
+    P.L               = temp_log_gl.L;
     RealType* Jlap_begin  = &Jlap[0];
     RealType* Jlap_end    = Jlap_begin + Jlap.size();
     RealType* Jgrad_begin = &Jgrad[0][0];
@@ -435,7 +438,12 @@ public:
 
   LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override
   {
-    LogValue logValue     = evaluateLog(P, P.G, P.L);
+    LogGL temp_log_gl;
+    temp_log_gl.G = P.G;
+    temp_log_gl.L = P.L;
+    evaluateLog(P, temp_log_gl);
+    P.G               = temp_log_gl.G;
+    P.L               = temp_log_gl.L;
     RealType* Jlap_begin  = &Jlap[0];
     RealType* Jlap_end    = Jlap_begin + Jlap.size();
     RealType* Jgrad_begin = &Jgrad[0][0];

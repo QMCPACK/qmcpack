@@ -51,14 +51,12 @@ void SlaterDetWithBackflow::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<V
     Dets[i]->evaluateRatiosAlltoOne(P, ratios);
 }
 
-SlaterDetWithBackflow::LogValue SlaterDetWithBackflow::evaluateLog(const ParticleSet& P,
-                                                                   ParticleSet::ParticleGradient& G,
-                                                                   ParticleSet::ParticleLaplacian& L)
+SlaterDetWithBackflow::LogValue SlaterDetWithBackflow::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   BFTrans->evaluate(P);
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->evaluateLog(P, G, L);
+    log_value_ += Dets[i]->evaluateLog(P, log_gl);
   return log_value_;
 }
 
@@ -173,8 +171,13 @@ void SlaterDetWithBackflow::testDerivGL(ParticleSet& P)
     for (OptimizableObject& obj : opt_obj_refs)
       obj.checkInVariablesExclusive(wfvar_prime);
     BFTrans->evaluate(P);
+    LogGL log_gl1;
+    log_gl1.resizeAndReset(P.getTotalNum());
+    psi1 = 0.0;
     for (int k = 0; k < Dets.size(); k++)
-      psi1 += Dets[k]->evaluateLog(P, G1, L1);
+      psi1 += Dets[k]->evaluateLog(P, log_gl1);
+    G1 = log_gl1.G;
+    L1 = log_gl1.L;
 
     for (int j = 0; j < Nvars; j++)
       wfvar_prime[j] = wfVars[j];
@@ -182,8 +185,13 @@ void SlaterDetWithBackflow::testDerivGL(ParticleSet& P)
     for (OptimizableObject& obj : opt_obj_refs)
       obj.checkInVariablesExclusive(wfvar_prime);
     BFTrans->evaluate(P);
+    LogGL log_gl2;
+    log_gl2.resizeAndReset(P.getTotalNum());
+    psi2 = 0.0;
     for (int k = 0; k < Dets.size(); k++)
-      psi2 += Dets[k]->evaluateLog(P, G2, L2);
+      psi2 += Dets[k]->evaluateLog(P, log_gl2);
+    G2 = log_gl2.G;
+    L2 = log_gl2.L;
 
     ParticleSet::SingleParticleValue tmp = 0.0;
     for (int q = 0; q < P.getTotalNum(); q++)

@@ -48,9 +48,7 @@ public:
 
   std::string getClassName() const override { return "LatticeGaussianProduct"; }
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   PsiValue ratio(ParticleSet& P, int iat) override;
 

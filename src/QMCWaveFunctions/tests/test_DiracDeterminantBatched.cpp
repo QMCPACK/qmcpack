@@ -590,7 +590,12 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   //In this section, we're going to test that values and various derivatives come out
   //correctly at the reference configuration.
 
-  LogValue logref = dd.evaluateLog(elec_, G, L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G        = G;
+  log_gl.L        = L;
+  LogValue logref = dd.evaluateLog(elec_, log_gl);
+  G               = log_gl.G;
+  L               = log_gl.L;
 
   CHECK(logref == ComplexApprox(Value(-1.1619939279564413, 0.8794794652468605)));
   CHECK(G[0][0] == ComplexApprox(Value(0.13416635, 0.2468612)));
@@ -678,7 +683,12 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   G      = 0.0; //evalauteLog += onto the G and L arguments.  So we zero them out.
   L      = 0.0;
   SG     = 0.0;
-  lognew = dd.evaluateLog(elec_, G, L);
+  WaveFunctionComponent::LogGL log_gl_new;
+  log_gl_new.G = G;
+  log_gl_new.L = L;
+  lognew = dd.evaluateLog(elec_, log_gl_new);
+  G            = log_gl_new.G;
+  L            = log_gl_new.L;
 
   for (int iat = 0; iat < nelec; iat++)
     dd.evalGradWithSpin(elec_, iat, SG[iat]);

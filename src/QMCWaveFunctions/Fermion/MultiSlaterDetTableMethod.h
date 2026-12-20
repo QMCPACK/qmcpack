@@ -96,9 +96,7 @@ public:
                              ParticleSet::ParticleGradient& g_tmp,
                              ParticleSet::ParticleLaplacian& l_tmp);
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   /** Compute ratios of the individual Slater determinants and the total MSD value.
    *\f[

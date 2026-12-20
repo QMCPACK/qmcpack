@@ -112,10 +112,11 @@ void DiracDeterminantWithBackflow::registerData(ParticleSet& P, WFBufferType& bu
   LastAddressOfGGG  = FirstAddressOfGGG + NumPtcls * norb * DIM * DIM;
   FirstAddressOfFm  = &(Fmatdiag[0][0]); //[0];
   LastAddressOfFm   = FirstAddressOfFm + NumOrbitals * DIM;
-  myG_temp = 0.0;
-  myL_temp = 0.0;
-  //ValueType x=evaluate(P,myG,myL);
-  log_value_ = evaluateLog(P, myG_temp, myL_temp);
+  LogGL temp_log_gl;
+  temp_log_gl.resizeAndReset(P.getTotalNum());
+  evaluateLog(P, temp_log_gl);
+  myG_temp = temp_log_gl.G;
+  myL_temp = temp_log_gl.L;
   P.G += myG_temp;
   P.L += myL_temp;
   //add the data: determinant, inverse, gradient and laplacians
@@ -136,9 +137,11 @@ DiracDeterminantWithBackflow::LogValue DiracDeterminantWithBackflow::updateBuffe
   // for now, always recalculate from scratch
   // enable from_scratch = true later
   UpdateTimer.start();
-  myG_temp   = 0.0;
-  myL_temp   = 0.0;
-  log_value_ = evaluateLog(P, myG_temp, myL_temp);
+  LogGL temp_log_gl;
+  temp_log_gl.resizeAndReset(P.getTotalNum());
+  evaluateLog(P, temp_log_gl);
+  myG_temp = temp_log_gl.G;
+  myL_temp = temp_log_gl.L;
   P.G += myG_temp;
   P.L += myL_temp;
   //copy psiM to psiM_temp
@@ -466,9 +469,7 @@ void DiracDeterminantWithBackflow::testL(ParticleSet& P)
  *contribution of the determinant to G(radient) and L(aplacian)
  *for local energy calculations.
  */
-DiracDeterminantWithBackflow::LogValue DiracDeterminantWithBackflow::evaluateLog(const ParticleSet& P,
-                                                                                 ParticleSet::ParticleGradient& G,
-                                                                                 ParticleSet::ParticleLaplacian& L)
+DiracDeterminantWithBackflow::LogValue DiracDeterminantWithBackflow::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   //testGG(P);
   //testL(P);
@@ -538,8 +539,8 @@ DiracDeterminantWithBackflow::LogValue DiracDeterminantWithBackflow::evaluateLog
   }
   for (int i = 0; i < num; i++)
   {
-    L[i] += myL[i];
-    G[i] += myG[i];
+    log_gl.L[i] += myL[i];
+    log_gl.G[i] += myG[i];
   }
   return log_value_;
 }

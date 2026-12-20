@@ -183,12 +183,10 @@ public:
   /// Rebuild the ion-centered compact electron neighbor lists (@c elecs_inside*) from @p P.
   void build_compact_list(const ParticleSet& P);
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
     recompute(P);
-    return log_value_ = computeGL(G, L);
+    return log_value_ = computeGL(log_gl.G, log_gl.L);
   }
 
   /// Compute the per-electron spatial Hessian \f$ \nabla_j \nabla_j \ln J_3 \f$ into @p grad_grad_psi.
@@ -280,11 +278,10 @@ public:
     build_compact_list(P);
   }
 
-  LogValue evaluateGL(const ParticleSet& P,
-                      ParticleSet::ParticleGradient& G,
-                      ParticleSet::ParticleLaplacian& L,
-                      bool fromscratch = false) override
-  { return log_value_ = computeGL(G, L); }
+  LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch = false) override
+  {
+    return log_value_ = computeGL(log_gl.G, log_gl.L);
+  }
 
   /** Evaluate parameter derivatives @p dlogpsi and kinetic-energy derivatives @p dhpsioverpsi.
    * Contracts @c P.G on the fly in raw \f$ \gamma \f$-space and projects through each unique

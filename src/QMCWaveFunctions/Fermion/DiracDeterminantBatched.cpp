@@ -673,13 +673,11 @@ void DiracDeterminantBatched<PL, VT, FPVT>::computeGL(ParticleSet::ParticleGradi
 template<PlatformKind PL, typename VT, typename FPVT>
 typename DiracDeterminantBatched<PL, VT, FPVT>::LogValue DiracDeterminantBatched<PL, VT, FPVT>::evaluateGL(
     const ParticleSet& P,
-    ParticleSet::ParticleGradient& G,
-    ParticleSet::ParticleLaplacian& L,
+    LogGL& log_gl,
     bool fromscratch)
 {
   if (fromscratch)
-    // this updates LogValue
-    evaluateLog(P, G, L);
+    evaluateLog(P, log_gl);
   else
   {
     if (UpdateMode == ORB_PBYP_RATIO)
@@ -688,7 +686,7 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::LogValue DiracDeterminantBatched
       phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_host, dpsiM, d2psiM);
     }
     UpdateMode = ORB_WALKER;
-    computeGL(G, L);
+    computeGL(log_gl.G, log_gl.L);
   }
   return log_value_;
 }
@@ -757,7 +755,12 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::LogValue DiracDeterminantBatched
     WFBufferType& buf,
     bool fromscratch)
 {
-  evaluateGL(P, P.G, P.L, fromscratch);
+  LogGL temp_log_gl;
+  temp_log_gl.G = P.G;
+  temp_log_gl.L = P.L;
+  evaluateGL(P, temp_log_gl, fromscratch);
+  P.G = temp_log_gl.G;
+  P.L = temp_log_gl.L;
   ScopedTimer local_timer(BufferTimer);
   buf.put(psiMinv_.first_address(), psiMinv_.last_address());
   buf.put(dpsiM.first_address(), dpsiM.last_address());
@@ -1138,11 +1141,10 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL,
 template<PlatformKind PL, typename VT, typename FPVT>
 typename DiracDeterminantBatched<PL, VT, FPVT>::LogValue DiracDeterminantBatched<PL, VT, FPVT>::evaluateLog(
     const ParticleSet& P,
-    ParticleSet::ParticleGradient& G,
-    ParticleSet::ParticleLaplacian& L)
+    LogGL& log_gl)
 {
   recompute(P);
-  computeGL(G, L);
+  computeGL(log_gl.G, log_gl.L);
   return log_value_;
 }
 

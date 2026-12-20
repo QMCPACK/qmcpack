@@ -82,10 +82,9 @@ public:
   // the value type for psi(r')/psi(r)
   using PsiValue = QTFull::ValueType;
 
-  /// wavefunction log value, gradient, and laplacian
+  /// wavefunction gradient and laplacian
   struct LogGL
   {
-    LogValue log_psi_{0.0};
     ParticleSet::ParticleGradient G;
     ParticleSet::ParticleLaplacian L;
 
@@ -97,9 +96,8 @@ public:
 
     void reset()
     {
-      log_psi_ = LogValue(0.0);
-      G        = 0.0;
-      L        = 0.0;
+      G = 0.0;
+      L = 0.0;
     }
 
     void resizeAndReset(size_t n)
@@ -172,9 +170,7 @@ public:
    * Mainly for walker-by-walker move. The initial stage of particle-by-particle
    * move also uses this. causes complete state update in WFC's
    */
-  virtual LogValue evaluateLog(const ParticleSet& P,
-                               ParticleSet::ParticleGradient& G,
-                               ParticleSet::ParticleLaplacian& L) = 0;
+  virtual LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) = 0;
 
   /** evaluate from scratch the same type WaveFunctionComponent of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
@@ -439,10 +435,7 @@ public:
    *        all the internal data are recomputed from scratch.
    * @return log(psi)
    */
-  virtual LogValue evaluateGL(const ParticleSet& P,
-                              ParticleSet::ParticleGradient& G,
-                              ParticleSet::ParticleLaplacian& L,
-                              bool fromscratch);
+  virtual LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch);
 
   /** evaluate gradients and laplacian of the same type WaveFunctionComponent of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
