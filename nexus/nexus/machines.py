@@ -45,11 +45,13 @@
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import platform
 import subprocess
 from copy import deepcopy
 from pathlib import Path
+from shlex import quote
 from socket import gethostname
 from subprocess import CalledProcessError, Popen
 from types import MappingProxyType
@@ -1627,6 +1629,11 @@ class Supercomputer(Machine):
         #   that job is assumed to be complete.
 
         self.system_queue = obj()
+        self.initialize_job_states()
+    #end def __init__
+
+
+    def initialize_job_states(self):
         if self.queue_querier=='qstat':
             self.job_states=dict(E = 'exiting',
                                  H = 'held',
@@ -1729,7 +1736,7 @@ class Supercomputer(Machine):
             raise NotImplementedError(msg)
         #end if
 
-    #end def __init__
+    #end def initialize_job_states
 
 
     # test needed
@@ -1772,7 +1779,7 @@ class Supercomputer(Machine):
 
         self.pre_process_job(job)
 
-        job.subfile = job.name+'.'+self.sub_launcher+'.in'
+        job.subfile = self.submission_file(job)
         no_cores = job.cores is None
         no_nodes = job.nodes is None
         if no_cores and no_nodes:
@@ -2085,6 +2092,11 @@ class Supercomputer(Machine):
             msg = 'ability to query queue with '+self.queue_querier+' has not yet been implemented'
             raise NotImplementedError(msg)
         #end if
+        return self.update_processes()
+    #end def query_queue
+
+
+    def update_processes(self):
         done = []
         for pid,process in self.processes.items():
             if pid not in self.system_queue or self.system_queue[pid]=='complete' or nexus_config.generate_only:
@@ -2101,7 +2113,7 @@ class Supercomputer(Machine):
             del self.processes[pid]
         #end for
         return self.system_queue
-    #end def query_queue
+    #end def update_processes
 
 
     def submit_jobs(self):
@@ -2149,8 +2161,7 @@ class Supercomputer(Machine):
             job.status = job.states.running
             process = obj()
             process.job = job
-            out,err,rc = execute(command)
-            output=out+'\n'+err
+            output = self.execute_submission(command)
             pid = self.read_process_id(output)
             if pid is None:
                 msg = (
@@ -2167,6 +2178,12 @@ class Supercomputer(Machine):
         #end if
         self.leave()
     #end def submit_job
+
+
+    def execute_submission(self,command):
+        out,err,rc = execute(command)
+        return out+'\n'+err
+    #end def execute_submission
 
 
     def sub_command(self,job):
@@ -2198,8 +2215,13 @@ class Supercomputer(Machine):
     #end def setup_environment
 
 
+    def submission_file(self,job):
+        return job.name+'.'+self.sub_launcher+'.in'
+    #end def submission_file
+
+
     def write_job(self,job,*,file=False):
-        job.subfile = job.name+'.'+self.sub_launcher+'.in'
+        job.subfile = self.submission_file(job)
         if job.template is None:
             env = self.setup_environment(job)
             command = job.run_command(self.app_launcher,serial=job.serial)
@@ -2449,6 +2471,320 @@ class Supercomputer(Machine):
     #end def read_process_id
 
 #end class Supercomputer
+
+
+class FluxMachine(Supercomputer):
+    """Represent a batch machine using the Flux scheduler.
+
+    This class supplies Flux-specific state mappings, launcher options,
+    submission filenames and quoting, submission error handling, job-ID
+    conversion, monitoring, and cancellation. New Flux machines can inherit
+    these behaviors without changing :class:`Supercomputer`'s scheduler
+    dispatch. See :class:`Eldorado` for a registered machine and site-specific
+    setup examples.
+
+    Parameters
+    ----------
+    nodes : int
+        Total number of compute nodes on the machine.
+    procs_per_node : int
+        Number of processors or sockets per node.
+    cores_per_proc : int
+        Number of CPU cores per processor or socket.
+    ram_per_node : int or float
+        Memory per node, in the same units used by other Nexus machines.
+    queue_size : int, default=1000
+        Maximum number of concurrent submitted jobs tracked by Nexus.
+    **kwargs
+        Additional :class:`Supercomputer` constructor arguments, such as
+        ``name``. The default commands are ``flux run``, ``flux batch``,
+        ``flux jobs``, and ``flux cancel``.
+
+    Notes
+    -----
+    Flux must be available in the environment where Nexus runs, and that
+    environment must be connected to the system Flux instance. A job's
+    ``presub`` commands run inside the allocation, not before Nexus invokes
+    Flux. Use ``postsub`` for commands after the application, or ``template``
+    for a complete custom script.
+
+    Nexus writes ``<job-name>.flux`` and submits it with
+    ``flux batch <job-name>.flux``. The script requests the node count and
+    walltime without adding batch ``--exclusive``. The generic launcher is
+    ``flux run -N <nodes> -n <processes> -c <threads> -x``; subclasses can
+    override the launcher options for their site's resource and binding rules.
+    Output paths, optional ``queue``, ``account`` (as ``--bank``), and
+    ``constraint`` (as ``--requires``) are included in ``#FLUX:`` directives.
+    Additional batch and launcher options can be supplied through
+    ``sub_options`` and ``run_options``. GPU resource or binding options should
+    be supplied explicitly when required by the site. Slurm-specific fields
+    such as ``qos`` and ``reservation`` are not translated to Flux options.
+
+    Printable Flux job IDs are converted to decimal with
+    ``flux job id --to=dec``, so submission, monitoring, and restarted Nexus
+    runs use consistent IDs. Monitoring uses ``flux jobs --json -a -c 0`` to
+    include inactive jobs and avoid the default result limit. A failed query
+    or malformed response raises an error without marking tracked jobs
+    finished. Inactive or missing jobs finish Nexus's scheduler tracking; this
+    does not imply application success, which simulation output analysis
+    determines. ``generate_only=True`` writes scripts without invoking Flux.
+    """
+
+    name = 'flux'
+    batch_capable = True
+
+    def __init__(self,nodes,procs_per_node,cores_per_proc,ram_per_node,
+                 queue_size=1000,**kwargs):
+        launchers = dict(
+            app_launcher = 'flux run',
+            sub_launcher = 'flux batch',
+            queue_querier = 'flux jobs',
+            job_remover = 'flux cancel',
+            )
+        launchers.update(kwargs)
+        super().__init__(nodes,procs_per_node,cores_per_proc,ram_per_node,
+                         queue_size,**launchers)
+    #end def __init__
+
+
+    def initialize_job_states(self):
+        self.job_states = {
+            1: 'waiting', 2: 'waiting', 4: 'waiting', 8: 'queued',
+            16: 'running', 32: 'exiting', 64: 'complete',
+            'NEW': 'waiting', 'DEPEND': 'waiting', 'PRIORITY': 'waiting',
+            'SCHED': 'queued', 'RUN': 'running', 'CLEANUP': 'exiting',
+            'INACTIVE': 'complete',
+            }
+    #end def initialize_job_states
+
+
+    def process_job_options(self,job):
+        job.run_options.add(
+            N = '-N '+str(job.nodes),
+            n = '-n '+str(job.processes),
+            c = '-c '+str(job.threads),
+            x = '-x',
+            )
+    #end def process_job_options
+
+
+    def submission_file(self,job):
+        return job.name+'.flux'
+    #end def submission_file
+
+
+    def sub_command(self,job):
+        return self.sub_launcher+job.sub_options.write()+' '+quote(job.subfile)
+    #end def sub_command
+
+
+    def execute_submission(self,command):
+        out,err,rc = execute(command)
+        output = out+'\n'+err
+        if rc!=0:
+            raise RuntimeError('Flux batch submission failed:\n'+output)
+        #end if
+        return output
+    #end def execute_submission
+
+
+    def submit_job(self,job):
+        directory = os.getcwd()
+        status = job.status
+        try:
+            super().submit_job(job)
+        except Exception:
+            job.status = status
+            self.running.discard(job.internal_id)
+            raise
+        finally:
+            os.chdir(directory)
+        #end try
+    #end def submit_job
+
+
+    def read_process_id(self,output):
+        for line in output.splitlines():
+            token = line.strip()
+            if token.isdigit():
+                return int(token)
+            elif token.startswith(('f','ƒ')) and len(token.split())==1:
+                out,err,rc = execute('flux job id --to=dec '+quote(token))
+                if rc==0 and out.strip().isdigit():
+                    return int(out.strip())
+                #end if
+            #end if
+        #end for
+        return None
+    #end def read_process_id
+
+
+    def query_queue(self,out=None):
+        if self.query_with_username and self.user is None:
+            msg = (
+                f'querying queue on machine "{self.name}" requires user name\n'
+                'please provide username via the "user" keyword in settings'
+                )
+            raise RuntimeError(msg)
+        #end if
+        if out is None and nexus_config.generate_only:
+            out = '{"jobs":[]}'
+        #end if
+        if out is None:
+            command = 'flux jobs --json -a -c 0'
+            if self.query_with_username:
+                command += ' -u '+quote(self.user)
+            #end if
+            out,err,rc = execute(command)
+            if rc!=0:
+                raise RuntimeError('Flux queue query failed: '+err)
+            #end if
+        #end if
+        records = json.loads(out)['jobs']
+        if not isinstance(records,list):
+            raise ValueError('jobs must be a list')
+        #end if
+        queue = obj()
+        for record in records:
+            pid = record['id']
+            if not isinstance(pid,int) or isinstance(pid,bool):
+                raise ValueError('Flux JSON job IDs must be integers')
+            #end if
+            queue[pid] = self.job_states[record['state']]
+        #end for
+        self.system_queue.clear()
+        self.system_queue.update(queue)
+        return self.update_processes()
+    #end def query_queue
+
+
+    def remove_job(self,job):
+        command = self.job_remover+' '+quote(str(job.system_id))
+        out,err,rc = execute(command)
+        if rc!=0:
+            raise RuntimeError('Flux job cancellation failed: '+err)
+        #end if
+    #end def remove_job
+
+
+    def write_job_header(self,job):
+        header = '#!/bin/bash\n'
+        header += '#FLUX: --job-name='+quote(job.name)+'\n'
+        header += '#FLUX: -N '+str(job.nodes)+'\n'
+        header += '#FLUX: -t '+str(job.total_seconds())+'s\n'
+        if job.outfile is not None:
+            header += '#FLUX: --output='+quote(job.outfile)+'\n'
+        #end if
+        if job.errfile is not None:
+            header += '#FLUX: --error='+quote(job.errfile)+'\n'
+        #end if
+        if job.queue is not None:
+            header += '#FLUX: --queue='+quote(job.queue)+'\n'
+        #end if
+        if job.account is not None:
+            header += '#FLUX: --bank='+quote(job.account)+'\n'
+        #end if
+        if job.constraint is not None:
+            header += '#FLUX: --requires='+quote(job.constraint)+'\n'
+        #end if
+        return header
+    #end def write_job_header
+#end class FluxMachine
+
+
+class Eldorado(FluxMachine):
+    """Represent Sandia's MI300A Eldorado machine using Flux.
+
+    The registered ``eldorado`` machine has 384 compute nodes, each containing
+    four MI300As, 96 CPU cores (24 per MI300A), and 512 GiB of memory. Nexus
+    allows up to 1000 concurrent submitted jobs and imposes no queue or
+    walltime limits; the scheduler still enforces any site policies.
+    Output and error files use the ``.output`` and ``.error`` extensions.
+    See :class:`FluxMachine` for shared submission, monitoring, and
+    cancellation behavior.
+
+    Notes
+    -----
+    An account/bank is required for every job, either through ``account`` on
+    the job or a machine default in ``machine_info``. Nexus writes this as
+    ``#FLUX: --bank=<account>``.
+
+    Parallel jobs launch with ``flux run -N <nodes> -n <4 * nodes> -x`` by
+    default: one MPI rank per GPU. No ``-c`` or binding options are added;
+    binding is handled by the site's mpibind setup. ``threads`` sets
+    ``OMP_NUM_THREADS`` after ``presub``, and an explicit
+    ``processes_per_node`` overrides the rank default. Serial jobs use one
+    process on one node and run the application without the Flux launcher.
+
+    Modules, ROCm variables, and temporary library workarounds are not
+    hardcoded into the machine class, as these change as the machine gets upgrades. However, 
+    due to the complexity of getting a successful build an example is shown below.
+
+    We also note that even though there are nominally 24 CPU cores per MI300A, we should only request at most 21 threads 
+    since 3 are reserved by the system. 
+
+    The example below assumes you've built QMCPACK with USM support. 
+
+    Examples
+    --------
+    .. code-block:: python
+
+        from nexus import job, settings
+
+        settings(machine='eldorado')
+
+        qmc_job = job(
+            account='YOUR_BANK',
+            nodes=16,
+            threads=21,
+            hours=24,
+            presub='''
+        module reset
+        modules=(PrgEnv-amd cray-fftw cray-hdf5-parallel cray-python amd/6.4.3 rocm/6.4.3 cmake/3.29.2)
+        for module_name in "${modules[@]}"; do
+          if [[ "$module_name" == PrgEnv-* ]]; then
+            module swap "PrgEnv-${PE_ENV,,}" "$module_name"
+            unset HIP_PATH
+          else
+            module load "$module_name"
+          fi
+        done
+        export LD_LIBRARY_PATH="${CRAY_LD_LIBRARY_PATH:?}:${LD_LIBRARY_PATH:-}"
+        export LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES=0
+        if [ ! -d qmc_rocblas ]; then
+          mkdir qmc_rocblas
+          cp -rs "$ROCM_PATH"/lib/rocblas/library/* qmc_rocblas
+          rm -f qmc_rocblas/*-xnack-*
+        fi
+        export ROCBLAS_TENSILE_LIBPATH="$PWD/qmc_rocblas"
+        export HSA_XNACK=1
+        ''',
+        )
+    """
+
+    name = 'eldorado'
+    requires_account = True
+    gpu_machine = True
+    gpus_per_node = 4
+    prefixed_output = True
+    outfile_extension = '.output'
+    errfile_extension = '.error'
+
+    def pre_process_job(self,job):
+        if job.processes_per_node is None:
+            job.processes_per_node = 1 if job.serial else self.gpus_per_node
+        #end if
+    #end def pre_process_job
+
+
+    def process_job_options(self,job):
+        job.run_options.add(
+            N = '-N '+str(job.nodes),
+            n = '-n '+str(job.processes),
+            x = '-x',
+            )
+    #end def process_job_options
+#end class Eldorado
 
 
 
@@ -5045,8 +5381,9 @@ Kestrel(      2144,   2,    52,  256,  100,   'srun',   'sbatch',  'squeue', 'sc
 Inti(           13,   2,    64,  256,  100,   'srun',   'sbatch',  'squeue', 'scancel')
 Baseline(      128,   2,    64,  512,  100,   'srun',   'sbatch',  'squeue', 'scancel')
 Besms(         166,   2,    96,  768, 1000,   'srun',   'sbatch',  'squeue', 'scancel')
-Frontier(     9856,   4,    14,   64, 1000,   'srun',   'sbatch',  'squeue', 'scancel')
+Frontier(     9856,   4,    14,   64,   30,   'srun',   'sbatch',  'squeue', 'scancel')
 Aurora(      10624,   2,   102,  512, 1000,'mpiexec',     'qsub',   'qstat',    'qdel')
+Eldorado(      384,   4,    24,  512, 1000)
 
 #machine accessor functions
 get_machine_name = Machine.get_hostname

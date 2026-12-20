@@ -27,8 +27,6 @@
 
 namespace qmcplusplus
 {
-class ResourceCollection;
-
 /** @ingroup nnlist
  * @brief Abstract class to manage operations on pair data between two sets of particles
  * 'target' always refers to the set of particles being moved during random walking.
@@ -41,11 +39,13 @@ class DistanceTable
 public:
   static constexpr unsigned DIM = OHMMS_DIM;
 
-  using IndexType = QMCTraits::IndexType;
-  using RealType  = QMCTraits::RealType;
-  using PosType   = QMCTraits::PosType;
-  using DistRow   = Vector<RealType, aligned_allocator<RealType>>;
-  using DisplRow  = VectorSoaContainer<RealType, DIM>;
+  using IndexType           = QMCTraits::IndexType;
+  using RealType            = QMCTraits::RealType;
+  using PosType             = QMCTraits::PosType;
+  using DistRow             = Vector<RealType, aligned_allocator<RealType>>;
+  using DisplRow            = VectorSoaContainer<RealType, DIM>;
+  using OffloadVector       = Vector<RealType, OffloadAllocator<RealType>>;
+  using OffloadPinnedBuffer = Vector<char, OffloadPinnedAllocator<char>>;
 
 protected:
   /// source particleset
@@ -69,7 +69,7 @@ public:
   /// copy constructor. deleted
   DistanceTable(const DistanceTable&) = delete;
 
-  ///virutal destructor
+  ///virtual destructor
   virtual ~DistanceTable() = default;
 
   ///get modes
@@ -87,7 +87,7 @@ public:
   ///returns the number of centers
   inline size_t centers() const { return origin_.getTotalNum(); }
 
-  ///returns the number of centers
+  ///returns the number of target particles
   inline size_t targets() const { return num_targets_; }
 
   ///returns the number of source particles
@@ -110,21 +110,21 @@ public:
    * @param coords the coordinates of target particles
    */
   virtual void evaluate(const DynamicCoordinates& coords) = 0;
-  virtual void mw_evaluate(const RefVectorWithLeader<DistanceTable>& dt_list,
-                           const RefVectorWithLeader<const DynamicCoordinates>& coords_list) const
+  void mw_evaluate(const RefVectorWithLeader<DistanceTable>& dt_list,
+                   const RefVectorWithLeader<const DynamicCoordinates>& coords_list) const
   {
     for (int iw = 0; iw < dt_list.size(); iw++)
       dt_list[iw].evaluate(coords_list[iw]);
   }
 
-  /** recompute multi walker internal data, recompute
+  /** recompute multi-walker distance tables for walkers marked in recompute
    * @param dt_list the distance table batch
    * @param p_list the target particle set batch
-   * @param recompute if true, must recompute. Otherwise, implementation dependent.
+   * @param recompute if true, recompute that walker's distance table
    */
-  virtual void mw_recompute(const RefVectorWithLeader<DistanceTable>& dt_list,
-                            const RefVectorWithLeader<ParticleSet>& p_list,
-                            const std::vector<bool>& recompute) const
+  void mw_recompute(const RefVectorWithLeader<DistanceTable>& dt_list,
+                    const RefVectorWithLeader<ParticleSet>& p_list,
+                    const std::vector<bool>& recompute) const
   {
     for (int iw = 0; iw < dt_list.size(); iw++)
       if (recompute[iw])
@@ -142,10 +142,8 @@ public:
    */
   virtual void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old = true) = 0;
 
-  /** walker batched version of move. this function may be implemented asynchronously.
-   * Additional synchroniziation for collecting results should be handled by the caller.
-   * If DTModes::NEED_TEMP_DATA_ON_HOST, host data will be updated.
-   * If no consumer requests data on the host, the transfer is skipped.
+  /** walker batched version of move.
+   * For DistanceTableAA, host temporary pair data is only updated when DTModes::NEED_TEMP_DATA_ON_HOST is set.
    */
   virtual void mw_move(const RefVectorWithLeader<DistanceTable>& dt_list,
                        const RefVectorWithLeader<ParticleSet>& p_list,
@@ -157,52 +155,26 @@ public:
       dt_list[iw].move(p_list[iw], rnew_list[iw], iat, prepare_old);
   }
 
-  /** update the distance table by the pair relations from the temporal position.
-   *  Used when a move is accepted in regular mode.
+  /** update the distance table with the temporary pair relations when a move is accepted.
    *  No-op for DistanceTableAA (which computes rows on the fly).
    * @param jat the particle with an accepted move
    */
   virtual void update(IndexType jat) = 0;
 
-  /** fill partially the distance table by the pair relations from the temporary or old particle position.
-   *  Used in forward mode when a move is accepted or rejected.
-   *  No-op for DistanceTableAA.
-   * @param jat the particle with an accepted or rejected move
-   * @param from_temp if true, copy from temp. if false, copy from old
-   */
-  virtual void updatePartial(IndexType jat, bool from_temp)
-  {
-    if (from_temp)
-      update(jat);
-  }
-
-  /** walker batched version of updatePartial.
-   * If not DTModes::NEED_TEMP_DATA_ON_HOST, host data is not up-to-date and host distance table will not be updated.
-   * No-op for DistanceTableAA.
-   */
-  virtual void mw_updatePartial(const RefVectorWithLeader<DistanceTable>& dt_list,
-                                IndexType jat,
-                                const std::vector<bool>& from_temp)
-  {
-    for (int iw = 0; iw < dt_list.size(); iw++)
-      dt_list[iw].updatePartial(jat, from_temp[iw]);
-  }
-
-  /** finalize distance table calculation after particle-by-particle moves
-   * if update() doesn't make the table up-to-date during p-by-p moves
-   * finalizePbyP takes action to bring the table up-to-date
-   */
-  virtual void finalizePbyP(const ParticleSet& P) {}
-
-  /** walker batched version of finalizePbyP
-   * If not DTModes::NEED_TEMP_DATA_ON_HOST, host distance table data is not updated during p-by-p.
+  /** walker batched version of update.
+   * Updates the distance table for walkers whose move was accepted.
    * No-op for DistanceTableAA (which computes rows on the fly).
+   * @param dt_list distance tables across walkers
+   * @param jat the particle index of the proposed move
+   * @param isAccepted acceptance flag for each walker
    */
-  virtual void mw_finalizePbyP(const RefVectorWithLeader<DistanceTable>& dt_list,
-                               const RefVectorWithLeader<ParticleSet>& p_list) const
+  void mw_update(const RefVectorWithLeader<DistanceTable>& dt_list,
+                 IndexType jat,
+                 const std::vector<bool>& isAccepted) const
   {
     for (int iw = 0; iw < dt_list.size(); iw++)
-      dt_list[iw].finalizePbyP(p_list[iw]);
+      if (isAccepted[iw])
+        dt_list[iw].update(jat);
   }
 
   /** find the first nearest neighbor
@@ -214,22 +186,6 @@ public:
    * @return the id of the nearest particle, -1 not found
    */
   virtual int get_first_neighbor(IndexType iat, RealType& r, PosType& dr, bool newpos) const = 0;
-
-  [[noreturn]] inline void print(std::ostream& os)
-  {
-    throw std::runtime_error("DistanceTable::print is not supported");
-  }
-
-  /// initialize a shared resource and hand it to a collection
-  virtual void createResource(ResourceCollection& collection) const {}
-
-  /// acquire a shared resource from a collection
-  virtual void acquireResource(ResourceCollection& collection, const RefVectorWithLeader<DistanceTable>& dt_list) const
-  {}
-
-  /// return a shared resource to a collection
-  virtual void releaseResource(ResourceCollection& collection, const RefVectorWithLeader<DistanceTable>& dt_list) const
-  {}
 };
 
 /** AA type of DistanceTable. 'source' and 'target' are the same set of particles.
@@ -272,8 +228,6 @@ public:
   /** return old displacements set up by move() for optimized distance table consumers
    */
   const DisplRow& getOldDispls() const { return old_dr_; }
-
-  using OffloadVector = Vector<RealType, OffloadAllocator<RealType>>;
 
   /** compute multi-walker new and old distances & displacements for moving particle iat into caller-provided buffer
    * @param p_list particle sets across walkers (must use DC_POS_OFFLOAD)
@@ -450,17 +404,17 @@ public:
     return index;
   }
 
-  /// return multi-walker full (all pairs) distance table data pointer
-  [[noreturn]] virtual const RealType* getMultiWalkerDataPtr() const
-  {
-    throw std::runtime_error(name_ + " multi walker data pointer not supported");
-  }
-
-  /// return stride of per target pctl data. full table data = stride * num of target particles
-  [[noreturn]] virtual size_t getPerTargetPctlStrideSize() const
-  {
-    throw std::runtime_error(name_ + " getPerTargetPctlStrideSize not supported");
-  }
+  /** compute multi-walker distances from source particles to target coordinates into caller-provided buffer
+   * @param dt_list distance tables across walkers (source particle sets must use DC_POS_OFFLOAD)
+   * @param coords_list target particle coordinates across walkers
+   * @param mw_dist caller-owned offload output buffer, resized to at least total_targets * num_padded
+   *        with layout [total_targets][num_padded] where targets are flattened across walkers
+   * @param offload_input caller-owned offload pinned scratch buffer for packed H2D inputs
+   */
+  virtual void mw_evalDists(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
+                            const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
+                            OffloadVector& mw_dist,
+                            OffloadPinnedBuffer& offload_input) const = 0;
 };
 } // namespace qmcplusplus
 #endif

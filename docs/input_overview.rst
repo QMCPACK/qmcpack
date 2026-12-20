@@ -44,43 +44,44 @@ The overall structure of the input file reflects different aspects of the QMC si
   <simulation>
 
   <project id="my_vmc" series="0">
-    ...
+    <!-- ... -->
   </project>
 
   <qmcsystem>
 
     <simulationcell>
-      ...
+      <!-- ... -->
     </simulationcell>
 
     <particleset name="e">
-      ...
+      <!-- ... -->
     </particleset>
 
     <particleset name="ion0">
-      ...
+      <!-- ... -->
     </particleset>
 
-    <wavefunction name="psi0" ... >
-      ...
+    <wavefunction name="psi0">
+      <!-- Additional attributes and elements omitted. -->
       <determinantset>
         <slaterdeterminant>
-          ..
+          <!-- ... -->
         </slaterdeterminant>
       </determinantset>
-      <jastrow type="One-Body" ... >
-         ...
+      <jastrow type="One-Body">
+        <!-- ... -->
       </jastrow>
-      <jastrow type="Two-Body" ... >
-        ...
+      <jastrow type="Two-Body">
+        <!-- ... -->
       </jastrow>
     </wavefunction>
 
-    <hamiltonian name="h0" ... >
-      <pairpot type="coulomb" name="ElecElec" ... />
-      <pairpot type="coulomb" name="IonIon"   ... />
-      <pairpot type="pseudo" name="PseudoPot" ... >
-        ...
+    <hamiltonian name="h0">
+      <!-- Additional attributes omitted. -->
+      <pairpot type="coulomb" name="ElecElec"/>
+      <pairpot type="coulomb" name="IonIon"/>
+      <pairpot type="pseudo" name="PseudoPot">
+        <!-- ... -->
       </pairpot>
     </hamiltonian>
 
@@ -95,7 +96,7 @@ The overall structure of the input file reflects different aspects of the QMC si
 
   </simulation>
 
-The omitted portions ``...`` are more fine-grained inputs such as the axes of the simulation cell, the number of up and down electrons, positions of atomic species, external orbital files, starting Jastrow parameters, and external pseudopotential files.
+This simplified schematic omits attributes and elements for details such as the axes of the simulation cell, the number of up and down electrons, positions of atomic species, external orbital files, starting Jastrow parameters, and external pseudopotential files.
 
 Project
 -------
