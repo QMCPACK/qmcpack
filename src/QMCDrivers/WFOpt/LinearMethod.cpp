@@ -27,6 +27,7 @@
 #include <vector>
 #include "CostFunction.h"
 #include <CPU/BLAS.hpp>
+#include "CPU/math.hpp"
 #include "Numerics/MatrixOperators.h"
 #include "Numerics/DeterminantOperators.h"
 
@@ -94,10 +95,10 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
 
   for (int k = 0; k < M; ++k)
   {
-    if (!is_real[k] || !std::isfinite(eigenvals[k]))
+    if (!is_real[k] || !qmcplusplus::isfinite(eigenvals[k]))
       continue;
     const Real c0_raw = eigenvectors(k, 0);
-    if (c0_raw == Real(0) || !std::isfinite(c0_raw))
+    if (c0_raw == Real(0) || !qmcplusplus::isfinite(c0_raw))
       continue;
 
     const Real overlap = c0_overlaps[k];
@@ -141,10 +142,10 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
   Real min_skipped_eval    = std::numeric_limits<Real>::max();
   for (int k = 0; k < M; ++k)
   {
-    if (!is_real[k] || !std::isfinite(eigenvals[k]))
+    if (!is_real[k] || !qmcplusplus::isfinite(eigenvals[k]))
       continue;
     const Real c0_raw = eigenvectors(k, 0);
-    if (c0_raw == Real(0) || !std::isfinite(c0_raw))
+    if (c0_raw == Real(0) || !qmcplusplus::isfinite(c0_raw))
       continue;
     ++num_real_valid;
     if (c0_overlaps[k] >= min_c0)

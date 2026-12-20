@@ -10,6 +10,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
+#include "CPU/math.hpp"
 #include "Host/OutputManager.h"
 #include "QMCDrivers/WFOpt/Eigensolver.h"
 #include "Utilities/RuntimeOptions.h"
@@ -344,7 +345,7 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace singular and collinear", "[driver
 
   for (int k = 0; k < 3; ++k)
   {
-    CHECK(std::isfinite(ev_sub[k]));
+    CHECK(qmcplusplus::isfinite(ev_sub[k]));
     REQUIRE(is_real[k]);
     CHECK(evec_sub(k, 3) == Approx(0.0).margin(1e-12));
 
@@ -356,7 +357,7 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace singular and collinear", "[driver
     double s_norm2 = 0.0;
     for (int i = 0; i < N; ++i)
     {
-      CHECK(std::isfinite(evec_sub(k, i)));
+      CHECK(qmcplusplus::isfinite(evec_sub(k, i)));
       for (int j = 0; j < N; ++j)
         s_norm2 += static_cast<double>(evec_sub(k, i)) * static_cast<double>(Ovlp(i, j)) *
             static_cast<double>(evec_sub(k, j));
