@@ -82,7 +82,7 @@ public:
   // the value type for psi(r')/psi(r)
   using PsiValue = QTFull::ValueType;
 
-  /// wavefunction gradient and laplacian
+  /// gradients (\nabla ln\Psi) and laplacians (\nabla^2 ln\Psi) of log(psi)
   struct LogGL
   {
     ParticleSet::ParticleGradient G;
