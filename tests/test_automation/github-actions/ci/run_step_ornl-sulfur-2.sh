@@ -54,8 +54,8 @@ case "$1" in
 
     case "${GH_JOBNAME}" in
 
-      *"V100-Clang16-MPI-CUDA-AFQMC-Offload"*)
-        echo "Configure for building with CUDA and AFQMC using LLVM OpenMP offload"
+      *"V100-Clang16-MPI-CUDA-Offload"*)
+        echo "Configure for building with CUDA using LLVM OpenMP offload"
 
         LLVM_DIR=$HOME/opt/llvm/18.1.2
 
@@ -75,7 +75,6 @@ case "$1" in
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
               -DBOOST_ROOT=$BOOST_DIR \
-              -DBUILD_AFQMC=ON \
               -DQMC_GPU="cuda;openmp" \
               -DQMC_GPU_ARCHS=sm_70 \
               -DQMC_COMPLEX=$IS_COMPLEX \

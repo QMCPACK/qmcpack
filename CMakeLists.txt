@@ -2,6 +2,10 @@
 # CMake version and policies
 ######################################################################
 cmake_minimum_required(VERSION 3.28.0)
+if(BUILD_AFQMC)
+  message(FATAL_ERROR "The AFQMC implementation has been removed. Use QMCPACK v4.4 if AFQMC is needed or disable BUILD_AFQMC")
+endif()
+
 # Note that cmake_minimum_required affects policy defaults.
 # All policies known to the running version of CMake and introduced in
 # cmake_minimum_required version or earlier will be set to use NEW behavior
@@ -181,20 +185,9 @@ option(ENABLE_GCOV "Enable code coverage" OFF)
 option(ENABLE_PYCOV "Enable python code coverage" OFF)
 option(BUILD_UNIT_TESTS "Build unit tests" ON)
 option(BUILD_MICRO_BENCHMARKS "Build micro benchmarks" ON)
-option(BUILD_AFQMC "Build with AFQMC" OFF)
 option(ENABLE_DEEPQMC_INFERENCE "Enable experimental DeepQMC wavefunction inference support" OFF)
 if(ENABLE_DEEPQMC_INFERENCE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
-endif()
-# explicit HIP source codes only exist in AFQMC.
-cmake_dependent_option(BUILD_AFQMC_HIP "Build with with GPU support in AFQMC through explicit HIP source code" OFF "BUILD_AFQMC" OFF)
-if(BUILD_AFQMC_HIP)
-  set(ENABLE_ROCM ON)
-endif()
-option(BUILD_AFQMC_WITH_NCCL "Build AFQMC with NCCL library." OFF)
-# AFQMC requires MPI.
-if(BUILD_AFQMC AND NOT QMC_MPI)
-  message(FATAL_ERROR "AFQMC requires building with MPI (QMC_MPI=1). Set BUILD_AFQMC=0 or configure MPI.")
 endif()
 option(QMC_BUILD_STATIC "Link to static libraries" OFF)
 option(ENABLE_TIMERS "Enable internal timers" ON)
@@ -773,13 +766,6 @@ if(ENABLE_ROCM)
     list(PREPEND CMAKE_PREFIX_PATH ${CMAKE_HIP_COMPILER_ROCM_ROOT})
   endif()
 
-  if(BUILD_AFQMC)
-    find_package(rocrand CONFIG REQUIRED)
-    # connect ROCm shipped libraries
-    add_library(ROCM::libraries INTERFACE IMPORTED)
-    # temporarily put rocsolver rocrand here for convenience, should be moved to Platforms.
-    target_link_libraries(ROCM::libraries INTERFACE roc::rocsolver roc::rocrand)
-  endif()
   message("Project HIP_FLAGS: ${CMAKE_HIP_FLAGS}")
   # Default ON to work around ROCm/KFD SVM memory access faults when mixing
   # hipHostRegister with OpenMP offload transfers (see issue #6503).
@@ -788,31 +774,6 @@ if(ENABLE_ROCM)
     message(STATUS "Use of hipHostRegister disabled")
   endif()
 endif(ENABLE_ROCM)
-
-#-------------------------------------------------------------------
-#  set up AFQMC-specific HIP compiler options
-#-------------------------------------------------------------------
-if(BUILD_AFQMC_HIP)
-  if(NOT ENABLE_ROCM)
-    message(FATAL_ERROR "ROCM is required to use HIP. Please set ENABLE_ROCM=ON.")
-  endif()
-
-  find_package(hipsparse CONFIG REQUIRED)
-  add_library(HIP::HIP INTERFACE IMPORTED)
-  # temporarily put hipsparse hipblas here for convenience, should be moved to Platforms.
-  target_link_libraries(HIP::HIP INTERFACE roc::hipsparse roc::hipblas)
-  target_compile_definitions(HIP::HIP INTERFACE "BUILD_AFQMC_HIP")
-
-  # FindHIP sets HIP_PLATFORM to amd or nvcc
-  message(STATUS "FindHIP determined HIP_PLATFORM is ${HIP_PLATFORM}.")
-  if(HIP_PLATFORM STREQUAL "amd")
-    target_compile_definitions(HIP::HIP INTERFACE "__HIP_PLATFORM_AMD__")
-  elseif(HIP_PLATFORM STREQUAL "nvcc")
-    target_compile_definitions(HIP::HIP INTERFACE "__HIP_PLATFORM_NVIDIA__")
-  else()
-    message(FATAL_ERROR "Unknown HIP platform ${HIP_PLATFORM} only support 'amd' or 'nvcc'")
-  endif()
-endif(BUILD_AFQMC_HIP)
 
 #-------------------------------------------------------------------
 #  set up SYCL compiler options and libraries
@@ -923,10 +884,6 @@ if(QMC_EXTRA_LIBS)
   string(REPLACE " " ";" QMC_EXTRA_LIBS ${QMC_EXTRA_LIBS})
   set(QMC_UTIL_LIBS ${QMC_UTIL_LIBS} ${QMC_EXTRA_LIBS})
   message("QMC_UTIL_LIBS=${QMC_UTIL_LIBS}")
-endif()
-
-if(BUILD_AFQMC AND NOT APPLE)
-  link_libraries("rt")
 endif()
 
 ######################################################################
