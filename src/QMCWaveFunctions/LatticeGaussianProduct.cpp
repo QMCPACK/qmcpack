@@ -168,7 +168,9 @@ void LatticeGaussianProduct::evaluateLogAndStore(const ParticleSet& P,
 /** equivalent to evalaute with additional data management */
 void LatticeGaussianProduct::registerData(ParticleSet& P, WFBufferType& buf)
 {
-  evaluateLogAndStore(P, P.G, P.L);
+  LogGL temp_log_gl;
+  temp_log_gl.resizeAndReset(P.getTotalNum());
+  evaluateLogAndStore(P, temp_log_gl.G, temp_log_gl.L);
   // Add U, d2U and dU. Keep the order!!!
   buf.add(U.begin(), U.end());
   buf.add(d2U.begin(), d2U.end());
@@ -176,10 +178,11 @@ void LatticeGaussianProduct::registerData(ParticleSet& P, WFBufferType& buf)
 }
 
 LatticeGaussianProduct::LogValue LatticeGaussianProduct::updateBuffer(ParticleSet& P,
-                                                                      WFBufferType& buf,
-                                                                      bool fromscratch = false)
+                                                                       LogGL& log_gl,
+                                                                       WFBufferType& buf,
+                                                                       bool fromscratch)
 {
-  evaluateLogAndStore(P, P.G, P.L);
+  evaluateLogAndStore(P, log_gl.G, log_gl.L);
   buf.put(U.first_address(), U.last_address());
   buf.put(d2U.first_address(), d2U.last_address());
   buf.put(FirstAddressOfdU, LastAddressOfdU);

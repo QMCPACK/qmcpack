@@ -688,7 +688,7 @@ public:
   GradType evalGrad(ParticleSet& P, int iat) override { return GradType(); }
   PsiValue ratioGrad(ParticleSet& P, int iat, GradType& grad_iat) override { return 1.0; }
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
   using DiracDeterminantBase::evaluateDerivatives;
   void evaluateDerivatives(ParticleSet& P,

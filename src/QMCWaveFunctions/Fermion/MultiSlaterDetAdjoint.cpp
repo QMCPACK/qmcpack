@@ -210,7 +210,10 @@ void MultiSlaterDetAdjoint::registerData(ParticleSet& P, WFBufferType& buf)
   buf.add(psi_ratio_to_ref_det_);
 }
 
-WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::updateBuffer(ParticleSet& P,
+                                                                    LogGL& log_gl,
+                                                                    WFBufferType& buf,
+                                                                    bool fromscratch)
 {
   ScopedTimer local_timer(UpdateTimer_);
   for (size_t id = 0; id < Dets.size(); ++id)
@@ -218,9 +221,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::updateBuffer(ParticleSet&
 
   log_value_ = evaluateVGLFromDets(P, myG, myL);
 
-  P.G += myG;
-  for (size_t i = 0; i < P.L.size(); ++i)
-    P.L[i] += myL[i] - dot(myG[i], myG[i]);
+  log_gl.G += myG;
+  for (size_t i = 0; i < log_gl.L.size(); ++i)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
 
   buf.put(log_value_);
   buf.put(psi_ratio_to_ref_det_);

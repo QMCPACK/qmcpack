@@ -484,9 +484,9 @@ struct J1Spin : public WaveFunctionComponent
     }
   }
 
-  inline LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override
+  inline LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override
   {
-    log_value_ = computeGL(P.G, P.L);
+    log_value_ = computeGL(log_gl.G, log_gl.L);
     buf.forward(Bytes_in_WFBuffer);
     return log_value_;
   }

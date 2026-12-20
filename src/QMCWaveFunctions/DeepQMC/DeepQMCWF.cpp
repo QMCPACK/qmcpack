@@ -364,16 +364,8 @@ DeepQMCWF::PsiValue DeepQMCWF::ratioGrad(ParticleSet& P, int iat, GradType& grad
   return std::exp(std::real(proposed_log_value_ - log_value_));
 }
 
-DeepQMCWF::LogValue DeepQMCWF::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
-{
-  LogGL temp_log_gl;
-  temp_log_gl.G = P.G;
-  temp_log_gl.L = P.L;
-  evaluateLog(P, temp_log_gl);
-  P.G = temp_log_gl.G;
-  P.L = temp_log_gl.L;
-  return log_value_;
-}
+DeepQMCWF::LogValue DeepQMCWF::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
+{ return evaluateLog(P, log_gl); }
 
 void DeepQMCWF::evaluateDerivatives(ParticleSet& P,
                                     const LogGL& log_gl,

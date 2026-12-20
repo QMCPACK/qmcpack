@@ -117,8 +117,6 @@ void DiracDeterminantWithBackflow::registerData(ParticleSet& P, WFBufferType& bu
   evaluateLog(P, temp_log_gl);
   myG_temp = temp_log_gl.G;
   myL_temp = temp_log_gl.L;
-  P.G += myG_temp;
-  P.L += myL_temp;
   //add the data: determinant, inverse, gradient and laplacians
   buf.add(psiM.first_address(), psiM.last_address());
   buf.add(FirstAddressOfdV, LastAddressOfdV);
@@ -131,6 +129,7 @@ void DiracDeterminantWithBackflow::registerData(ParticleSet& P, WFBufferType& bu
 }
 
 DiracDeterminantWithBackflow::LogValue DiracDeterminantWithBackflow::updateBuffer(ParticleSet& P,
+                                                                                  LogGL& log_gl,
                                                                                   WFBufferType& buf,
                                                                                   bool fromscratch)
 {
@@ -142,8 +141,8 @@ DiracDeterminantWithBackflow::LogValue DiracDeterminantWithBackflow::updateBuffe
   evaluateLog(P, temp_log_gl);
   myG_temp = temp_log_gl.G;
   myL_temp = temp_log_gl.L;
-  P.G += myG_temp;
-  P.L += myL_temp;
+  log_gl.G += myG_temp;
+  log_gl.L += myL_temp;
   //copy psiM to psiM_temp
   psiM_temp = psiM;
   buf.put(psiM.first_address(), psiM.last_address());

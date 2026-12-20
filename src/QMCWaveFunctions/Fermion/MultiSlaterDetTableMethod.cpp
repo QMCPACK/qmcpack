@@ -693,6 +693,7 @@ void MultiSlaterDetTableMethod::registerData(ParticleSet& P, WFBufferType& buf)
 }
 
 WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::updateBuffer(ParticleSet& P,
+                                                                        LogGL& log_gl,
                                                                         WFBufferType& buf,
                                                                         bool fromscratch)
 {
@@ -703,9 +704,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::updateBuffer(Particle
 
   log_value_ = evaluate_vgl_impl(P, myG, myL);
 
-  P.G += myG;
-  for (int i = 0; i < P.L.size(); i++)
-    P.L[i] += myL[i] - dot(myG[i], myG[i]);
+  log_gl.G += myG;
+  for (int i = 0; i < log_gl.L.size(); i++)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
 
   buf.put(log_value_);
   buf.put(psi_ratio_to_ref_det_);

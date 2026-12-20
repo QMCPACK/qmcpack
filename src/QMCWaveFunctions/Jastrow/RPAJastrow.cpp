@@ -259,11 +259,11 @@ void RPAJastrow::registerData(ParticleSet& P, WFBufferType& buf)
     Psi[i]->registerData(P, buf);
 }
 
-RPAJastrow::LogValue RPAJastrow::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+RPAJastrow::LogValue RPAJastrow::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
 {
   log_value_ = 0.0;
   for (int i = 0; i < Psi.size(); i++)
-    log_value_ += Psi[i]->updateBuffer(P, buf, fromscratch);
+    log_value_ += Psi[i]->updateBuffer(P, log_gl, buf, fromscratch);
   return log_value_;
 }
 

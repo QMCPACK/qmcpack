@@ -808,14 +808,9 @@ void kSpaceJastrow::registerData(ParticleSet& P, WFBufferType& buf)
   }
 }
 
-kSpaceJastrow::LogValue kSpaceJastrow::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+kSpaceJastrow::LogValue kSpaceJastrow::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
 {
-  LogGL temp_log_gl;
-  temp_log_gl.G = P.G;
-  temp_log_gl.L = P.L;
-  evaluateGL(P, temp_log_gl, fromscratch);
-  P.G = temp_log_gl.G;
-  P.L = temp_log_gl.L;
+  log_value_ = evaluateGL(P, log_gl, fromscratch);
   buf.put(two_body_rhoG_.data(), two_body_rhoG_.data() + two_body_rhoG_.size());
   buf.put(one_body_uat_.data(), one_body_uat_.data() + one_body_uat_.size());
   return log_value_;

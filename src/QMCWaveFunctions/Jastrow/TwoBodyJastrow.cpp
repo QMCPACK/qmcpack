@@ -261,10 +261,11 @@ void TwoBodyJastrow<T>::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
 
 template<typename T>
 typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::updateBuffer(ParticleSet& P,
+                                                                       LogGL& log_gl,
                                                                        WFBufferType& buf,
                                                                        bool fromscratch)
 {
-  log_value_ = computeGL(P.G, P.L);
+  log_value_ = computeGL(log_gl.G, log_gl.L);
   buf.forward(Bytes_in_WFBuffer);
   return log_value_;
 }

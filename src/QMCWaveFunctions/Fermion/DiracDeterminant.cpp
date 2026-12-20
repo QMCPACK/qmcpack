@@ -390,15 +390,11 @@ typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>
 
 template<PlatformKind PL, typename VT, typename FPVT>
 typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>::updateBuffer(ParticleSet& P,
+                                                                                               LogGL& log_gl,
                                                                                                WFBufferType& buf,
                                                                                                bool fromscratch)
 {
-  LogGL temp_log_gl;
-  temp_log_gl.G = P.G;
-  temp_log_gl.L = P.L;
-  evaluateGL(P, temp_log_gl, fromscratch);
-  P.G = temp_log_gl.G;
-  P.L = temp_log_gl.L;
+  evaluateGL(P, log_gl, fromscratch);
   {
     ScopedTimer local_timer(BufferTimer);
     buf.forward(Bytes_in_WFBuffer);

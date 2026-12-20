@@ -128,7 +128,7 @@ public:
       spingrad = ComplexType(0.2, 0.1);
   }
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
   void evaluateDerivatives(ParticleSet& P,
                            const LogGL& log_gl,

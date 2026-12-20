@@ -45,7 +45,8 @@ public:
 
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
 
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override
+  { return 0.0; }
 
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
 

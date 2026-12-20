@@ -205,7 +205,7 @@ public:
   /// Register persistent state (@c two_body_rhoG_ and @c one_body_uat_) in the walker buffer
   void registerData(ParticleSet& P, WFBufferType& buf) override;
   /// Evaluate G/L and write persistent state to the walker buffer
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override;
   /// Restore persistent state from the walker buffer in \f$O(N_e + N_{G2})\f$
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
 

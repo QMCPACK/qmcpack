@@ -1030,19 +1030,17 @@ void TrialWaveFunction::debugOnlyCheckBuffer(WFBufferType& buffer)
 TrialWaveFunction::RealType TrialWaveFunction::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
 {
   ScopedTimer local_timer(TWF_timers_[BUFFER_TIMER]);
-  P.G = 0.0;
-  P.L = 0.0;
+  log_psi_ = LogValue(0.0);
+  log_gl_.resizeAndReset(P.getTotalNum());
   buf.rewind(BufferCursor, BufferCursor_scalar);
-  LogValue logpsi(0.0);
   for (int i = 0; i < Z.size(); ++i)
   {
     ScopedTimer z_timer(WFC_timers_[BUFFER_TIMER + TIMER_SKIP * i]);
-    logpsi += Z[i]->updateBuffer(P, buf, fromscratch);
+    log_psi_ += Z[i]->updateBuffer(P, log_gl_, buf, fromscratch);
   }
 
-  log_gl_.G         = P.G;
-  log_gl_.L         = P.L;
-  log_psi_          = logpsi;
+  P.G               = log_gl_.G;
+  P.L               = log_gl_.L;
   RealType phase    = std::imag(log_psi_);
   RealType log_real = std::real(log_psi_);
   //printGL(P.G,P.L);

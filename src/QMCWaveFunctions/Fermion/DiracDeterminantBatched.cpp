@@ -752,15 +752,11 @@ void DiracDeterminantBatched<PL, VT, FPVT>::registerData(ParticleSet& P, WFBuffe
 template<PlatformKind PL, typename VT, typename FPVT>
 typename DiracDeterminantBatched<PL, VT, FPVT>::LogValue DiracDeterminantBatched<PL, VT, FPVT>::updateBuffer(
     ParticleSet& P,
+    LogGL& log_gl,
     WFBufferType& buf,
     bool fromscratch)
 {
-  LogGL temp_log_gl;
-  temp_log_gl.G = P.G;
-  temp_log_gl.L = P.L;
-  evaluateGL(P, temp_log_gl, fromscratch);
-  P.G = temp_log_gl.G;
-  P.L = temp_log_gl.L;
+  evaluateGL(P, log_gl, fromscratch);
   ScopedTimer local_timer(BufferTimer);
   buf.put(psiMinv_.first_address(), psiMinv_.last_address());
   buf.put(dpsiM.first_address(), dpsiM.last_address());

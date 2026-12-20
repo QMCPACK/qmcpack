@@ -326,12 +326,12 @@ void SlaterDet::registerData(ParticleSet& P, WFBufferType& buf)
   DEBUG_PSIBUFFER(" SlaterDet::registerData ", buf.current());
 }
 
-SlaterDet::LogValue SlaterDet::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+SlaterDet::LogValue SlaterDet::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
 {
   DEBUG_PSIBUFFER(" SlaterDet::updateBuffer ", buf.current());
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->updateBuffer(P, buf, fromscratch);
+    log_value_ += Dets[i]->updateBuffer(P, log_gl, buf, fromscratch);
   DEBUG_PSIBUFFER(" SlaterDet::updateBuffer ", buf.current());
   return log_value_;
 }

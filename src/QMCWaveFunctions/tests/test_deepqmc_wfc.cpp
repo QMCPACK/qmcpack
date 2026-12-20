@@ -129,7 +129,7 @@ public:
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }
   void registerData(ParticleSet&, WFBufferType&) override {}
-  LogValue updateBuffer(ParticleSet&, WFBufferType&, bool) override { return LogValue(0); }
+  LogValue updateBuffer(ParticleSet&, LogGL&, WFBufferType&, bool) override { return LogValue(0); }
   void copyFromBuffer(ParticleSet&, WFBufferType&) override {}
   void evaluateDerivatives(ParticleSet&, const LogGL&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
 };

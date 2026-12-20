@@ -180,7 +180,7 @@ public:
                             bool safe_to_delay = false) const override;
 
   void registerData(ParticleSet& P, WFBufferType& buf) override;
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override;
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
 
   void createResource(ResourceCollection& collection) const override;

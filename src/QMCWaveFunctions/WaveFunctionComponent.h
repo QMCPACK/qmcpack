@@ -466,12 +466,10 @@ public:
    *        pieces of wavefunction from scratch
    * @return log value of the wavefunction.
    */
-  virtual LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) = 0;
+  virtual LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) = 0;
 
   /** For particle-by-particle move. Copy data or attach memory
    *  from a walker buffer to the objects of this class.
-   *  The log value, P.G and P.L contribution from the objects
-   *  of this class are also added.
    * @param P particle set
    * @param buf Anonymous storage
    */

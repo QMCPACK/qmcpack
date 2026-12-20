@@ -67,12 +67,15 @@ void SlaterDetWithBackflow::registerData(ParticleSet& P, WFBufferType& buf)
     Dets[i]->registerData(P, buf);
 }
 
-SlaterDetWithBackflow::LogValue SlaterDetWithBackflow::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+SlaterDetWithBackflow::LogValue SlaterDetWithBackflow::updateBuffer(ParticleSet& P,
+                                                                    LogGL& log_gl,
+                                                                    WFBufferType& buf,
+                                                                    bool fromscratch)
 {
   BFTrans->updateBuffer(P, buf, fromscratch);
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->updateBuffer(P, buf, fromscratch);
+    log_value_ += Dets[i]->updateBuffer(P, log_gl, buf, fromscratch);
   return log_value_;
 }
 

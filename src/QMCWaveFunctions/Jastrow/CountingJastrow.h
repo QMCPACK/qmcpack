@@ -420,11 +420,8 @@ public:
   void registerData(ParticleSet& P, WFBufferType& buf) override
   {
     LogGL temp_log_gl;
-    temp_log_gl.G = P.G;
-    temp_log_gl.L = P.L;
+    temp_log_gl.resizeAndReset(P.getTotalNum());
     evaluateLog(P, temp_log_gl);
-    P.G               = temp_log_gl.G;
-    P.L               = temp_log_gl.L;
     RealType* Jlap_begin  = &Jlap[0];
     RealType* Jlap_end    = Jlap_begin + Jlap.size();
     RealType* Jgrad_begin = &Jgrad[0][0];
@@ -436,14 +433,9 @@ public:
     DEBUG_PSIBUFFER(" CountingJastrow::registerData", buf.current());
   }
 
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override
   {
-    LogGL temp_log_gl;
-    temp_log_gl.G = P.G;
-    temp_log_gl.L = P.L;
-    evaluateLog(P, temp_log_gl);
-    P.G               = temp_log_gl.G;
-    P.L               = temp_log_gl.L;
+    evaluateLog(P, log_gl);
     RealType* Jlap_begin  = &Jlap[0];
     RealType* Jlap_end    = Jlap_begin + Jlap.size();
     RealType* Jgrad_begin = &Jgrad[0][0];

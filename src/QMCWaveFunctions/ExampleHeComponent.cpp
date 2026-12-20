@@ -199,16 +199,11 @@ ExampleHeComponent::PsiValue ExampleHeComponent::ratioGrad(ParticleSet& P, int i
 }
 
 
-ExampleHeComponent::LogValue ExampleHeComponent::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
-{
-  LogGL temp_log_gl;
-  temp_log_gl.G = P.G;
-  temp_log_gl.L = P.L;
-  evaluateLog(P, temp_log_gl);
-  P.G = temp_log_gl.G;
-  P.L = temp_log_gl.L;
-  return log_value_;
-}
+ExampleHeComponent::LogValue ExampleHeComponent::updateBuffer(ParticleSet& P,
+                                                               LogGL& log_gl,
+                                                               WFBufferType& buf,
+                                                               bool fromscratch)
+{ return evaluateLog(P, log_gl); }
 
 std::unique_ptr<WaveFunctionComponent> ExampleHeComponent::makeClone(ParticleSet& tpq) const
 { return std::make_unique<ExampleHeComponent>(*this); }
