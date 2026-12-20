@@ -395,7 +395,13 @@ TEST_CASE("overlapEffectiveSamples", "[drivers]")
   const int N = numParam + 1;
   Matrix<Return_rt> ham(N, N);
   Matrix<Return_rt> ovlp(N, N);
+
+  // Default (compute_overlap_neff = false) skips N_eff computation
   lin.costFn.fillOverlapHamiltonianMatrices(ham, ovlp);
+  CHECK(lin.costFn.getOverlapEffectiveSamples().empty());
+
+  // Enabled (compute_overlap_neff = true) computes per-parameter overlap N_eff
+  lin.costFn.fillOverlapHamiltonianMatrices(ham, ovlp, true);
 
   const auto& neff = lin.costFn.getOverlapEffectiveSamples();
   REQUIRE(neff.size() == numParam);
@@ -405,6 +411,10 @@ TEST_CASE("overlapEffectiveSamples", "[drivers]")
   CHECK(neff[1] == Approx(expected_spike).epsilon(1e-4));
   CHECK(neff[2] == Approx(double(numSamples)).epsilon(1e-4));
   CHECK(neff[3] == Approx(double(numSamples)).epsilon(1e-4));
+
+  // Disabling again clears stale overlap N_eff entries
+  lin.costFn.fillOverlapHamiltonianMatrices(ham, ovlp, false);
+  CHECK(lin.costFn.getOverlapEffectiveSamples().empty());
 }
 
 

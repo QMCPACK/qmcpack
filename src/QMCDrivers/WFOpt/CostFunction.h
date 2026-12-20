@@ -148,9 +148,11 @@ public:
 
   void addCJParams(xmlXPathContextPtr acontext, const char* cname);
 
-  virtual Return_rt fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left, Matrix<Return_rt>& Right);
+  virtual Return_rt fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left,
+                                                   Matrix<Return_rt>& Right,
+                                                   bool compute_overlap_neff = false);
 
-  /// Effective sample count N_eff for each parameter's overlap diagonal S_ii (populated by fillOverlapHamiltonianMatrices)
+  /// Effective sample count N_eff for each parameter's overlap diagonal S_ii (populated when compute_overlap_neff is true)
   const std::vector<FullPrecRealType>& getOverlapEffectiveSamples() const { return overlap_neff_; }
 
   virtual Return_rt fillHamVec(std::vector<Return_rt>& ham);

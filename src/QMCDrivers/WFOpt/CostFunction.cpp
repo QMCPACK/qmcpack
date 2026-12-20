@@ -902,7 +902,8 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
 //
 
 CostFunction::Return_rt CostFunction::fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left,
-                                                                                         Matrix<Return_rt>& Right)
+                                                                     Matrix<Return_rt>& Right,
+                                                                     bool compute_overlap_neff)
 {
   ScopedTimer tmp_timer(fill_timer_);
 
@@ -928,29 +929,34 @@ CostFunction::Return_rt CostFunction::fillOverlapHamiltonianMatrices(Matrix<Retu
 
   myComm.allreduce(D_avg);
 
-  const int numParams = getNumParams();
-  std::vector<FullPrecRealType> ovl_diag_m1(numParams, 0.0);
-  std::vector<FullPrecRealType> ovl_diag_m2(numParams, 0.0);
-  for (int iw = 0; iw < rank_local_num_samples_; iw++)
+  if (compute_overlap_neff)
   {
-    const Return_rt* restrict saved = RecordsOnNode_[iw];
-    const FullPrecRealType weight =
-        static_cast<FullPrecRealType>(saved[REWEIGHT]) * static_cast<FullPrecRealType>(wgtinv);
-    const Return_t* Dsaved = DerivRecords_[iw];
+    const int numParams = getNumParams();
+    std::vector<FullPrecRealType> ovl_diag_moments(2 * numParams, 0.0);
+    for (int iw = 0; iw < rank_local_num_samples_; iw++)
+    {
+      const Return_rt* restrict saved = RecordsOnNode_[iw];
+      const FullPrecRealType weight =
+          static_cast<FullPrecRealType>(saved[REWEIGHT]) * static_cast<FullPrecRealType>(wgtinv);
+      const Return_t* Dsaved = DerivRecords_[iw];
+      for (int pm = 0; pm < numParams; pm++)
+      {
+        const FullPrecRealType y = weight * std::norm(static_cast<FullPrecValueType>(Dsaved[pm] - D_avg[pm]));
+        ovl_diag_moments[pm] += y;
+        ovl_diag_moments[numParams + pm] += y * y;
+      }
+    }
+    myComm.allreduce(ovl_diag_moments);
+    overlap_neff_.resize(numParams);
     for (int pm = 0; pm < numParams; pm++)
     {
-      const FullPrecRealType y = weight * std::norm(static_cast<FullPrecValueType>(Dsaved[pm] - D_avg[pm]));
-      ovl_diag_m1[pm] += y;
-      ovl_diag_m2[pm] += y * y;
+      const FullPrecRealType m1 = ovl_diag_moments[pm];
+      const FullPrecRealType m2 = ovl_diag_moments[numParams + pm];
+      overlap_neff_[pm]         = (m2 > FullPrecRealType(0)) ? (m1 * m1) / m2 : FullPrecRealType(0);
     }
   }
-  myComm.allreduce(ovl_diag_m1);
-  myComm.allreduce(ovl_diag_m2);
-  overlap_neff_.resize(numParams);
-  for (int pm = 0; pm < numParams; pm++)
-    overlap_neff_[pm] = (ovl_diag_m2[pm] > FullPrecRealType(0))
-        ? (ovl_diag_m1[pm] * ovl_diag_m1[pm]) / ovl_diag_m2[pm]
-        : FullPrecRealType(0);
+  else
+    overlap_neff_.clear();
 
   for (int iw = 0; iw < rank_local_num_samples_; iw++)
   {

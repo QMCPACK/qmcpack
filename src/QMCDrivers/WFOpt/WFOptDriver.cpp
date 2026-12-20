@@ -740,7 +740,7 @@ void WFOptDriver::one_shift_run()
               << "*****************************************" << std::endl;
 
     // build the overlap and hamiltonian matrices
-    optTarget->fillOverlapHamiltonianMatrices(hamMat, ovlMat);
+    optTarget->fillOverlapHamiltonianMatrices(hamMat, ovlMat, eigensolver_ == "subspace");
 
     if (do_output_matrices_csv_)
     {
