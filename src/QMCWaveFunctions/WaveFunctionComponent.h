@@ -82,6 +82,33 @@ public:
   // the value type for psi(r')/psi(r)
   using PsiValue = QTFull::ValueType;
 
+  /// wavefunction log value, gradient, and laplacian
+  struct LogGL
+  {
+    LogValue log_psi_{0.0};
+    ParticleSet::ParticleGradient G;
+    ParticleSet::ParticleLaplacian L;
+
+    void resize(size_t n)
+    {
+      G.resize(n);
+      L.resize(n);
+    }
+
+    void reset()
+    {
+      log_psi_ = LogValue(0.0);
+      G        = 0.0;
+      L        = 0.0;
+    }
+
+    void resizeAndReset(size_t n)
+    {
+      resize(n);
+      reset();
+    }
+  };
+
   /** current update mode */
   int UpdateMode;
   ///Bytes in WFBuffer

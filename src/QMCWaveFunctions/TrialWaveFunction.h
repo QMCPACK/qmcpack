@@ -80,6 +80,7 @@ public:
   using HessVector   = WaveFunctionComponent::HessVector;
   using LogValue     = WaveFunctionComponent::LogValue;
   using PsiValue     = WaveFunctionComponent::PsiValue;
+  using LogGL        = WaveFunctionComponent::LogGL;
 
   using SPOMap = SPOSet::SPOMap;
 
@@ -89,33 +90,6 @@ public:
     ALL,
     FERMIONIC,
     NONFERMIONIC
-  };
-
-  /// wavefunction log value, gradient, and laplacian
-  struct LogGL
-  {
-    LogValue log_psi_{0.0};
-    ParticleSet::ParticleGradient G;
-    ParticleSet::ParticleLaplacian L;
-
-    void resize(size_t n)
-    {
-      G.resize(n);
-      L.resize(n);
-    }
-
-    void reset()
-    {
-      log_psi_ = LogValue(0.0);
-      G        = 0.0;
-      L        = 0.0;
-    }
-
-    void resizeAndReset(size_t n)
-    {
-      resize(n);
-      reset();
-    }
   };
 
   TrialWaveFunction(const RuntimeOptions& runtime_options, const std::string_view aname = "psi0", bool tasking = false);
