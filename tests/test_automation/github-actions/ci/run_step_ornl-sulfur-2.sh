@@ -52,9 +52,11 @@ case "$1" in
       ;;
     esac
 
+    cmake_exit_code=0
     case "${GH_JOBNAME}" in
 
-      *"V100-Clang16-MPI-CUDA-Offload"*)
+      # Temporarily support the old AFQMC job names without enabling AFQMC
+      *"V100-Clang16-MPI-CUDA-Offload"*|*"V100-Clang16-MPI-CUDA-AFQMC-Offload"*)
         echo "Configure for building with CUDA using LLVM OpenMP offload"
 
         LLVM_DIR=$HOME/opt/llvm/18.1.2
@@ -109,8 +111,12 @@ case "$1" in
               -DQMC_DATA=$QMC_DATA_DIR \
               ${GITHUB_WORKSPACE} || cmake_exit_code=$?
       ;;
+      *)
+        echo "Unsupported job name: ${GH_JOBNAME}" >&2
+        exit 1
+      ;;
     esac
-    if [ $cmake_exit_code -ne 0 ]; then
+    if [ "$cmake_exit_code" -ne 0 ]; then
       # for debugging purpose
       if [ -f CMakeFiles/CMakeError.log ]; then cat CMakeFiles/CMakeError.log; fi
       if [ -f CMakeFiles/CMakeOutput.log ]; then cat CMakeFiles/CMakeOutput.log; fi
