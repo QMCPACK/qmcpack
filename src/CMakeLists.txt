@@ -136,10 +136,6 @@ else() #{{{
   add_subdirectory(Estimators)
   add_subdirectory(QMCDrivers)
 
-  if(BUILD_AFQMC)
-    add_subdirectory(AFQMC)
-  endif(BUILD_AFQMC)
-
   add_subdirectory(QMCApp)
   add_subdirectory(QMCTools)
 

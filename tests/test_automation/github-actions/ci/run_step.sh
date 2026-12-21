@@ -30,14 +30,6 @@ case "$1" in
       CMAKE_OPTIONS="-DQMC_MPI=ON"
     fi
 
-    # AFQMC configuration
-    if [[ "${GH_JOBNAME}" =~ (-AFQMC) ]] ; then
-      echo 'Configure for AFQMC build -DBUILD_AFQMC=ON'
-      CMAKE_OPTIONS="$CMAKE_OPTIONS -DBUILD_AFQMC=ON"
-    else
-      CMAKE_OPTIONS="$CMAKE_OPTIONS -DBUILD_AFQMC=OFF"
-    fi
-
     # OpenMP or not configuration
     if [[ "${GH_JOBNAME}" =~ (-NoOMP) ]] ; then
       echo 'Configure for build without OpenMP'
@@ -220,47 +212,9 @@ case "$1" in
               -DUSE_OBJECT_TARGET=ON \
               ${GITHUB_WORKSPACE}
       ;;
-      *"Clang15"*"-CUDA-AFQMC-Offload"*)
-        echo "Configure for building with CUDA and AFQMC using OpenMP offload on x86_64 " \
-              "with latest llvm, need built-from-source OpenBLAS due to bug in rpm"
-
-        # Confirm that cuda 11.2 gets picked up by the compiler
-        /opt/llvm/15.0.0/bin/clang++ -v
-
-        cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_CXX_COMPILER=/opt/llvm/15.0.0/bin/clang++ \
-              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
-              -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
-              -DQMC_GPU="cuda;openmp" \
-              -DQMC_GPU_ARCHS=sm_70 \
-              -DCMAKE_PREFIX_PATH="/opt/OpenBLAS/0.3.18" \
-              -DQMC_DATA=$QMC_DATA_DIR \
-              ${GITHUB_WORKSPACE}
-      ;;
       *"Clang"*) # Generic builds with clang
         cmake -GNinja $CMAKE_OPTIONS \
               -DCMAKE_CXX_COMPILER=clang++ \
-              ${GITHUB_WORKSPACE}
-      ;;
-      *"Intel21"*"-CUDA-AFQMC"*)
-        echo "Configure for building with CUDA and AFQMC  " \
-             "with Intel classic compiler in OneAPI 2021 (to be deprecated in 2023), " \
-             "need built-from-source OpenBLAS due to bug in rpm"
-        
-        source /opt/intel/oneapi/setvars.sh
-        unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH
-
-        cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_CXX_COMPILER=/opt/intel/oneapi/compiler/2023.0.0/linux/bin/intel64/icpc \
-              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
-              -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
-              -DCMAKE_C_FLAGS="-diag-disable=10441" \
-              -DCMAKE_CXX_FLAGS="-diag-disable=10441" \
-              -DCMAKE_CUDA_FLAGS="-diag-disable=10441" \
-              -DQMC_GPU=cuda \
-              -DQMC_GPU_ARCHS=sm_70 \
-              -DCMAKE_PREFIX_PATH="/opt/OpenBLAS/0.3.18" \
-              -DQMC_DATA=$QMC_DATA_DIR \
               ${GITHUB_WORKSPACE}
       ;;
     esac
@@ -342,16 +296,6 @@ EOF
     then
        # Clang helper threads used by target nowait is very broken. Disable this feature
        export LIBOMP_USE_HIDDEN_HELPER_TASK=0
-    fi
-
-    if [[ "${GH_JOBNAME}" =~ (AFQMC-Offload) ]]
-    then
-       export LD_LIBRARY_PATH=/usr/lib64/openmpi/lib:${LD_LIBRARY_PATH}
-    fi
-
-    if [[ "${GH_JOBNAME}" =~ (Intel21) ]]
-    then
-       source /opt/intel/oneapi/setvars.sh
     fi
 
     if [[ "${GH_JOBNAME}" =~ (MKL) ]]
