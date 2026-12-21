@@ -19,6 +19,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <tuple>
 
 
 namespace qmcplusplus
@@ -564,6 +565,76 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     CHECK(evec(0, 1) == Approx(0.0));
     CHECK(evec(0, 2) == Approx(0.0));
     CHECK(evec(0, 3) == Approx(0.0));
+  }
+
+  SECTION("Jacobi-scaled shift_i is scale-invariant and damps near-collinear modes by shift_i / lambda_k")
+  {
+    const int N       = 3;
+    const double rho  = 0.999; // B_hat eigenvalues: 1 + rho = 1.999, 1 - rho = 1e-3
+    const double shift_s = 1.0;
+    const double shift_i = 0.01;
+
+    auto solve_scaled = [&](double s1, double s2, double si) {
+      Matrix<Real> Ovlp(N, N), Ham(N, N);
+      Ovlp       = Real(0);
+      Ham        = Real(0);
+      Ovlp(0, 0) = Real(1.0);
+      Ovlp(1, 1) = static_cast<Real>(s1 * s1);
+      Ovlp(2, 2) = static_cast<Real>(s2 * s2);
+      Ovlp(1, 2) = Ovlp(2, 1) = static_cast<Real>(rho * s1 * s2);
+
+      // Base Hamiltonian with gradient along the near-collinear antisymmetric mode
+      Ham(0, 0) = Real(-5.0);
+      Ham(0, 1) = Ham(1, 0) = static_cast<Real>(0.005 * s1);
+      Ham(0, 2) = Ham(2, 0) = static_cast<Real>(-0.005 * s2);
+      for (int i = 1; i < N; ++i)
+      {
+        Ham(i, i) += static_cast<Real>(si) * Ovlp(i, i);
+        for (int j = 1; j < N; ++j)
+          Ham(i, j) += static_cast<Real>(shift_s) * Ovlp(i, j);
+      }
+
+      std::vector<Real> ev;
+      std::vector<bool> is_real;
+      std::vector<Real> c0_overlaps;
+      Matrix<Real> evec;
+      const std::vector<bool> all_active{true, true};
+      Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev, is_real, c0_overlaps, evec);
+      REQUIRE(ev.size() == 3);
+
+      // Select ground state (lowest eigenvalue)
+      int gs = 0;
+      for (int k = 1; k < 3; ++k)
+        if (ev[k] < ev[gs])
+          gs = k;
+      const double c0 = static_cast<double>(evec(gs, 0));
+      // Return ground-state eigenvalue, sorted spectrum, and Jacobi-scaled parameter update (s_i * dp_i)
+      std::vector<double> sorted_ev(ev.begin(), ev.end());
+      std::sort(sorted_ev.begin(), sorted_ev.end());
+      return std::tuple<double, std::vector<double>, double, double>{
+          static_cast<double>(ev[gs]), sorted_ev, s1 * static_cast<double>(evec(gs, 1)) / c0,
+          s2 * static_cast<double>(evec(gs, 2)) / c0};
+    };
+
+    const auto [e_unshifted, spec_unshifted, dp1_unshifted, dp2_unshifted] = solve_scaled(1.0, 1.0, 0.0);
+    const auto [e_unit, spec_unit, dp1_unit, dp2_unit]                     = solve_scaled(1.0, 1.0, shift_i);
+    const auto [e_rescaled, spec_rescaled, dp1_rescaled, dp2_rescaled]     = solve_scaled(10.0, 0.1, shift_i);
+
+    // Exact scale invariance under arbitrary parameter rescaling (s1=10, s2=0.1)
+    CHECK(e_rescaled == Approx(e_unit).epsilon(1e-4));
+    CHECK(dp1_rescaled == Approx(dp1_unit).epsilon(1e-3));
+    CHECK(dp2_rescaled == Approx(dp2_unit).epsilon(1e-3));
+    for (int k = 0; k < 3; ++k)
+      CHECK(spec_rescaled[k] == Approx(spec_unit[k]).epsilon(1e-4));
+
+    // Excited spectrum: symmetric mode shifts by shift_i / (1 + rho) ~= 0.005;
+    // near-collinear mode shifts by shift_i / (1 - rho) = 10.0
+    CHECK(spec_unit[1] == Approx(shift_s + shift_i / (1.0 + rho)).epsilon(1e-3));
+    CHECK(spec_unit[2] > shift_s + 0.9 * (shift_i / (1.0 - rho)));
+
+    // Near-collinear parameter update is strongly damped by Jacobi-scaled shift_i
+    CHECK(std::abs(dp1_unit) < 0.5 * std::abs(dp1_unshifted));
+    CHECK(std::abs(dp2_unit) < 0.5 * std::abs(dp2_unshifted));
   }
 }
 
