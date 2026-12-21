@@ -63,12 +63,21 @@ private:
 
 template<class Matrix, class Permutation, class Index>
 static auto permute_max_diagonal(Matrix&& LU, Permutation&& P, Index i){
-	auto mi = std::max_element(LU.begin() + i, LU.end(), [i](auto const& a, auto const& b){return std::abs(a[i]) < std::abs(b[i]);}) - LU.begin();
+	// Boost.MultiArray row iterators do not meet std::max_element's ForwardIterator requirement.
+	auto mi = i;
+	auto max_abs = std::abs(LU[i][i]);
+	for (auto j = i + 1; j < LU.rows(); ++j){
+		auto const abs_value = std::abs(LU[j][i]);
+		if (max_abs < abs_value){
+			mi = j;
+			max_abs = abs_value;
+		}
+	}
 	if (mi != i){
 		std::swap_ranges(LU[i].begin(), LU[i].end(), LU[mi].begin());
 		std::swap(P[i], P[mi]);
 	}
-	return std::abs(LU[i][i]);
+	return max_abs;
 }
 
 template<class Permutation, class Vector>
