@@ -2574,7 +2574,7 @@ class sim_log_handler:
         if nexus_config.disable_logging or not self.sim.logger_initialized:
             return
 
-        for handler in self.sim.logger.handlers:
+        for handler in self.sim.logger.handlers[:]:
             self.sim.logger.removeHandler(handler)
 
         self.sim.logger.setLevel(self.original_log_level)
