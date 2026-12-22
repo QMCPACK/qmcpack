@@ -36,12 +36,12 @@ dev = [
     "xmltodict>=1.0.4", # Required by `dev_utils/gen_pwscf_input_data.py`.
 ]
 docs = [
-    "sphinx>=8.1.0",
-    "sphinxcontrib-bibtex>=2.6.5",
-    "pydata-sphinx-theme>=0.17.1",
-    "numpydoc>=1.10.0",
-    "sphinx-design>=0.6.1",
-    "intersphinx-registry>=0.2605.28",
+    "sphinx>=9.1.1",
+    "sphinxcontrib-bibtex>=2.7.0",
+    "pydata-sphinx-theme>=0.25.0",
+    "numpydoc>=1.11.0",
+    "sphinx-design>=0.8.0",
+    "intersphinx-registry>=0.2612.2",
     "sphinx-copybutton>=0.5.2",
     {include-group = "dev"},
 ]

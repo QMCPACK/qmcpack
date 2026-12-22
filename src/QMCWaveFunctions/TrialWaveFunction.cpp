@@ -26,7 +26,7 @@
 #include "type_traits/ConvertToReal.h"
 #include "NaNguard.h"
 #include "Fermion/SlaterDet.h"
-#include "Fermion/MultiSlaterDetTableMethod.h"
+#include "Fermion/MultiSlaterDetBase.h"
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 
 namespace qmcplusplus
@@ -118,12 +118,12 @@ RefVector<SlaterDet> TrialWaveFunction::findSD() const
   return refs;
 }
 
-RefVector<MultiSlaterDetTableMethod> TrialWaveFunction::findMSD() const
+RefVector<MultiSlaterDetBase> TrialWaveFunction::findMSD() const
 {
-  RefVector<MultiSlaterDetTableMethod> refs;
+  RefVector<MultiSlaterDetBase> refs;
   for (auto& component : Z)
-    if (auto* comp_ptr = dynamic_cast<MultiSlaterDetTableMethod*>(component.get()); comp_ptr)
-      refs.push_back(*comp_ptr);
+    if (component->isMultiDet())
+      refs.push_back(static_cast<MultiSlaterDetBase&>(*component));
   return refs;
 }
 

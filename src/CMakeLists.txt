@@ -129,14 +129,12 @@ else() #{{{
   add_subdirectory(QMCWaveFunctions)
   add_subdirectory(QMCHamiltonians)
 
-  add_subdirectory(integration_testing)
+  if(BUILD_UNIT_TESTS)
+    add_subdirectory(integration_testing)
+  endif()
 
   add_subdirectory(Estimators)
   add_subdirectory(QMCDrivers)
-
-  if(BUILD_AFQMC)
-    add_subdirectory(AFQMC)
-  endif(BUILD_AFQMC)
 
   add_subdirectory(QMCApp)
   add_subdirectory(QMCTools)
