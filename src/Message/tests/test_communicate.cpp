@@ -87,37 +87,24 @@ TEST_CASE("test_communicate_split_four", "[message]")
 TEST_CASE("test_communicate_split_multiple", "[message]")
 {
   Communicate& c(*OHMMS::Controller);
-  // Test with multiple = 2 when number of processes is divisible by 2
-  if (c.size() % 2 == 0)
+  // Test with multiple = 2 when virtual node rank count is divisible by 2 and size >= nparts * multiple
+  if (c.getVirtualNodeRankCount() % 2 == 0 && c.size() >= 4)
   {
     const int multiple = 2;
     const int nparts   = 2;
     Communicate c_sub  = c.split(nparts, multiple);
     REQUIRE(c_sub.size() % multiple == 0);
+    REQUIRE(c_sub.getVirtualNodeRankCount() == multiple);
   }
-  // Test with multiple = 3 when number of processes is divisible by 3
-  if (c.size() % 3 == 0)
+  // Test with multiple = 3 when virtual node rank count is divisible by 3 and size >= nparts * multiple
+  if (c.getVirtualNodeRankCount() % 3 == 0 && c.size() >= 6)
   {
     const int multiple = 3;
     const int nparts   = 2;
     Communicate c_sub  = c.split(nparts, multiple);
     REQUIRE(c_sub.size() % multiple == 0);
+    REQUIRE(c_sub.getVirtualNodeRankCount() == multiple);
   }
-}
-
-TEST_CASE("test_communicate_split_two_stripe_three", "[message]")
-{
-  Communicate& c(*OHMMS::Controller);
-  // For simplicity, only test the case where the number of processes is divisible by 6.
-  if (c.size() % 6 != 0)
-    return;
-
-  auto c2              = std::make_unique<Communicate>(c.splitByStride(2, 3));
-  const int group_size = c.size() / 2;
-  const int new_rank   = c.rank() % 3 + c.rank() / 6 * 3;
-  REQUIRE(c2->size() == group_size);
-  REQUIRE(c2->rank() == new_rank);
-  REQUIRE(c2->getGroupID() == (c.rank() / 3 % 2));
 }
 
 TEST_CASE("test_communicate_node_comm", "[message]")
@@ -144,10 +131,16 @@ TEST_CASE("test_communicate_uniform_node_rank_count", "[message]")
   const int uniform_size = c.getUniformNodeRankCount();
   REQUIRE(uniform_size >= 1);
   REQUIRE(c.size() % uniform_size == 0);
+  REQUIRE(c.getVirtualNodeRankCount() == uniform_size);
 
   // In a homogeneous environment (such as local test machine), uniform_size matches local node_comm size
   auto node_comm = c.createNodeComm();
   REQUIRE(uniform_size == node_comm.size());
+
+  // Homogeneous test environment should report identical min and max node rank counts
+  const auto [min_size, max_size] = c.getMinMaxNodeRankCount();
+  REQUIRE(min_size == max_size);
+  REQUIRE(min_size == uniform_size);
 }
 
 #ifdef HAVE_MPI

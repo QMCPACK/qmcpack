@@ -2,6 +2,7 @@
 # CMake version and policies
 ######################################################################
 cmake_minimum_required(VERSION 3.28.0)
+
 # Note that cmake_minimum_required affects policy defaults.
 # All policies known to the running version of CMake and introduced in
 # cmake_minimum_required version or earlier will be set to use NEW behavior
@@ -19,7 +20,7 @@ endif()
 project(
   qmcpack
   VERSION 4.4.9
-  LANGUAGES C CXX)
+  LANGUAGES CXX)
 
 #--------------------------------------------------------------------
 # Directory where customize cmake files reside
@@ -173,25 +174,17 @@ string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE)
 message(STATUS "CMAKE_BUILD_TYPE is ${CMAKE_BUILD_TYPE}")
 
 option(VPL_OMP "Use OpenMP threading for Vendor Performance Libraries" ${QMC_OMP})
+set(QMC_VECLIB
+    "AUTO"
+    CACHE STRING "Vector math library for compiler auto-vectorization (AUTO, none, libmvec, or compiler-specific)")
 option(QMC_BUILD_SANDBOX_ONLY "Build only applications in Sandbox directory" OFF)
 option(ENABLE_GCOV "Enable code coverage" OFF)
 option(ENABLE_PYCOV "Enable python code coverage" OFF)
 option(BUILD_UNIT_TESTS "Build unit tests" ON)
 option(BUILD_MICRO_BENCHMARKS "Build micro benchmarks" ON)
-option(BUILD_AFQMC "Build with AFQMC" OFF)
 option(ENABLE_DEEPQMC_INFERENCE "Enable experimental DeepQMC wavefunction inference support" OFF)
 if(ENABLE_DEEPQMC_INFERENCE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
-endif()
-# explicit HIP source codes only exist in AFQMC.
-cmake_dependent_option(BUILD_AFQMC_HIP "Build with with GPU support in AFQMC through explicit HIP source code" OFF "BUILD_AFQMC" OFF)
-if(BUILD_AFQMC_HIP)
-  set(ENABLE_ROCM ON)
-endif()
-option(BUILD_AFQMC_WITH_NCCL "Build AFQMC with NCCL library." OFF)
-# AFQMC requires MPI.
-if(BUILD_AFQMC AND NOT QMC_MPI)
-  message(FATAL_ERROR "AFQMC requires building with MPI (QMC_MPI=1). Set BUILD_AFQMC=0 or configure MPI.")
 endif()
 option(QMC_BUILD_STATIC "Link to static libraries" OFF)
 option(ENABLE_TIMERS "Enable internal timers" ON)
@@ -207,6 +200,9 @@ set(ENABLE_SANITIZER "" CACHE STRING "Valid input: ${VALID_SANITIZERS} or left e
 option(QMC_INSTALL_NEXUS "Install Nexus alongside QMCPACK" ON)
 option(QMC_DOXYGEN "Enable use of Doxygen documentation generator tool" ON)
 
+if(BUILD_AFQMC)
+  message(FATAL_ERROR "The AFQMC implementation has been removed. Use QMCPACK v4.4 if AFQMC is needed or disable BUILD_AFQMC")
+endif()
 ######################################################################
 # Set compiler specific options/flags
 ######################################################################
@@ -243,20 +239,25 @@ else(CMAKE_TOOLCHAIN_FILE)
   # On Cray's machine
   #------------------------
   get_filename_component(BASE_CXX_COMPILER_NAME ${CMAKE_CXX_COMPILER} NAME)
-  if($ENV{CRAYPE_VERSION} MATCHES "." AND NOT BASE_CXX_COMPILER_NAME STREQUAL "CC")
-    message(WARNING "Cray Programming Environment has been detected but C++ compiler wrapper CC is not used! "
-                    "Please use cc/CC as the C/C++ compiler to ensure correct cross-compiling for the compute nodes "
-                    "unless you understand cross-compiling and intend not to use Cray compiler wrappers.")
+  if(NOT "$ENV{CRAYPE_VERSION}" STREQUAL "")
+    if(BASE_CXX_COMPILER_NAME STREQUAL "CC")
+      message(WARNING
+        "Cray compiler wrapper CC is used (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Cray compiler wrappers can cause issues with include and library paths. "
+        "Please avoid using CC: unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection), "
+        "and specify the underlying C++ compiler directly as CMAKE_CXX_COMPILER.")
+    else()
+      message(WARNING
+        "Cray Programming Environment (craype) is loaded (CRAYPE_VERSION=$ENV{CRAYPE_VERSION}). "
+        "Please unload the craype module (module unload craype) to completely hide Cray compiler wrappers "
+        "and avoid unintended side effects (e.g., in HDF5 library detection).")
+    endif()
   endif()
 
   include(inspectCompiler)
   TestCXXMainCompiles("After_Customization")
 endif(CMAKE_TOOLCHAIN_FILE)
-
-if(NOT CMAKE_CXX_COMPILER_ID STREQUAL CMAKE_C_COMPILER_ID)
-  message(FATAL_ERROR "Mixing C and C++ compilers from different vendors is not permitted. Current "
-                      "C compiler is ${CMAKE_C_COMPILER_ID} but C++ compiler is ${CMAKE_CXX_COMPILER_ID}.")
-endif()
 
 #-----------------------------------------------------------------------
 # SETUP SANITIZERS FLAGS
@@ -407,7 +408,8 @@ if(QMC_MPI)
   if(NOT MPI_FOUND)
     message(
       FATAL_ERROR
-        "MPI support not found! Provide MPI compiler wrappers or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
+        "MPI support not found! Provide MPI via MPI_HOME, CMAKE_PREFIX_PATH, or MPI_CXX_COMPILER, "
+        "or build without MPI by passing '-DQMC_MPI=OFF' to cmake."
     )
   endif(NOT MPI_FOUND)
 
@@ -447,13 +449,13 @@ if(QMC_MPI)
     endif(NOT MPIEXEC_PREFLAGS)
   endif()
 
-  if(NOT ${CMAKE_CXX_COMPILER} STREQUAL ${MPI_CXX_COMPILER})
-    set(MPI_WARNING_LIST
-        "Building MPI version without using MPI compiler wrappers.\n"
-        "This may not build qmcpack correctly. To ensure the correct version, specify the compiler wrappers to cmake.\n"
-        "For example: cmake -DCMAKE_C_COMPILER=mpicc -DCMAKE_CXX_COMPILER=mpic++\n"
-        "To build without MPI, pass '-DQMC_MPI=OFF' to cmake")
-    message(WARNING ${MPI_WARNING_LIST})
+  if("${CMAKE_CXX_COMPILER}" STREQUAL "${MPI_CXX_COMPILER}")
+    message(
+      WARNING
+        "Using an MPI compiler wrapper (${CMAKE_CXX_COMPILER}) as CMAKE_CXX_COMPILER is discouraged.\n"
+        "Please specify the underlying C++ compiler directly via -DCMAKE_CXX_COMPILER=<compiler> "
+        "(e.g., g++, clang++, icpx) and let CMake's FindMPI locate MPI "
+        "(optionally passing -DMPI_CXX_COMPILER=<wrapper> or setting MPI_HOME / CMAKE_PREFIX_PATH).")
   endif()
 
   message(STATUS "MPI runner MPIEXEC_EXECUTABLE : ${MPIEXEC_EXECUTABLE}")
@@ -474,8 +476,8 @@ endif(QMC_MPI)
 #-------------------------------------------------------------------
 # check OS related libraries
 #-------------------------------------------------------------------
-include(CheckFunctionExists)
-check_function_exists(posix_memalign HAVE_POSIX_MEMALIGN)
+include(CheckCXXSymbolExists)
+check_cxx_symbol_exists(posix_memalign "cstdlib" HAVE_POSIX_MEMALIGN)
 
 #-------------------------------------------------------------------
 # Check LAPACK/BLAS
@@ -485,7 +487,8 @@ add_library(Math::BLAS_LAPACK INTERFACE IMPORTED)
 
 find_package(VendorPerfLibs REQUIRED COMPONENTS lapack)
 target_link_libraries(Math::BLAS_LAPACK INTERFACE VPL::lapack)
-if(VPL_lapack_ID STREQUAL "IntelMKL")
+get_target_property(VPL_LAPACK_VENDOR VPL::lapack VPL_VENDOR)
+if(VPL_LAPACK_VENDOR STREQUAL "IntelMKL")
   target_compile_definitions(Math::BLAS_LAPACK INTERFACE "HAVE_MKL")
 endif()
 
@@ -495,9 +498,10 @@ endif()
 add_library(Math::scalar_vector_functions INTERFACE IMPORTED)
 find_package(VendorPerfLibs COMPONENTS vml)
 if(VendorPerfLibs_FOUND)
-  if(VPL_vml_ID STREQUAL "IntelMKL")
+  get_target_property(VPL_VML_VENDOR VPL::vml VPL_VENDOR)
+  if(VPL_VML_VENDOR STREQUAL "IntelMKL")
     target_compile_definitions(Math::scalar_vector_functions INTERFACE "HAVE_MKL;HAVE_MKL_VML")
-  elseif(VPL_vml_ID STREQUAL "AOCL")
+  elseif(VPL_VML_VENDOR STREQUAL "AOCL")
     target_compile_definitions(Math::scalar_vector_functions INTERFACE "HAVE_AMD_LIBM")
   endif()
   target_link_libraries(Math::scalar_vector_functions INTERFACE VPL::vml)
@@ -762,44 +766,14 @@ if(ENABLE_ROCM)
     list(PREPEND CMAKE_PREFIX_PATH ${CMAKE_HIP_COMPILER_ROCM_ROOT})
   endif()
 
-  if(BUILD_AFQMC)
-    find_package(rocrand CONFIG REQUIRED)
-    # connect ROCm shipped libraries
-    add_library(ROCM::libraries INTERFACE IMPORTED)
-    # temporarily put rocsolver rocrand here for convenience, should be moved to Platforms.
-    target_link_libraries(ROCM::libraries INTERFACE roc::rocsolver roc::rocrand)
-  endif()
   message("Project HIP_FLAGS: ${CMAKE_HIP_FLAGS}")
-  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" OFF)
+  # Default ON to work around ROCm/KFD SVM memory access faults when mixing
+  # hipHostRegister with OpenMP offload transfers (see issue #6503).
+  option(QMC_DISABLE_HIP_HOST_REGISTER "Disable hipHostRegister for pinning host memory" ON)
   if(QMC_DISABLE_HIP_HOST_REGISTER)
     message(STATUS "Use of hipHostRegister disabled")
   endif()
 endif(ENABLE_ROCM)
-
-#-------------------------------------------------------------------
-#  set up AFQMC-specific HIP compiler options
-#-------------------------------------------------------------------
-if(BUILD_AFQMC_HIP)
-  if(NOT ENABLE_ROCM)
-    message(FATAL_ERROR "ROCM is required to use HIP. Please set ENABLE_ROCM=ON.")
-  endif()
-
-  find_package(hipsparse CONFIG REQUIRED)
-  add_library(HIP::HIP INTERFACE IMPORTED)
-  # temporarily put hipsparse hipblas here for convenience, should be moved to Platforms.
-  target_link_libraries(HIP::HIP INTERFACE roc::hipsparse roc::hipblas)
-  target_compile_definitions(HIP::HIP INTERFACE "BUILD_AFQMC_HIP")
-
-  # FindHIP sets HIP_PLATFORM to amd or nvcc
-  message(STATUS "FindHIP determined HIP_PLATFORM is ${HIP_PLATFORM}.")
-  if(HIP_PLATFORM STREQUAL "amd")
-    target_compile_definitions(HIP::HIP INTERFACE "__HIP_PLATFORM_AMD__")
-  elseif(HIP_PLATFORM STREQUAL "nvcc")
-    target_compile_definitions(HIP::HIP INTERFACE "__HIP_PLATFORM_NVIDIA__")
-  else()
-    message(FATAL_ERROR "Unknown HIP platform ${HIP_PLATFORM} only support 'amd' or 'nvcc'")
-  endif()
-endif(BUILD_AFQMC_HIP)
 
 #-------------------------------------------------------------------
 #  set up SYCL compiler options and libraries
@@ -830,6 +804,47 @@ if(ENABLE_SYCL)
     target_link_libraries(MKL::sycl INTERFACE OneAPI::DPCPP-host)
   endif()
 endif(ENABLE_SYCL)
+
+#-------------------------------------------------------------------
+#  set up GPU collective communication libraries
+#-------------------------------------------------------------------
+set(CCL_FOUND OFF)
+if(QMC_MPI AND ENABLE_OFFLOAD AND (NOT DEFINED QMC_CCL OR QMC_CCL))
+  if(ENABLE_CUDA AND NOT QMC_CUDA2HIP)
+    find_package(NCCL 2.29.0)
+    set(CCL_FOUND ${NCCL_FOUND})
+  elseif(ENABLE_ROCM)
+    find_package(rccl 2.30.7 CONFIG)
+    set(CCL_FOUND ${rccl_FOUND})
+  elseif(ENABLE_SYCL)
+    find_package(oneCCL 2022.2.0 CONFIG)
+    set(CCL_FOUND ${oneCCL_FOUND})
+  endif()
+endif()
+
+cmake_dependent_option(QMC_CCL "Enable collective communication library for GPU" ${CCL_FOUND}
+                       "QMC_MPI;ENABLE_OFFLOAD;ENABLE_CUDA OR ENABLE_SYCL" OFF)
+
+if(QMC_CCL)
+  if(NOT CCL_FOUND)
+    message(FATAL_ERROR "QMC_CCL=ON requested, but a compatible GPU collective communication library "
+                        "(NCCL >= 2.29.0, RCCL >= 2.30.7, or oneCCL >= 2022.2.0) was not found! "
+                        "Please provide a compatible library or set QMC_CCL=OFF.")
+  endif()
+  add_library(Platform::CCL INTERFACE IMPORTED)
+  if(ENABLE_CUDA AND NOT QMC_CUDA2HIP)
+    target_link_libraries(Platform::CCL INTERFACE NCCL::NCCL)
+  elseif(ENABLE_ROCM)
+    target_link_libraries(Platform::CCL INTERFACE roc::rccl)
+  elseif(ENABLE_SYCL)
+    target_link_libraries(Platform::CCL INTERFACE oneCCL)
+  else()
+    message(FATAL_ERROR "QMC_CCL requires a supported GPU vendor backend (CUDA, ROCm, or SYCL).")
+  endif()
+  message(STATUS "QMC_CCL is enabled")
+else()
+  message(STATUS "QMC_CCL is disabled")
+endif()
 
 #-----------------------------------------------------
 #  Resolve Vendor and OpenMP runtime incompatibilities
@@ -871,10 +886,6 @@ if(QMC_EXTRA_LIBS)
   message("QMC_UTIL_LIBS=${QMC_UTIL_LIBS}")
 endif()
 
-if(BUILD_AFQMC AND NOT APPLE)
-  link_libraries("rt")
-endif()
-
 ######################################################################
 # All the settings related to building QMCPACK are complete
 ######################################################################
@@ -905,12 +916,12 @@ install(FILES ${qmcpack_BINARY_DIR}/bin/qmcpack.settings DESTINATION bin)
 #this might be redundant but maybe not in all CMake versions.
 string(TOUPPER "${CMAKE_BUILD_TYPE}" THIS_CONFIG)
 
-foreach(lang IN ITEMS C CXX)
+foreach(lang IN ITEMS CXX)
   set(PROJECT_CMAKE_${lang}_FLAGS ${CMAKE_${lang}_FLAGS})
   #pre 3.0 cmake does not have string CONCAT
   set(TMP_PROJECT_CMAKE_${lang}_FLAGS "${PROJECT_CMAKE_${lang}_FLAGS} ${CMAKE_${lang}_FLAGS_${THIS_CONFIG}}")
   message("Project ${lang}_FLAGS: ${TMP_PROJECT_CMAKE_${lang}_FLAGS}")
-endforeach(lang IN ITEMS C CXX)
+endforeach(lang IN ITEMS CXX)
 
 get_directory_property(TMP_PROJECT_INCLUDE_DIRECTORIES INCLUDE_DIRECTORIES)
 message("Project INCLUDE_DIRECTORIES: ${TMP_PROJECT_INCLUDE_DIRECTORIES}")

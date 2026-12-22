@@ -199,6 +199,8 @@ attributes:
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``gpu``                 | boolean      | yes/no               | depend                 | Offload computation to GPU      |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
+  | ``offload_dist_rows``   | integer      | > 0                  | 64                     | AA offload distance row chunk   |
+  +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``forces``              | boolean      | yes/no               | no                     | *Deprecated*                    |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
 
@@ -229,6 +231,12 @@ Additional information:
    ``name``.
 
 -  **gpu**: When not specified, use the ``gpu`` attribute of ``particleset``.
+
+-  **offload_dist_rows**: Number of particle rows of the AA distance
+   table evaluated per chunk during OpenMP offload short-range Ewald
+   summation (used only for periodic AA interactions with ``gpu=yes``).
+   Larger values reduce kernel launch overhead at the cost of more
+   temporary device memory.
 
 .. code-block:: xml
   :caption: QMCPXML element for Coulomb interaction between electrons.
@@ -534,7 +542,7 @@ Estimators are generally not accumulated during wavefunction optimization sectio
 ``estimator`` factory element:
 
   +------------------+----------------------+
-  | parent elements: | ``estimators`` |
+  | parent elements: | ``estimators``       |
   +------------------+----------------------+
   | type selector:   | ``type`` attribute   |
   +------------------+----------------------+
@@ -1574,7 +1582,7 @@ Additional information:
    ``spacegrid`` element) used to collect energy densities.
 
 .. _table8:
-.. table::
+.. table:: Reference points available by default. Vectors :math:`a_1`, :math:`a_2`, and :math:`a_3` refer to the simulation cell axes. The representation of the cell is centered around ``zero``.
 
      ========= ======================== =================
      ``label`` ``point``                ``description``
@@ -1598,8 +1606,6 @@ Additional information:
      ``cmmp``  :math:`(-a_1-a_2+a_3)/2` Cell corner -,-,+
      ``cmmm``  :math:`(-a_1-a_2-a_3)/2` Cell corner -,-,-
      ========= ======================== =================
-
-.. centered:: Table 8 Reference points available by default. Vectors :math:`a_1`, :math:`a_2`, and :math:`a_3` refer to the simulation cell axes. The representation of the cell is centered around ``zero``.
 
 The ``<spacegrid/>`` element is used to specify a spatial histogramming
 grid for the energy density. Grids are constructed based on a set of,
@@ -1983,7 +1989,7 @@ minimize the weighted mean square error between the bare force estimate
 and the s-wave filtered estimator. Specifically,
 
 .. math::
-  :label: eq46
+  :label: ccz-force-fit-error
 
   \chi^2 = \int_0^\mathcal{R}dr\,r^m\,[f_z(r) - \tilde{f}_z(r)]^2\:.
 
@@ -2214,6 +2220,113 @@ The following is an example use case.
 
   <hamiltonian>
     <estimator name="F" type="Force" mode="acforce" fast_derivatives="yes" spacewarp="no"/>
+  </hamiltonian>
+
+.. _ac-stress-est:
+
+Assaraf-Caffarel Stress Estimator
+---------------------------------
+***WARNING:  Like the Assaraf-Caffarel force estimator, the following estimator formally has infinite variance
+when the wave function has nodes.  Use the regularization below, or mitigate this in postprocessing, before publishing.***
+
+QMCPACK can estimate the strain derivative of the total energy, and hence the stress tensor, with the
+Assaraf-Caffarel Zero-Variance Zero-Bias (ZVZB) method :cite:`Tiihonen2021`, in the same way that the
+:ref:`force estimator <ac-force-est>` estimates ionic forces.  For a homogeneous strain
+:math:`\epsilon_{\mu\nu}` of the simulation cell, with all electron and ion positions strained with it, the
+estimator is
+
+.. math::
+  :label: eq ac-stress
+
+  \frac{dE}{d\epsilon_{\mu\nu}} = \left\langle \frac{d E_L}{d\epsilon_{\mu\nu}} \right\rangle
+  + 2 \left( \left\langle E_L \frac{d \ln \Psi_T}{d\epsilon_{\mu\nu}} \right\rangle
+  - \langle E_L \rangle \left\langle \frac{d \ln \Psi_T}{d\epsilon_{\mu\nu}} \right\rangle \right) \:.
+
+.. math::
+  :label: eq ac-stress-tensor
+
+  \sigma_{\mu\nu} = -\frac{1}{\Omega} \frac{dE}{d\epsilon_{\mu\nu}} \:,
+
+where :math:`\Omega` is the cell volume.
+
+Strain convention: component :math:`(\mu,\nu)` maps every position as :math:`r'_\nu = r_\nu + \epsilon\, r_\mu`.  The
+orbitals are strained with the cell (:math:`\phi_\epsilon(\mathbf{r}') = \phi(\mathbf{r})`, so the explicit strain
+derivative of an orbital value vanishes and its gradient transforms as
+:math:`\partial_\epsilon (\partial_\lambda \phi) = -\delta_{\lambda\mu}\partial_\nu \phi`); the Jastrow factors keep
+their functional form in absolute distances.  The estimator does not enforce orbital normalization under strain.
+
+``estimator type=Force`` element:
+
+  +------------------+----------------------+
+  | parent elements: | ``hamiltonian``      |
+  +------------------+----------------------+
+  | child elements:  |  none                |
+  +------------------+----------------------+
+
+  attributes:
+
+    +--------------------------------+--------------+-----------------+-------------+--------------------------------------------------------------+
+    | **Name**                       | **Datatype** | **Values**      | **Default** | **Description**                                              |
+    +================================+==============+=================+=============+==============================================================+
+    | ``mode``:math:`^r`             | text         | acstress        |             | Required to use the ACStress estimator                       |
+    +--------------------------------+--------------+-----------------+-------------+--------------------------------------------------------------+
+    | ``type``:math:`^r`             | text         | Force           |             | Must be "Force"                                              |
+    +--------------------------------+--------------+-----------------+-------------+--------------------------------------------------------------+
+    | ``name``:math:`^o`             | text         | *Anything*      |             | Unique name for this estimator                               |
+    +--------------------------------+--------------+-----------------+-------------+--------------------------------------------------------------+
+    | ``epsilon``:math:`^o`          | real         | :math:`>=0`     | 0           | Epsilon parameter for the Pathak-Wagner regularizer.         |
+    +--------------------------------+--------------+-----------------+-------------+--------------------------------------------------------------+
+
+Additional information:
+
+-  **Requirements**: The estimator uses the fast-derivative algorithm only.  It requires
+
+   * a periodic system with the Ewald long-range handler, ``<parameter name="LR_handler">ewald</parameter>`` in
+     ``simulationcell`` (the default optimized breakup does not support derivatives),
+   * a wave function made of one Slater determinant per spin and Jastrow factors with strain derivatives
+     (one-body and two-body B-spline Jastrow factors and the polynomial three-body ``eeI`` Jastrow factor); other
+     Jastrow types and multideterminant wave functions are not supported,
+   * non-local pseudopotentials with ``algorithm="batched"``.
+
+   It has been validated in builds with complex wave functions (``QMC_COMPLEX=ON``) and full precision.
+
+-  **Regularization**: ``epsilon`` multiplies all reported quantities by the Pathak-Wagner regularization function
+   evaluated with :math:`|\nabla \ln \Psi_T|`, exactly as for the force estimator.  The default of 0 disables it.
+
+-  **Output**: Four columns are written to ``scalar.dat`` for each of the six independent components
+   :math:`(\mu,\nu) \in \{(0,0),(1,1),(2,2),(0,1),(0,2),(1,2)\}` (x=0, y=1, z=2), the unsymmetrized tensors being
+   symmetrized before output:
+
+   * ``ACStress_hf_X_Y``: the strain derivative of the local energy (first term of :eq:`eq ac-stress`),
+   * ``ACStress_pulay_X_Y``: always zero; the fast algorithm returns the total derivative of the local energy in the
+     ``hf`` column (as the fast force estimator does),
+   * ``ACStress_Ewfgrad_X_Y``: :math:`E_L \, d\ln\Psi_T/d\epsilon_{\mu\nu}`,
+   * ``ACStress_wfgrad_X_Y``: :math:`d\ln\Psi_T/d\epsilon_{\mu\nu}`.
+
+   The estimate of :math:`dE/d\epsilon_{\mu\nu}` is ``hf + 2 (Ewfgrad - E_L wfgrad)``, with every term averaged over the
+   run and :math:`E_L` the average local energy, with its statistical error obtained by propagating the errors of the
+   individual terms (for example with ``qmca``).
+
+-  **Limitations**: The strain terms are evaluated walker by walker on the host; there is no multi-walker
+   implementation of this estimator yet, although the rest of a batched run (including offloaded orbital evaluation)
+   is unaffected.
+
+The following is an example use case.
+
+.. code-block:: xml
+
+  <simulationcell>
+    <parameter name="bconds">p p p</parameter>
+    <parameter name="LR_handler">ewald</parameter>
+  </simulationcell>
+  ...
+  <hamiltonian name="h0" type="generic" target="e">
+    <pairpot type="coulomb" name="ElecElec" source="e" target="e"/>
+    <pairpot type="coulomb" name="IonIon" source="ion0" target="ion0"/>
+    <pairpot type="pseudo" name="PseudoPot" source="ion0" wavefunction="psi0" format="xml" algorithm="batched">
+      <pseudo elementType="C" href="C.ccECP.xml"/>
+    </pairpot>
+    <estimator type="Force" name="acs" mode="acstress"/>
   </hamiltonian>
 
 .. _stress-est:

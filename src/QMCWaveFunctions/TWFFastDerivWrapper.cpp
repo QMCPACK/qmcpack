@@ -12,7 +12,7 @@
 
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 #include <iostream>
-#include "QMCWaveFunctions/Fermion/MultiSlaterDetTableMethod.h"
+#include "QMCWaveFunctions/Fermion/MultiSlaterDetBase.h"
 #include "Numerics/DeterminantOperators.h"
 #include "type_traits/ConvertToReal.h"
 #include "Numerics/MatrixOperators.h"
@@ -64,7 +64,7 @@ void TWFFastDerivWrapper::addGroup(const ParticleSet& P, const IndexType gid, SP
   }
 }
 
-void TWFFastDerivWrapper::addMultiSlaterDet(const ParticleSet& P, const WaveFunctionComponent* msd)
+void TWFFastDerivWrapper::addMultiSlaterDet(const ParticleSet& P, const MultiSlaterDetBase* msd)
 {
   if (multislaterdet_)
   {
@@ -75,6 +75,18 @@ void TWFFastDerivWrapper::addMultiSlaterDet(const ParticleSet& P, const WaveFunc
   multislaterdet_ = msd;
   /// NOTE: we could call `addGroup` for the msd->Dets here. The singledet version does that by
   /// registering the diracdets when registerTWFFastDerivWrapper is called, so this is consistent with that behavior
+}
+
+std::vector<TWFFastDerivWrapper::MultiDiracDetView> TWFFastDerivWrapper::getMultiDiracDetViews(
+    const ParticleSet& P,
+    std::vector<IndexType>& mdd_spo_ids) const
+{
+  auto views = getMultiSlaterDet().getMultiDiracDetViews();
+  mdd_spo_ids.clear();
+  mdd_spo_ids.reserve(views.size());
+  for (const auto& v : views)
+    mdd_spo_ids.push_back(getTWFGroupIndex(P.getGroupID(v.first_index)));
+  return views;
 }
 
 void TWFFastDerivWrapper::getM(const ParticleSet& P, std::vector<ValueMatrix>& mvec) const
@@ -138,6 +150,89 @@ TWFFastDerivWrapper::RealType TWFFastDerivWrapper::calcJastrowRatioGrad(Particle
   RealType ratio_return(1.0);
   convertToReal(r, ratio_return);
   return ratio_return;
+}
+
+void TWFFastDerivWrapper::evaluateJastrowStrainDerivRatios(const VirtualParticleSet& VP,
+                                                           const int mu,
+                                                           const int nu,
+                                                           std::vector<ValueType>& ratios,
+                                                           std::vector<ValueType>& dratios) const
+{
+  const int nvp = VP.getTotalNum();
+
+  ratios.resize(nvp);
+  dratios.resize(nvp);
+
+  std::fill(ratios.begin(), ratios.end(), ValueType(1.0));
+  std::fill(dratios.begin(), dratios.end(), ValueType(0.0));
+
+  std::vector<ValueType> ratios_comp(nvp);
+  std::vector<ValueType> dratios_comp(nvp);
+
+  for (int ic = 0; ic < jastrow_list_.size(); ++ic)
+  {
+    auto* jcomp = jastrow_list_[ic];
+    if (jcomp == nullptr)
+      continue;
+
+    jcomp->evaluateStrainDerivRatios(VP, mu, nu, ratios_comp, dratios_comp);
+
+    for (int k = 0; k < nvp; ++k)
+    {
+      const ValueType ratio_old   = ratios[k];
+      const ValueType dratio_old  = dratios[k];
+      const ValueType ratio_comp  = ratios_comp[k];
+      const ValueType dratio_comp = dratios_comp[k];
+
+      // Product rule:
+      // new_ratio  = old_ratio * ratio_comp
+      // new_dratio = old_dratio * ratio_comp + old_ratio * dratio_comp
+      dratios[k] = dratio_old * ratio_comp + ratio_old * dratio_comp;
+      ratios[k]  = ratio_old * ratio_comp;
+    }
+  }
+}
+
+void TWFFastDerivWrapper::evaluateJastrowStrainDerivRatiosAll(
+    const VirtualParticleSet& VP,
+    std::vector<ValueType>& ratios,
+    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios) const
+{
+  const int nvp = VP.getTotalNum();
+
+  ratios.resize(nvp);
+  std::fill(ratios.begin(), ratios.end(), ValueType(1.0));
+  for (auto& d : dratios)
+  {
+    d.resize(nvp);
+    std::fill(d.begin(), d.end(), ValueType(0.0));
+  }
+
+  std::vector<ValueType> ratios_comp(nvp);
+  std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM> dratios_comp;
+  for (auto& d : dratios_comp)
+    d.resize(nvp);
+
+  for (int ic = 0; ic < jastrow_list_.size(); ++ic)
+  {
+    auto* jcomp = jastrow_list_[ic];
+    if (jcomp == nullptr)
+      continue;
+
+    jcomp->evaluateStrainDerivRatiosAll(VP, ratios_comp, dratios_comp);
+
+    for (int k = 0; k < nvp; ++k)
+    {
+      const ValueType ratio_old  = ratios[k];
+      const ValueType ratio_comp = ratios_comp[k];
+
+      // Product rule, per component:
+      // new_dratio = old_dratio * ratio_comp + old_ratio * dratio_comp
+      for (int c = 0; c < OHMMS_DIM * OHMMS_DIM; ++c)
+        dratios[c][k] = dratios[c][k] * ratio_comp + ratio_old * dratios_comp[c][k];
+      ratios[k] = ratio_old * ratio_comp;
+    }
+  }
 }
 
 TWFFastDerivWrapper::GradType TWFFastDerivWrapper::evaluateJastrowGradSource(ParticleSet& P,
@@ -215,6 +310,69 @@ void TWFFastDerivWrapper::getIonGradM(const ParticleSet& P,
   }
 }
 
+//This makes the assumption that the strain is generated according to:
+//  phi_e(r') = phi(r), where r is the original coordinate, r' is the strained
+//  coordinate.  Under this scenario, ironically d/de phi = 0.
+void TWFFastDerivWrapper::getStrainGradM(const ParticleSet& P,
+                                         const int mu,
+                                         const int nu,
+                                         std::vector<ValueMatrix>& dmvec) const
+{
+  IndexType ngroups = dmvec.size();
+  for (IndexType i = 0; i < ngroups; i++)
+  {
+    const IndexType first = P.first(i);
+    const IndexType last  = P.last(i);
+
+    spos_[i]->evaluateGradStrain(P, first, last, mu, nu, dmvec[i]);
+  }
+}
+
+void TWFFastDerivWrapper::getStrainGradM(const ParticleSet& P,
+                                         const int mu,
+                                         const int nu,
+                                         std::vector<ValueMatrix>& dmvec,
+                                         std::vector<GradMatrix>& dgmat,
+                                         std::vector<ValueMatrix>& dlmat) const
+{
+  IndexType ngroups = dmvec.size();
+  for (IndexType i = 0; i < ngroups; i++)
+  {
+    const IndexType first = P.first(i);
+    const IndexType last  = P.last(i);
+
+    spos_[i]->evaluateGradStrain(P, first, last, mu, nu, dmvec[i], dgmat[i], dlmat[i]);
+  }
+}
+
+void TWFFastDerivWrapper::getStrainGradMAll(const ParticleSet& P,
+                                            std::vector<SPOSet::StrainValueMatrices>& dmvec,
+                                            std::vector<SPOSet::StrainGradMatrices>& dgmat,
+                                            std::vector<SPOSet::StrainValueMatrices>& dlmat) const
+{
+  IndexType ngroups = dmvec.size();
+  for (IndexType i = 0; i < ngroups; i++)
+  {
+    const IndexType first = P.first(i);
+    const IndexType last  = P.last(i);
+
+    spos_[i]->evaluateGradStrainAll(P, first, last, dmvec[i], dgmat[i], dlmat[i]);
+  }
+}
+
+void TWFFastDerivWrapper::getStrainGradJ(const ParticleSet& P,
+                                         const int mu,
+                                         const int nu,
+                                         ValueType& dval,
+                                         ParticleSet::ParticleGradient& dG,
+                                         ParticleSet::ParticleLaplacian& dL) const
+{
+  ValueType strain_deriv = 0.0;
+  for (int i = 0; i < jastrow_list_.size(); ++i)
+    strain_deriv += jastrow_list_[i]->evalStrainGrad(P, mu, nu, dG, dL);
+  dval = strain_deriv;
+}
+
 void TWFFastDerivWrapper::getIonGradIonGradELaplM(const ParticleSet& P,
                                                   const ParticleSet& source,
                                                   int iat,
@@ -278,7 +436,7 @@ TWFFastDerivWrapper::ValueType TWFFastDerivWrapper::computeGSDerivative(const st
 void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix>& Minv_Mv,
                                                    const std::vector<ValueMatrix>& Minv_B,
                                                    const std::vector<IndexType>& mdd_spo_ids,
-                                                   const std::vector<const MultiDiracDeterminant*>& mdds,
+                                                   const std::vector<MultiDiracDetView>& mdds,
                                                    std::vector<ValueVector>& dvals_O) const
 {
   // mdd_id is multidiracdet id as ordered in multislaterdet
@@ -287,15 +445,22 @@ void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix
     // sid is sposet id as ordered in TWFFastDerivWrapper (index into first dim of M, X, B, etc.)
     IndexType sid = mdd_spo_ids[mdd_id];
 
-    const auto& multidiracdet_i = *mdds[mdd_id];
+    const auto& multidiracdet_i = mdds[mdd_id];
 
-    IndexType ndet     = multidiracdet_i.getNumDets();     // number of DiracDets in this MultiDiracDet
-    size_t nelec       = multidiracdet_i.getNumPtcls();    // total occ orbs in refdet (should be same as n_elec)
-    size_t nocc        = nelec;                            // total occ orbs in refdet (should be same as n_elec)
-    size_t norb        = multidiracdet_i.getNumOrbitals(); // total occ + virt orbs
-    size_t nvirt       = norb - nocc;                      // number of orbs past those occupied in refdet
-    size_t virt_offset = nocc;                             // first idx of virt orbs within norb
+    IndexType ndet     = multidiracdet_i.num_dets;     // number of DiracDets in this MultiDiracDet
+    size_t nelec       = multidiracdet_i.num_ptcls;    // total occ orbs in refdet (should be same as n_elec)
+    size_t nocc        = nelec;                        // total occ orbs in refdet (should be same as n_elec)
+    size_t norb        = multidiracdet_i.num_orbitals; // total occ + virt orbs
+    size_t nvirt       = norb - nocc;                  // number of orbs past those occupied in refdet
+    size_t virt_offset = nocc;                         // first idx of virt orbs within norb
     assert(norb == numOrbitals(sid));
+
+    if (nvirt == 0)
+    {
+      assert(multidiracdet_i.max_exc_level == 0);
+      dvals_O[mdd_id][0] = 0.0;
+      continue;
+    }
 
     /// NOTE: in any place where we handle virtuals, we will only ever need the ones which appear as particles in the excited dets
     ///       in *SOME* places where we handle occupied orbs, we only need the ones which appear as holes in the excited dets
@@ -354,15 +519,14 @@ void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix
     // skip ref/ground state determinant
     size_t det_offset  = 1;
     size_t data_offset = 1;
-    int max_exc_level  = multidiracdet_i.getMaxExcLevel();
+    int max_exc_level  = multidiracdet_i.max_exc_level;
 
-    /// NOTE: this is only an OffloadVector because that's what is present in MultiDiracDeterminant
-    const OffloadVector<int>& excdata = multidiracdet_i.getDetData();
+    const int* excdata = multidiracdet_i.det_data;
 
     // update indices into list of determinants and excitation data
     auto update_offsets = [&](size_t exc_level) {
-      det_offset += multidiracdet_i.getNdetPerExcLevel(exc_level);
-      data_offset += multidiracdet_i.getNdetPerExcLevel(exc_level) * (3 * exc_level + 1);
+      det_offset += multidiracdet_i.ndets_per_exc_level[exc_level];
+      data_offset += multidiracdet_i.ndets_per_exc_level[exc_level] * (3 * exc_level + 1);
     };
 
     // dets ordered as {ref, all singles, all doubles, all triples, ...}
@@ -376,7 +540,7 @@ void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix
 
     for (size_t k = 1; k <= max_exc_level; k++)
     {
-      size_t ndet_exc = multidiracdet_i.getNdetPerExcLevel(k);
+      size_t ndet_exc = multidiracdet_i.ndets_per_exc_level[k];
 
       // hole/particle idx for an excited det
       std::vector<IndexType> hlist(k, 0);
@@ -426,6 +590,9 @@ void TWFFastDerivWrapper::computeMDDerivatives_Obs(const std::vector<ValueMatrix
 
 void TWFFastDerivWrapper::transform_Av_AoBv(const ValueMatrix& A, const ValueMatrix& B, ValueMatrix& X) const
 {
+  // if nvirt == 0, no work to do
+  if (X.cols() == 0) return;
+
   // A [h,o+v]
   // B [o,v]
 
@@ -451,7 +618,7 @@ void TWFFastDerivWrapper::computeMDDerivatives_dmu(const std::vector<ValueMatrix
                                                    const std::vector<ValueMatrix>& Minv_dM,
                                                    const std::vector<ValueMatrix>& Minv_dB,
                                                    const std::vector<IndexType>& mdd_spo_ids,
-                                                   const std::vector<const MultiDiracDeterminant*>& mdds,
+                                                   const std::vector<MultiDiracDetView>& mdds,
                                                    std::vector<ValueVector>& dvals_dmu_O,
                                                    std::vector<ValueVector>& dvals_dmu) const
 {
@@ -461,15 +628,23 @@ void TWFFastDerivWrapper::computeMDDerivatives_dmu(const std::vector<ValueMatrix
     // sid is sposet id as ordered in TWFFastDerivWrapper (index into first dim of M, X, B, etc.)
     IndexType sid = mdd_spo_ids[mdd_id];
 
-    const auto& multidiracdet_i = *mdds[mdd_id];
+    const auto& multidiracdet_i = mdds[mdd_id];
 
-    IndexType ndet     = multidiracdet_i.getNumDets();     // number of DiracDets in this MultiDiracDet
-    size_t nelec       = multidiracdet_i.getNumPtcls();    // total occ orbs in refdet (should be same as n_elec)
-    size_t nocc        = nelec;                            // total occ orbs in refdet (should be same as n_elec)
-    size_t norb        = multidiracdet_i.getNumOrbitals(); // total Occ + virt orbs
-    size_t nvirt       = norb - nocc;                      // number of orbs past those occupied in refdet
-    size_t virt_offset = nocc;                             // first idx of virt orbs within norb
+    IndexType ndet     = multidiracdet_i.num_dets;     // number of DiracDets in this MultiDiracDet
+    size_t nelec       = multidiracdet_i.num_ptcls;    // total occ orbs in refdet (should be same as n_elec)
+    size_t nocc        = nelec;                        // total occ orbs in refdet (should be same as n_elec)
+    size_t norb        = multidiracdet_i.num_orbitals; // total Occ + virt orbs
+    size_t nvirt       = norb - nocc;                  // number of orbs past those occupied in refdet
+    size_t virt_offset = nocc;                         // first idx of virt orbs within norb
     assert(norb == numOrbitals(sid));
+
+    if (nvirt == 0)
+    {
+      assert(multidiracdet_i.max_exc_level == 0);
+      dvals_dmu_O[mdd_id][0] = 0.0;
+      dvals_dmu[mdd_id][0]   = 0.0;
+      continue;
+    }
 
 
     // input mats:
@@ -546,15 +721,14 @@ void TWFFastDerivWrapper::computeMDDerivatives_dmu(const std::vector<ValueMatrix
     // skip ref/ground state determinant
     size_t det_offset  = 1;
     size_t data_offset = 1;
-    int max_exc_level  = multidiracdet_i.getMaxExcLevel();
+    int max_exc_level  = multidiracdet_i.max_exc_level;
 
-    /// NOTE: this is only an OffloadVector because that's what is present in MultiDiracDeterminant
-    const OffloadVector<int>& excdata = multidiracdet_i.getDetData();
+    const int* excdata = multidiracdet_i.det_data;
 
     // update indices into list of determinants and excitation data
     auto update_offsets = [&](size_t exc_level) {
-      det_offset += multidiracdet_i.getNdetPerExcLevel(exc_level);
-      data_offset += multidiracdet_i.getNdetPerExcLevel(exc_level) * (3 * exc_level + 1);
+      det_offset += multidiracdet_i.ndets_per_exc_level[exc_level];
+      data_offset += multidiracdet_i.ndets_per_exc_level[exc_level] * (3 * exc_level + 1);
     };
 
     // dets ordered as {ref, all singles, all doubles, all triples, ...}
@@ -568,7 +742,7 @@ void TWFFastDerivWrapper::computeMDDerivatives_dmu(const std::vector<ValueMatrix
 
     for (size_t k = 1; k <= max_exc_level; k++)
     {
-      size_t ndet_exc = multidiracdet_i.getNdetPerExcLevel(k);
+      size_t ndet_exc = multidiracdet_i.ndets_per_exc_level[k];
 
       // hole/particle idx for an excited det
       std::vector<IndexType> hlist(k, 0);
@@ -650,70 +824,17 @@ void TWFFastDerivWrapper::computeMDDerivatives_dmu(const std::vector<ValueMatrix
 }
 
 std::tuple<TWFFastDerivWrapper::ValueType, TWFFastDerivWrapper::ValueType, TWFFastDerivWrapper::ValueType>
-    TWFFastDerivWrapper::computeMDDerivatives_total(const std::vector<const MultiDiracDeterminant*>& mdds,
+    TWFFastDerivWrapper::computeMDDerivatives_total(const std::vector<MultiDiracDetView>& mdds,
                                                     const std::vector<ValueVector>& dvals_dmu_O,
                                                     const std::vector<ValueVector>& dvals_O,
                                                     const std::vector<ValueVector>& dvals_dmu) const
 {
-  /**
-   * \f[
-   *   \partial_\mu\frac{\hat{O} \Psi}{\Psi} =
-   *       \frac{\sum_i c_i D_i \left(\partial_\mu\frac{\hat{O}D_i}{D_i}\right)}{\Psi} 
-   *     + \frac{\sum_i c_i D_i \left(\frac{\hat{O}D_i}{D_i}\right)\partial_\mu\log(D_i)}{\Psi} 
-   *     - \left(\frac{\sum_i c_i D_i \left(\frac{\hat{O}D_i}{D_i}\right)}{\Psi}\right)
-   *     * \left(\frac{\sum_i c_i D_i \partial_\mu \log(D_i)}{\Psi}\right)
-   * \f]
-   * 
-   * with:
-   *  w_i = c_i D_i
-   *  x_i = d_mu(O D_i/D_i)
-   *  y_i = O D_i/D_i
-   *  z_i = d_mu(log(D_i))
-   * 
-   * \f[
-   *   \partial_\mu\frac{\hat{O} \Psi}{\Psi} =
-   *       \frac{\sum_i w_i * x_i}{\Psi} 
-   *     + \frac{\sum_i w_i * y_i * z_i}{\Psi} 
-   *     - \left(\frac{\sum_i w_i * y_i}{\Psi}\right)
-   *     * \left(\frac{\sum_i w_i * z_i}{\Psi}\right)
-   * \f]
-   *
-   * D is slaterdet composed of spindets
-   * D_i = A_{a_i}*B_{b_i} 
-   * A and B are alpha/beta spindets
-   * a and b map from slaterdet list into unique alpha/beta lists
-   * 
-   * with D = AB
-   *   OD/D = O(AB)/(AB) = ((OA)B + A(OB))/(AB) = OA/A + OB/B
-   *   d(OD/D) = d(OA/A + OB/B) = d(OA/A) + d(OB/B)
-   *   d(log(D)) = d(AB)/(AB) = ((dA)B + A(dB))/(AB) = dA/A + dB/B = d(log(A)) + d(log(B))
-   * 
-   */
-
-  // multislaterdet
-  const auto& msd = static_cast<const MultiSlaterDetTableMethod&>(getMultiSlaterDet());
-
-  // total slaterdets
-  const int num_slaterdets = msd.getNumSlaterDets();
-
-  // Coefs for slaterdets
-  const std::vector<ValueType>& C = msd.get_C();
-
-  // mapping from [group_idx][slater_idx] to diracdet_idx
+  const auto& msd                                = getMultiSlaterDet();
+  const int num_slaterdets                       = msd.getNumSlaterDets();
+  const std::vector<ValueType>& C                = msd.get_C();
   const std::vector<std::vector<size_t>>& C2node = msd.get_C2node();
 
-  // number of unique diracdets of each group
-  std::vector<IndexType> num_diracdets;
-
-  std::vector<const OffloadVector<ValueType>*> diracdet_ratios_to_ref;
-
-  for (size_t i = 0; i < msd.getDetSize(); i++)
-  {
-    num_diracdets.push_back(msd.getDet(i).getNumDets());
-    diracdet_ratios_to_ref.push_back(&msd.getDet(i).getRatiosToRefDet());
-  }
-
-  const int num_groups = num_diracdets.size();
+  const int num_groups = static_cast<int>(mdds.size());
 
   ValueType total_psi   = C[0]; // sum_i c_i D_i
   ValueType total_dmu_O = 0.0;  // d_mu(OD/D)
@@ -737,7 +858,7 @@ std::tuple<TWFFastDerivWrapper::ValueType, TWFFastDerivWrapper::ValueType, TWFFa
       tmp_dmu_O += dvals_dmu_O[i_group][i_dd];
       tmp_O += dvals_O[i_group][i_dd];
       tmp_dmu += dvals_dmu[i_group][i_dd];
-      tmp_psi *= (*diracdet_ratios_to_ref[i_group])[i_dd];
+      tmp_psi *= mdds[i_group].ratios_to_ref[i_dd];
     }
 
     total_psi += tmp_psi;
@@ -828,8 +949,9 @@ void TWFFastDerivWrapper::buildIntermediates(const std::vector<ValueMatrix>& Min
     // n: all orbs (o+v)
 
     // Minv_Mv = Minv[o,e].M[e,v]
-    BLAS::gemm('n', 'n', nvirt, ptclnum, ptclnum, 1.0, M[id].data() + ptclnum, M[id].cols(), Minv[id].data(),
-               Minv[id].cols(), 0.0, Minv_Mv[id].data(), Minv_Mv[id].cols());
+    if (nvirt > 0) // avoid gemm call with LDC == 0
+      BLAS::gemm('n', 'n', nvirt, ptclnum, ptclnum, 1.0, M[id].data() + ptclnum, M[id].cols(), Minv[id].data(),
+                 Minv[id].cols(), 0.0, Minv_Mv[id].data(), Minv_Mv[id].cols());
 
     // Minv_B = Minv[o,e].B[e,n]
     BLAS::gemm('n', 'n', norb, ptclnum, ptclnum, 1.0, B[id].data(), B[id].cols(), Minv[id].data(), Minv[id].cols(), 0.0,
@@ -947,6 +1069,7 @@ TWFFastDerivWrapper::IndexType TWFFastDerivWrapper::getRowM(const ParticleSet& P
 
   return sid;
 }
+
 
 void TWFFastDerivWrapper::createResource(ResourceCollection& collection)
 { collection.addResource(std::make_unique<TWFFastDerivWrapperMultiWalkerMem>()); }

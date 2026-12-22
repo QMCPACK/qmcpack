@@ -202,6 +202,20 @@ void InputSection::setDefaults()
 
 void InputSection::setFromStream(const std::string& name, std::istringstream& svalue)
 {
+  const auto invalidValue = [&] { throw UniformCommunicateError("Invalid value for " + name + " in " + section_name); };
+  const auto assignNumericValue = [&](auto value) {
+    if (!(svalue >> value) || !(svalue >> std::ws).eof())
+      invalidValue();
+    assignValue(name, value);
+  };
+  const auto parseRealValue = [&](const std::string& value) {
+    std::istringstream value_stream(value);
+    Real rvalue;
+    if (!(value_stream >> rvalue) || !value_stream.eof())
+      invalidValue();
+    return rvalue;
+  };
+
   if (isString(name) || isEnumString(name))
   {
     std::string value;
@@ -218,8 +232,8 @@ void InputSection::setFromStream(const std::string& name, std::istringstream& sv
   else if (isMultiReal(name))
   {
     std::vector<Real> real_values;
-    for (Real value; svalue >> value;)
-      real_values.push_back(static_cast<Real>(value));
+    for (std::string value; svalue >> value;)
+      real_values.push_back(parseRealValue(value));
     assignValue(name, real_values);
   }
   else if (isBool(name))
@@ -230,21 +244,21 @@ void InputSection::setFromStream(const std::string& name, std::istringstream& sv
     assignValue(name, value);
   }
   else if (isInteger(name))
-  {
-    int value;
-    svalue >> value;
-    assignValue(name, value);
-  }
+    assignNumericValue(int{});
   else if (isReal(name))
-  {
-    Real value;
-    svalue >> value;
-    assignValue(name, Real(value));
-  }
+    assignNumericValue(Real{});
   else if (isPosition(name))
   {
     Position value;
-    svalue >> value;
+    std::string token;
+    for (Real& component : value)
+    {
+      if (!(svalue >> token))
+        invalidValue();
+      component = parseRealValue(token);
+    }
+    if (svalue >> token)
+      invalidValue();
     assignValue(name, value);
   }
   else

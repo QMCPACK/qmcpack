@@ -47,9 +47,6 @@
 #include "OhmmsData/AttributeSet.h"
 #include "Utilities/qmc_common.h"
 #include "MemoryUsage.h"
-#ifdef BUILD_AFQMC
-#include "AFQMC/AFQMCFactory.h"
-#endif
 
 #define STR_VAL(arg) #arg
 #define GET_MACRO_VAL(arg) STR_VAL(arg)
@@ -70,11 +67,6 @@ QMCMain::QMCMain(Communicate& c)
       traces_xml_(NULL)
 #endif
 {
-  Communicate node_comm{OHMMS::Controller->createNodeComm()};
-  // assign accelerators within a node
-  if (!DeviceManager::isInitialized())
-    DeviceManager::initializeGlobalDeviceManager(node_comm.rank(), node_comm.size());
-
   app_summary() << "================================================================\n"
                 << "                        QMCPACK " << QMCPACK_VERSION_MAJOR << "." << QMCPACK_VERSION_MINOR << "."
                 << QMCPACK_VERSION_PATCH << "\n"
@@ -99,7 +91,7 @@ QMCMain::QMCMain(Communicate& c)
       << "\n  Number of MPI groups      = " << myComm.getNumGroups()
       << "\n  MPI group ID              = " << myComm.getGroupID()
       << "\n  Number of ranks in group  = " << myComm.size()
-      << "\n  MPI ranks per node        = " << node_comm.size()
+      << "\n  Virtual node rank count   = " << myComm.getVirtualNodeRankCount()
 #if defined(ENABLE_OFFLOAD) || defined(ENABLE_CUDA) || defined(ENABLE_ROCM) || defined(ENABLE_SYCL)
       << "\n  Accelerators per rank     = " << DeviceManager::getGlobal().getNumDevices()
 #endif
@@ -183,37 +175,8 @@ bool QMCMain::execute()
     simType.put(cur);
   }
 
-#ifdef BUILD_AFQMC
   if (simulationType == "afqmc")
-  {
-    ScopedTimer t2_scope(createGlobalTimer("Total", timer_level_coarse));
-    app_log() << std::endl
-              << "/*************************************************\n"
-              << " ********  This is an AFQMC calculation   ********\n"
-              << " *************************************************" << std::endl;
-    xmlNodePtr cur = xml_doc_stack_.top()->getRoot();
-
-    xmlXPathContextPtr m_context = xml_doc_stack_.top()->getXPathContext();
-    //initialize the random number generator
-    xmlNodePtr rptr = my_random_control_.initialize(m_context);
-
-    auto world = boost::mpi3::environment::get_world_instance();
-    afqmc::AFQMCFactory afqmc_fac(world);
-    if (!afqmc_fac.parse(cur))
-    {
-      app_log() << " Error in AFQMCFactory::parse() ." << std::endl;
-      return false;
-    }
-    cur = xml_doc_stack_.top()->getRoot();
-    return afqmc_fac.execute(cur);
-  }
-#else
-  if (simulationType == "afqmc")
-  {
-    app_error() << " Executable not compiled with AFQMC. Recompile with BUILD_AFQMC set to 1." << std::endl;
-    return false;
-  }
-#endif
+    throw UniformCommunicateError("The AFQMC implementation has been removed. Use QMCPACK v4.4 if AFQMC is needed.");
 
   NewTimer& t2 = createGlobalTimer("Total", timer_level_coarse);
   t2.start();

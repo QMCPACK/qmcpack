@@ -55,8 +55,6 @@ void DeviceManager::initializeGlobalDeviceManager(int local_rank, int local_size
   global = std::make_unique<DeviceManager>(local_rank, local_size);
 }
 
-bool DeviceManager::isInitialized() { return global != nullptr; }
-
 const DeviceManager& DeviceManager::getGlobal()
 {
   if (!global)
@@ -78,9 +76,6 @@ void DeviceManager::printInfo() const
 #endif
 #if defined(ENABLE_SYCL)
   sycl_dm_.printInfo();
-#endif
-#if defined(BUILD_AFQMC_HIP)
-  app_summary() << "  HIP acceleration with direct HIP source code in AFQMC build option is enabled" << std::endl;
 #endif
 #endif // GPU case end
 }

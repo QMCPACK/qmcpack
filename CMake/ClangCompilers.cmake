@@ -4,15 +4,8 @@ if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.0)
   message(FATAL_ERROR "Requires Clang 7.0 or higher.")
 endif()
 
-if(CMAKE_CXX_COMPILER_VERSION VERSION_EQUAL 11.0.0
-   AND QMC_CXX_STANDARD EQUAL 17
-   AND BUILD_AFQMC)
-  message(FATAL_ERROR "Avoid Clang 11.0.0 which cannot compile AFQMC properly with C++17!")
-endif()
-
 # Enable OpenMP
 if(QMC_OMP)
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fopenmp")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")
 
   if(ENABLE_OFFLOAD)
@@ -46,7 +39,6 @@ if(QMC_OMP)
       # but until we discover how to use the ${OPENMP_OFFLOAD_COMPILE_OPTIONS} more selectively
       # this is the only way to avoid a warning per compilation unit that contains an omp symbol.
       message(STATUS "QMCPACK adds -fstandalone-debug for Debug builds")
-      set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -fstandalone-debug")
       set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fstandalone-debug")
     endif()
 
@@ -76,16 +68,14 @@ endif(QMC_OMP)
 # Set clang specific flags (which we always want)
 add_definitions(-Drestrict=__restrict__)
 
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstrict-aliasing")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstrict-aliasing")
 
 # treat VLA as error
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror=vla")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wvla")
 
 # set compiler warnings
 string(APPEND CMAKE_CXX_FLAGS
-       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef")
+       " -Wall -Wno-unused-variable -Wno-overloaded-virtual -Wno-unused-private-field -Wno-unused-local-typedef -Wno-unused-template")
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 11.0)
   string(APPEND CMAKE_CXX_FLAGS " -Wsuggest-override")
@@ -97,11 +87,9 @@ if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 10.0)
 endif()
 
 # Set extra optimization specific flags
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffast-math")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffast-math")
 
 # Set extra debug flags
-set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -fno-omit-frame-pointer")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fno-omit-frame-pointer")
 # Debug checks of standard library https://libcxx.llvm.org/Hardening.html
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG")
@@ -113,44 +101,65 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D_LIBCPP_HARDENING_MODE=_LI
 #     x86_64: -march
 #     powerpc: -mpcu
 #     arm: -mpcu
-#     default or cray: none
+#     default: none
 #--------------------------------------
-if(CMAKE_SYSTEM_NAME STREQUAL "CrayLinuxEnvironment")
-  # It's a cray machine. Don't do anything
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
   # the case for x86_64
   # check if the user has already specified -march=XXXX option for cross-compiling.
-  if(CMAKE_CXX_FLAGS MATCHES "-march=" OR CMAKE_C_FLAGS MATCHES "-march=")
-    # make sure that the user specifies -march= for both CMAKE_CXX_FLAGS and CMAKE_C_FLAGS.
-    if(CMAKE_CXX_FLAGS MATCHES "-march=" AND CMAKE_C_FLAGS MATCHES "-march=")
-
-    else() #(CMAKE_CXX_FLAGS MATCHES "-march=" AND CMAKE_C_FLAGS MATCHES "-march=")
-      message(
-        FATAL_ERROR
-          "if -march=ARCH is specified by the user, it should be added in both CMAKE_CXX_FLAGS and CMAKE_C_FLAGS!")
-    endif() #(CMAKE_CXX_FLAGS MATCHES "-march=" AND CMAKE_C_FLAGS MATCHES "-march=")
-  else() #(CMAKE_CXX_FLAGS MATCHES "-march=" OR CMAKE_C_FLAGS MATCHES "-march=")
+  if(NOT CMAKE_CXX_FLAGS MATCHES "-march=")
     # use -march=native
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=native")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
-  endif() #(CMAKE_CXX_FLAGS MATCHES "-march=" OR CMAKE_C_FLAGS MATCHES "-march=")
+  endif()
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ppc64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
   # the case for PowerPC and ARM
   # check if the user has already specified -mcpu=XXXX option for cross-compiling.
-  if(CMAKE_CXX_FLAGS MATCHES "-mcpu=" OR CMAKE_C_FLAGS MATCHES "-mcpu=")
-    # make sure that the user specifies -mcpu= for both CMAKE_CXX_FLAGS and CMAKE_C_FLAGS.
-    if(CMAKE_CXX_FLAGS MATCHES "-mcpu=" AND CMAKE_C_FLAGS MATCHES "-mcpu=")
-
-    else() #(CMAKE_CXX_FLAGS MATCHES "-mcpu=" AND CMAKE_C_FLAGS MATCHES "-mcpu=")
-      message(
-        FATAL_ERROR
-          "if -mcpu=ARCH is specified by the user, it should be added in both CMAKE_CXX_FLAGS and CMAKE_C_FLAGS!")
-    endif() #(CMAKE_CXX_FLAGS MATCHES "-mcpu=" AND CMAKE_C_FLAGS MATCHES "-mcpu=")
-  else() #(CMAKE_CXX_FLAGS MATCHES "-mcpu=" OR CMAKE_C_FLAGS MATCHES "-mcpu=")
+  if(NOT CMAKE_CXX_FLAGS MATCHES "-mcpu=")
     # use -mcpu=native
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mcpu=native")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mcpu=native")
-  endif() #(CMAKE_CXX_FLAGS MATCHES "-mcpu=" OR CMAKE_C_FLAGS MATCHES "-mcpu=")
+  endif()
+endif()
+
+# Vector math library (-fveclib=...)
+if(NOT CMAKE_CXX_FLAGS MATCHES "-fveclib=")
+  if(ENABLE_OFFLOAD)
+    set(CLANG_VECLIB_PREFIX "-Xarch_host ")
+  else()
+    set(CLANG_VECLIB_PREFIX "")
+  endif()
+  if(QMC_VECLIB STREQUAL "AUTO" OR QMC_VECLIB STREQUAL "libmvec")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      set(_SAVED_CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+      set(CMAKE_CXX_FLAGS
+          "${CMAKE_CXX_FLAGS} ${OPENMP_OFFLOAD_COMPILE_OPTIONS} -O3 ${CLANG_VECLIB_PREFIX}-fveclib=libmvec")
+      try_compile(
+        PASS_CLANG_LIBMVEC ${CMAKE_BINARY_DIR} ${PROJECT_CMAKE}/try_compile_sources/check_libmvec.cpp
+        LINK_LIBRARIES m
+        OUTPUT_VARIABLE CLANG_LIBMVEC_OUTPUT)
+      set(CMAKE_CXX_FLAGS "${_SAVED_CMAKE_CXX_FLAGS}")
+      if(PASS_CLANG_LIBMVEC)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CLANG_VECLIB_PREFIX}-fveclib=libmvec")
+        message(STATUS "Clang vector math library: libmvec")
+      elseif(QMC_VECLIB STREQUAL "libmvec")
+        message(FATAL_ERROR "QMC_VECLIB=libmvec requested, but -fveclib=libmvec test failed:\n${CLANG_LIBMVEC_OUTPUT}")
+      else()
+        message(STATUS "Clang vector math library: none (libmvec not available or incompatible)")
+      endif()
+    elseif(QMC_VECLIB STREQUAL "libmvec")
+      message(FATAL_ERROR "QMC_VECLIB=libmvec is only supported on Linux with glibc")
+    else()
+      message(STATUS "Clang vector math library: none")
+    endif()
+  elseif(QMC_VECLIB STREQUAL "none")
+    message(STATUS "Clang vector math library: none")
+  else()
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag("${CLANG_VECLIB_PREFIX}-fveclib=${QMC_VECLIB}" CLANG_VECLIB_SUPPORTED)
+    if(NOT CLANG_VECLIB_SUPPORTED)
+      message(FATAL_ERROR "Unsupported Clang vector math library: -fveclib=${QMC_VECLIB}")
+    endif()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CLANG_VECLIB_PREFIX}-fveclib=${QMC_VECLIB}")
+    message(STATUS "Clang vector math library: ${QMC_VECLIB}")
+  endif()
 endif()
 
 # Add static flags if necessary
@@ -162,7 +171,6 @@ endif(QMC_BUILD_STATIC)
 if(ENABLE_GCOV)
   set(GCOV_SUPPORTED TRUE)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage")
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --coverage")
 endif(ENABLE_GCOV)
 
 set(XRAY_PROFILE
@@ -174,7 +182,6 @@ set(XRAY_INSTRUCTION_THRESHOLD
 
 if(XRAY_PROFILE)
   set(XRAY_FLAGS "-fxray-instrument -fxray-instruction-threshold=${XRAY_INSTRUCTION_THRESHOLD}")
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${XRAY_FLAGS}")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${XRAY_FLAGS}")
   set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${XRAY_FLAGS}")
 endif(XRAY_PROFILE)

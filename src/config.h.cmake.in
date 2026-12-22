@@ -56,6 +56,9 @@
 /* Require OpenMP unified shared memory */
 #cmakedefine QMC_OFFLOAD_USM @QMC_OFFLOAD_USM@
 
+/* Enable collective communication library for GPU */
+#cmakedefine QMC_CCL @QMC_CCL@
+
 /* Define to 1 if you have MPI library */
 #cmakedefine HAVE_MPI @HAVE_MPI@
 
@@ -117,12 +120,6 @@
 
 /* Using boost::stacktrace */
 #cmakedefine ENABLE_STACKTRACE @ENABLE_STACKTRACE@
-
-/* For AFQMC compilation  */
-#cmakedefine BUILD_AFQMC @BUILD_AFQMC@
-
-/* For AFQMC compilation  */
-#cmakedefine BUILD_AFQMC_WITH_NCCL @BUILD_AFQMC_WITH_NCCL@
 
 #cmakedefine DEBUG_PSIBUFFER_ON @DEBUG_PSIBUFFER_ON@
 

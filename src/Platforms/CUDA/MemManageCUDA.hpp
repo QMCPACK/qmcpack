@@ -49,6 +49,14 @@ public:
     return free;
   }
 
+  static void setDevice(int device_id)
+  {
+    int current_device = -1;
+    cudaErrorCheck(cudaGetDevice(&current_device), "cudaGetDevice failed!");
+    if (current_device != device_id)
+      cudaErrorCheck(cudaSetDevice(device_id), "cudaSetDevice failed!");
+  }
+
   static void mallocDevice(void** ptr, size_t size) { cudaErrorCheck(cudaMalloc(ptr, size), "cudaMalloc failed!"); }
 
   static void freeDevice(void* ptr) { cudaErrorCheck(cudaFree(ptr), "cudaFree failed!"); }

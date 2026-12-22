@@ -71,27 +71,27 @@ sphinx from the sources in docs/. A PDF version is still available at https://qm
 
 On a standard UNIX-like system such as a Linux workstation:
 
-* Safest quick build option is to specify the C and C++ compilers
-  through their MPI wrappers. Here we use Intel MPI and Intel
-  compilers. Move to the build directory, run CMake and make
+* Specify the C++ compiler directly (e.g., `g++`, `clang++`, `icpx`) and let
+  CMake's `FindMPI` locate MPI. Avoid using MPI compiler wrappers (`mpicxx`,
+  `mpiicpx`, Cray `CC`) as `CMAKE_CXX_COMPILER`. Move to the build directory,
+  run CMake and make:
 ```
 cd build
-cmake -DCMAKE_C_COMPILER=mpiicc -DCMAKE_CXX_COMPILER=mpiicpc ..
+cmake -DCMAKE_CXX_COMPILER=g++ ..
 make -j 8
 ```
 
-* Substitute mpicc and mpicxx or other wrapped compiler names to suit
-  your system. e.g. With OpenMPI use
+* With Intel oneAPI compilers:
 ```
 cd build
-cmake -DCMAKE_C_COMPILER=mpicc -DCMAKE_CXX_COMPILER=mpicxx ..
+cmake -DCMAKE_CXX_COMPILER=icpx ..
 make -j 8
 ```
 
 * Non-MPI build:
 ```
 cd build
-cmake -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DQMC_MPI=0 ..
+cmake -DCMAKE_CXX_COMPILER=g++ -DQMC_MPI=0 ..
 make -j 8
 ```
 
@@ -117,7 +117,6 @@ before doing significant production. i.e. Check the details below.
 | Environment variable | Description |
 |----------------------|-------------|
 |   CXX          |    C++ compiler |
-|   CC           |    C Compiler |
 |   HDF5_ROOT    |    Path for HDF5 |
 |   BOOST_ROOT   |    Path for Boost |
 |   FFTW_HOME    |    Path for FFTW |
@@ -134,21 +133,14 @@ before doing significant production. i.e. Check the details below.
  * General build options
 
 ```
-    CMAKE_C_COMPILER    Set the C compiler
     CMAKE_CXX_COMPILER  Set the C++ compiler
     CMAKE_BUILD_TYPE    A variable which controls the type of build (defaults to Release).
                         Possible values are:
-                        None (Do not set debug/optmize flags, use CMAKE_C_FLAGS or CMAKE_CXX_FLAGS)
+                        None (Do not set debug/optmize flags, use CMAKE_CXX_FLAGS)
                         Debug (create a debug build)
                         Release (create a release/optimized build)
                         RelWithDebInfo (create a release/optimized build with debug info)
                         MinSizeRel (create an executable optimized for size)
-    CMAKE_SYSTEM_NAME   Set value to CrayLinuxEnvironment when cross-compiling
-                        in Cray Programming Environment.
-    CMAKE_C_FLAGS       Set the C flags.  Note: to prevent default debug/release flags
-                        from being used, set the CMAKE_BUILD_TYPE=None
-                        Also supported: CMAKE_C_FLAGS_DEBUG, CMAKE_C_FLAGS_RELEASE,
-                                        CMAKE_C_FLAGS_RELWITHDEBINFO
     CMAKE_CXX_FLAGS     Set the C++ flags.  Note: to prevent default debug/release flags
                         from being used, set the CMAKE_BUILD_TYPE=None
                         Also supported: CMAKE_CXX_FLAGS_DEBUG, CMAKE_CXX_FLAGS_RELEASE,
@@ -158,6 +150,10 @@ before doing significant production. i.e. Check the details below.
  * Key QMCPACK build options
 
 ```
+    QMC_MPI               ON(default)/OFF. Enable/disable MPI parallelization.
+                          If MPI is not found or the wrong MPI is picked up, specify MPI via
+                          MPI_HOME, CMAKE_PREFIX_PATH, or -DMPI_CXX_COMPILER=<wrapper>.
+    QMC_OMP               ON(default)/OFF. Enable/disable OpenMP threading.
     QMC_COMPLEX           ON/OFF(default). Build the complex (general twist/k-point) version.
     QMC_MIXED_PRECISION   ON/OFF(default). Build the mixed precision (mixing double/float) version
                           Mixed precision calculations can be signifiantly faster but should be
@@ -179,10 +175,6 @@ before doing significant production. i.e. Check the details below.
  * Additional QMCPACK options
 
 ```
-     BUILD_AFQMC            ON/OFF(default). Build the Auxiliary-Field Quantum Monte Carlo (AFQMC) feature
-     BUILD_AFQMC_WITH_NCCL  ON/OFF(default). Enable the optimized code path using NVIDIA Collective Communications Library (NCCL) in AFQMC.
-                            AFQMC and CUDA features required to enable this feature.
-     BUILD_AFQMC_HIP        ON/OFF(default). Enable HIP accelerated code paths in AFQMC. AFQMC feature required to enable this feature.
      QE_BIN                 Location of Quantum Espresso binaries including pw2qmcpack.x
      RMG_BIN                Location of RMG binary
      QMC_DATA               Specify data directory for QMCPACK performance and integration tests
@@ -225,12 +217,12 @@ before doing significant production. i.e. Check the details below.
 In the build directory, run cmake with appropriate options, then
 make.
 
-* Using Intel compilers and their MPI wrappers. Assumes HDF5 and
+* Using Intel oneAPI compilers. Assumes MPI, HDF5, and
 libxml2 will be automatically detected.
 
 ```
 cd build
-cmake -DCMAKE_C_COMPILER=mpiicc -DCMAKE_CXX_COMPILER=mpiicpc ..
+cmake -DCMAKE_CXX_COMPILER=icpx ..
 make -j 8
 ```
 
@@ -245,8 +237,7 @@ existing CMake configure files to ensure a fresh configure each time
 that the script is called.  An example helper script is given
 below:
 ```
-export CXX=mpic++
-export CC=mpicc
+export CXX=g++
 export HDF5_ROOT=/opt/hdf5
 export BOOST_ROOT=/opt/boost
 
@@ -268,9 +259,7 @@ Set compile flags manually:
 ```
    cmake                                                \
       -D CMAKE_BUILD_TYPE=None                          \
-      -D CMAKE_C_COMPILER=mpicc                         \
-      -D CMAKE_CXX_COMPILER=mpic++                      \
-      -D CMAKE_C_FLAGS="  -O3 -fopenmp -malign-double -fomit-frame-pointer -finline-limit=1000 -fstrict-aliasing -funroll-all-loops -Wno-deprecated -march=native -mtune=native" \
+      -D CMAKE_CXX_COMPILER=g++                         \
       -D CMAKE_CXX_FLAGS="-O3 -fopenmp -malign-double -fomit-frame-pointer -finline-limit=1000 -fstrict-aliasing -funroll-all-loops -Wno-deprecated -march=native -mtune=native" \
       ..
 ```
@@ -279,8 +268,7 @@ Add extra include directories:
 ```
    cmake                                                \
       -D CMAKE_BUILD_TYPE=Release                       \
-      -D CMAKE_C_COMPILER=mpicc                         \
-      -D CMAKE_CXX_COMPILER=mpic++                      \
+      -D CMAKE_CXX_COMPILER=g++                         \
       -D QMC_INCLUDE="~/path1;~/path2"                  \
       ..
 ```

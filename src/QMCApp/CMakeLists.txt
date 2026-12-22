@@ -18,16 +18,13 @@
 ####################################
 # create libqmc
 ####################################
-set(QMCAPPDIR QMCAppBase.cpp QMCMain.cpp)
+set(QMCAPPDIR QMCAppBase.cpp QMCMain.cpp CommandLineOptions.cpp setupQMCState.cpp)
 if(USE_OBJECT_TARGET)
   add_library(qmc OBJECT ${QMCAPPDIR})
 else()
   add_library(qmc ${QMCAPPDIR})
 endif()
 target_link_libraries(qmc PUBLIC qmcdriver)
-if(BUILD_AFQMC)
-  target_link_libraries(qmc PUBLIC afqmc)
-endif(BUILD_AFQMC)
 
 ####################################
 # QMCPACK application

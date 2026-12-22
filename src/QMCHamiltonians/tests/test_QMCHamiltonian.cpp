@@ -301,8 +301,13 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
       auto nptcls = p_set.getTotalNum();
       local_ostream << "distance table for walker:" << iptcls << "\n";
       auto& d_aa = p_set.getDistTableAA(d_aa_ID);
+      DistanceTable::DistRow dist(nptcls);
+      DistanceTable::DisplRow displ(nptcls);
       for (int ipart = 1; ipart < nptcls; ++ipart)
-        local_ostream << NativePrint(d_aa.getDistRow(ipart)) << '\n';
+      {
+        d_aa.evalRow(p_set, ipart, dist, displ, 0, ipart);
+        local_ostream << NativePrint(dist) << '\n';
+      }
     }
   };
 

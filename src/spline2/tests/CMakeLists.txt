@@ -13,7 +13,7 @@ set(SRC_DIR spline2)
 set(UTEST_EXE test_${SRC_DIR})
 set(UTEST_NAME deterministic-unit_test_${SRC_DIR})
 
-set(SRCS test_multi_spline.cpp)
+set(SRCS test_multi_spline.cpp test_multi_spline_setter.cpp)
 if(HAVE_MPI)
   list(APPEND SRCS test_multi_spline_MPI_shared.cpp)
 endif()

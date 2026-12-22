@@ -43,22 +43,22 @@ is any of the Jastrow functions (described in :ref:`jastrow`).  The antisymmetri
    :caption: wavefunction XML element skeleton.
    :name: wavefunction.skeleton.xml
 
+   <!-- Attributes and other details omitted. -->
    <wavefunction>
-     <sposet_collection ...>
-       <sposet ...>
-         ...
+     <sposet_collection>
+       <sposet>
+         <!-- ... -->
        </sposet>
      </sposet_collection>
      <determinantset>
-       <slaterdeterminant ...>
-         ...
+       <slaterdeterminant>
+         <!-- ... -->
        </slaterdeterminant>
        <backflow>
-         ...
+         <!-- ... -->
        </backflow>
      </determinantset>
-     <jastrow ...>
-     </jastrow>
+     <jastrow/>
    </wavefunction>
 
 .. _singleparticle:
@@ -82,10 +82,10 @@ sposet_collection input style
   :caption: SPO XML element framework.
   :name: spo.collection.xml
 
-  <!-- build a sposet collection of type bspline. /-->
-  <sposet_collection type="bspline" ...>
-    <sposet name="spo-up" ... /sposet>
-    ...
+  <!-- Build a B-spline SPO collection. Additional attributes omitted. -->
+  <sposet_collection type="bspline">
+    <sposet name="spo-up"/>
+    <!-- ... -->
   </sposet_collection>
 
 The ``sposet_collection`` element forms the container for ``sposet`` and a few other tags.
@@ -236,7 +236,7 @@ The input XML block for the spline SPOs is given in :ref:`spline.spo.xml`. A lis
 ``sposet_collection`` element:
 
 .. _table3:
-.. table::
+.. table:: Options for the ``sposet_collection`` XML-block associated with B-spline single particle orbital sets.
 
   +-----------------+------------------+
   | Parent elements | ``wavefunction`` |
@@ -273,8 +273,6 @@ attribute:
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
 | ``skip_checks``             | Text       | Yes/no                   | No      | skips checks for ion information in h5    |
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
-
-.. centered:: Table 3 Options for the ``sposet_collection`` XML-block associated with B-spline single particle orbital sets.
 
 Additional information:
 
@@ -334,23 +332,41 @@ over multiple ranks.
 
 attribute:
 
-+-----------------------+------------+---------------+---------+----------------------------------------------------------+
-| Name                  | Datatype   | Values        | Default | Description                                              |
-+=======================+============+===============+=========+==========================================================+
-| ``shared_ranks``      | Integer    | :math:`\gt 0` | 1       | The number of MPI ranks sharing the same allocation      |
-+-----------------------+------------+---------------+---------+----------------------------------------------------------+
-| ``distributed_ranks`` | Integer    | :math:`\gt 0` | 1       | The number of MPI ranks that allocations are distributed |
-+-----------------------+------------+---------------+---------+----------------------------------------------------------+
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
+| Name                    | Datatype   | Values        | Default | Description                                                     |
++=========================+============+===============+=========+=================================================================+
+| ``distributed_ranks``   | Integer    | :math:`\gt 0` | 1       | The number of blocks across which allocations are distributed   |
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
+| ``shared_ranks``        | Integer    | :math:`\gt 0` | 1       | The number of contiguous MPI ranks sharing each host allocation |
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
+| ``device_shared_ranks`` | Integer    | :math:`\gt 0` | 1       | The number of contiguous MPI ranks sharing each GPU allocation  |
++-------------------------+------------+---------------+---------+-----------------------------------------------------------------+
 
-The product of ``shared_ranks`` and ``distributed_ranks`` may not exceed the total number of MPI ranks within a compute node.
+Both ``distributed_ranks * shared_ranks`` and ``distributed_ranks * device_shared_ranks`` must divide the virtual node rank count (by default, the number of MPI ranks within a compute node).
 
 .. note::
 
-  In an ensemble run, multiple calculations may share a compute node or ranks may be partitioned across nodes. The number of MPI ranks assigned to each individual calculation on a compute node must be divisible by the product of ``shared_ranks`` and ``distributed_ranks``. To ensure this requirement is satisfied across all ensemble calculations, use the ``--ranks-per-group-multiple`` command-line option (e.g., set to the product of ``shared_ranks`` and ``distributed_ranks`` or a multiple thereof, such as the number of MPI ranks per node).
+  In an ensemble run, multiple calculations may share a compute node or ranks may be partitioned across nodes. The number of MPI ranks assigned to each individual calculation on a compute node must be divisible by both ``distributed_ranks * shared_ranks`` and ``distributed_ranks * device_shared_ranks``. To ensure this requirement is satisfied across all ensemble calculations, use the ``--vnode-ranks`` command-line option (e.g., set to a common multiple of both products, such as the number of MPI ranks per node).
 
-Sharing and/or distributing memory only affect the memory allocation on the host. Distributing memory cannot be enabled when
-using GPUs. Sharing memory can be used with GPUs enabled to reduce host memory footprint within the compute node. When evaluations
-of B-spline orbitals happen on the host, sharing and/or distributing memory across NUMA domains may cause performance penalty.
+Within each host sharing/distribution domain of size ``distributed_ranks * shared_ranks``, the spline table is partitioned into ``distributed_ranks`` blocks, and contiguous groups of ``shared_ranks`` MPI ranks share each block via MPI-3 shared memory (ranks ``0, shared_ranks, 2 * shared_ranks, ...`` allocate blocks ``0, 1, 2, ...``). All ranks in the domain have direct read access to every block. When evaluations of B-spline orbitals happen on the host, sharing and/or distributing memory across NUMA domains may cause a performance penalty.
+
+When GPU offload is enabled and QMCPACK is built with CCL support (NCCL/RCCL/oneCCL), the same ``distributed_ranks`` blocks are also distributed across GPU memory in independent device domains of size ``distributed_ranks * device_shared_ranks`` using peer-accessible CCL memory windows. Without CCL support, ``distributed_ranks`` and ``shared_ranks`` still distribute and share the spline coefficients on the host while ``device_shared_ranks`` is overridden to ``1``: on discrete-memory GPUs each rank maps every host block into its own GPU memory, whereas when built with OpenMP Unified Shared Memory (``QMC_OFFLOAD_USM=ON``, e.g., on MI300A APUs) GPU offload accesses the host-distributed/shared spline memory directly without replication.
+
+Example: Aurora node (dual-socket CPU, 6 Intel GPUs / 12 GPU stacks)
+....................................................................
+
+On an Aurora compute node with 2 CPU sockets and 6 Intel GPUs (2 stacks per GPU, 12 MPI ranks per node with 1 MPI rank per GPU stack), ranks ``0..5`` reside on socket 0 (GPUs 0–2) and ranks ``6..11`` reside on socket 1 (GPUs 3–5), with each consecutive pair ``{0, 1}``, ``{2, 3}``, ..., ``{10, 11}`` mapped to the two stacks of a single GPU. To keep one copy of the spline table per node on the host (split evenly across the two CPU sockets) and one copy per GPU on the device (split across the two stacks of each GPU), use:
+
+.. code-block:: xml
+
+  <sposet name="spo_ud" size="128">
+    <coefs_mem distributed_ranks="2" shared_ranks="6" device_shared_ranks="1"/>
+  </sposet>
+
+Here ``device_shared_ranks="1"`` is the default and may be omitted:
+
+* **Host**: One 12-rank shared-memory domain (``2 * 6 = 12``). Rank ``0`` on socket 0 allocates the first half of the table (block 0) and rank ``6`` on socket 1 allocates the second half (block 1); all 12 ranks share direct read access to both halves.
+* **GPU**: Six independent 2-rank CCL domains (``2 * 1 = 2``), one per GPU (``{0, 1}``, ``{2, 3}``, ..., ``{10, 11}``). On each GPU, stack 0 copies block 0 and stack 1 copies block 1 directly from host shared memory, so evaluation uses only intra-GPU peer memory access between the two stacks of each GPU.
 
 .. _spo-lcao:
 
@@ -414,9 +430,10 @@ A list of options for ``sposet_collection`` is given in :numref:`table4`.
    :caption: Basic input block for ``sposet_collection`` for LCAO.
    :name: spo.lcao.xml
 
-   <sposet_collection type="MolecularOrbital" ...>
-     <basisset name="LCAOBSet" ...>
-       ...
+   <!-- Additional attributes omitted. -->
+   <sposet_collection type="MolecularOrbital">
+     <basisset name="LCAOBSet">
+       <!-- ... -->
      </basisset>
      <sposet name="spo" basisset="LCAOBSet" size="1">
        <occupation mode="ground"/>
@@ -435,7 +452,7 @@ The general structure for ``basisset`` and ``atomicBasisSet`` are given in :ref:
 ``sposet_collection`` element:
 
 .. _table4:
-.. table::
+.. table:: Options for the ``sposet_collection`` XML-block associated with atom-centered single particle orbital sets.
 
   +-----------------+---------------------------+
   | Parent elements | ``wavefunction``          |
@@ -460,8 +477,6 @@ Attribute:
 +--------------------+--------------+---------------+-------------+------------------------------------------------+
 | ``cuspCorrection`` | Text         | Yes/no        | No          | Apply cusp correction scheme to ``sposet``?    |
 +--------------------+--------------+---------------+-------------+------------------------------------------------+
-
-.. centered:: Table 4 Options for the ``sposet_collection`` XML-block associated with atom-centered single particle orbital sets.
 
 
 - type
@@ -498,7 +513,7 @@ Attribute:
 ``basisset`` element:
 
 .. _table5:
-.. table::
+.. table:: Options for the ``basisset`` XML-block associated with atom-centered single particle orbital sets.
 
   +-----------------+----------------------+
   | Parent elements | ``sposet_collection``|
@@ -514,12 +529,10 @@ Attribute:
 | ``name`` / ``id`` | Text         | *Any*      | " "         | Name of atom-centered basis set  |
 +-------------------+--------------+------------+-------------+----------------------------------+
 
-.. centered:: Table 5 Options for the ``basisset`` XML-block associated with atom-centered single particle orbital sets.
-
 ``AtomicBasisSet`` element:
 
 .. _table6:
-.. table::
+.. table:: Options for the ``atomicBasisSet`` XML-block.
 
   +-----------------+--------------------------+
   | Parent elements | ``basisset``             |
@@ -544,8 +557,6 @@ Attribute:
 +-------------------------+--------------+------------+-------------+---------------------------------------------+
 | ``normalized``          | Text         | Yes/no     | Yes         | Are single particle functions normalized?   |
 +-------------------------+--------------+------------+-------------+---------------------------------------------+
-
-.. centered:: Table 6 Options for the ``atomicBasisSet`` XML-block.
 
 - name/id
     Name of the basis set. Names should be unique.
@@ -573,7 +584,7 @@ Attribute:
 ``basicGroup`` element:
 
 .. _table7:
-.. table::
+.. table:: Options for the ``basisGroup`` XML-block.
 
   +-----------------+-------------------+
   | Parent elements | ``AtomicBasisSet``|
@@ -593,8 +604,6 @@ Attribute:
 | ``n/l/m/s`` | Integer      | *Any*      | 0           | Quantum numbers of basisGroup |
 +-------------+--------------+------------+-------------+-------------------------------+
 
-.. centered:: :numref:`table7` Options for the ``basisGroup`` XML-block.
-
 - type
     Type of input basis radial function. Note that this refers to the type of radial function in the input XML-block, which might not match the radial function generated internally and used in the calculation (if ``transform`` is set to "yes"). Also note that different ``basisGroup`` blocks within a given ``atomicBasisSet`` can have different ``types``.
 
@@ -609,6 +618,7 @@ Attribute:
 
 ``radfunc`` element:
   attributes for ``type`` = *"Gaussian"*:
+
 ``TBDoc``
 
 .. _spo-hybrid:
@@ -708,6 +718,79 @@ In addition, the hybrid orbital representation allows extra optimization to spee
 Plane-wave basis sets
 ~~~~~~~~~~~~~~~~~~~~~
 
+Plane-wave basis sets expand the ``sposet`` directly in the plane waves stored in the orbital HDF5 file, without interpolation onto
+a spline grid. They use the same orbital files as :ref:`spo-spline`. Plane-wave basis sets are more computationally costly than
+spline basis sets, which should be preferred for production runs. The implementation exists primarily as a check on the splines:
+other than for spline specific settings, the inputs are intended to be compatible.
+
+.. code-block:: xml
+  :caption: Plane-wave SPO XML element
+  :name: pw.spo.xml
+
+  <sposet_collection type="pw" href="pwscf.h5"
+                     tilematrix="1 0 0 0 1 0 0 0 1" twist="0 0 0" sort="1">
+    <sposet name="spo-up" size="8" spindataset="0"/>
+    <!-- spin polarized case needs two sposets /-->
+    <sposet name="spo-dn" size="8" spindataset="1"/>
+  </sposet_collection>
+
+``sposet_collection`` attributes:
+
++----------------+------------+---------------------+----------+------------------------------------------+
+| Name           | Datatype   | Values              | Default  | Description                              |
++================+============+=====================+==========+==========================================+
+| ``type``       | Text       | pw                  | Required | Type of orbital set.                     |
++----------------+------------+---------------------+----------+------------------------------------------+
+| ``href``       | Text       | File path           | Required | Orbital HDF5 file.                       |
++----------------+------------+---------------------+----------+------------------------------------------+
+| ``tilematrix`` | 9 integers | Nonsingular matrix  | Identity | Primitive-to-supercell tiling matrix.    |
++----------------+------------+---------------------+----------+------------------------------------------+
+| ``twist``      | 3 floats   | Reduced coordinates | 0 0 0    | Supercell twist; overrides twistnum.     |
++----------------+------------+---------------------+----------+------------------------------------------+
+| ``twistnum``   | Integer    | Index or -1         | -1       | Supercell twist index; -1 selects Gamma. |
++----------------+------------+---------------------+----------+------------------------------------------+
+| ``sort``       | Integer    | 0, 1, 2             | 1        | Orbital ordering, as for splines.        |
++----------------+------------+---------------------+----------+------------------------------------------+
+
+Additional information:
+
+- ``type`` must be ``pw``. ``href`` specifies the orbital HDF5 file, as for :ref:`spo-spline`.
+- ``tilematrix`` specifies the primitive-to-supercell tiling matrix, as for :ref:`spo-spline`, and defaults to the identity matrix.
+  The file must contain all primitive-cell k-points that fold onto the selected supercell twist.
+- ``twist`` and ``twistnum`` select the supercell twist with the same meaning and precedence as in :ref:`spo-spline`. The default is
+  the Gamma point.
+- ``twistIndex`` is an alias for ``twistnum``. Index attributes override legacy child parameters; if both index attributes are
+  supplied, they must be equal. Index ``-1`` selects Gamma.
+- ``sort`` controls the ordering of orbitals from the contributing k-points, using the same ordering as the spline implementation:
+  ``0`` preserves file order, ``1`` sorts by energy (the default), and ``2`` sorts first by band index and then by energy.
+  
+
+``sposet`` attributes:
+
++-----------------+----------+--------------------+----------+-----------------------------------------+
+| Name            | Datatype | Values             | Default  | Description                             |
++=================+==========+====================+==========+=========================================+
+| ``name``        | Text     | Unique name        | Required | Name used to reference the orbital set. |
++-----------------+----------+--------------------+----------+-----------------------------------------+
+| ``size``        | Integer  | >0                 | Required | Number of orbitals.                     |
++-----------------+----------+--------------------+----------+-----------------------------------------+
+| ``spindataset`` | Integer  | Spin channel index | 0        | Spin channel in the orbital HDF5 file.  |
++-----------------+----------+--------------------+----------+-----------------------------------------+
+
+Additional information:
+
+- ``name`` identifies the orbital set and ``size`` specifies the number of orbitals, as for :ref:`spo-spline`.
+- ``spindataset`` selects the spin channel in the HDF5 file and defaults to ``0``. Set this attribute on ``sposet`` rather than on
+  ``occupation``. It must satisfy ``0 <= spindataset < number_of_spins``, where ``number_of_spins`` is read from the HDF5 file.
+- ``occupation`` defaults to ``mode="ground"``, filling the first ``size`` orbitals in the selected ordering. For a single
+  contributing primitive-cell k-point, ``mode="excited"`` accepts negative indices for removed orbitals and positive indices for
+  added orbitals, with indices starting at one. Excited occupations are not supported when multiple primitive-cell k-points
+  contribute to the supercell twist.
+
+Real builds support supercell twists whose reduced components are integers or half-integers; other twists require a complex build.
+Spline options such as ``meshfactor``, ``precision``, and ``save_coefs`` are either not applicable or not implemented for this
+basis.
+
 .. _hegbasis:
 
 Homogeneous electron gas
@@ -776,7 +859,7 @@ The input XML block for ``slaterdeterminant`` is given in :ref:`Listing 1 <Listi
 
 
 .. _Table2:
-.. table::
+.. table:: Options for the ``slaterdeterminant`` XML-block.
 
      +-----------------+--------------------+
      | Parent elements | ``determinantset`` |
@@ -801,15 +884,14 @@ Attribute:
 +-----------------------+----------+----------+---------+-------------------------------------------+
 
 
-.. centered:: Table 2 Options for the ``slaterdeterminant`` XML-block.
-
 .. code-block:: xml
    :caption: Slaterdeterminant set XML element.
    :name: Listing 1
 
-   <sposet_collection ...>
+   <!-- Additional sposet_collection attributes omitted. -->
+   <sposet_collection>
      <sposet name="spo" size="8">
-       ...
+       <!-- ... -->
      </sposet>
    </sposet_collection>
    <determinantset>
@@ -896,14 +978,15 @@ Additional information:
    :caption: multideterminant set XML element.
    :name: multideterminant.xml
 
-   <sposet_collection ...>
+   <!-- Additional sposet_collection attributes omitted. -->
+   <sposet_collection>
      <sposet name="spo" size="85">
-       ...
+       <!-- ... -->
      </sposet>
    </sposet_collection>
    <determinantset>
      <multideterminant optimize="yes" spo_up="spo" spo_dn="spo">
-       <detlist size="1487" type="DETS" nca="0" ncb="0" nea="2" neb="2" nstates="85" cutoff="1e-20" href="LiH.orbs.h5">
+       <detlist size="1487" type="DETS" nca="0" ncb="0" nea="2" neb="2" nstates="85" cutoff="1e-20" href="LiH.orbs.h5"/>
      </multideterminant>
    </determinantset>
 
@@ -992,10 +1075,11 @@ Attribute:
    :caption: Orbital Rotation XML element.
    :name: Listing 1R
 
-   <sposet_collection ...>
+   <!-- Additional sposet_collection attributes omitted. -->
+   <sposet_collection>
      <rotated_sposet name="rot_spo">
        <sposet name="spo" size="8">
-         ...
+         <!-- ... -->
        </sposet>
      </rotated_sposet>
    </sposet_collection>
@@ -1145,19 +1229,20 @@ Currently, backflow works only with single-Slater determinant wavefunctions.  Wh
 
 .. code-block:: xml
 
-  <determinantset ... >
-      <!--basis set declarations go here, if there are any -->
+  <!-- Additional determinantset and transformation attributes omitted. -->
+  <determinantset>
+    <!-- Basis set declarations go here, if there are any. -->
 
-      <backflow>
-          <transformation ...>
-            <!--Here is where one and two-body terms are defined -->
-           </transformation>
-       </backflow>
+    <backflow>
+      <transformation>
+        <!-- One- and two-body terms go here. -->
+      </transformation>
+    </backflow>
 
-       <slaterdeterminant>
-           <!--Usual determinant definitions -->
-       </slaterdeterminant>
-   </determinantset>
+    <slaterdeterminant>
+      <!-- Usual determinant definitions go here. -->
+    </slaterdeterminant>
+  </determinantset>
 
 Optimization Tips
 ~~~~~~~~~~~~~~~~~
@@ -1558,7 +1643,7 @@ The name of the particleset holding the ionic positions is "i."
       <var id="LiB" name="B"> 12.78 </var>
       <var id="LiC" name="C">  1.62 </var>
     </correlation>
-    <correlation elementType="H"">
+    <correlation elementType="H">
       <var id="HA" name="A">  0.14 </var>
       <var id="HB" name="B"> 6.88 </var>
       <var id="HC" name="C"> 0.237 </var>
@@ -2164,7 +2249,7 @@ For both the Yukawa and Gaskell RPA Jastrows, the default value for :math:`r_s` 
   :caption: Two body RPA Jastrow with long- and short-ranged parts.
   :name: Listing 13
 
-  <jastrow name=''Jee'' type=''Two-Body'' function=''rpa''>
+  <jastrow name="Jee" type="Two-Body" function="rpa">
   </jastrow>
 
 Three-body Jastrow functions

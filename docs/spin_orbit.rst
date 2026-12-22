@@ -192,21 +192,21 @@ We note the following relations between the two representations of the relativis
   W^{\rm ARECP}_\ell(r) = \frac{\ell+1}{2\ell+1} W^{\rm RECP}_{\ell,j=\ell+1/2}(r) + \frac{\ell}{2\ell+1} W^{\rm RECP}_{\ell,j=\ell-1/2}(r) \\
   \Delta W^{\rm SORECP}_\ell(r) = W^{\rm RECP}_{\ell,j=\ell+1/2}(r) - W^{\rm RECP}_{\ell,j=\ell-1/2}(r)
 
-The structure of the spin-orbit ``.xml`` is 
+The schematic below shows the structure of the spin-orbit ``.xml`` file, with some attributes and the tabulated data omitted for compactness.
 
 .. code-block:: xml
 
   <?xml version="1.0" encoding="UTF-8"?>
   <pseudo>
-    <header ... relativistic="yes" ... />
-    <grid ... />
+    <header relativistic="yes"/>
+    <grid/>
     <semilocal units="hartree" format="r*V" npots-down="4" npots-up="0" l-local="3" npots="2">
-      <vps l="s" .../>
-      <vps l="p" .../>
-      <vps l="d" .../>
-      <vps l="f" .../>
-      <vps_so l="p" .../>
-      <vps_so l="d" .../>
+      <vps l="s"/>
+      <vps l="p"/>
+      <vps l="d"/>
+      <vps l="f"/>
+      <vps_so l="p"/>
+      <vps_so l="d"/>
     </semilocal>
   </pseudo>
 

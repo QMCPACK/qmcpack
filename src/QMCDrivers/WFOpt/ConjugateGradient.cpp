@@ -11,7 +11,7 @@
 
 
 #include "ConjugateGradient.h"
-#include "QMCCostFunctionBase.h"
+#include "CostFunction.h"
 
 namespace qmcplusplus
 {
@@ -20,7 +20,7 @@ ConjugateGradient::ConjugateGradient(Real threshold, Real regularization)
     : threshold_(threshold), regularization_(regularization), conjugate_gradient_timer_(createGlobalTimer("ConjugateGradient::run", timer_level_fine))
 {}
 
-int ConjugateGradient::run(QMCCostFunctionBase& optTarget, const std::vector<Real>& bvec, std::vector<Real>& solution)
+int ConjugateGradient::run(CostFunction& optTarget, const std::vector<Real>& bvec, std::vector<Real>& solution)
 {
   ScopedTimer local(conjugate_gradient_timer_);
   int numParams = optTarget.getNumParams();
@@ -95,7 +95,7 @@ int ConjugateGradient::run(QMCCostFunctionBase& optTarget, const std::vector<Rea
   return k;
 }
 
-void ConjugateGradient::getNonLinearRange(int& first, int& last, const QMCCostFunctionBase& optTarget) const
+void ConjugateGradient::getNonLinearRange(int& first, int& last, const CostFunction& optTarget) const
 {
   std::vector<int> types;
   optTarget.getParameterTypes(types);
@@ -127,7 +127,7 @@ void ConjugateGradient::getNonLinearRange(int& first, int& last, const QMCCostFu
   //    app_log()<<"line params: "<<first<<" "<<last<< std::endl;
 }
 
-ConjugateGradient::Real ConjugateGradient::getNonLinearRescale(const QMCCostFunctionBase& optTarget) const
+ConjugateGradient::Real ConjugateGradient::getNonLinearRescale(const CostFunction& optTarget) const
 {
   int first(0), last(0);
   getNonLinearRange(first, last, optTarget);
