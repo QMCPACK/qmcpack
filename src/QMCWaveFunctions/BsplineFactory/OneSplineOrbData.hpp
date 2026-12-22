@@ -18,7 +18,6 @@
 #define QMCPLUSPLUS_ONESPLINEORBDATA_H
 
 #include <complex>
-#include <fftw3.h>
 #include <einspline/bspline_structs.h>
 #include <OhmmsPETE/TinyVector.h>
 #include <OhmmsPETE/OhmmsArray.h>
@@ -32,7 +31,7 @@ class OneSplineOrbData
   double rotate_phase_r, rotate_phase_i;
   UBspline_3d_d* spline_r = nullptr;
   UBspline_3d_d* spline_i = nullptr;
-  fftw_plan FFTplan       = nullptr;
+  void* FFTplan           = nullptr;
 
   const TinyVector<int, 3>& mesh_size_;
   const bool isComplex_;

@@ -25,9 +25,6 @@ else()
   add_library(qmc ${QMCAPPDIR})
 endif()
 target_link_libraries(qmc PUBLIC qmcdriver)
-if(BUILD_AFQMC)
-  target_link_libraries(qmc PUBLIC afqmc)
-endif(BUILD_AFQMC)
 
 ####################################
 # QMCPACK application

@@ -14,14 +14,12 @@ if(NOT QMC_COMPLEX)
   list(APPEND LIH_UHF_SHORT "eeenergy" "3.488827 0.00089") # e-e energy
   list(APPEND LIH_UHF_SHORT "samples" "9600000 0.0") # samples
   qmc_run_and_check(
-    short-LiH_ae-sd_lcao_uhf_pyscf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_pyscf_uhf"
-    vmc_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LIH_UHF_SHORT # VMC
+    BASE_NAME short-LiH_ae-sd_lcao_uhf_pyscf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_pyscf_uhf"
+    INPUT_FILE vmc_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_UHF_SHORT # VMC
   )
 
   list(APPEND LIH_UHF_LONG "kinetic" "7.991344 0.0022") # kinetic energy
@@ -29,14 +27,12 @@ if(NOT QMC_COMPLEX)
   list(APPEND LIH_UHF_LONG "eeenergy" "3.488827 0.00033") # e-e energy
   list(APPEND LIH_UHF_LONG "samples" "96000000 0.0") # samples
   qmc_run_and_check(
-    long-LiH_ae-sd_lcao_uhf_pyscf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_pyscf_uhf"
-    vmc_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    LIH_UHF_LONG # VMC
+    BASE_NAME long-LiH_ae-sd_lcao_uhf_pyscf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/LiH_ae_pyscf_uhf"
+    INPUT_FILE vmc_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_UHF_LONG # VMC
   )
 
 else()

@@ -31,6 +31,8 @@
 #include "QMCHamiltonians/BareForce.h"
 #include "QMCHamiltonians/ForceCeperley.h"
 #include "QMCHamiltonians/ACForce.h"
+#include "QMCHamiltonians/ACStress.h"
+
 #if defined(HAVE_LIBFFTW)
 #include "QMCHamiltonians/MPC.h"
 #endif
@@ -116,11 +118,15 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
   {
     std::string forces("no");
     std::string use_gpu;
+    int offload_dist_rows = 64;
     OhmmsAttributeSet aaAttrib;
     aaAttrib.add(forces, "forces");
     aaAttrib.add(use_gpu, "gpu", CPUOMPTargetSelector::candidate_values);
+    aaAttrib.add(offload_dist_rows, "offload_dist_rows");
     aaAttrib.put(cur);
     const bool doForces = (forces == "yes") || (forces == "true");
+    if (offload_dist_rows <= 0)
+      throw UniformCommunicateError("CoulombPBCAA offload_dist_rows must be positive.");
 
     if (!applyPBC && ptclA->getTotalNum() == 1)
     {
@@ -144,11 +150,14 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
 
       const bool use_offload = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
       if (use_offload)
-        app_summary() << "    Running OpenMP offload code path." << std::endl;
+        app_summary() << "    Running OpenMP offload code path (offload_dist_rows = " << offload_dist_rows << ")."
+                      << std::endl;
       if (use_offload && ptclA->getCoordinates().getKind() != DynamicCoordinateKind::DC_POS_OFFLOAD)
         throw std::runtime_error("Requested OpenMP offload in CoulombPBCAA but the particle set has gpu=no.");
 
-      targetH->addOperator(std::make_unique<CoulombPBCAA>(*ptclA, quantum, doForces, use_offload), title, physical);
+      targetH->addOperator(std::make_unique<CoulombPBCAA>(*ptclA, quantum, doForces, use_offload,
+                                                          static_cast<size_t>(offload_dist_rows)),
+                           title, physical);
     }
     else
     {
@@ -231,6 +240,20 @@ void HamiltonianFactory::addForceHam(xmlNodePtr cur)
       std::unique_ptr<ACForce> acforce = std::make_unique<ACForce>(*source, *target, *psi_optional_, *targetH);
       acforce->put(cur);
       targetH->addOperator(std::move(acforce), title, false);
+    }
+  }
+  else if (mode == "acstress")
+  {
+    app_log() << "Adding Assaraf-Caffarel Stress Estimator.\n";
+    if (!psi_optional_)
+      throw UniformCommunicateError(
+          "Assaraf-Caffarel stress estimator requires an explicitly associated wavefunction. Please specify the "
+          "wavefunction attribute of the hamiltonian node in the xml input.");
+    else
+    {
+      std::unique_ptr<ACStress> acstress = std::make_unique<ACStress>(*target, *psi_optional_, *targetH);
+      acstress->put(cur);
+      targetH->addOperator(std::move(acstress), title, false);
     }
   }
   else

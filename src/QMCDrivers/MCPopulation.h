@@ -21,6 +21,7 @@
 #include "Particle/ParticleSet.h"
 #include "ParticleBase/ParticleAttrib.h"
 #include "Particle/Walker.h"
+#include "Particle/WalkerConfigurations.h"
 #include "QMCWaveFunctions/TrialWaveFunction.h"
 #include "QMCDrivers/WalkerElementsRef.h"
 #include "OhmmsPETE/OhmmsVector.h"

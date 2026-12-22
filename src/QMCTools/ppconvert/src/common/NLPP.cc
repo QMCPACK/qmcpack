@@ -298,7 +298,7 @@ ChannelPotential::SetupProjector (double G_max, double G_FFT)
   Array<int, 1> perm({nb}, int{0});
 
   auto const& LU = lup::decompose(M, perm);
-  assert(size(LU) == size(M)); // check it is invertible
+  assert(LU.size() == static_cast<std::size_t>(M.rows())); // check it is invertible
   x = lup::solve(LU, perm, b);
 
   for (int i=0; i<nb; i++) 

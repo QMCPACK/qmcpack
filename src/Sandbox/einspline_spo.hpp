@@ -18,6 +18,7 @@
 #include <Configuration.h>
 #include "Particle/ParticleSet.h"
 #include "spline2/MultiBspline.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "spline2/MultiBsplineEval.hpp"
 #include "CPU/SIMD/aligned_allocator.hpp"
 #include "einspline/bspline_create.h"
@@ -174,8 +175,11 @@ struct einspline_spo
       {
         einsplines[i] = new spline_type(grid, BC, nSplinesPerBlock);
         if (init_random)
+        {
+          MultiBsplineSetter<T> setter(*einsplines[i], nSplinesPerBlock);
           for (int j = 0; j < nSplinesPerBlock; ++j)
-            einsplines[i]->setOneSpline(*aspline, j);
+            setter.setOneSpline(*aspline, j);
+        }
       }
       destroy_Bspline(aspline);
     }
