@@ -287,17 +287,13 @@ void MultiDiracDeterminant::mw_buildTableMatrix_calculateGradRatios(
   mw_buildTableMatrix_calculateRatios_impl(mw_res, ref, det0_grad_list, psiinv_list, psi_list, data, pairs, sign,
                                            table_matrix_list, WorkSpace_list);
 
-  const size_t nw = WorkSpace_list.size();
-  OffloadVector<ValueType*> WorkSpace_deviceptr_list(nw);
-  for (size_t iw = 0; iw < nw; iw++)
-    WorkSpace_deviceptr_list[iw] = WorkSpace_list[iw].get().device_data();
-
-  auto* WorkSpace_list_ptr = WorkSpace_deviceptr_list.data();
+  // WorkSpace_list was used as the ratios_list of the call above, its device pointers are already on the device.
+  const size_t nw          = WorkSpace_list.size();
+  auto* WorkSpace_list_ptr = mw_res.ratios_deviceptr_list.data();
   auto* mw_grads_ptr       = mw_grads.data();
   const size_t Grads_cols  = mw_grads.cols();
 
-  PRAGMA_OFFLOAD("omp target teams distribute parallel for collapse(2)  map(from:mw_grads_ptr[:mw_grads.size()]) \
-		                                                        map(always, to:WorkSpace_list_ptr[:nw])")
+  PRAGMA_OFFLOAD("omp target teams distribute parallel for collapse(2) map(from:mw_grads_ptr[:mw_grads.size()])")
   for (uint32_t iw = 0; iw < nw; iw++)
     for (uint32_t count = 0; count < getNumDets; ++count)
       mw_grads_ptr[(3 * iw + dx) * Grads_cols + count] = WorkSpace_list_ptr[iw][count];
