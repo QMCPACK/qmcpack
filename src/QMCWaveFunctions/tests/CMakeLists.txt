@@ -94,6 +94,7 @@ set(TRIALWF_SRC
     test_twf_fastderiv.cpp
     test_TWFGrads.cpp)
 if(ENABLE_DEEPQMC_INFERENCE)
+  set(COMMON_SRC ${COMMON_SRC} test_deepqmc_bridge.cpp)
   set(TRIALWF_SRC ${TRIALWF_SRC} test_deepqmc_wfc.cpp)
 
   set(DEEPQMC_PYTHON_TEST_DIR ${CMAKE_CURRENT_BINARY_DIR}/deepqmc_python_tests)
