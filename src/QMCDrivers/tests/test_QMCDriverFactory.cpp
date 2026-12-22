@@ -193,16 +193,16 @@ TEST_CASE("QMCDriverFactory validates batched VMC all-particle options before co
     }
   };
 
-  SECTION("supported all-particle mode constructs batched VMC")
+  SECTION("all-particle mode constructs batched VMC with or without drift")
   {
-    auto driver = create_from_xml("<qmc method=\"vmc_batch\" move=\"allp\"><parameter name=\"usedrift\">no</parameter></qmc>");
-    REQUIRE(driver != nullptr);
-    CHECK(driver->getEngineName() == "VMCBatched");
-  }
-  SECTION("drift is rejected")
-  {
-    require_error("<qmc method=\"vmc_batch\" move=\"allp\"><parameter name=\"usedrift\">yes</parameter></qmc>",
-                  "VMCBatched all-particle moves do not support drift.");
+    for (const char* usedrift : {"no", "yes"})
+    {
+      const std::string xml = std::string("<qmc method=\"vmc_batch\" move=\"allp\"><parameter name=\"usedrift\">") +
+          usedrift + "</parameter></qmc>";
+      auto driver = create_from_xml(xml.c_str());
+      REQUIRE(driver != nullptr);
+      CHECK(driver->getEngineName() == "VMCBatched");
+    }
   }
   SECTION("serialized walkers are rejected through the parsed public input")
   {

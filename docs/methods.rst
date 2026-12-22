@@ -279,15 +279,27 @@ Additional information:
   provided, ``steps`` is set to one.
 
 - ``substeps``  For each substep, an attempt is made to move each of the electrons once only by either particle-by-particle or an
-  all-electron move.  Because the local energy is evaluated only at
-  each full step and not each substep, ``substeps`` are computationally cheaper
-  and can be used for decorrelation at a low computational cost.
+  all-electron move. Because the local energy is evaluated only at each full
+  step and not each substep, ``substeps`` are computationally cheaper and can
+  be used for decorrelation at a low computational cost.
 
-- ``usedrift`` The VMC is implemented in two algorithms with
-  or without drift. In the no-drift algorithm, the move of each
-  electron is proposed with a Gaussian distribution. The standard
-  deviation is chosen as the time step input. In the drift algorithm,
-  electrons are moved by Langevin dynamics.
+- ``move`` The default ``pbyp`` mode proposes particle-by-particle moves. The
+  explicitly selected ``allp`` mode proposes a collective all-particle move and
+  is intended for specialized applications, not as a generally faster or
+  better replacement. All-particle moves support position coordinates only
+  and require non-serialized crowd walkers; ``usedrift`` may be enabled or
+  disabled. Collective moves retain electron-count-dependent timestep
+  constraints, so an increased acceptance ratio alone does not establish better
+  sampling efficiency.
+
+- ``usedrift`` The VMC is implemented in algorithms with or without drift. In
+  the no-drift algorithm, moves are proposed with a Gaussian distribution. The
+  standard deviation for each electron is :math:`\sqrt{\tau/m_i}`, where
+  :math:`m_i` is its mass. In the drift algorithm, electrons are moved by
+  Langevin dynamics. For ``move=allp``, the configured drift modifier limits
+  each particle's drift independently using :math:`\tau/m_i`. The collective
+  Metropolis decision includes the reverse-minus-forward log transition
+  probability, summed over every particle in the walker.
 
 - ``drift_modifier`` Specifies the scheme used to scale the drift velocity near nodal surfaces or regions of large gradient. Currently, only ``UNR`` is supported, which implements the drift scaling algorithm of Umrigar, Nightingale, and Runge (Eq. 35 in :cite:`Umrigar1993`):
 

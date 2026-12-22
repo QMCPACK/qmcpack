@@ -24,6 +24,8 @@
 #include "Message/Communicate.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "Particle/DistanceTable.h"
+#include "Particle/LongRange/StructFact.h"
+#include "Particle/LongRange/KContainer.h"
 #include "Particle/ParticleBase/RandomSeqGenerator.h"
 #include "Particle/SampleStack.h"
 #include "QMCDrivers/Crowd.h"
@@ -223,13 +225,19 @@ VMCBatchedSummary VMCBatchedTest::runAllParticleNoDrift(int walkers_per_crowd)
   return summary;
 }
 
-void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
+namespace
+{
+std::unique_ptr<WaveFunctionComponent> makeGaussianAllParticleComponent(double alpha);
+}
+
+void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle, bool use_drift)
 {
   Libxml2Document doc;
-  REQUIRE(doc.parseFromString(R"(<qmc method="vmc_batch" move="allp">
+  REQUIRE(doc.parseFromString(std::string(R"(<qmc method="vmc_batch" move="allp">
     <parameter name="substeps">1</parameter>
     <parameter name="timestep">0.01</parameter>
-    <parameter name="usedrift">no</parameter></qmc>)"));
+    <parameter name="usedrift">)") +
+                              (use_drift ? "yes" : "no") + "</parameter></qmc>"));
   QMCDriverInput qmc_input;
   qmc_input.readXML(doc.getRoot());
   VMCDriverInput vmc_input;
@@ -256,7 +264,11 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
 
   RuntimeOptions runtime_options;
   TrialWaveFunction psi(runtime_options);
-  psi.addComponent(std::make_unique<CountingWaveFunctionComponent>());
+  const double alpha = use_drift ? 0.7 : 0.0;
+  if (use_drift)
+    psi.addComponent(makeGaussianAllParticleComponent(alpha));
+  else
+    psi.addComponent(std::make_unique<CountingWaveFunctionComponent>());
   QMCHamiltonian ham;
   ham.addOperator(std::make_unique<BareKineticEnergy>(elecs), "Kinetic");
   ham.addObservables(elecs);
@@ -272,8 +284,9 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
   EstimatorManagerNew estimators(ham, comm);
   Crowd crowd(estimators, resources, elecs, psi, ham);
 
-  // With FakeRandom(0.5), the particle-major displacements in walker 1
-  // are (0, -sqrt(2*log(2)*tau), 0) for both particles. Only one crosses y=0.
+  // With FakeRandom(0.5), walker 1's Gaussian displacements are
+  // (0, -sqrt(2*log(2)*tau), 0) for both particles. Only one crosses y=0,
+  // including with the nonzero inward Gaussian-wavefunction drift enabled.
   population.get_elec_particle_sets()[1]->R[invalid_particle][1] = 0.05;
   std::vector<ParticleSet::ParticlePos> initial_positions;
   for (int iw = 0; iw < 2; ++iw)
@@ -296,16 +309,50 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
     {
       const int index = ip * 2 + iw;
       deltas.positions[index] *= std::sqrt(qmc_input.get_tau());
+      if (use_drift)
+      {
+        // Independent UNR displacement for grad(log Psi) = -alpha * R and a=1.
+        const auto gradient = -alpha * initial_positions[iw][ip];
+        const double t      = qmc_input.get_tau();
+        const auto drift    = (2 * t / (1 + std::sqrt(1 + 2 * t * dot(gradient, gradient)))) * gradient;
+        CHECK(dot(drift, drift) > 0.0);
+        deltas.positions[index] += drift;
+      }
       const bool valid = lattice.isValid(lattice.toUnit(initial_positions[iw][ip] + deltas.positions[index]));
       REQUIRE(valid == !(iw == 1 && ip == invalid_particle));
     }
+  for (int iw = 0; iw < 2; ++iw)
+  {
+    double exponent = 0;
+    for (int ip = 0; ip < 2; ++ip)
+    {
+      const auto& old     = initial_positions[iw][ip];
+      const auto& delta   = deltas.positions[ip * 2 + iw];
+      const auto proposed = old + delta;
+      exponent -= alpha * (dot(proposed, proposed) - dot(old, old));
+      if (use_drift)
+      {
+        const double t      = qmc_input.get_tau();
+        const auto drift_at = [alpha, t](const ParticleSet::PosType& r) {
+          const auto g = -alpha * r;
+          return (2 * t / (1 + std::sqrt(1 + 2 * t * dot(g, g)))) * g;
+        };
+        const auto forward = delta - drift_at(old);
+        const auto reverse = delta + drift_at(proposed);
+        exponent += (dot(forward, forward) - dot(reverse, reverse)) / (2 * t);
+      }
+    }
+    // Both would pass the Metropolis test: the rejection is solely a boundary rejection.
+    REQUIRE(std::exp(exponent) > 0.5);
+  }
 
   DriftModifierUNR drift;
   VMCBatched::StateForThread state(qmc_input, vmc_input, drift, population, 1, false);
   QMCDriverNew::DriverTimers timers("VMCBatchedBoundaryTest::");
   FakeRandom<QMCTraits::FullPrecRealType> rng;
   QMCDriverNew::ContextForSteps context(rng);
-  // The constant wavefunction gives probability one, so only boundary validity can reject.
+  // For the constant wavefunction probability is one; for the Gaussian these
+  // inward proposals also accept at uniform 0.5. The other walker must reject at the boundary.
   VMCBatched::advanceWalkers<CoordsType::POS>(state, crowd, timers, context, false, false);
 
   CHECK(crowd.get_accept() == 2);
@@ -324,19 +371,27 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
     CHECK(counter.getResolutions()[0].accepted == (iw == 0));
     CHECK(counter.getResolutions()[0].evaluations == (iw == 1 ? 1 : 0));
     CHECK(counter.getResolutions()[0].mixed);
-    CHECK(twf.getLogPsi() == Approx(0.0));
-    auto expected = initial_positions[iw];
+    double expected_log = 0;
+    auto expected       = initial_positions[iw];
     for (int ip = 0; ip < 2; ++ip)
     {
       if (iw == 0)
         expected[ip] += deltas.positions[ip * 2 + iw];
+      expected_log -= 0.5 * alpha * dot(expected[ip], expected[ip]);
       for (int d = 0; d < OHMMS_DIM; ++d)
       {
         CHECK(particles.R[ip][d] == Approx(expected[ip][d]));
         CHECK(particles.getCoordinates().getAllParticlePos()[ip][d] == Approx(expected[ip][d]));
         CHECK(walker.R[ip][d] == Approx(expected[ip][d]));
+        CHECK(twf.G[ip][d] == ValueApprox(-alpha * expected[ip][d]));
+        CHECK(particles.G[ip][d] == ValueApprox(-alpha * expected[ip][d]));
       }
+      CHECK(twf.L[ip] == ValueApprox(-OHMMS_DIM * alpha));
+      CHECK(particles.L[ip] == ValueApprox(-OHMMS_DIM * alpha));
     }
+    CHECK(twf.getLogPsi() == Approx(expected_log));
+    // A fresh evaluation must agree with the accepted/restored accumulated state.
+    CHECK(twf.evaluateLog(*population.get_elec_particle_sets()[iw]) == Approx(expected_log));
     const ParticleSet::PosType separation = expected[1] - expected[0];
     DistanceTable::DistRow aa_dist(particles.getTotalNum());
     DistanceTable::DisplRow aa_displ(particles.getTotalNum());
@@ -345,4 +400,335 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
   }
 }
 
+namespace
+{
+// A single analytical component keeps the total log/GL independently calculable.
+// Inherit the transaction counter so proposal and rejection reevaluations remain observable.
+class GaussianAllParticleComponent : public CountingWaveFunctionComponent
+{
+public:
+  struct Snapshot
+  {
+    ParticleSet::ParticlePos positions;
+    ParticleSet::ParticleGradient gradients;
+    ParticleSet::ParticleLaplacian laplacians;
+    LogValue log;
+  };
+
+  explicit GaussianAllParticleComponent(double alpha) : alpha_(alpha) {}
+  std::string getClassName() const override { return "GaussianAllParticleComponent"; }
+  LogValue evaluateLog(const ParticleSet& p,
+                       ParticleSet::ParticleGradient& G,
+                       ParticleSet::ParticleLaplacian& L) override
+  {
+    CountingWaveFunctionComponent::evaluateLog(p, G, L);
+    cached_positions = p.R;
+    for (int i = 0; i < p.getTotalNum(); ++i)
+    {
+      log_value_ -= 0.5 * alpha_ * dot(p.R[i], p.R[i]);
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        G[i][d] -= alpha_ * p.R[i][d];
+      L[i] -= OHMMS_DIM * alpha_;
+    }
+    return log_value_;
+  }
+  std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet&) const override
+  {
+    return std::make_unique<GaussianAllParticleComponent>(alpha_);
+  }
+  void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+                                  const RefVectorWithLeader<ParticleSet>& p_list,
+                                  const RefVector<ParticleSet::ParticleGradient>& G_list,
+                                  const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                  const std::vector<bool>& mask) const override
+  {
+    CountingWaveFunctionComponent::mw_evaluateLogAllParticles(wfc_list, p_list, G_list, L_list, mask);
+    for (std::size_t iw = 0; iw < wfc_list.size(); ++iw)
+    {
+      auto& component = static_cast<GaussianAllParticleComponent&>(wfc_list[iw]);
+      component.proposed.push_back({p_list[iw].R, G_list[iw], L_list[iw], component.log_value_});
+    }
+  }
+  void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
+                                        const RefVectorWithLeader<ParticleSet>& p_list,
+                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
+                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                        const std::vector<bool>& accepted) const override
+  {
+    CountingWaveFunctionComponent::mw_accept_rejectMoveAllParticles(wfc_list, p_list, G_list, L_list, accepted);
+    for (std::size_t iw = 0; iw < wfc_list.size(); ++iw)
+    {
+      auto& component = static_cast<GaussianAllParticleComponent&>(wfc_list[iw]);
+      const auto& p   = p_list[iw];
+      component.resolved.push_back({p.R, G_list[iw], L_list[iw], component.log_value_});
+      // Check caches at *every* resolution, before the next proposal can hide a stale cache.
+      if (p.hasSK())
+      {
+        const auto& kpoints = p.getSimulationCell().getKLists().getKptsCart();
+        const auto& sk      = p.getSK();
+        REQUIRE(!kpoints.empty());
+        for (int group = 0; group < p.groups(); ++group)
+          for (std::size_t k = 0; k < kpoints.size(); ++k)
+          {
+            double real = 0;
+            double imag = 0;
+            for (int i = p.first(group); i < p.last(group); ++i)
+            {
+              const double phase = dot(kpoints[k], p.R[i]);
+              real += std::cos(phase);
+              imag += std::sin(phase);
+            }
+            CHECK(sk.rhok_r(group, k) == Approx(real).margin(1e-6));
+            CHECK(sk.rhok_i(group, k) == Approx(imag).margin(1e-6));
+          }
+      }
+      for (int i = 0; i < p.getTotalNum(); ++i)
+      {
+        for (int d = 0; d < OHMMS_DIM; ++d)
+        {
+          CHECK(component.cached_positions[i][d] == Approx(p.R[i][d]));
+          CHECK(p.getCoordinates().getAllParticlePos()[i][d] == Approx(p.R[i][d]));
+        }
+        DistanceTable::DistRow distances(p.getTotalNum());
+        DistanceTable::DisplRow displacements(p.getTotalNum());
+        p.getDistTableAA(0).evalRow(p, i, distances, displacements, 0, i);
+        for (int j = 0; j < i; ++j)
+        {
+          const auto dr = p.R[i] - p.R[j];
+          CHECK(distances[j] == Approx(std::sqrt(dot(dr, dr))));
+        }
+      }
+    }
+  }
+
+  ParticleSet::ParticlePos cached_positions;
+  std::vector<Snapshot> proposed;
+  std::vector<Snapshot> resolved;
+
+private:
+  double alpha_;
+};
+
+std::unique_ptr<WaveFunctionComponent> makeGaussianAllParticleComponent(double alpha)
+{
+  return std::make_unique<GaussianAllParticleComponent>(alpha);
+}
+
+// Both preview and production use the established Gaussian transform. Only the
+// proposal/Green-function mathematics below is the independent oracle.
+class AllParticleSequenceRandom : public FakeRandom<QMCTraits::FullPrecRealType>
+{
+public:
+  QMCTraits::FullPrecRealType operator()() override
+  {
+    REQUIRE(cursor < values.size());
+    return values[cursor++];
+  }
+  std::vector<double> values;
+  std::size_t cursor = 0;
+};
+} // namespace
+
+void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gradient)
+{
+  constexpr int nsubsteps  = 3;
+  constexpr int nparticles = 3;
+  constexpr double tau     = 0.4;
+  const double alpha       = zero_gradient ? 0.0 : 0.7;
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(R"(<qmc method="vmc_batch" move="allp">
+    <parameter name="substeps">3</parameter>
+    <parameter name="timestep">0.4</parameter>
+    <parameter name="usedrift">yes</parameter></qmc>)"));
+  QMCDriverInput qmc_input;
+  qmc_input.readXML(doc.getRoot());
+  VMCDriverInput vmc_input;
+  vmc_input.readXML(doc.getRoot());
+
+  Lattice lattice;
+  lattice.BoxBConds          = true;
+  lattice.R                  = ParticleSet::Tensor_t(20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0);
+  lattice.LR_dim_cutoff      = 4;
+  lattice.explicitly_defined = true;
+  lattice.reset();
+  const SimulationCell cell(lattice);
+  ParticleSet elecs(cell);
+  elecs.setName("e");
+  // The first group also checks packing multiple particle rows, not just one row per mass.
+  elecs.create({2, 1});
+  auto& species        = elecs.getSpeciesSet();
+  const int light      = species.addSpecies("light");
+  const int heavy      = species.addSpecies("heavy");
+  const int mass       = species.addAttribute("mass");
+  species(mass, light) = 1.0;
+  species(mass, heavy) = 3.0;
+  elecs.resetGroups();
+  elecs.addTable(elecs);
+  elecs.createSK();
+  for (int i = 0; i < nparticles; ++i)
+    elecs.R[i] = {-0.02 * (i + 1), -0.03 * (i + 1), -0.04 * (i + 1)};
+  elecs.update();
+  RuntimeOptions runtime_options;
+  TrialWaveFunction psi(runtime_options);
+  psi.addComponent(std::make_unique<GaussianAllParticleComponent>(alpha));
+  QMCHamiltonian ham;
+  ham.addOperator(std::make_unique<BareKineticEnergy>(elecs), "Kinetic");
+  ham.addObservables(elecs);
+  Communicate& comm = *OHMMS::Controller;
+  MCPopulation population(comm.size(), comm.rank(), elecs, psi, ham);
+  WalkerConfigurations configs;
+  population.createWalkers(num_walkers, configs);
+  DriverWalkerResourceCollection resources;
+  elecs.createResource(resources.pset_res);
+  psi.createResource(resources.twf_res);
+  ham.createResource(resources.ham_res);
+  EstimatorManagerNew estimators(ham, comm);
+  Crowd crowd(estimators, resources, elecs, psi, ham);
+  std::vector<ParticleSet::ParticlePos> current;
+  for (int iw = 0; iw < num_walkers; ++iw)
+  {
+    auto& p      = *population.get_elec_particle_sets()[iw];
+    auto& wf     = *population.get_twfs()[iw];
+    auto& walker = *population.get_walkers()[iw];
+    p.update();
+    wf.evaluateLog(p);
+    p.saveWalker(walker);
+    current.push_back(p.R);
+    crowd.addWalker(walker, p, wf, *population.get_hamiltonians()[iw]);
+  }
+
+  const auto logpsi = [alpha](const ParticleSet::ParticlePos& positions) {
+    double log = 0;
+    for (const auto& r : positions)
+      log -= 0.5 * alpha * dot(r, r);
+    return log;
+  };
+  // UNR with its default a=1, written independently of DriftModifier and TauParams.
+  const auto drift_at = [alpha](const ParticleSet::PosType& r, double t) {
+    const auto gradient = -alpha * r;
+    const double g2     = dot(gradient, gradient);
+    return (2 * t / (1 + std::sqrt(1 + 2 * t * g2))) * gradient;
+  };
+  std::vector<std::vector<ParticleSet::ParticlePos>> proposals(nsubsteps), resolved(nsubsteps);
+  std::vector<std::vector<bool>> accepted(nsubsteps, std::vector<bool>(num_walkers));
+  AllParticleSequenceRandom rng;
+  int expected_accept         = 0;
+  int green_changed_decisions = 0;
+  for (int step = 0; step < nsubsteps; ++step)
+  {
+    // Leave enough entries for any pairing/padding performed by the Gaussian generator,
+    // then retain exactly the entries it consumed for the production call.
+    AllParticleSequenceRandom preview;
+    preview.values.assign(16 * nparticles * num_walkers, 0.5);
+    MCCoords<CoordsType::POS> noise(nparticles * num_walkers);
+    makeGaussRandomWithEngine(noise, preview);
+    rng.values.insert(rng.values.end(), preview.cursor, 0.5);
+    proposals[step] = current;
+    for (int iw = 0; iw < num_walkers; ++iw)
+    {
+      double log_gf = 0;
+      double log_gb = 0;
+      for (int i = 0; i < nparticles; ++i)
+      {
+        const double t      = tau / (i == 2 ? 3.0 : 1.0);
+        const auto gaussian = std::sqrt(t) * noise.positions[i * num_walkers + iw];
+        const auto delta    = gaussian + drift_at(current[iw][i], t);
+        proposals[step][iw][i] += delta;
+        const auto reverse = delta + drift_at(proposals[step][iw][i], t);
+        log_gf -= dot(gaussian, gaussian) / (2 * t);
+        log_gb -= dot(reverse, reverse) / (2 * t);
+      }
+      const double symmetric   = std::exp(2 * (logpsi(proposals[step][iw]) - logpsi(current[iw])));
+      const double probability = symmetric * std::exp(log_gb - log_gf);
+      if (zero_gradient)
+      {
+        CHECK(log_gb == Approx(log_gf));
+        CHECK(probability == Approx(symmetric));
+        CHECK(probability == Approx(1.0));
+      }
+      // The last walker rejects, accepts from its restored state, then rejects again.
+      // Other walkers accept at a uniform which would reject if Green weights were omitted.
+      const bool reject = !zero_gradient && iw == num_walkers - 1 && step != 1;
+      double uniform;
+      if (reject)
+      {
+        REQUIRE(probability < 1.0);
+        uniform = (1 + probability) / 2;
+      }
+      else if (!zero_gradient && symmetric < std::min(1.0, probability))
+        uniform = (symmetric + std::min(1.0, probability)) / 2;
+      else
+        uniform = 0.0;
+      rng.values.push_back(uniform);
+      accepted[step][iw] = uniform < probability;
+      CHECK(accepted[step][iw] == !reject);
+      green_changed_decisions += (uniform < symmetric) != accepted[step][iw];
+      if (accepted[step][iw])
+      {
+        current[iw] = proposals[step][iw];
+        expected_accept += nparticles;
+      }
+    }
+    resolved[step] = current;
+  }
+  if (!zero_gradient)
+    CHECK(green_changed_decisions > 0);
+
+  DriftModifierUNR drift;
+  VMCBatched::StateForThread state(qmc_input, vmc_input, drift, population, 1, false);
+  QMCDriverNew::DriverTimers timers("VMCBatchedGaussianTest::");
+  QMCDriverNew::ContextForSteps context(rng);
+  VMCBatched::advanceWalkers<CoordsType::POS>(state, crowd, timers, context, false, false);
+  CHECK(rng.cursor == rng.values.size());
+  CHECK(crowd.get_accept() == expected_accept);
+  CHECK(crowd.get_reject() == nsubsteps * nparticles * num_walkers - expected_accept);
+
+  const auto check_snapshot = [&](const GaussianAllParticleComponent::Snapshot& snapshot,
+                                  const ParticleSet::ParticlePos& expected) {
+    CHECK(std::real(snapshot.log) == Approx(logpsi(expected)));
+    CHECK(std::imag(snapshot.log) == Approx(0.0));
+    for (int i = 0; i < nparticles; ++i)
+    {
+      for (int d = 0; d < OHMMS_DIM; ++d)
+      {
+        CHECK(snapshot.positions[i][d] == Approx(expected[i][d]));
+        CHECK(std::real(snapshot.gradients[i][d]) == Approx(-alpha * expected[i][d]));
+        CHECK(std::imag(snapshot.gradients[i][d]) == Approx(0.0));
+      }
+      CHECK(std::real(snapshot.laplacians[i]) == Approx(-OHMMS_DIM * alpha));
+      CHECK(std::imag(snapshot.laplacians[i]) == Approx(0.0));
+    }
+  };
+  for (int iw = 0; iw < num_walkers; ++iw)
+  {
+    CAPTURE(iw);
+    auto& p               = *population.get_elec_particle_sets()[iw];
+    auto& wf              = *population.get_twfs()[iw];
+    const auto& component = dynamic_cast<const GaussianAllParticleComponent&>(*wf.getOrbitals().front());
+    REQUIRE(component.proposed.size() == nsubsteps);
+    REQUIRE(component.resolved.size() == nsubsteps);
+    REQUIRE(component.getProposals().size() == nsubsteps);
+    REQUIRE(component.getResolutions().size() == nsubsteps);
+    for (int step = 0; step < nsubsteps; ++step)
+    {
+      CAPTURE(step);
+      check_snapshot(component.proposed[step], proposals[step][iw]);
+      check_snapshot(component.resolved[step], resolved[step][iw]);
+      CHECK(component.getProposals()[step].evaluate);
+      CHECK(component.getProposals()[step].evaluations == 1);
+      const auto& record = component.getResolutions()[step];
+      CHECK(record.accepted == accepted[step][iw]);
+      CHECK(record.evaluations == (accepted[step][iw] ? 0 : 1));
+      CHECK(record.mixed == (!zero_gradient && num_walkers > 1 && step != 1));
+    }
+    check_snapshot({p.R, wf.G, wf.L, wf.getLogPsi()}, current[iw]);
+    for (int i = 0; i < nparticles; ++i)
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(population.get_walkers()[iw]->R[i][d] == Approx(current[iw][i][d]));
+    const auto saved_log = wf.getLogPsi();
+    const auto fresh_log = wf.evaluateLog(p);
+    CHECK(fresh_log == Approx(saved_log));
+    check_snapshot({p.R, wf.G, wf.L, wf.getLogPsi()}, current[iw]);
+  }
+}
 } // namespace qmcplusplus::testing

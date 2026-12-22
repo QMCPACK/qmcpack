@@ -31,10 +31,12 @@ class VMCBatchedTest;
  * @brief Implements threaded VMC with particle-by-particle moves by default.
  *
  * A QMCDriverInput update mode of exactly "allp" selects an internal, batched
- * all-particle algorithm.  That algorithm currently supports position-only,
- * no-drift moves in non-serialized crowds.  Its Metropolis decision is per
- * walker; each particle contributes one acceptance/rejection counter event.
- * An invalid individual proposal rejects the entire walker configuration.
+ * all-particle algorithm. It supports position-only moves in non-serialized
+ * crowds, with drift optional. The Metropolis decision is per walker; each
+ * particle contributes one acceptance/rejection counter event. An invalid
+ * individual proposal rejects the entire walker configuration. All-particle
+ * moves are intended for specialized applications, not as a generally faster
+ * replacement for the default particle-by-particle mode.
  */
 class VMCBatched : public QMCDriverNew
 {
