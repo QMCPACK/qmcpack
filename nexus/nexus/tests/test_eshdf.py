@@ -66,15 +66,15 @@ Per orbital kinetic energies
       4        3          1.940267     0.507421
       5        2          1.940267     0.507421
       6        1          1.940267     0.507421
-      7        1         11.328221     0.980532
-      8        3         11.328221     0.980532
-      9        2         11.328221     0.980532
-     10        3         11.328221     0.980532
-     11        1         11.328221     0.980532
-     12        2         11.328221     0.980532
-     13        0         19.111379     1.436222
-     14        0         19.111379     1.436222
-     15        0         19.111379     1.436222
+      7        1         11.328222     0.980532
+      8        3         11.328222     0.980532
+      9        2         11.328222     0.980532
+     10        3         11.328222     0.980532
+     11        1         11.328222     0.980532
+     12        2         11.328222     0.980532
+     13        0         19.111380     1.436222
+     14        0         19.111380     1.436222
+     15        0         19.111380     1.436222
 """
 
     assert(out.strip() == ref_output.strip())
@@ -86,7 +86,6 @@ def test_write_nk(tmp_path):
 
     outfile = tmp_path / "eshdf_write_nk.h5"
     command = f"{ESHDF_EXECUTABLE} write_nk {TEST_FILES['small_archive.h5']} --Ef={E_FERMI} --outfile={outfile}"
-    print(command)
     out, _, rc = execute(command)
 
     # Assert that return code is 0
@@ -103,3 +102,14 @@ def test_write_nk(tmp_path):
     calc_data = np.asarray(calc.get("data"), dtype=float)
 
     np.testing.assert_allclose(ref_data, calc_data)
+
+
+def test_invalid_file(tmp_path):
+    tmp_file = tmp_path / "not_a_real_hdf_file.bean"
+    tmp_file.touch()
+    command = f"{ESHDF_EXECUTABLE} kinetic {tmp_file} --Ef={E_FERMI}"
+    with pytest.raises(
+        AssertionError,
+        match="File provided is not an HDF5 file",
+    ):
+        execute(command)

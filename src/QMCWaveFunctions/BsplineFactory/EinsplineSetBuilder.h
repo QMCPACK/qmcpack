@@ -37,6 +37,15 @@ namespace qmcplusplus
 ///forward declaration of BsplineReader
 class BsplineReader;
 
+/** Memory distribution settings for B-spline coefficients across host and device MPI ranks.
+ */
+struct SplineMemDistribution
+{
+  int distributed_ranks   = 1;
+  int host_shared_ranks   = 1;
+  int device_shared_ranks = 1;
+};
+
 // Helper needed for TwistMap
 struct Int3less
 {
@@ -259,11 +268,11 @@ protected:
                     const TinyVector<double, OHMMS_DIM>& twist_inp,
                     bool skipChecks = false);
 
-  /** obtain the attributes of a sposet tag's child named memory.
+  /** obtain the attributes of a sposet tag's child named coefs_mem.
    * @param cur the current xml node
-   * @return the distribution size
+   * @return the host/device spline memory distribution settings
    */
-  std::pair<int, int> obtainMemoryAttributes(xmlNodePtr cur) const;
+  SplineMemDistribution obtainMemoryAttributes(xmlNodePtr cur) const;
 
   /** analyze twists of orbitals in h5 and determinine twist_num_
    * @param twist_num_inp twistnum XML input

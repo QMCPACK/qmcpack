@@ -54,7 +54,6 @@ case "$1" in
 
     echo 'Configure for building CUDA2HIP with ROCM clang compilers'
     cmake -GNinja \
-          -DCMAKE_C_COMPILER=/opt/rocm/llvm/bin/clang \
           -DCMAKE_CXX_COMPILER=/opt/rocm/llvm/bin/clang++ \
           -DPython3_EXECUTABLE=python3.14 \
           -DQMC_MPI=0 \

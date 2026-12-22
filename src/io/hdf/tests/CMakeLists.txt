@@ -21,11 +21,6 @@ set(UTEST_SRC test_hdf_archive.cpp test_hdf_error_suppression.cpp test_hdf_path.
 add_executable(${UTEST_EXE} ${UTEST_SRC})
 target_link_libraries(${UTEST_EXE} catch_main qmcio)
 
-if(BUILD_AFQMC)
-  target_sources(${UTEST_EXE} PUBLIC test_hdf_multiarray.cpp)
-  target_link_libraries(${UTEST_EXE} qmc_external_multi)
-endif(BUILD_AFQMC)
-
 add_unit_test(BASENAME ${UTEST_NAME} TEST_BINARY $<TARGET_FILE:${UTEST_EXE}>)
 
 get_property(CURRENT_TESTS DIRECTORY PROPERTY TESTS)

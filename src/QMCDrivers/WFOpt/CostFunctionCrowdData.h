@@ -13,7 +13,7 @@
 #ifndef QMCPLUSPLUS_COSTFUNCTIONCROWDDATA_H
 #define QMCPLUSPLUS_COSTFUNCTIONCROWDDATA_H
 
-#include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
 #include "DriverWalkerTypes.h"
 
 namespace qmcplusplus

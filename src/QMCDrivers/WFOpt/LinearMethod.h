@@ -26,14 +26,14 @@
 namespace qmcplusplus
 {
 ///forward declaration of a cost function
-class QMCCostFunctionBase;
+class CostFunction;
 
 class LinearMethod
 {
   using Real = QMCTraits::RealType;
 
   // obtain the range of non-linear parameters
-  static void getNonLinearRange(int& first, int& last, const QMCCostFunctionBase& optTarget);
+  static void getNonLinearRange(int& first, int& last, const CostFunction& optTarget);
 
 public:
   /** Select eigenvalue and return corresponding scaled eigenvector
@@ -71,7 +71,7 @@ public:
   //asymmetric EV
   static Real getLowestEigenvector(Matrix<Real>& A, std::vector<Real>& ev);
   // compute a rescale factor. Ye: Where is the method from?
-  static Real getNonLinearRescale(std::vector<Real>& dP, Matrix<Real>& S, const QMCCostFunctionBase& optTarget);
+  static Real getNonLinearRescale(std::vector<Real>& dP, Matrix<Real>& S, const CostFunction& optTarget);
 };
 } // namespace qmcplusplus
 #endif

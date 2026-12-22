@@ -618,7 +618,7 @@ TEST_CASE("CoulombAA::mw_eval_compare", "[hamiltonian]")
   CHECK(caa_per_particle.getValue() == Approx(caa.getValue()));
   MCCoords<CoordsType::POS> moves{QMCTraits::PosType(0.25, 0.0, 0.0)};
   p_list.getLeader().mw_makeMove(p_list, 0, moves);
-  elec.mw_accept_rejectMove(p_list, 0, {true}, true);
+  elec.mw_accept_rejectMove(p_list, 0, {true});
   elec.mw_update(p_list);
 
   caa_per_particle.mw_evaluatePerParticle(o_list_per_particle, p_list, listeners, ion_listeners);

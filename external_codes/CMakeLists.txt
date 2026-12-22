@@ -14,9 +14,6 @@ add_library(qmc_external_mpi_wrapper INTERFACE)
 target_include_directories(qmc_external_mpi_wrapper INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/mpi_wrapper/mpi3/include)
 target_link_libraries(qmc_external_mpi_wrapper INTERFACE MPI::MPI_CXX Boost::boost)
 
-add_library(qmc_external_multi INTERFACE)
-target_include_directories(qmc_external_multi INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/boost_multi/multi/include)
-
 # Hide potentially lengthy initial Catch2 output such as
 # -- Performing Test HAVE_FLAG__ffile_prefix_map__workspaces_qmcpack_external_codes_Catch2__
 # Avoid changing CMAKE_REQUIRED_QUIET defined status or value
