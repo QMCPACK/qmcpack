@@ -110,7 +110,8 @@ SYCLDeviceManager::SYCLDeviceManager(int& default_device_num, int& num_devices, 
   if (num_devices == 0)
     num_devices = sycl_device_count;
   else if (num_devices != sycl_device_count)
-    throw std::runtime_error("Inconsistent number of SYCL devices with the previous record!");
+    throw std::runtime_error("Inconsistent number of SYCL devices with the previous record! Previously " +
+                             std::to_string(num_devices) + ", now " + std::to_string(sycl_device_count) + ".");
   if (sycl_device_count > local_size)
     app_warning() << "More SYCL devices than the number of MPI ranks. "
                   << "Some devices will be left idle.\n"
