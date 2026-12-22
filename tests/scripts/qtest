@@ -71,7 +71,7 @@ build_types = obj(
     value     = ('real' ,'complex'),
     device    = ('cpu'  ,'gpu'    ),
     precision = ('full' ,'mixed'  ),
-    method    = ('rsqmc','afqmc'  ),
+    method    = ('rsqmc',),
     )
 
 build_type_map = obj()
@@ -270,14 +270,6 @@ reference_code_tests = obj(
         short-H2O_dimer_sep_pp-j3_dmc_tm0
         short-H2O_dimer_sep_pp-j3_dmc_tm3
         short-H2O_dimer_sep_pp-j3_dmc_tm1
-        '''.split(),
-    v340_180328_afqmc = '''
-        short-diamondC-afqmc
-        short-diamondC-afqmc_hyb
-        short-diamondC-afqmc_hyb_nn2
-        short-diamondC-afqmc_incmf
-        short-diamondC-afqmc_incmf_nn2
-        short-diamondC-afqmc_nn2
         '''.split(),
     v340_180329_soa = '''
         short-diamondC_1x1x1_pp-vmc_gaussian_sdj

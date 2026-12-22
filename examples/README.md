@@ -1,5 +1,4 @@
-This directory contains a limited number of examples of real-space QMC
-and AFQMC calculations.
+This directory contains a limited number of examples of real-space QMC calculations.
 
 A large number of additional examples are provided in
 qmcpack/nexus/nexus/examples. These include full workflows for molecular and

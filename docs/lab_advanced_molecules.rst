@@ -866,7 +866,7 @@ Appendix C: Wavefunction optimization XML block
   :name: Listing 60
 
     <loop max="10">
-      <qmc method="linear" move="pbyp" checkpoint="-1" gpu="no">
+      <qmc method="linear" move="pbyp" checkpoint="-1">
       <parameter name="blocks">     10  </parameter>
         <parameter name="warmupsteps"> 25 </parameter>
         <parameter name="steps"> 1 </parameter>
@@ -879,7 +879,6 @@ Appendix C: Wavefunction optimization XML block
         <parameter name="useDrift">  yes </parameter>
         <parameter name="bigchange">10.0</parameter>
         <estimator name="LocalEnergy" hdf5="no"/>
-        <parameter name="usebuffer"> yes </parameter>
         <parameter name="MinMethod">quartic</parameter>
         <parameter name="exp0">-6</parameter>
         <parameter name="alloweddifference"> 1.0e-5 </parameter>
@@ -891,8 +890,6 @@ Appendix C: Wavefunction optimization XML block
 Options:
 
 -  bigchange: (default 50.0) Largest parameter change allowed
-
--  usebuffer: (default no) Save useful information during VMC
 
 -  MinMethod: (default quartic) Method to calculate magnitude of
    parameter change quartic: fit quartic polynomial to four values of

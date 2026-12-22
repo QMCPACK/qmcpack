@@ -25,6 +25,7 @@
 #include <vector>
 #include <list>
 #include <sstream>
+#include <stdexcept>
 
 /** Legacy readLine function, this readline eats the \n and treats ; as \n
  *  weird side effect if fp is empty and max > 0 then s[0] set to '\0'
@@ -47,41 +48,49 @@ unsigned parsewords(const char* inbuf, std::list<std::string>& slist);
 
 struct OhmmsAsciiParser
 {
-  static const int bufferSize = 200;
-  char dbuffer[bufferSize];
   std::vector<std::string> currentWords;
 
   inline void skiplines(std::istream& is, int n)
   {
+    std::string line;
     while (n > 0)
     {
-      is.getline(dbuffer, bufferSize);
+      if (!std::getline(is, line))
+        throw std::runtime_error("Unexpected end of input while skipping lines");
       --n;
     }
   }
   template<class T>
   inline void getValue(std::istream& is, T& aval)
   {
-    is.getline(dbuffer, bufferSize);
-    std::istringstream a(dbuffer);
-    a >> aval;
+    std::string line;
+    if (!std::getline(is, line))
+      throw std::runtime_error("Could not read input line");
+    std::istringstream a(line);
+    if (!(a >> aval))
+      throw std::runtime_error("Could not read value from input line");
   }
 
   template<class T1, class T2>
   inline void getValue(std::istream& is, T1& aval, T2& bval)
   {
-    is.getline(dbuffer, bufferSize);
-    std::istringstream a(dbuffer);
-    a >> aval >> bval;
+    std::string line;
+    if (!std::getline(is, line))
+      throw std::runtime_error("Could not read input line");
+    std::istringstream a(line);
+    if (!(a >> aval >> bval))
+      throw std::runtime_error("Could not read values from input line");
   }
 
   template<class IT>
   inline void getValues(std::istream& is, IT first, IT last)
   {
+    std::string line;
     while (first != last)
     {
-      is.getline(dbuffer, bufferSize);
-      std::istringstream a(dbuffer);
+      if (!std::getline(is, line))
+        throw std::runtime_error("Unexpected end of input while reading values");
+      std::istringstream a(line);
       while (first != last && a >> *first)
       {
         first++;

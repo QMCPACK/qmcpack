@@ -154,6 +154,13 @@ TEST_CASE("QMCDriverFactory all-particle method support", "[qmcapp]")
     REQUIRE(doc.parseFromString("<qmc method=\"dmc\" move=\"allp\"/>"));
     REQUIRE_NOTHROW(legacy_factory.readSection(doc.getRoot()));
   }
+  SECTION("legacy optimization is rejected")
+  {
+    ProjectData legacy_project(ProjectData::DriverVersion::LEGACY);
+    QMCDriverFactory legacy_factory(legacy_project);
+    REQUIRE(doc.parseFromString("<qmc method=\"linear\" move=\"pbyp\"/>"));
+    REQUIRE_THROWS_AS(legacy_factory.readSection(doc.getRoot()), UniformCommunicateError);
+  }
 }
 
 TEST_CASE("QMCDriverFactory validates batched VMC all-particle options before construction", "[qmcapp]")

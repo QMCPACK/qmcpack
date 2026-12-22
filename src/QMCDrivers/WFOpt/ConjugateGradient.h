@@ -18,7 +18,7 @@
 
 namespace qmcplusplus
 {
-class QMCCostFunctionBase;
+class CostFunction;
 
 class ConjugateGradient
 {
@@ -29,9 +29,9 @@ public:
 
   //Solve linear system Ax = b, i.e. x = Ainv * b using conjugate gradient.
   //If ill-conditioned, solves x = (Ainv + lambda * I) * b where lambda is a small regularization
-  int run(QMCCostFunctionBase& optTarget, const std::vector<Real>& bvec, std::vector<Real>& solution);
+  int run(CostFunction& optTarget, const std::vector<Real>& bvec, std::vector<Real>& solution);
 
-  Real getNonLinearRescale(const QMCCostFunctionBase& optTarget) const;
+  Real getNonLinearRescale(const CostFunction& optTarget) const;
 
 private:
   //convergence threshold
@@ -44,7 +44,7 @@ private:
   NewTimer& conjugate_gradient_timer_;
 
   // obtain the range of non-linear parameters
-  void getNonLinearRange(int& first, int& last, const QMCCostFunctionBase& optTarget) const;
+  void getNonLinearRange(int& first, int& last, const CostFunction& optTarget) const;
 };
 
 } // namespace qmcplusplus
