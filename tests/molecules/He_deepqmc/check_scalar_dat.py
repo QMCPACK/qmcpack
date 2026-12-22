@@ -9,7 +9,7 @@ import pathlib
 import sys
 
 
-def check_scalar(workdir):
+def check_scalar_dat(workdir):
     """Check the scalar output in workdir, exiting with status 1 on invalid data."""
     workdir = pathlib.Path(workdir)
     files = list(workdir.glob("*.scalar.dat"))
@@ -42,4 +42,4 @@ def check_scalar(workdir):
 
 
 if __name__ == "__main__":
-    check_scalar(sys.argv[1])
+    check_scalar_dat(sys.argv[1])

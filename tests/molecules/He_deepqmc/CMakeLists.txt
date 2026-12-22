@@ -15,7 +15,7 @@ if(_deepqmc_test_added)
   set_property(TEST deepqmc-he-vmc APPEND PROPERTY LABELS "deepqmc;integration")
   set_tests_properties(deepqmc-he-vmc PROPERTIES TIMEOUT 120 FIXTURES_SETUP deepqmc_he_run)
   add_test(NAME deepqmc-he-vmc-check
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scalar.py" "${_deepqmc_workdir}")
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scalar_dat.py" "${_deepqmc_workdir}")
   set_tests_properties(deepqmc-he-vmc-check PROPERTIES
     LABELS "deepqmc;integration" TIMEOUT 120 FIXTURES_REQUIRED deepqmc_he_run)
 endif()
