@@ -71,7 +71,7 @@ Slater or Jastrow components. The ``deepqmc`` element has no child elements.
      - Optional directory added to Python's ``sys.path``.
 
 ``mol_idx`` is a molecular configuration index for applicable models where a reference to a molecular
-configuration is part of the model's inputs as determined by the ansatz the model uses, this is not applicable to all model ansatz and is ignored if not applicable. QMCPACK at this time does know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
+configuration is part of the model's inputs as determined by the ansatz the model uses, this is not applicable to all model ansatz and is ignored if not applicable. QMCPACK does not know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
 The ``model`` file is a
 full-wavefunction checkpoint, not an orbital or determinant file. The
 ``python_module_path`` attribute adds a directory to ``sys.path``; it does not
@@ -111,7 +111,7 @@ particle count, spin, nuclear charges, positions, and ordering in the QMCPACK
 input. Hydra configurations may instead use references, interpolation, named
 molecules, or external definitions, so the relevant molecule may not appear as
 an inline ``hamil.mol`` mapping in the YAML; you may need to inspect the resolved
-configuration, not just the raw YAML. The hydra config.yaml initializes the ansatz; at this time we do no generate the necessary QMCPACK particle sets and Hamiltonian from it. The QMCPACK DeepQMC code does not cross check that they match and the behavior when they don't has not be investiaged.
+configuration, not just the insolated YAML. The hydra config.yaml initializes the deepQMC ansatz that relates to the snapshot information. If the deepqmc ansatz recieves input from QMCPACK across the bridge that is not consistent with the initialized ansatz the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runime simulation system with the system the hydra config ties to an initialized deepQMC ansatz snapshot.
 
 For the supplied helium fixture, the following is an extract from the config.yaml covering the molecular configuration and hamiltonian which in this case is just the ansatz default plus an ecp_type.
 usable configuration:
