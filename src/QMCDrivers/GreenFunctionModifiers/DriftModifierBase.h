@@ -56,8 +56,10 @@ public:
 
   /** evaluate spatial drifts for a vector of particle gradients
    * @param tau effective timestep (typically tau / mass)
-   * @param qf vector of spatial wavefunction gradients
-   * @param[out] drift output vector of scaled spatial drift vectors
+   * @param qf vector of spatial wavefunction gradients. Entries are independently
+   *        limited; a vector may flatten multiple particles across multiple walkers
+   *        sharing this effective timestep (particle-major within each walker batch).
+   * @param[out] drift output vector of scaled spatial drift vectors in the same order
    */
   virtual void getDrifts(RealType tau, const std::vector<GradType>& qf, std::vector<PosType>& drift) const = 0;
 
