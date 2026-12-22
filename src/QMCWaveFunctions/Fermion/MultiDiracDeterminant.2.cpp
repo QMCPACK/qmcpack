@@ -199,13 +199,16 @@ void MultiDiracDeterminant::mw_buildTableMatrix_calculateRatios_impl(
     {
       for (size_t iw = 0; iw < nw; iw++)
         table_matrix_list[iw].get().updateFrom();
+      const size_t det_offset_generic = det_offset;
       for (size_t ext_level = 6; ext_level <= max_ext_level; ext_level++)
       {
-        mw_updateRatios_generic(ext_level, det_offset, data_offset, det_calculator_, data, sign, table_matrix_list,
-                                ratios_list);
+        mw_updateRatios_generic(ext_level, det_offset, data_offset, det_calculator_, det0_list, data, sign,
+                                table_matrix_list, ratios_list);
         update_offsets(ext_level);
       }
-      // FIXME need to transfer the part of det ratios ext_level >= 6 to the device.
+      // transfer the det ratios of ext_level >= 6, computed on the host, to the device.
+      for (size_t iw = 0; iw < nw; iw++)
+        ratios_list[iw].get().updateTo(det_offset - det_offset_generic, det_offset_generic);
     }
   }
 }
@@ -1106,6 +1109,7 @@ void MultiDiracDeterminant::mw_updateRatios_generic(int ext_level,
                                                     const size_t det_offset,
                                                     const size_t data_offset,
                                                     SmallMatrixDetCalculator<ValueType>& det_calculator,
+                                                    const OffloadVector<ValueType>& det0_list,
                                                     const OffloadVector<int>& data,
                                                     const OffloadVector<RealType>& sign,
                                                     const RefVector<OffloadMatrix<ValueType>>& table_matrix_list,
@@ -1117,7 +1121,7 @@ void MultiDiracDeterminant::mw_updateRatios_generic(int ext_level,
     for (size_t count = 0; count < (*ndets_per_excitation_level_)[ext_level]; ++count)
     {
       size_t det_id                 = det_offset + count;
-      ratios_list[iw].get()[det_id] = sign[det_id] * ratios_list[iw].get()[0] *
+      ratios_list[iw].get()[det_id] = sign[det_id] * det0_list[iw] *
           det_calculator.evaluate(table_matrix_list[iw].get(), it2 + 1 + count * (3 * ext_level + 1), ext_level);
     }
 }
