@@ -68,14 +68,21 @@ Slater or Jastrow components. The ``deepqmc`` element has no child elements.
      - Text
      - Directory path
      - None
-     - Optional directory added to Python's ``sys.path``.
+     - Optional directory searched first for the Python bridge and packages.
 
 ``mol_idx`` is a molecular configuration index for applicable models where a reference to a molecular
 configuration is part of the model's inputs as determined by the ansatz the model uses, this is not applicable to all model ansatz and is ignored if not applicable. QMCPACK does not know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
 The ``model`` file is a
 full-wavefunction checkpoint, not an orbital or determinant file. The
-``python_module_path`` attribute adds a directory to ``sys.path``; it does not
-select a Python executable.
+``python_module_path`` attribute prepends a directory to Python's ``sys.path``;
+it does not select a Python executable. QMCPACK imports
+``deepqmc_infer_bridge`` by name, searching this directory before the
+absolute source directory recorded at compile time. A
+``deepqmc_infer_bridge.py`` in ``python_module_path`` therefore overrides the
+source-tree bridge. If absent, Python continues searching the remaining
+``sys.path`` entries, starting with the recorded source directory. Relative
+``python_module_path`` values are resolved from the run directory, not the
+XML file's directory.
 
 .. code-block:: xml
    :caption: DeepQMC wavefunction component
@@ -279,9 +286,12 @@ The option enables the embedded Python bridge; CMake must find both the
 interpreter and development components and link ``Python3::Python``. Inspect the
 CMake configure output/cache and confirm that the selected executable,
 include directory, and library belong to the base Python installation used to
-create the venv. Use that Python ABI at runtime. Keep the QMCPACK source tree
-available: the bridge is imported from the source tree at runtime, and this
-guide does not provide an installation/relocation mechanism for it.
+create the venv. Use that Python ABI at runtime. By default, the bridge is
+imported from the absolute source directory recorded at compile time. Keep
+that directory available, or set ``python_module_path`` to a directory
+containing ``deepqmc_infer_bridge.py`` as described in
+:ref:`deepqmc-input-specification`. Automatic installation and relocatable
+bridge discovery are not provided.
 
 Reference helium test data
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
