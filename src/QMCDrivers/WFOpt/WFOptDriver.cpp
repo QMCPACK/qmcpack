@@ -77,6 +77,12 @@ WFOptDriver::WFOptDriver(
       sr_tau(0.01),
       sr_regularization(0.01),
       sr_tolerance(1e-6),
+      sr_norm_constraint(1e-3),
+      sr_decay_rate(-1),
+      sr_momentum(-1),
+      pii_regularization(0.01),
+      pii_spectral_shift(0.0),
+      pii_tau(0.01),
       MinMethod("OneShiftOnly"),
       do_output_matrices_csv_(false),
       do_output_matrices_hdf_(false),
@@ -110,6 +116,12 @@ WFOptDriver::WFOptDriver(
   m_param.add(sr_tau, "sr_tau");
   m_param.add(sr_regularization, "sr_regularization");
   m_param.add(sr_tolerance, "sr_tolerance");
+  m_param.add(sr_norm_constraint, "sr_norm_constraint");
+  m_param.add(sr_decay_rate, "sr_decay_rate");
+  m_param.add(sr_momentum, "sr_momentum");
+  m_param.add(pii_regularization, "pii_regularization");
+  m_param.add(pii_spectral_shift, "pii_spectral_shift");
+  m_param.add(pii_tau, "pii_tau");
 }
 
 /** Clean up the vector */
@@ -132,7 +144,8 @@ void WFOptDriver::start()
     optTarget->getConfigurations("");
     optTarget->setRng(rngs_);
     NullEngineHandle handle;
-    if (current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
+    if (current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG ||
+        current_optimizer_type_ == OptimizerType::MIN_STOCHASTIC_RECONFIGURATION)
       optTarget->checkConfigurationsSR(handle);
     else
       optTarget->checkConfigurations(handle);
@@ -221,6 +234,10 @@ void WFOptDriver::run()
     one_shift_run();
   else if (current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
     stochastic_reconfiguration_conjugate_gradient();
+  else if (current_optimizer_type_ == OptimizerType::MIN_STOCHASTIC_RECONFIGURATION)
+    min_stochastic_reconfiguration();
+  else if (current_optimizer_type_ == OptimizerType::PROJECTED_INVERSE_ITERATION)
+    projected_inverse_iteration();
   else
     previous_linear_methods_run();
 }
@@ -904,14 +921,13 @@ void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
       std::vector<RealType> param_update;
       std::vector<RealType> bvec(numParams, 0);
       for (int i = 0; i < numParams; i++)
-        bvec[i] = -sr_tau * ham[i + 1];
+        bvec[i] = -ham[i + 1];
       ConjugateGradient cg(sr_tolerance, sr_regularization);
       int iterations = cg.run(*optTarget, bvec, param_update);
       app_log() << "Solved iterative krylov in " << iterations << " iterations" << std::endl;
       // compute the scaling constant to apply to the update
       for (int i = 0; i < numParams; i++)
         parameterDirections[i + 1] = param_update[i];
-      nrc_opt_.Lambda = cg.getNonLinearRescale(*optTarget);
     }
   }
 
@@ -924,6 +940,7 @@ void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
   //im sure there are better ways to do this
   if (use_line_search_)
   {
+    nrc_opt_.Lambda = 1.0;
     optTarget->setneedGrads(false);
 
     optdir.resize(numParams, 0);
@@ -961,18 +978,18 @@ void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
     if (Valid || (!Valid && std::abs(nrc_opt_.Lambda) > 0.0))
     {
       for (int i = 0; i < numParams; i++)
-        optTarget->Params(i) = optparam[i] + nrc_opt_.Lambda * optdir[i];
+        optTarget->Params(i) = optparam[i] + sr_tau * nrc_opt_.Lambda * optdir[i];
     }
     else
     {
       for (int i = 0; i < numParams; i++)
-        optTarget->Params(i) = currentParameters.at(i) + nrc_opt_.Lambda * parameterDirections.at(i + 1);
+        optTarget->Params(i) =
+            currentParameters.at(i) + sr_tau * nrc_opt_.Lambda * parameterDirections.at(i + 1);
     }
   }
   else
   {
-    for (int i = 0; i < numParams; i++)
-      optTarget->Params(i) = currentParameters.at(i) + nrc_opt_.Lambda * parameterDirections.at(i + 1);
+    apply_stochastic_reconfiguration_update(currentParameters, parameterDirections);
   }
 
   // say what we are doing
@@ -991,6 +1008,267 @@ void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
   finish();
 
   // return whether the cost function's report counter is positive
+}
+
+void WFOptDriver::apply_stochastic_reconfiguration_update(
+    const std::vector<RealType>& current_parameters,
+    std::vector<RealType>& parameter_directions)
+{
+  const int num_params = current_parameters.size();
+  if (parameter_directions.size() != num_params + 1)
+    throw std::runtime_error("SR parameter direction has an unexpected size");
+
+  if (sr_momentum > 0)
+  {
+    app_log() << "Using SR with momentum" << std::endl;
+    const int series = project_data_.getSeriesIndex();
+    std::vector<RealType> previous_directions(parameter_directions.size(), 0.0);
+    if (is_manager() && series > 0)
+    {
+      std::ostringstream current_series;
+      std::ostringstream previous_series;
+      current_series << ".s" << std::setfill('0') << std::setw(3) << series;
+      previous_series << ".s" << std::setfill('0') << std::setw(3) << series - 1;
+
+      std::string previous_root = project_data_.currentMainRoot();
+      const std::size_t series_position = previous_root.rfind(current_series.str());
+      if (series_position == std::string::npos)
+        throw UniformCommunicateError("Unable to determine the previous project root for SR momentum");
+      previous_root.replace(series_position, current_series.str().size(), previous_series.str());
+
+      const std::string previous_h5 = previous_root + ".parameter_change.h5";
+      app_log() << "Reading previous parameter updates from " << previous_h5 << std::endl;
+      hdf_archive hin;
+      hin.open(previous_h5);
+      hin.read(previous_directions, "parameter_directions");
+    }
+    myComm.bcast(previous_directions);
+    if (series > 0)
+      for (int i = 0; i < num_params; i++)
+        parameter_directions.at(i + 1) = (1 - sr_momentum) * parameter_directions.at(i + 1) +
+            sr_momentum * previous_directions.at(i + 1);
+
+    if (is_manager())
+    {
+      const std::string current_h5 = project_data_.currentMainRoot() + ".parameter_change.h5";
+      app_log() << "Storing parameter directions for SR with momentum to " << current_h5 << std::endl;
+      hdf_archive hout;
+      hout.create(current_h5, H5F_ACC_TRUNC);
+      hout.write(parameter_directions, "parameter_directions");
+    }
+  }
+
+  if (sr_decay_rate > 0)
+  {
+    RealType magnitude = 0.0;
+    for (int i = 0; i < num_params; i++)
+      magnitude += parameter_directions.at(i + 1) * parameter_directions.at(i + 1);
+    magnitude = std::sqrt(magnitude);
+
+    const int series               = project_data_.getSeriesIndex();
+    const RealType learning_rate   = sr_tau / (1 + sr_decay_rate * series);
+    const RealType norm_constraint = std::sqrt(sr_norm_constraint / magnitude);
+    const RealType scale           = std::min(learning_rate, norm_constraint);
+    app_log() << "Scaling parameters using learning rate and norm constraint" << std::endl;
+    app_log() << "  learning rate tau_k = sr_tau / (1 + r * k) : " << learning_rate << std::endl;
+    app_log() << "  norm constraint n   = sqrt(C) / ||dp||     : " << norm_constraint << std::endl;
+    app_log() << "  scale               = min(tau_k, n)        : " << scale << std::endl;
+
+    for (int i = 0; i < num_params; i++)
+      optTarget->Params(i) = current_parameters.at(i) + scale * parameter_directions.at(i + 1);
+  }
+  else
+  {
+    for (int i = 0; i < num_params; i++)
+      optTarget->Params(i) = current_parameters.at(i) + sr_tau * parameter_directions.at(i + 1);
+  }
+}
+
+void WFOptDriver::min_stochastic_reconfiguration()
+{
+  app_log() << std::endl
+            << "*****************************************************************************" << std::endl
+            << "                              Running MinSR                                  " << std::endl
+            << "*****************************************************************************" << std::endl;
+  optTarget->setneedGrads(true);
+  start();
+
+  const int num_params  = optTarget->getNumParams();
+  const int num_samples = optTarget->getNumSamples();
+  if (num_samples > num_params)
+    throw std::runtime_error("MinSR works in the limit that Nsamples < Nparameters");
+
+  std::vector<RealType> current_parameters(num_params, 0.0);
+  for (int i = 0; i < num_params; i++)
+    current_parameters.at(i) = std::real(optTarget->Params(i));
+
+  Vector<RealType> ham(num_samples);
+  Matrix<RealType> deriv_matrix(num_samples, num_params);
+  Matrix<RealType> overlap_matrix(num_samples, num_samples);
+  Matrix<RealType> inverse_matrix(num_samples, num_samples);
+  Matrix<RealType> product_matrix(num_params, num_samples);
+  Vector<RealType> parameter_update(num_params);
+
+  {
+    ScopedTimer local(build_olv_ham_timer_);
+    app_log() << std::endl
+              << "********************************************************" << std::endl
+              << "Building the MinSR derivative and energy matrices" << std::endl
+              << "********************************************************" << std::endl;
+    optTarget->getMinSRData(ham, deriv_matrix);
+  }
+
+  if (is_manager())
+  {
+    ScopedTimer local(sr_solver_timer_);
+    MatrixOperators::product_ABt(deriv_matrix, deriv_matrix, overlap_matrix);
+    inverse_matrix.copy(overlap_matrix);
+    for (int i = 0; i < num_samples; i++)
+      inverse_matrix(i, i) += sr_regularization;
+    invert_matrix(inverse_matrix, false);
+    MatrixOperators::product_AtB(deriv_matrix, inverse_matrix, product_matrix);
+    MatrixOperators::product(product_matrix, ham, parameter_update);
+  }
+  myComm.bcast(parameter_update);
+
+  std::vector<RealType> parameter_directions(num_params + 1, 0.0);
+  for (int i = 0; i < num_params; i++)
+    parameter_directions.at(i + 1) = parameter_update[i];
+  apply_stochastic_reconfiguration_update(current_parameters, parameter_directions);
+
+  app_log() << std::endl << "The new set of parameters is valid. Updating the trial wave function!" << std::endl;
+  accept_history <<= 1;
+  accept_history.set(0, true);
+  finish();
+}
+
+void WFOptDriver::projected_inverse_iteration()
+{
+  app_log() << std::endl
+            << "*****************************************************************************" << std::endl
+            << "                   Projected Inverse Iteration                               " << std::endl
+            << "*****************************************************************************" << std::endl;
+  optTarget->setneedGrads(true);
+  start();
+
+  const int num_samples = optTarget->getNumSamples();
+  const int num_params  = optTarget->getNumParams();
+
+  std::vector<RealType> current_parameters(num_params, 0.0);
+  for (int i = 0; i < num_params; i++)
+    current_parameters.at(i) = std::real(optTarget->Params(i));
+
+  Vector<RealType> parameter_update(num_params);
+  Vector<RealType> local_hamiltonian;
+  Matrix<RealType> local_derivative_matrix;
+  Matrix<RealType> local_hamiltonian_derivative_matrix;
+
+  Vector<RealType> hamiltonian;
+  Matrix<RealType> derivative_matrix;
+  Matrix<RealType> hamiltonian_derivative_matrix;
+  {
+    ScopedTimer local(build_olv_ham_timer_);
+    Timer timer;
+    app_log() << std::endl
+              << "*****************************************************************************" << std::endl
+              << "Calculating the projected inverse iteration derivative matrices" << std::endl
+              << "*****************************************************************************" << std::endl;
+    optTarget->constructDerivativeMatrices(local_hamiltonian, local_derivative_matrix,
+                                           local_hamiltonian_derivative_matrix);
+    app_log() << "  Execution time (construct local matrices) = " << std::setprecision(4) << timer.elapsed()
+              << std::endl;
+  }
+
+  {
+    Timer timer;
+    std::vector<RealType> local_hamiltonian_values(local_hamiltonian.begin(), local_hamiltonian.end());
+    std::vector<RealType> local_derivative_values(local_derivative_matrix.begin(), local_derivative_matrix.end());
+    std::vector<RealType> local_hamiltonian_derivative_values(local_hamiltonian_derivative_matrix.begin(),
+                                                              local_hamiltonian_derivative_matrix.end());
+    std::vector<RealType> hamiltonian_values;
+    std::vector<RealType> derivative_values;
+    std::vector<RealType> hamiltonian_derivative_values;
+
+    if (is_manager())
+    {
+      hamiltonian.resize(num_samples);
+      derivative_matrix.resize(num_samples, num_params);
+      hamiltonian_derivative_matrix.resize(num_samples, num_params);
+      hamiltonian_values.resize(hamiltonian.size());
+      derivative_values.resize(derivative_matrix.size());
+      hamiltonian_derivative_values.resize(hamiltonian_derivative_matrix.size());
+    }
+
+    myComm.gather(local_hamiltonian_values, hamiltonian_values);
+    myComm.gather(local_derivative_values, derivative_values);
+    myComm.gather(local_hamiltonian_derivative_values, hamiltonian_derivative_values);
+
+    if (is_manager())
+    {
+      std::copy(hamiltonian_values.begin(), hamiltonian_values.end(), hamiltonian.begin());
+      std::copy(derivative_values.begin(), derivative_values.end(), derivative_matrix.begin());
+      std::copy(hamiltonian_derivative_values.begin(), hamiltonian_derivative_values.end(),
+                hamiltonian_derivative_matrix.begin());
+    }
+    app_log() << "  Execution time (collect local to global) = " << std::setprecision(4) << timer.elapsed()
+              << std::endl;
+  }
+
+  if (is_manager())
+  {
+    ScopedTimer local(eigenvalue_timer_);
+    Timer total_timer;
+
+    if (pii_spectral_shift == 0.0)
+      throw std::runtime_error("pii_spectral_shift must be nonzero");
+
+    if (num_samples >= num_params)
+    {
+      Matrix<RealType> overlap_matrix(num_params, num_params);
+      MatrixOperators::product_AtB(derivative_matrix, derivative_matrix, overlap_matrix);
+
+      Matrix<RealType> hamiltonian_matrix(num_params, num_params);
+      MatrixOperators::product_AtB(derivative_matrix, hamiltonian_derivative_matrix, hamiltonian_matrix);
+
+      Matrix<RealType> inverse_matrix(num_params, num_params);
+      inverse_matrix = hamiltonian_matrix - pii_spectral_shift * overlap_matrix;
+      for (int i = 0; i < num_params; i++)
+        inverse_matrix(i, i) += pii_regularization;
+      invert_matrix(inverse_matrix, false);
+
+      Matrix<RealType> product_matrix(num_params, num_samples);
+      MatrixOperators::product_ABt(inverse_matrix, derivative_matrix, product_matrix);
+      MatrixOperators::product(product_matrix, hamiltonian, parameter_update);
+    }
+    else
+    {
+      Matrix<RealType> overlap_matrix(num_samples, num_samples);
+      MatrixOperators::product_ABt(derivative_matrix, derivative_matrix, overlap_matrix);
+
+      Matrix<RealType> hamiltonian_matrix(num_samples, num_samples);
+      MatrixOperators::product_ABt(hamiltonian_derivative_matrix, derivative_matrix, hamiltonian_matrix);
+
+      Matrix<RealType> inverse_matrix(num_samples, num_samples);
+      inverse_matrix = hamiltonian_matrix - pii_spectral_shift * overlap_matrix;
+      for (int i = 0; i < num_samples; i++)
+        inverse_matrix(i, i) += pii_regularization;
+      invert_matrix(inverse_matrix, false);
+
+      Matrix<RealType> product_matrix(num_params, num_samples);
+      MatrixOperators::product_AtB(derivative_matrix, inverse_matrix, product_matrix);
+      MatrixOperators::product(product_matrix, hamiltonian, parameter_update);
+    }
+    app_log() << "  Execution time (parameter update) = " << std::setprecision(4) << total_timer.elapsed()
+              << std::endl;
+  }
+  myComm.bcast(parameter_update);
+
+  for (int i = 0; i < num_params; i++)
+    optTarget->Params(i) = current_parameters.at(i) - pii_tau * parameter_update[i];
+
+  accept_history <<= 1;
+  accept_history.set(0, true);
+  finish();
 }
 
 //Function for optimizing using gradient descent

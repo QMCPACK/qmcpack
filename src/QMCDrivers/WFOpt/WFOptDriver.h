@@ -106,6 +106,16 @@ private:
   // simple stochastic reconfig
   void stochastic_reconfiguration_conjugate_gradient();
 
+  // stochastic reconfiguration solved in sample space
+  void min_stochastic_reconfiguration();
+
+  // projected inverse iteration
+  void projected_inverse_iteration();
+
+  // apply momentum, learning-rate scheduling, and norm constraint to an SR direction
+  void apply_stochastic_reconfiguration_update(const std::vector<RealType>& current_parameters,
+                                               std::vector<RealType>& parameter_directions);
+
   // perform optimization using a gradient descent algorithm
   void descent_run();
 
@@ -155,6 +165,19 @@ private:
   RealType sr_regularization;
   /// tolerance for CG solution in SR
   RealType sr_tolerance;
+  /// maximum squared norm used by the scheduled SR update
+  RealType sr_norm_constraint;
+  /// decay rate for the scheduled SR learning rate
+  RealType sr_decay_rate;
+  /// mixing fraction for the previous SR parameter direction
+  RealType sr_momentum;
+
+  /// regularization parameter for projected inverse iteration
+  RealType pii_regularization;
+  /// spectral shift for projected inverse iteration
+  RealType pii_spectral_shift;
+  /// projected inverse iteration timestep
+  RealType pii_tau;
 
   ///name of the current optimization method, updated by processOptXML before run
   std::string MinMethod;
