@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <simulation>
-  <project id="H4-OneShiftOnly-inverse" series="0">
+  <project id="H4-OneShiftOnly-subspace" series="0">
     <parameter name="driver_version">batch</parameter>
   </project>
   <!--random seed="605"/-->
@@ -21,7 +21,9 @@
     <parameter name="timestep"> 0.5 </parameter>
     <parameter name="useDrift">  yes </parameter>
     <parameter name="samples"> 262144 </parameter>
-    <parameter name="eigensolver"> inverse </parameter>
+    <parameter name="eigensolver"> subspace </parameter>
+    <parameter name="svd_tol"> 1e-8 </parameter>
+    <parameter name="min_c0"> 0.1 </parameter>
          <cost name="energy">                   1.00 </cost>
          <cost name="unreweightedvariance">     0.00 </cost>
          <cost name="reweightedvariance">       0.00 </cost>

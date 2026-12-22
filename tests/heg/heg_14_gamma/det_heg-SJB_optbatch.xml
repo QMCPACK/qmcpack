@@ -54,7 +54,6 @@ Sample qmc run for Slater-Jastrow-Backflow HEG.
    <parameter name="useDrift">   no </parameter>
    <estimator name="LocalEnergy" hdf5="no"/>
    <parameter name="MinMethod">OneShiftOnly</parameter>
-   <parameter name="eigensolver">inverse</parameter>
  </qmc>
 </loop>
 

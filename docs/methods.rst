@@ -698,7 +698,7 @@ and adjustment on ``minwalkers`` can be made if needed.
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | **Name**             | **Datatype** | **Values**                       | **Default** | **Description**                                   |
   +======================+==============+==================================+=============+===================================================+
-  | ``eigensolver``      | string       | subspace, inverse, general       | subspace    | Eigensolver for linear method                     |
+  | ``eigensolver``      | string       | inverse, general, subspace       | inverse     | Eigensolver for linear method                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | ``shift_i``          | real         | :math:`\ge 0` (``subspace``),    | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
   |                      |              | :math:`> 0` (others)             |             | (Jacobi-scaled by :math:`S_{ii}` for              |

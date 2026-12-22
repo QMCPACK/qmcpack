@@ -210,7 +210,7 @@ TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[driver
     CHECK_NOTHROW(driver->process(doc.getRoot()));
   }
 
-  SECTION("defaults eigensolver to subspace")
+  SECTION("defaults eigensolver to inverse")
   {
     WFOptTestFixture fixture(comm);
     Libxml2Document doc;
@@ -218,7 +218,7 @@ TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[driver
         makeWFOptXml("", blocks, steps, static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5)));
     auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_default_solver");
     REQUIRE_NOTHROW(driver->process(doc.getRoot()));
-    CHECK(testing::WFOptDriverTest::getEigensolver(*driver) == "subspace");
+    CHECK(testing::WFOptDriverTest::getEigensolver(*driver) == "inverse");
   }
 
   SECTION("validates and applies shift_i for subspace")

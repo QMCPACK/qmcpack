@@ -130,9 +130,9 @@ if(NOT QMC_COMPLEX)
   )
 
   qmc_run_and_check(
-    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_inverse
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_subspace
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
-    INPUT_FILE optm-batch-OneShiftOnly-inverse.xml
+    INPUT_FILE optm-batch-OneShiftOnly-subspace.xml
     THREADS 16
     SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
     SERIES 5

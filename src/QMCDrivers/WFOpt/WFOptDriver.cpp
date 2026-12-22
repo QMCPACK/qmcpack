@@ -511,9 +511,9 @@ void WFOptDriver::process(xmlNodePtr q)
 
   m_param.add(eigensolver_, "eigensolver",
               {
-                  "subspace", // Jacobi-scaled subspace eigenvalue solver
                   "inverse",  // Inverse + nonsymmetric eigenvalue solver
-                  "general"   // General eigenvalue problem solver
+                  "general",  // General eigenvalue problem solver
+                  "subspace"  // Jacobi-scaled subspace eigenvalue solver
               });
 
   oAttrib.put(q);
