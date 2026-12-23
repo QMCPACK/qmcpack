@@ -533,7 +533,7 @@ def generate_pwscf(**kwargs):
     pseudos = kwargs.get('pseudos')
     system = kwargs.get('system')
     if isinstance(system, PhysicalSystem) and system.pseudos is not None:
-        if pseudos is not None and len(pseudos) > 0:
+        if pseudos is not None:
             msg = "Can not pass explicit pseudos when they are bound to a PhysicalSystem!"
             raise ValueError(msg)
         pseudos = PseudoSet.get_pseudos(

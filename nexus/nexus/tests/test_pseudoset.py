@@ -1237,21 +1237,6 @@ def test_pseudoset_collection_Zeff(tmp_path):
     assert(all_same)
     assert(len(msg) == 0)
 
-    ref_msg = f"""\
-Zeffs are not consistent for element 'Fe'!
-The Z-valences in the following files do not match:
-             rmg - {psp_dir}/Fe.BFD.upf (Custom Zeff: 14)
-            vasp - No File (Zeff: 26)
-           pyscf - No File (Zeff: 26)
-          gamess - No File (Zeff: 26)
-         qmcpack - No File (Zeff: 26)
-quantum_espresso - {psp_dir}/Fe.BFD.upf (Custom Zeff: 14)
-"""
-
-    all_same, msg = psp_coll.check_same_Zeff(elements=["C", "H", "O", "Fe"])
-    assert(not all_same)
-    assert(msg == ref_msg)
-
     ref_Zeff_map = {
         "C": 4,
         "H": 1,
@@ -1260,6 +1245,30 @@ quantum_espresso - {psp_dir}/Fe.BFD.upf (Custom Zeff: 14)
 
     Zeff_map = psp_coll.get_Zeff(elements=["C", "H", "O"])
     assert(Zeff_map == ref_Zeff_map)
+
+    with pytest.raises(
+        ValueError,
+        match="No pseudopotential found for label 'Fe'!"
+    ):
+        psp_coll.check_same_Zeff(elements=["C", "H", "O", "Fe"])
+
+    altered_pseudos = deepcopy(psp_coll)
+    altered_pseudos.qmcpack.Zeff_map["C"] = 42
+
+    ref_msg = f"""\
+Zeffs are not consistent for element 'C'!
+The Z-valences in the following files do not match:
+             rmg - {psp_dir}/C.BFD.xml (Custom Zeff: 4)
+            vasp - {psp_dir}/C/POTCAR (Custom Zeff: 4)
+           pyscf - {psp_dir}/C.BFD.nwchem (Custom Zeff: 4)
+          gamess - {psp_dir}/C.BFD.gms (Custom Zeff: 4)
+         qmcpack - {psp_dir}/C.BFD.xml (Custom Zeff: 42)
+quantum_espresso - {psp_dir}/C.BFD.ncpp (Custom Zeff: 4)
+"""
+
+    all_same, msg = altered_pseudos.check_same_Zeff(elements=["C", "H", "O"])
+    assert(not all_same)
+    assert(msg == ref_msg)
 #end def test_pseudoset_collection_Zeff
 
 

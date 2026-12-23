@@ -113,7 +113,7 @@ Users familiar with the legacy :py:func:`~.ppset` or that have a custom pseudopo
     from nexus import settings, generate_pseudoset, run_project
     from nexus import generate_physical_system, generate_pwscf
 
-    settings(pseudo_dir = "/tmp/ccECP")
+    settings(pseudo_dir = "/your/path/to/ccECP")
 
     ccECP = generate_pseudoset(
         qe      = ["C.ccECP.upf", "H.ccECP.upf", "O.ccECP.upf"],
@@ -130,7 +130,7 @@ Users familiar with the legacy :py:func:`~.ppset` or that have a custom pseudopo
         )
 
     generate_pwscf(
-        pseudos = pseudos,
+        pseudos = ccECP,
         system  = system,
         ...,
         )
@@ -215,7 +215,7 @@ If you are using Nexus for just one code, e.g. driving high-throughput Quantum E
 
             # print(repr(pseudos)) # A single PseudoSet object
             # PseudoSet(
-            #     codes = {'espresso'},
+            #     codes = {'quantum_espresso'},
             #     pseudos = {
             #         'C': PosixPath('/tmp/ccECP/C.ccECP.upf'),
             #         'H': PosixPath('/tmp/ccECP/H.ccECP.upf'),
@@ -539,31 +539,31 @@ For those wishing for a path of least resistance migration, a short example is p
                 qmcpack = ["C.ccECP.xml", "H.ccECP.xml", "O.ccECP.xml"],
                 )
 
-            system = generate_physical_system(...)
+            system = generate_physical_system(pseudos=ccECP, ...) # No valency
 
             scf = generate_pwscf(
-                system  = system,
-                pseudos = ccECP, # Pass variable instead of string
+                system = system,
+                 # Pass system with bound pseudos
                 ...
                 )
 
             nscf = generate_pwscf(
-                system  = system,
-                pseudos = ccECP, # Pass variable instead of string
+                system = system,
+                 # Pass system with bound pseudos
                 ...
                 )
 
             conv = generate_pw2qmcpack(...)
 
             opt = generate_qmcpack(
-                system  = system,
-                pseudos = ccECP, # Pass variable instead of string
+                system = system,
+                 # Pass system with bound pseudos
                 ...
                 )
 
             qmc = generate_qmcpack(
-                system  = system,
-                pseudos = ccECP, # Pass variable instead of string
+                system = system,
+                 # Pass system with bound pseudos
                 ...
                 )
 

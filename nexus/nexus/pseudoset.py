@@ -901,10 +901,8 @@ class PseudoSet(DevBase):
 
         Returns
         -------
-        pseudos : dict of CodeString: PseudoSet
-            A map from the labels provided to the function to the
-            :class:`PseudoSet` objects that were created from the pseudos in the
-            directory.
+        pseudos : PseudoSetCollection
+            An instance of a :class:`PseudoSetCollection`.
 
         Notes
         -----
@@ -1275,6 +1273,9 @@ class PseudoSet(DevBase):
             return {}
         elif isinstance(pseudos, PseudoSetCollection):
             pseudos = getattr(pseudos, PseudoSet._check_code_str(code))
+            if pseudos is None:
+                msg = f"Pseudos for code '{code}' are not present!"
+                raise AttributeError(msg)
             return pseudos._get_pseudos(system=system, code=code)
         elif isinstance(pseudos, PseudoSet):
             return pseudos._get_pseudos(system=system, code=code)
@@ -1412,7 +1413,7 @@ class PseudoSet(DevBase):
                 else:
                     Z_eff_map[label] = element.atomic_number
             else:
-                msg = f"No pseudopotential found for label {label}!"
+                msg = f"No pseudopotential found for label '{label}'!"
                 raise ValueError(msg)
 
         return Z_eff_map
@@ -1543,7 +1544,8 @@ class PseudoSetCollection:
         for ps_set in self.pseudos.values():
             if ps_set is None or len(ps_set.pseudos) == 0:
                 continue
-            ps_Zeffs = ps_set.get_Zeff(elements, missing_as_ae=True)
+
+            ps_Zeffs = ps_set.get_Zeff(elements, missing_as_ae=False)
             for elem, Zeff in ps_Zeffs.items():
                 elem_Zeffs[elem].add(Zeff)
 
@@ -1627,7 +1629,7 @@ class PseudoSetCollection:
         missing_as_ae: bool = False,
     ) -> dict[str, int]:
         if elements is None:
-            elements = {elem for pseudos in self.values() for elem in pseudos.pseudos}
+            elements = {elem for pseudos in self.pseudos.values() for elem in pseudos.pseudos}
         elif isinstance(elements, PhysicalSystem):
             elements = elements.ion_labels
         elif isinstance(elements, Structure):
@@ -1720,14 +1722,15 @@ def generate_pseudoset(
 
     Notes
     -----
-    This function is designed around the idea that the returned dict represents
-    a single type of pseudos, e.g. ccECPs, USPPs, NCPPs, PAWs, with the same
-    kind of pseudopotential for each code. That means that, for the same
-    element, all of the Z-valences in the pseudos should match, all of the
-    radial grids are the same, all pseudos are made with the same functional,
-    and so on. Then, the object returned can be passed freely to any function
-    that may accept it, e.g. as the ``pseudos`` keyword in
-    :func:`~.pwscf.generate_pwscf` or :func:`~.qmcpack.generate_qmcpack`.
+    This function is designed around the idea that the returned
+    :class:`PseudoSetCollection` represents a single type of pseudos, e.g.
+    ccECPs, USPPs, NCPPs, PAWs, with the same kind of pseudopotential for each
+    code. That means that, for the same element, all of the Z-valences in the
+    pseudos should match, all of the radial grids are the same, all pseudos are
+    made with the same functional, and so on. Then, the object returned can be
+    passed freely to any function that may accept it, e.g. as the ``pseudos``
+    keyword in :func:`~.pwscf.generate_pwscf` or
+    :func:`~.qmcpack.generate_qmcpack`.
 
     If you are only working with one code, or prefer a class-based interface,
     you may want to use :class:`PseudoSet` directly, along with its methods
@@ -1864,6 +1867,6 @@ def generate_pseudoset(
                 msg = "If you are providing a single path it must be to a directory!"
                 raise NotADirectoryError(msg)
         else:
-            pseudosets[code] = PseudoSet(pseudos=psps)
+            pseudosets[code] = PseudoSet(pseudos=psps, Zeff_map=Zeff_map)
     return PseudoSetCollection(**pseudosets)
 #end def generate_pseudoset

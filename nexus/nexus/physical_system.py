@@ -42,7 +42,7 @@ class PhysicalSystem(DevBase):
         structure: Structure | None = None,
         net_charge: int = 0,
         net_spin: int = 0,
-        pseudos: dict[str, PseudoSet] | PseudoSet | None = None,
+        pseudos: PseudoSetCollection | PseudoSet | None = None,
         **valency: int,
         ):
         if not (pseudos is None or len(valency) == 0):
@@ -228,9 +228,12 @@ class PhysicalSystem(DevBase):
 
     def load(self,filepath):
         DevBase.load(self,filepath)
+        if not hasattr(self, "pseudos"):
+            self.pseudos = None
         if self.folded_system is not None and self.structure.folded_structure is not None:
             del self.folded_system.structure
             self.folded_system.structure = self.structure.folded_structure
+            self.folded_system.pseudos = self.pseudos
         #end if
     #end def load
 
@@ -259,12 +262,20 @@ class PhysicalSystem(DevBase):
             #end if
         #end if
         system = deepcopy(self)
-        supersystem = PhysicalSystem(
-            structure  = supercell,
-            net_charge = net_charge,
-            net_spin   = net_spin,
-            **self.valency
-            )
+        if self.pseudos is None:
+            supersystem = PhysicalSystem(
+                structure  = supercell,
+                net_charge = net_charge,
+                net_spin   = net_spin,
+                **self.valency
+                )
+        else:
+            supersystem = PhysicalSystem(
+                structure  = supercell,
+                net_charge = net_charge,
+                net_spin   = net_spin,
+                pseudos    = self.pseudos,
+                )
         supersystem.folded_system = system
         supersystem.structure.set_folded(system.structure)
         return supersystem
