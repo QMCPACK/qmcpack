@@ -13,6 +13,7 @@
 
 #include "OMPDeviceManager.h"
 #include <stdexcept>
+#include <string>
 #include <omp.h>
 #include "config.h"
 #include "OutputManager.h"
@@ -27,7 +28,14 @@ OMPDeviceManager::OMPDeviceManager(int& default_device_num, int& num_devices, in
   if (num_devices == 0)
     num_devices = omp_device_count;
   else if (num_devices != omp_device_count)
-    throw std::runtime_error("Inconsistent number of OpenMP devices with the previous record!");
+  {
+    std::string msg = "Inconsistent number of OpenMP devices with the previous record! Previously " +
+        std::to_string(num_devices) + ", now " + std::to_string(omp_device_count) + ".";
+    // The OpenMP runtime only counts the devices that can run the offload code in the binary.
+    if (omp_device_count < num_devices)
+      msg += " Check that QMC_GPU_ARCHS used to build this binary covers the GPUs of this node.";
+    throw std::runtime_error(msg);
+  }
   if (omp_device_count > local_size)
     app_warning() << "More OpenMP devices than the number of MPI ranks. "
                   << "Some devices will be left idle.\n"
