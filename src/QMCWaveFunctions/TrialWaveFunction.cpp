@@ -150,8 +150,7 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
   auto& p_leader  = p_list.getLeader();
   ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
 
-  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
-  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+  const auto log_gl_list(TrialWaveFunction::extractLogGLRefList(wf_list));
 
   const int num_particles = p_leader.getTotalNum();
   for (int iw = 0; iw < wf_list.size(); iw++)
@@ -166,7 +165,7 @@ void TrialWaveFunction::mw_evaluateLog(const RefVectorWithLeader<TrialWaveFuncti
   {
     ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
     const auto wfc_list(extractWFCRefList(wf_list, i));
-    wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, g_list, l_list);
+    wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, log_gl_list);
   }
 
   for (int iw = 0; iw < wf_list.size(); iw++)
@@ -184,8 +183,7 @@ void TrialWaveFunction::mw_evaluateLogAllParticles(const RefVectorWithLeader<Tri
 {
   auto& wf_leader = wf_list.getLeader();
   ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
-  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
-  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+  const auto log_gl_list(TrialWaveFunction::extractLogGLRefList(wf_list));
 
   // Keep all RefVector lists in their original crowd order. Only selected walkers are reset.
   for (int iw = 0; iw < wf_list.size(); ++iw)
@@ -201,7 +199,7 @@ void TrialWaveFunction::mw_evaluateLogAllParticles(const RefVectorWithLeader<Tri
   {
     ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
     const auto wfc_list(extractWFCRefList(wf_list, i));
-    wavefunction_components[i]->mw_evaluateLogAllParticles(wfc_list, p_list, g_list, l_list, evaluate_mask);
+    wavefunction_components[i]->mw_evaluateLogAllParticles(wfc_list, p_list, log_gl_list, evaluate_mask);
   }
 
   for (int iw = 0; iw < wf_list.size(); ++iw)
@@ -219,8 +217,7 @@ void TrialWaveFunction::mw_accept_rejectMoveAllParticles(const RefVectorWithLead
 {
   auto& wf_leader = wf_list.getLeader();
   ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
-  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
-  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+  const auto log_gl_list(TrialWaveFunction::extractLogGLRefList(wf_list));
 
   // ParticleSet must already have restored rejected walkers before this call.
   // Accepted walker state, including its proposed TWF value, is deliberately retained.
@@ -237,7 +234,7 @@ void TrialWaveFunction::mw_accept_rejectMoveAllParticles(const RefVectorWithLead
   {
     ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
     const auto wfc_list(extractWFCRefList(wf_list, i));
-    wavefunction_components[i]->mw_accept_rejectMoveAllParticles(wfc_list, p_list, g_list, l_list, accepted);
+    wavefunction_components[i]->mw_accept_rejectMoveAllParticles(wfc_list, p_list, log_gl_list, accepted);
   }
 
   for (int iw = 0; iw < wf_list.size(); ++iw)
@@ -348,13 +345,18 @@ void TrialWaveFunction::mw_evaluateDeltaLogSetup(const RefVectorWithLeader<Trial
   auto& p_leader  = p_list.getLeader();
   ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
   const int num_particles = p_leader.getTotalNum();
-  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
-  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+  const auto log_gl_list(TrialWaveFunction::extractLogGLRefList(wf_list));
+  std::vector<LogGL> fixed_log_gl(wf_list.size());
+  RefVector<LogGL> fixed_log_gl_list;
+  fixed_log_gl_list.reserve(wf_list.size());
 
   for (int iw = 0; iw < wf_list.size(); iw++)
   {
     wf_list[iw].log_psi_ = LogValue(0.0);
     wf_list[iw].log_gl_.resizeAndReset(num_particles);
+    fixed_log_gl[iw].G = fixedG_list[iw].get();
+    fixed_log_gl[iw].L = fixedL_list[iw].get();
+    fixed_log_gl_list.push_back(fixed_log_gl[iw]);
   }
   auto& wavefunction_components = wf_leader.Z;
   const int num_wfc             = wf_leader.Z.size();
@@ -364,13 +366,13 @@ void TrialWaveFunction::mw_evaluateDeltaLogSetup(const RefVectorWithLeader<Trial
     const auto wfc_list(extractWFCRefList(wf_list, i));
     if (wavefunction_components[i]->isOptimizable())
     {
-      wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, g_list, l_list);
+      wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, log_gl_list);
       for (int iw = 0; iw < wf_list.size(); iw++)
         logpsi_opt_list[iw] += std::real(wfc_list[iw].get_log_value());
     }
     else
     {
-      wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, fixedG_list, fixedL_list);
+      wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, fixed_log_gl_list);
       for (int iw = 0; iw < wf_list.size(); iw++)
         logpsi_fixed_list[iw] += std::real(wfc_list[iw].get_log_value());
     }
@@ -378,8 +380,10 @@ void TrialWaveFunction::mw_evaluateDeltaLogSetup(const RefVectorWithLeader<Trial
 
   for (int iw = 0; iw < wf_list.size(); iw++)
   {
-    wf_list[iw].log_gl_.G += fixedG_list[iw].get();
-    wf_list[iw].log_gl_.L += fixedL_list[iw].get();
+    fixedG_list[iw].get() = fixed_log_gl[iw].G;
+    fixedL_list[iw].get() = fixed_log_gl[iw].L;
+    wf_list[iw].log_gl_.G += fixed_log_gl[iw].G;
+    wf_list[iw].log_gl_.L += fixed_log_gl[iw].L;
   }
 }
 
@@ -393,8 +397,7 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
   auto& wf_leader = wf_list.getLeader();
   ScopedTimer local_timer(wf_leader.TWF_timers_[RECOMPUTE_TIMER]);
   int num_particles = p_leader.getTotalNum();
-  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
-  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+  const auto log_gl_list(TrialWaveFunction::extractLogGLRefList(wf_list));
 
   // Initialize various members of the wavefunction, grad, and laplacian
   for (int iw = 0; iw < wf_list.size(); iw++)
@@ -413,7 +416,7 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
     {
       ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
       const auto wfc_list(extractWFCRefList(wf_list, i));
-      wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, g_list, l_list);
+      wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, log_gl_list);
       for (int iw = 0; iw < wf_list.size(); iw++)
         logpsi_list[iw] += std::real(wfc_list[iw].get_log_value());
     }
@@ -425,15 +428,12 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
   if (recompute)
   {
     std::vector<LogGL> dummy_log_gl(wf_list.size());
-    RefVector<ParticleSet::ParticleGradient> dummyG_list;
-    RefVector<ParticleSet::ParticleLaplacian> dummyL_list;
-    dummyG_list.reserve(wf_list.size());
-    dummyL_list.reserve(wf_list.size());
+    RefVector<LogGL> dummy_log_gl_list;
+    dummy_log_gl_list.reserve(wf_list.size());
     for (auto& log_gl : dummy_log_gl)
     {
       log_gl.resizeAndReset(num_particles);
-      dummyG_list.push_back(log_gl.G);
-      dummyL_list.push_back(log_gl.L);
+      dummy_log_gl_list.push_back(log_gl);
     }
 
     for (int i = 0; i < num_wfc; ++i)
@@ -441,7 +441,7 @@ void TrialWaveFunction::mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveF
       {
         ScopedTimer z_timer(wf_leader.WFC_timers_[RECOMPUTE_TIMER + TIMER_SKIP * i]);
         const auto wfc_list(extractWFCRefList(wf_list, i));
-        wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, dummyG_list, dummyL_list);
+        wavefunction_components[i]->mw_evaluateLog(wfc_list, p_list, dummy_log_gl_list);
       }
   }
 }
@@ -882,8 +882,7 @@ void TrialWaveFunction::mw_evaluateGL(const RefVectorWithLeader<TrialWaveFunctio
   auto& wf_leader = wf_list.getLeader();
   ScopedTimer local_timer(wf_leader.TWF_timers_[BUFFER_TIMER]);
 
-  const auto g_list(TrialWaveFunction::extractGRefList(wf_list));
-  const auto l_list(TrialWaveFunction::extractLRefList(wf_list));
+  const auto log_gl_list(TrialWaveFunction::extractLogGLRefList(wf_list));
 
   const int num_particles = p_leader.getTotalNum();
   for (TrialWaveFunction& wfs : wf_list)
@@ -899,7 +898,7 @@ void TrialWaveFunction::mw_evaluateGL(const RefVectorWithLeader<TrialWaveFunctio
   {
     ScopedTimer z_timer(wf_leader.WFC_timers_[BUFFER_TIMER + TIMER_SKIP * i]);
     const auto wfc_list(extractWFCRefList(wf_list, i));
-    wavefunction_components[i]->mw_evaluateGL(wfc_list, p_list, g_list, l_list, fromscratch);
+    wavefunction_components[i]->mw_evaluateGL(wfc_list, p_list, log_gl_list, fromscratch);
   }
 
   for (int iw = 0; iw < wf_list.size(); iw++)
@@ -1391,22 +1390,13 @@ std::vector<WaveFunctionComponent*> TrialWaveFunction::extractWFCPtrList(const U
   return WFC_list;
 }
 
-RefVector<ParticleSet::ParticleGradient> TrialWaveFunction::extractGRefList(
+RefVector<TrialWaveFunction::LogGL> TrialWaveFunction::extractLogGLRefList(
     const RefVectorWithLeader<TrialWaveFunction>& wf_list)
 {
-  RefVector<ParticleSet::ParticleGradient> g_list;
+  RefVector<LogGL> log_gl_list;
   for (TrialWaveFunction& wf : wf_list)
-    g_list.push_back(wf.log_gl_.G);
-  return g_list;
-}
-
-RefVector<ParticleSet::ParticleLaplacian> TrialWaveFunction::extractLRefList(
-    const RefVectorWithLeader<TrialWaveFunction>& wf_list)
-{
-  RefVector<ParticleSet::ParticleLaplacian> l_list;
-  for (TrialWaveFunction& wf : wf_list)
-    l_list.push_back(wf.log_gl_.L);
-  return l_list;
+    log_gl_list.push_back(wf.log_gl_);
+  return log_gl_list;
 }
 
 void TrialWaveFunction::initializeTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const

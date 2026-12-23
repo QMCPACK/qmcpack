@@ -204,8 +204,7 @@ public:
 
   void mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                       const RefVectorWithLeader<ParticleSet>& p_list,
-                      const RefVector<ParticleSet::ParticleGradient>& G_list,
-                      const RefVector<ParticleSet::ParticleLaplacian>& L_list) const override;
+                      const RefVector<LogGL>& log_gl_list) const override;
 
   void recompute(const ParticleSet& P) override;
 
@@ -221,8 +220,7 @@ public:
 
   void mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                      const RefVectorWithLeader<ParticleSet>& p_list,
-                     const RefVector<ParticleSet::ParticleGradient>& G_list,
-                     const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                     const RefVector<LogGL>& log_gl_list,
                      bool fromscratch) const override;
 
   void evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi) override;

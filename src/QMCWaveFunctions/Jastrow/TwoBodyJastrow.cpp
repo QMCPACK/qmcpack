@@ -773,13 +773,12 @@ typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::evaluateLog(const Partic
 template<typename T>
 void TwoBodyJastrow<T>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                         const RefVectorWithLeader<ParticleSet>& p_list,
-                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list) const
+                                        const RefVector<LogGL>& log_gl_list) const
 
 {
   if (!use_offload_)
   {
-    WaveFunctionComponent::mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+    WaveFunctionComponent::mw_evaluateLog(wfc_list, p_list, log_gl_list);
     return;
   }
 
@@ -790,7 +789,7 @@ void TwoBodyJastrow<T>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionCom
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
     auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
-    wfc.log_value_ = wfc.computeGL(G_list[iw], L_list[iw]);
+    wfc.log_value_ = wfc.computeGL(log_gl_list[iw].get().G, log_gl_list[iw].get().L);
   }
 }
 
@@ -816,13 +815,12 @@ WaveFunctionComponent::LogValue TwoBodyJastrow<T>::evaluateGL(const ParticleSet&
 template<typename T>
 void TwoBodyJastrow<T>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                        const RefVectorWithLeader<ParticleSet>& p_list,
-                                       const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                       const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                       const RefVector<LogGL>& log_gl_list,
                                        bool fromscratch) const
 {
   if (!use_offload_)
   {
-    WaveFunctionComponent::mw_evaluateGL(wfc_list, p_list, G_list, L_list, fromscratch);
+    WaveFunctionComponent::mw_evaluateGL(wfc_list, p_list, log_gl_list, fromscratch);
     return;
   }
 
@@ -830,7 +828,7 @@ void TwoBodyJastrow<T>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComp
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
     auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
-    wfc.log_value_ = wfc.computeGL(G_list[iw], L_list[iw]);
+    wfc.log_value_ = wfc.computeGL(log_gl_list[iw].get().G, log_gl_list[iw].get().L);
   }
 }
 

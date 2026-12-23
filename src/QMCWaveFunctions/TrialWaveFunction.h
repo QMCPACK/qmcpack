@@ -619,13 +619,8 @@ private:
       int id);
   /** }@ */
 
-  // helper function for extrating a list of gradients from a list of TrialWaveFunction
-  static RefVector<ParticleSet::ParticleGradient> extractGRefList(
-      const RefVectorWithLeader<TrialWaveFunction>& wf_list);
-
-  // helper function for extracting a list of laplacian from a list of TrialWaveFunction
-  static RefVector<ParticleSet::ParticleLaplacian> extractLRefList(
-      const RefVectorWithLeader<TrialWaveFunction>& wf_list);
+  // helper function for extracting a list of LogGL from a list of TrialWaveFunction
+  static RefVector<LogGL> extractLogGLRefList(const RefVectorWithLeader<TrialWaveFunction>& wf_list);
 
   std::unique_ptr<TWFFastDerivWrapper> twf_fastderiv_;
 };

@@ -62,17 +62,14 @@ public:
 
   void mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                       const RefVectorWithLeader<ParticleSet>& p_list,
-                      const RefVector<ParticleSet::ParticleGradient>& G_list,
-                      const RefVector<ParticleSet::ParticleLaplacian>& L_list) const override;
+                      const RefVector<LogGL>& log_gl_list) const override;
   void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                   const RefVectorWithLeader<ParticleSet>& p_list,
-                                  const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                  const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                  const RefVector<LogGL>& log_gl_list,
                                   const std::vector<bool>& evaluate_mask) const override;
   void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                         const RefVectorWithLeader<ParticleSet>& p_list,
-                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                        const RefVector<LogGL>& log_gl_list,
                                         const std::vector<bool>& accepted) const override;
 
   void mw_prepareGroup(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -99,8 +96,7 @@ public:
   void mw_completeUpdates(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list) const override;
   void mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                      const RefVectorWithLeader<ParticleSet>& p_list,
-                     const RefVector<ParticleSet::ParticleGradient>& G_list,
-                     const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                     const RefVector<LogGL>& log_gl_list,
                      bool fromscratch) const override;
 
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override;

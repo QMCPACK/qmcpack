@@ -158,20 +158,27 @@ TEST_CASE("DeepQMCWF batched evaluateLog", "[wavefunction][deepqmc]")
   L0 = 0.0;
   L1 = 0.0;
 
+  WaveFunctionComponent::LogGL log_gl0, log_gl1;
+  log_gl0.G = G0;
+  log_gl0.L = L0;
+  log_gl1.G = G1;
+  log_gl1.L = L1;
+
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(comp0);
   wfc_list.push_back(comp0);
   wfc_list.push_back(comp1);
   RefVectorWithLeader<ParticleSet> p_list(elec0);
   p_list.push_back(elec0);
   p_list.push_back(elec1);
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G0);
-  G_list.push_back(G1);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L0);
-  L_list.push_back(L1);
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl0);
+  log_gl_list.push_back(log_gl1);
 
-  comp0.mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+  comp0.mw_evaluateLog(wfc_list, p_list, log_gl_list);
+  G0 = log_gl0.G;
+  L0 = log_gl0.L;
+  G1 = log_gl1.G;
+  L1 = log_gl1.L;
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_mol_idx == 7);
@@ -229,18 +236,27 @@ TEST_CASE("DeepQMCWF all-particle masked evaluation scatters into the full crowd
   L0 = 0.0;
   L1 = 19.0;
   L2 = 0.0;
+  WaveFunctionComponent::LogGL log_gl0, log_gl1, log_gl2;
+  log_gl0.G = G0;
+  log_gl0.L = L0;
+  log_gl1.G = G1;
+  log_gl1.L = L1;
+  log_gl2.G = G2;
+  log_gl2.L = L2;
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(comp0, {comp0, comp1, comp2});
   RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1, elec2});
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G0);
-  G_list.push_back(G1);
-  G_list.push_back(G2);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L0);
-  L_list.push_back(L1);
-  L_list.push_back(L2);
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl0);
+  log_gl_list.push_back(log_gl1);
+  log_gl_list.push_back(log_gl2);
 
-  comp0.mw_evaluateLogAllParticles(wfc_list, p_list, G_list, L_list, {true, false, true});
+  comp0.mw_evaluateLogAllParticles(wfc_list, p_list, log_gl_list, {true, false, true});
+  G0 = log_gl0.G;
+  L0 = log_gl0.L;
+  G1 = log_gl1.G;
+  L1 = log_gl1.L;
+  G2 = log_gl2.G;
+  L2 = log_gl2.L;
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_batch_size == 2);
@@ -458,12 +474,9 @@ TEST_CASE("DeepQMCWF batched evaluateGL delegates to one batch", "[wavefunction]
   DeepQMCWF comp0("deep", ions, std::move(bridge_owner), 7);
   DeepQMCWF comp1("deep", ions, std::make_unique<RecordingDeepQMCBridge>(), 7);
 
-  ParticleSet::ParticleGradient G0(elec0.getTotalNum()), G1(elec1.getTotalNum());
-  ParticleSet::ParticleLaplacian L0(elec0.getTotalNum()), L1(elec1.getTotalNum());
-  G0 = 0.0;
-  G1 = 0.0;
-  L0 = 0.0;
-  L1 = 0.0;
+  WaveFunctionComponent::LogGL log_gl0, log_gl1;
+  log_gl0.resizeAndReset(elec0.getTotalNum());
+  log_gl1.resizeAndReset(elec1.getTotalNum());
 
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(comp0);
   wfc_list.push_back(comp0);
@@ -471,21 +484,18 @@ TEST_CASE("DeepQMCWF batched evaluateGL delegates to one batch", "[wavefunction]
   RefVectorWithLeader<ParticleSet> p_list(elec0);
   p_list.push_back(elec0);
   p_list.push_back(elec1);
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G0);
-  G_list.push_back(G1);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L0);
-  L_list.push_back(L1);
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl0);
+  log_gl_list.push_back(log_gl1);
 
-  comp0.mw_evaluateGL(wfc_list, p_list, G_list, L_list, true);
+  comp0.mw_evaluateGL(wfc_list, p_list, log_gl_list, true);
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_batch_size == 2);
   CHECK(std::real(comp0.get_log_value()) == Approx(10.0));
   CHECK(std::real(comp1.get_log_value()) == Approx(11.0));
-  CHECK(G1[1][2] == Approx(112.0));
-  CHECK(L1[1] == Approx(1001.0));
+  CHECK(log_gl1.G[1][2] == Approx(112.0));
+  CHECK(log_gl1.L[1] == Approx(1001.0));
 }
 
 TEST_CASE("PythonDeepQMCBridge calls Python batch bridge", "[wavefunction][deepqmc]")

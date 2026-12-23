@@ -694,14 +694,13 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::LogValue DiracDeterminantBatched
 template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                                           const RefVectorWithLeader<ParticleSet>& p_list,
-                                                          const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                                          const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                                          const RefVector<LogGL>& log_gl_list,
                                                           bool fromscratch) const
 {
   assert(this == &wfc_list.getLeader());
   auto& wfc_leader = wfc_list.getCastedLeader<DiracDeterminantBatched<PL, VT, FPVT>>();
   if (fromscratch)
-    mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+    mw_evaluateLog(wfc_list, p_list, log_gl_list);
   else
   {
     const auto nw = wfc_list.size();
@@ -735,7 +734,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateGL(const RefVectorWithLea
     {
       auto& det      = wfc_list.getCastedElement<DiracDeterminantBatched<PL, VT, FPVT>>(iw);
       det.UpdateMode = ORB_WALKER;
-      det.computeGL(G_list[iw], L_list[iw]);
+      det.computeGL(log_gl_list[iw].get().G, log_gl_list[iw].get().L);
     }
   }
 }
@@ -1148,8 +1147,7 @@ template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateLog(
     const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
     const RefVectorWithLeader<ParticleSet>& p_list,
-    const RefVector<ParticleSet::ParticleGradient>& G_list,
-    const RefVector<ParticleSet::ParticleLaplacian>& L_list) const
+    const RefVector<LogGL>& log_gl_list) const
 {
   assert(this == &wfc_list.getLeader());
   const std::vector<bool> recompute_all(wfc_list.size(), true);
@@ -1158,7 +1156,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateLog(
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
     auto& det = wfc_list.getCastedElement<DiracDeterminantBatched<PL, VT, FPVT>>(iw);
-    det.computeGL(G_list[iw], L_list[iw]);
+    det.computeGL(log_gl_list[iw].get().G, log_gl_list[iw].get().L);
   }
 }
 

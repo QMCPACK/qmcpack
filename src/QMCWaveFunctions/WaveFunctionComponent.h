@@ -175,14 +175,11 @@ public:
   /** evaluate from scratch the same type WaveFunctionComponent of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
    * @param p_list the list of ParticleSet pointers in a walker batch
-   * @param G_list the list of Gradients pointers in a walker batch, \f$\nabla\ln\Psi\f$
-   * @param L_list the list of Laplacians pointers in a walker batch, \f$\nabla^2\ln\Psi\f$
-   * @param values the log WF values of walkers in a batch
+   * @param log_gl_list the list of LogGL (gradients and laplacians of \f$\ln\Psi\f$) in a walker batch
    */
   virtual void mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                               const RefVectorWithLeader<ParticleSet>& p_list,
-                              const RefVector<ParticleSet::ParticleGradient>& G_list,
-                              const RefVector<ParticleSet::ParticleLaplacian>& L_list) const;
+                              const RefVector<LogGL>& log_gl_list) const;
 
   /** Evaluate selected walkers after an all-particle move.
    * All lists retain their complete crowd ordering; evaluate_mask selects the walkers to evaluate.
@@ -191,8 +188,7 @@ public:
    */
   virtual void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                           const RefVectorWithLeader<ParticleSet>& p_list,
-                                          const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                          const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                          const RefVector<LogGL>& log_gl_list,
                                           const std::vector<bool>& evaluate_mask) const;
 
   /** Resolve an all-particle move after the ParticleSet transaction is resolved.
@@ -202,8 +198,7 @@ public:
    */
   virtual void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                                 const RefVectorWithLeader<ParticleSet>& p_list,
-                                                const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                                const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                                const RefVector<LogGL>& log_gl_list,
                                                 const std::vector<bool>& accepted) const;
 
   /** recompute the value of the WaveFunctionComponents which require critical accuracy.
@@ -440,15 +435,13 @@ public:
   /** evaluate gradients and laplacian of the same type WaveFunctionComponent of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
    * @param p_list the list of ParticleSet pointers in a walker batch
-   * @param G_list the list of Gradients pointers in a walker batch, \f$\nabla\ln\Psi\f$
-   * @param L_list the list of Laplacians pointers in a walker batch, \f$\nabla^2\ln\Psi\f$
+   * @param log_gl_list the list of LogGL (gradients and laplacians of \f$\ln\Psi\f$) in a walker batch
    * @param fromscratch if true and this WFC is sensitive to numerical error accumulation,
    *        all the internal data are recomputed from scratch.
    */
   virtual void mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                              const RefVectorWithLeader<ParticleSet>& p_list,
-                             const RefVector<ParticleSet::ParticleGradient>& G_list,
-                             const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                             const RefVector<LogGL>& log_gl_list,
                              bool fromscratch) const;
 
   /** For particle-by-particle move. Requests space in the buffer
