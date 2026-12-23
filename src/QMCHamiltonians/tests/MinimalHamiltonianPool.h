@@ -41,11 +41,12 @@ class MinimalHamiltonianPool
 </hamiltonian>
   )";
 
+  // Batched per-particle reporting requires the host path for same-species Coulomb terms.
   static constexpr const char* const hamiltonian_eeeiii_xml = R"(
 <hamiltonian name="h0" type="generic" target="e">
-  <pairpot type="coulomb" name="ElecElec" source="e" target="e"/>
+  <pairpot type="coulomb" name="ElecElec" source="e" target="e" gpu="no"/>
   <pairpot type="coulomb" name="ElecIon" source="ion" target="e"/>
-  <pairpot type="coulomb" name="IonIon" source="ion" target="ion"/>
+  <pairpot type="coulomb" name="IonIon" source="ion" target="ion" gpu="no"/>
 </hamiltonian>
   )";
 
