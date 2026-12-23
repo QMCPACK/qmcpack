@@ -278,6 +278,45 @@ def test_job_serial_clone():
 
 
 
+@pytest.mark.parametrize('threads',[1,4])
+@pytest.mark.parametrize('serial_clone',[False,True])
+def test_eldorado_serial_job(threads,serial_clone):
+    serial_job = job(
+        machine = 'eldorado',
+        serial = not serial_clone,
+        account = 'test',
+        app_command = 'python3 scf.py',
+        nodes = 2,
+        threads = threads,
+        )
+    if serial_clone:
+        assert(serial_job.processes==8)
+        serial_job = serial_job.serial_clone()
+
+    assert(serial_job.serial)
+    assert(serial_job.nodes==1)
+    assert(serial_job.processes_per_node==1)
+    assert(serial_job.processes==1)
+    assert(serial_job.run_command()=='python3 scf.py')
+
+
+@pytest.mark.parametrize('processes_per_node',[None,2])
+def test_eldorado_parallel_job(processes_per_node):
+    parallel_job = job(
+        machine = 'eldorado',
+        account = 'test',
+        app_command = 'test.x',
+        nodes = 2,
+        processes_per_node = processes_per_node,
+        )
+    expected_processes_per_node = 4 if processes_per_node is None else processes_per_node
+    expected_processes = 2*expected_processes_per_node
+    assert(parallel_job.processes_per_node==expected_processes_per_node)
+    assert(parallel_job.processes==expected_processes)
+    assert(parallel_job.run_command()==f'flux run -N 2 -n {expected_processes} -x test.x')
+
+
+
 def test_machine_virtuals():
     arg0 = None
     arg1 = None
@@ -1280,6 +1319,12 @@ def test_job_run_command():
         ('leonardo'       , 'n2_t2'         ) : 'srun -N 2 -c 2 --cpu-bind=cores -n 32 test.x',
         ('leonardo'       , 'n2_t2_e'       ) : 'srun -N 2 -c 2 --cpu-bind=cores -n 32 test.x',
         ('leonardo'       , 'n2_t2_p2'      ) : 'srun -N 2 -c 2 --cpu-bind=cores -n 4 test.x',
+        ('eldorado'       , 'n1'            ) : 'flux run -N 1 -n 4 -x test.x',
+        ('eldorado'       , 'n1_p1'         ) : 'flux run -N 1 -n 1 -x test.x',
+        ('eldorado'       , 'n2'            ) : 'flux run -N 2 -n 8 -x test.x',
+        ('eldorado'       , 'n2_t2'         ) : 'flux run -N 2 -n 8 -x test.x',
+        ('eldorado'       , 'n2_t2_e'       ) : 'flux run -N 2 -n 8 -x test.x',
+        ('eldorado'       , 'n2_t2_p2'      ) : 'flux run -N 2 -n 4 -x test.x',
         })
 
 
@@ -1379,6 +1424,20 @@ def test_job_run_command():
         rc  = job.run_command()
         rc1 = job1.run_command()
         rc2 = job2.run_command()
+        if m.app_launcher=='flux run':
+            for split_job in (job,job1,job2):
+                if name=='eldorado':
+                    reference = f'flux run -N {split_job.nodes} -n {4*split_job.nodes} -x test.x'
+                else:
+                    reference = (
+                        f'flux run -N {split_job.nodes} -c {m.cores_per_node} '
+                        f'-n {split_job.nodes} -x test.x'
+                        )
+                #end if
+                assert(job_commands_equal(split_job.run_command(),reference))
+            #end for
+            continue
+        #end if
         ns  = f' {job.nodes} '
         ns1 = f' {job1.nodes} '
         ns2 = f' {job2.nodes} '
@@ -1415,6 +1474,17 @@ def test_write_job():
     Machine.allow_warnings = False
 
     job_write_ref = dict(
+        eldorado = '''#!/bin/bash
+#FLUX: --job-name=jobname
+#FLUX: -N 2
+#FLUX: -t 23400s
+#FLUX: --output=test.out
+#FLUX: --error=test.err
+#FLUX: --bank=ABC123
+
+export ENV_VAR=1
+export OMP_NUM_THREADS=1
+flux run -N 2 -n 8 -x test.x''',
         amber = '''#!/bin/bash
 #SBATCH -p batch
 #SBATCH --job-name jobname

@@ -165,7 +165,7 @@ CIPSI wavefunction interface
 The CIPSI method is implemented in the QP code :cite:`QP` developed by the Caffarel group. Once the trial wavefunction is generated, QP is able to produce output readable by the QMCPACK converter as described in :ref:`convert4qmc`. QP can be installed with multiple plugins for different levels of theory in quantum chemistry. When installing the "QMC" plugin, QP can save the wavefunction in a format readable by the QMCPACK converter.
 
 In the following we use the :math:`C_2O_2H_3N` molecule
-(:numref:`fig13`) as an example of how to run a multireference
+(:numref:`sci-methyl-formate-reactant`) as an example of how to run a multireference
 calculation with CIPSI as a trial wavefunction for . The choice of this
 molecule is motivated by its multireference nature. Although the
 molecule remains small enough for CCSD(T) calculations with aug-cc-pVTZ
@@ -178,7 +178,7 @@ in the following, we show an example of how to systematically improve
 the nodal surface by increasing the number of determinants in the trial
 wavefunction.
 
-.. _fig13:
+.. _sci-methyl-formate-reactant:
 .. figure:: /figs/Reactant.jpg
   :width: 200
   :align: center
@@ -308,9 +308,9 @@ The following steps show how to run from Hartree-Fock to selected CI using QP2, 
   4 need to be run again.
 
 - Step 7: Analyze the CIPSI results.
-  :numref:`fig14` shows the evolution of the variational energy and the energy corrected with PT2 as a function of the number of determinants up to 4M determinants. Although it is clear that the raw variational energy is far from being converged, the Energy + PT2 appears converged around 0.4M determinants.
+  :numref:`sci-cipsi-energy-convergence` shows the evolution of the variational energy and the energy corrected with PT2 as a function of the number of determinants up to 4M determinants. Although it is clear that the raw variational energy is far from being converged, the Energy + PT2 appears converged around 0.4M determinants.
 
-.. _fig14:
+.. _sci-cipsi-energy-convergence:
 .. figure:: /figs/CIPSI.jpg
   :width: 400
   :align: center
@@ -347,7 +347,7 @@ The following steps show how to run from Hartree-Fock to selected CI using QP2, 
     qp_run truncate_wf_spin C2O2H3N.ezfio
 
 .. _table11:
-.. table::
+.. table:: Energies of :math:`C_2O_2H_3N` using orbitals from Hartree-Fock, natural orbitals, and 0.4M and 4M determinants.
 
       ================ ========= =========
       Method           N_det     Energy
@@ -359,9 +359,6 @@ The following steps show how to run from Hartree-Fock to selected CI using QP2, 
       E+PT2            438,753   -282.6809
       E+PT2            4,068,271 -282.6805
       ================ ========= =========
-
-.. centered:: :numref:`table11` Energies of :math:`C_2O_2H_3N` using orbitals from
-   Hartree-Fock, natural orbitals, and 0.4M and 4M determinants
 
 - Save the wavefunction for QMCPACK. The wavefunction in QP is now ready to be converted to QMCPACK format. Save the wavefunction
   into QMCPACK format and then convert the wavefunction using the ``convert4qmc`` tool. Should the ``qp_run save_for_qmcpack`` step
@@ -416,7 +413,7 @@ The following steps show how to run from Hartree-Fock to selected CI using QP2, 
   variational energy.
 
 .. _table12:
-.. table::
+.. table:: DMC and CIPSI (E+PT2) energies of :math:`C_2O_2H_3N` as a function of the number of determinants in the trial wavefunction.
 
       ======= ============= =========
       N_det   DMC           CISPI
@@ -427,9 +424,6 @@ The following steps show how to run from Hartree-Fock to selected CI using QP2, 
       541,380 -283.088 (1)  -282.6772
       908,128 -283.089 (1)  -282.6775
       ======= ============= =========
-
-.. centered:: Table 12 DMC Energies and CIPSI(E+PT2) of :math:`C_2O_2H_3N` in
-   function of the number of determinants in the trial wavefunction.
 
 As mentioned in previous sections, DMC is variational relative to the
 exact nodal surface. A nodal surface is “better" if it lowers DMC

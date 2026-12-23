@@ -18,6 +18,7 @@
 #include "NonLocalECPotential.h"
 
 #include <optional>
+#include <stdexcept>
 
 #include <DistanceTable.h>
 #include <IteratorUtility.h>
@@ -329,6 +330,9 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
   psi_list.reserve(nw);
   batch_list.reserve(nw);
   tmove_xy_all_batch_list.reserve(nw);
+  // crowd walker index of each batch slot; the batch lists are compacted
+  std::vector<size_t> walker_index_list;
+  walker_index_list.reserve(nw);
 
   for (int ig = 0; ig < pset_leader.groups(); ++ig) //loop over species
   {
@@ -350,6 +354,7 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
       psi_list.clear();
       batch_list.clear();
       tmove_xy_all_batch_list.clear();
+      walker_index_list.clear();
       vp_list.reserve(nw);
       for (size_t iw = 0; iw < nw; iw++)
       {
@@ -358,6 +363,7 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
         {
           const auto& job = O.nlpp_jobs[ig][jobid];
           ecp_potential_list.push_back(O);
+          walker_index_list.push_back(iw);
           ecp_component_list.push_back(*O.PP[job.ion_id]);
           pset_list.push_back(p_list[iw]);
           if (O.vp_)
@@ -399,8 +405,7 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
         {
           auto& ve_samples = O_leader.mw_res_handle_.getResource().ve_samples;
           auto& vi_samples = O_leader.mw_res_handle_.getResource().vi_samples;
-          // CAUTION! This may not be so simple in the future
-          int iw = j;
+          const size_t iw  = walker_index_list[j];
           ve_samples(iw, batch_list[j].get().electron_id) += 0.5 * pairpots[j];
           vi_samples(iw, batch_list[j].get().ion_id) += 0.5 * pairpots[j];
         }
@@ -540,6 +545,55 @@ void NonLocalECPotential::evaluateOneBodyOpMatrixForceDeriv(ParticleSet& P,
                                                          Bforce);
     }
   }
+}
+
+void NonLocalECPotential::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                              const TWFFastDerivWrapper& psi,
+                                                              StrainBMatrices& Bstrain)
+{
+  if (!vp_)
+    throw std::runtime_error("NonLocalECPotential::evaluateOneBodyOpMatrixStrainDeriv requires a "
+                             "VirtualParticleSet. Set algorithm=\"batched\" on the pseudopotential pairpot "
+                             "when using the strain estimator.");
+
+  const auto& myTable = P.getDistTableAB(myTableIndex);
+  for (int ig = 0; ig < P.groups(); ++ig) // loop over species
+  {
+    for (int jel = P.first(ig); jel < P.last(ig); ++jel)
+    {
+      const auto& dist  = myTable.getDistRow(jel);
+      const auto& displ = myTable.getDisplRow(jel);
+      for (int iat = 0; iat < PP.size(); iat++)
+        if (PP[iat] != nullptr && dist[iat] < PP[iat]->getRmax())
+          PP[iat]->evaluateOneBodyOpMatrixStrainContributions(P, *vp_, iat, psi, jel, dist[iat], -displ[iat], Bstrain);
+    }
+  }
+}
+
+void NonLocalECPotential::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
+                                                             const TWFFastDerivWrapper& psi,
+                                                             const int mu,
+                                                             const int nu,
+                                                             std::vector<ValueMatrix>& Bstrain)
+{
+  // Single-component entry point: evaluate every component into scratch matrices shaped like Bstrain,
+  // then add the requested one.
+  StrainBMatrices scratch;
+  for (auto& comp : scratch)
+  {
+    comp.resize(Bstrain.size());
+    for (size_t ig = 0; ig < Bstrain.size(); ++ig)
+    {
+      comp[ig].resize(Bstrain[ig].rows(), Bstrain[ig].cols());
+      comp[ig] = ValueType(0.0);
+    }
+  }
+  evaluateOneBodyOpMatrixStrainDerivs(P, psi, scratch);
+  const auto& mine = scratch[mu * OHMMS_DIM + nu];
+  for (size_t ig = 0; ig < Bstrain.size(); ++ig)
+    for (int i = 0; i < Bstrain[ig].rows(); ++i)
+      for (int j = 0; j < Bstrain[ig].cols(); ++j)
+        Bstrain[ig](i, j) += mine[ig](i, j);
 }
 
 int NonLocalECPotential::makeNonLocalMovesPbyP(TrialWaveFunction& psi, ParticleSet& P, NonLocalTOperator& move_op)

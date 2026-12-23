@@ -18,7 +18,7 @@
 #define QMCPLUSPLUS_CUBICFUNCTORSFORJASTROW_H
 #include "Numerics/OneDimGridBase.h"
 #include "Numerics/CubicBspline.h"
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "Message/Communicate.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 
@@ -35,19 +35,22 @@ namespace qmcplusplus
  *  using RadialOrbitalType = CubicSplineSingle<RealType,SplineEngineType>;
  */
 template<typename RT, typename FNOUT>
-struct CubicSplineSingle : public OptimizableFunctorBase
+struct CubicSplineSingle : public RadialFunctor<RT>
 {
   ///typedef for the value_type
   using value_type = RT;
   ///typedef of the source functor
-  using FNIN = OptimizableFunctorBase;
+  using FNIN      = RadialFunctor<RT>;
+  using real_type = typename FNIN::real_type;
+  using FNIN::cutoff_radius;
+  using FNIN::myVars;
   ///typedef for the grid
   using grid_type = OneDimGridBase<real_type>;
 
   // mmorales: until I figure out how to go around this
   int NumParams;
   FNIN* InFunc;
-  FNOUT OutFunc;
+  mutable FNOUT OutFunc;
   int NumGridPoints;
   real_type Rmax;
   real_type GridDelta;
@@ -58,7 +61,7 @@ struct CubicSplineSingle : public OptimizableFunctorBase
   CubicSplineSingle() : InFunc(0) {}
 
   CubicSplineSingle(const CubicSplineSingle& old)
-      : OptimizableFunctorBase(old), NumGridPoints(old.NumGridPoints), Rmax(old.Rmax), GridDelta(old.GridDelta)
+      : RadialFunctor<RT>(old), NumGridPoints(old.NumGridPoints), Rmax(old.Rmax), GridDelta(old.GridDelta)
   {
     NumParams = 0;
     if (old.InFunc)
@@ -67,7 +70,7 @@ struct CubicSplineSingle : public OptimizableFunctorBase
     }
   }
 
-  OptimizableFunctorBase* makeClone() const override { return new CubicSplineSingle<RT, FNOUT>(*this); }
+  RadialFunctor<RT>* makeClone() const override { return new CubicSplineSingle<RT, FNOUT>(*this); }
 
   ///constructor with arguments
   CubicSplineSingle(FNIN* in_, grid_type* agrid) : InFunc(in_) { initialize(in_, agrid); }
@@ -85,7 +88,7 @@ struct CubicSplineSingle : public OptimizableFunctorBase
 
   /** evaluate everything: value, first, second and third derivatives
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     std::cerr << "Third derivative not implemented for CubicSplineSingle.\n";
     return OutFunc.splint(r, dudr, d2udr2);
@@ -94,11 +97,11 @@ struct CubicSplineSingle : public OptimizableFunctorBase
 
   /** evaluate everything: value, first and second derivatives
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) { return OutFunc.splint(r, dudr, d2udr2); }
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override { return OutFunc.splint(r, dudr, d2udr2); }
 
   /** evaluate value only
    */
-  inline real_type evaluate(real_type r) { return OutFunc.splint(r); }
+  inline real_type evaluate(real_type r) const override { return OutFunc.splint(r); }
 
   /** evaluate value only
    *
@@ -112,10 +115,10 @@ struct CubicSplineSingle : public OptimizableFunctorBase
    */
   inline real_type evaluateAll(real_type r, real_type rinv) { return Y = OutFunc.splint(r, dY, d2Y); }
 
-  /** implement the virtual function of OptimizableFunctorBase */
+  /** implement the virtual function of RadialFunctor */
   inline real_type f(real_type r) override { return OutFunc.splint(r); }
 
-  /** implement the virtual function of OptimizableFunctorBase  */
+  /** implement the virtual function of RadialFunctor  */
   inline real_type df(real_type r) override
   {
     real_type dudr, d2udr2;
@@ -127,26 +130,11 @@ struct CubicSplineSingle : public OptimizableFunctorBase
                              const int iStart,
                              const int iEnd,
                              const real_type* restrict _distArray,
-                             real_type* restrict distArrayCompressed) const
+                             real_type* restrict distArrayCompressed) const override
   {
     // need to actually implement this!
     return real_type(0);
   }
-
-  /** evaluate sum of the pair potentials FIXME
-   * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
-   */
-  static void mw_evaluateV(const int num_groups,
-                           const CubicSplineSingle* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const RT* mw_dist,
-                           const int dist_stride,
-                           RT* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("mw_evaluateV not implemented!"); }
 
   inline void evaluateVGL(const int iat,
                           const int iStart,
@@ -156,7 +144,7 @@ struct CubicSplineSingle : public OptimizableFunctorBase
                           real_type* restrict gradArray,
                           real_type* restrict laplArray,
                           real_type* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          int* restrict distIndices) const override
   {
     // need to actually implement this!
   }
@@ -226,91 +214,6 @@ struct CubicSplineSingle : public OptimizableFunctorBase
     {
       APP_ABORT("CubicSplineSingle::reset has no input functor");
     }
-  }
-};
-
-
-template<typename RT>
-struct CubicSplineBasisSet : public OptimizableFunctorBase
-{
-  ///typedef of the source functor
-  using FNIN = OptimizableFunctorBase;
-  ///typedef for the argument
-  using FNOUT = CubicBspline<RT, LINEAR_1DGRID, FIRSTDERIV_CONSTRAINTS>;
-  ///typedef for the grid
-  using grid_type = OneDimGridBase<real_type>;
-
-  FNIN* InFunc;
-  FNOUT* OutFunc;
-  int NumGridPoints;
-  real_type Rmax;
-  real_type GridDelta;
-
-  ///constructor
-  CubicSplineBasisSet() : InFunc(0), OutFunc(0) {}
-  ///constructor with arguments
-  CubicSplineBasisSet(FNIN* in_, grid_type* agrid) { initialize(in_, agrid); }
-  ///set the input, analytic function
-  void setInFunc(FNIN* in_) { InFunc = in_; }
-  ///set the output numerical function
-  void setOutFunc(FNOUT* out_) { OutFunc = out_; }
-  ///reset the input/output function
-  void resetParametersExclusive(const OptVariables& active) override
-  {
-    if (!InFunc)
-      APP_ABORT("CubicSplineBasisSet::resetParameters failed due to null input function ");
-    InFunc->resetParametersExclusive(active);
-    reset();
-  }
-
-  void reset() override
-  {
-    if (!OutFunc)
-      OutFunc = new FNOUT;
-    typename FNOUT::container_type datain(NumGridPoints);
-    real_type r = 0;
-    for (int i = 0; i < NumGridPoints; i++, r += GridDelta)
-      datain[i] = InFunc->f(r);
-    OutFunc->Init(0.0, Rmax, datain, true, InFunc->df(0.0), 0.0);
-  }
-
-  /** evaluate everything: value, first and second derivatives
-  */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2)
-  { return OutFunc->splint(r, dudr, d2udr2); }
-
-  /** evaluate value only
-  */
-  inline real_type evaluate(real_type r) { return OutFunc->splint(r); }
-
-  /** implement the virtual function of OptimizableFunctorBase */
-  real_type f(real_type r) override { return OutFunc->splint(r); }
-
-  /** implement the virtual function of OptimizableFunctorBase  */
-  real_type df(real_type r) override
-  {
-    real_type dudr, d2udr2;
-    OutFunc->splint(r, dudr, d2udr2);
-    return dudr;
-  }
-
-  bool put(xmlNodePtr cur) override { return InFunc->put(cur); }
-
-  void print(std::ostream& os)
-  {
-    real_type r = 0;
-    for (int i = 0; i < NumGridPoints; i++, r += GridDelta)
-      os << r << " " << OutFunc->splint(r) << std::endl;
-  }
-
-  ///set the input, analytic function
-  void initialize(FNIN* in_, grid_type* agrid)
-  {
-    Rmax          = agrid->rmax();
-    NumGridPoints = agrid->size();
-    GridDelta     = Rmax / static_cast<real_type>(NumGridPoints - 1);
-    InFunc        = in_;
-    reset();
   }
 };
 

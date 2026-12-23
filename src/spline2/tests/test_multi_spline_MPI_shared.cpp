@@ -13,6 +13,7 @@
 
 #include "OhmmsSoA/VectorSoaContainer.h"
 #include "spline2/MultiBsplineMPIShared.hpp"
+#include "spline2/MultiBsplineSetter.hpp"
 #include "spline2/MultiBsplineOffloadMapper.hpp"
 #include "spline2/MultiBsplineEval.hpp"
 #include "QMCWaveFunctions/BsplineFactory/contraction_helper.hpp"
@@ -109,8 +110,11 @@ struct test_splines : public test_splines_base<T, GRID_SIZE>
     UBspline_3d_d* aspline = create_UBspline_3d_d(grid[0], grid[1], grid[2], bc[0], bc[1], bc[2], data.data());
 
     auto offsets = FairDivideAligned<std::vector<size_t>>(num_splines, getAlignment<T>(), comm.size());
-    for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
-      bs.setOneSpline(*aspline, i);
+    {
+      MultiBsplineSetter<T> setter(bs, offsets[comm.rank() + 1] - offsets[comm.rank()]);
+      for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
+        setter.setOneSpline(*aspline, i);
+    }
     comm.barrier();
 
     destroy_Bspline(aspline);
@@ -152,7 +156,7 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
   using base::grid;
   using base::N;
 
-  void test(size_t num_splines, unsigned shared_ranks, bool contiguous_shared = false)
+  void test(size_t num_splines, unsigned shared_ranks, bool contiguous_shared = true)
   {
     auto comm_distributed =
         std::make_unique<Communicate>(OHMMS::Controller->split(OHMMS::Controller->size()));
@@ -172,8 +176,11 @@ struct test_splines<T, 5> : public test_splines_base<T, 5>
     UBspline_3d_d* aspline = create_UBspline_3d_d(grid[0], grid[1], grid[2], bc[0], bc[1], bc[2], data.data());
 
     auto offsets = FairDivideAligned<std::vector<size_t>>(num_splines, getAlignment<T>(), comm.size());
-    for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
-      bs.setOneSpline(*aspline, i);
+    {
+      MultiBsplineSetter<T> setter(bs, offsets[comm.rank() + 1] - offsets[comm.rank()]);
+      for (int i = offsets[comm.rank()]; i < offsets[comm.rank() + 1]; i++)
+        setter.setOneSpline(*aspline, i);
+    }
     comm.barrier();
 
     destroy_Bspline(aspline);

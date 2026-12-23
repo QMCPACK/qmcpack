@@ -18,6 +18,7 @@
 #include "CoulombPotential.h"
 #include <numeric>
 #include <Resource.h>
+#include <ResourceCollection.h>
 
 namespace qmcplusplus
 {
@@ -33,7 +34,6 @@ struct CoulombPotential::CoulombPotentialMultiWalkerResource : public Resource
     return std::make_unique<CoulombPotentialMultiWalkerResource>(*this);
   }
 
-  /// a crowds worth of per particle local ecp potential values
   Vector<RealType> va_samples;
   Vector<RealType> vb_samples;
 };
@@ -53,7 +53,7 @@ CoulombPotential::CoulombPotential(ParticleSet& s, bool active, bool computeForc
     : ForceBase(s, s),
       Pa(s),
       Pb(s),
-      myTableIndex(s.addTable(s, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP)),
+      myTableIndex(s.addTable(s, DTModes::ALL_OFF)),
       is_AA(true),
       is_active(active),
       ComputeForces(computeForces)
@@ -134,13 +134,17 @@ Return_t CoulombPotential::evaluateAA(const DistanceTableAA& d, const ParticleSc
     res = evaluate_spAA(d, Z);
   else
 #endif
+  {
+    DistanceTable::DistRow dist(nCenters);
+    DistanceTable::DisplRow displ(nCenters);
     for (size_t iat = 1; iat < nCenters; ++iat)
     {
-      const auto& dist = d.getDistRow(iat);
-      Return_t q       = Z[iat];
+      d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+      Return_t q = Z[iat];
       for (size_t j = 0; j < iat; ++j)
         res += q * Z[j] / dist[j];
     }
+  }
   return res;
 }
 
@@ -149,11 +153,12 @@ Return_t CoulombPotential::evaluateAA(const DistanceTableAA& d, const ParticleSc
 void CoulombPotential::evaluateAAForces(const DistanceTableAA& d, const ParticleScalar* restrict Z)
 {
   forces_ = 0.0;
+  DistanceTable::DistRow dist(nCenters);
+  DistanceTable::DisplRow displ(nCenters);
   for (size_t iat = 1; iat < nCenters; ++iat)
   {
-    const auto& dist  = d.getDistRow(iat);
-    const auto& displ = d.getDisplRow(iat);
-    Return_t q        = Z[iat];
+    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+    Return_t q = Z[iat];
     for (size_t j = 0; j < iat; ++j)
     {
       forces_[iat] += -q * Z[j] * displ[j] / (dist[j] * dist[j] * dist[j]);
@@ -191,18 +196,19 @@ Return_t CoulombPotential::evaluateAB(const DistanceTableAB& d,
 
 Return_t CoulombPotential::evaluate_spAA(const DistanceTableAA& d,
                                          const ParticleScalar* restrict Z,
-                                         Vector<RealType>& va_sample,
-                                         const std::vector<ListenerVector<RealType>>& listeners)
+                                         Vector<RealType>& va_sample)
 {
   Return_t res = 0.0;
   Return_t pairpot;
   int num_centers = d.centers();
   std::fill(va_sample.begin(), va_sample.end(), 0.0);
+  DistanceTable::DistRow dist(num_centers);
+  DistanceTable::DisplRow displ(num_centers);
 
   for (size_t iat = 1; iat < num_centers; ++iat)
   {
-    const auto& dist = d.getDistRow(iat);
-    Return_t q       = Z[iat];
+    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+    Return_t q = Z[iat];
     for (size_t j = 0; j < iat; ++j)
     {
       pairpot = 0.5 * q * Z[j] / dist[j];
@@ -219,9 +225,7 @@ Return_t CoulombPotential::evaluate_spAB(const DistanceTableAB& d,
                                          const ParticleScalar* restrict Za,
                                          const ParticleScalar* restrict Zb,
                                          Vector<RealType>& va_sample,
-                                         Vector<RealType>& vb_sample,
-                                         const std::vector<ListenerVector<RealType>>& listeners,
-                                         const std::vector<ListenerVector<RealType>>& ion_listeners)
+                                         Vector<RealType>& vb_sample)
 {
   Return_t res = 0.0;
   Return_t pairpot;
@@ -253,10 +257,12 @@ Return_t CoulombPotential::evaluate_spAA(const DistanceTableAA& d, const Particl
   Return_t pairpot;
   Array<RealType, 1>& Va_samp = *Va_sample;
   Va_samp                     = 0.0;
+  DistanceTable::DistRow dist(nCenters);
+  DistanceTable::DisplRow displ(nCenters);
   for (size_t iat = 1; iat < nCenters; ++iat)
   {
-    const auto& dist = d.getDistRow(iat);
-    Return_t q       = Z[iat];
+    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
+    Return_t q = Z[iat];
     for (size_t j = 0; j < iat; ++j)
     {
       pairpot = 0.5 * q * Z[j] / dist[j];
@@ -377,60 +383,57 @@ void CoulombPotential::mw_evaluatePerParticle(const RefVectorWithLeader<Operator
                                               const std::vector<ListenerVector<RealType>>& listeners,
                                               const std::vector<ListenerVector<RealType>>& ion_listeners) const
 {
-  auto& o_leader = o_list.getCastedLeader<CoulombPotential>();
-  auto& p_leader = p_list.getLeader();
   assert(this == &o_list.getLeader());
+  auto& o_leader              = o_list.getCastedLeader<CoulombPotential>();
   auto& mw_res                = o_leader.mw_res_handle_.getResource();
   Vector<RealType>& va_sample = mw_res.va_samples;
   Vector<RealType>& vb_sample = mw_res.vb_samples;
-  auto is_AA                  = o_leader.is_AA;
-  auto is_active              = o_leader.is_active;
-  auto myTableIndex           = o_leader.myTableIndex;
-  auto nCenters               = o_leader.nCenters;
-
-  auto evaluate_walker = [&va_sample, &vb_sample, myTableIndex, is_AA,
-                          is_active](int walker_index, const ParticleSet& pset, const ParticleSet& pset_ions,
-                                     const std::vector<ListenerVector<RealType>>& listeners,
-                                     const std::vector<ListenerVector<RealType>>& ion_listeners) -> Return_t {
-    Return_t value = 0;
-    if (is_AA)
-      if (is_active)
-        value = evaluate_spAA(pset.getDistTableAA(myTableIndex), pset.Z.first_address(), va_sample, listeners);
-      else
-        value = evaluate_spAA(pset.getDistTableAA(myTableIndex), pset.Z.first_address(), va_sample, ion_listeners);
-    else
-      value = evaluate_spAB(pset.getDistTableAB(myTableIndex), pset_ions.Z.first_address(), pset.Z.first_address(),
-                            va_sample, vb_sample, listeners, ion_listeners);
-    return value;
-  };
-
-  auto name = o_leader.name_;
+  const Return_t static_energy =
+      is_AA && !is_active ? evaluate_spAA(Pa.getDistTableAA(myTableIndex), Pa.Z.first_address(), va_sample) : 0;
   for (int iw = 0; iw < o_list.size(); ++iw)
   {
     auto& coulomb_pot = o_list.getCastedElement<CoulombPotential>(iw);
-    if (coulomb_pot.is_active)
+    const ParticleSet& pset = p_list[iw];
+    if (is_AA)
     {
-      if (is_AA)
-        evaluate_walker(iw, p_list[iw], coulomb_pot.Pa, listeners, ion_listeners);
-      else
-        evaluate_walker(iw, p_list[iw], coulomb_pot.Pa, listeners, ion_listeners);
+      coulomb_pot.value_ = is_active
+          ? evaluate_spAA(pset.getDistTableAA(myTableIndex), pset.Z.first_address(), va_sample)
+          : static_energy;
+      for (const auto& listener : is_active ? listeners : ion_listeners)
+        listener.report(iw, name_, va_sample);
     }
-    if (coulomb_pot.is_active)
+    else if (coulomb_pot.is_active)
     {
-      if (is_AA)
-        for (const ListenerVector<RealType>& listener : listeners)
-          listener.report(iw, name, va_sample);
-      else
-        for (const ListenerVector<RealType>& listener : listeners)
-          listener.report(iw, name, vb_sample);
-      if (!is_AA)
-        for (const ListenerVector<RealType>& ion_listener : ion_listeners)
-          ion_listener.report(iw, name, va_sample);
+      coulomb_pot.value_ = evaluate_spAB(pset.getDistTableAB(myTableIndex), coulomb_pot.Pa.Z.first_address(),
+                                         pset.Z.first_address(), va_sample, vb_sample);
+      for (const auto& listener : listeners)
+        listener.report(iw, name_, vb_sample);
+      for (const auto& listener : ion_listeners)
+        listener.report(iw, name_, va_sample);
     }
-    else // its my belief that the only case here is ion AA.
-      for (const ListenerVector<RealType>& ion_listener : ion_listeners)
-        ion_listener.report(iw, name, va_sample);
   }
+}
+
+void CoulombPotential::createResource(ResourceCollection& collection) const
+{
+  auto resource = std::make_unique<CoulombPotentialMultiWalkerResource>();
+  resource->va_samples.resize(nCenters);
+  if (!is_AA)
+    resource->vb_samples.resize(Pb.getTotalNum());
+  collection.addResource(std::move(resource));
+}
+
+void CoulombPotential::acquireResource(ResourceCollection& collection,
+                                       const RefVectorWithLeader<OperatorBase>& o_list) const
+{
+  o_list.getCastedLeader<CoulombPotential>().mw_res_handle_ =
+      collection.lendResource<CoulombPotentialMultiWalkerResource>();
+}
+
+void CoulombPotential::releaseResource(ResourceCollection& collection,
+                                       const RefVectorWithLeader<OperatorBase>& o_list) const
+{
+  collection.takebackResource(o_list.getCastedLeader<CoulombPotential>().mw_res_handle_);
 }
 
 void CoulombPotential::evaluateIonDerivs(ParticleSet& P,
@@ -482,7 +485,7 @@ std::unique_ptr<OperatorBase> CoulombPotential::makeClone(ParticleSet& qp) const
       return std::make_unique<CoulombPotential>(Pa, false, ComputeForces, true);
   }
   else
-    return std::make_unique<CoulombPotential>(Pa, qp, true);
+    return std::make_unique<CoulombPotential>(Pa, qp, is_active);
 }
 
 } // namespace qmcplusplus
