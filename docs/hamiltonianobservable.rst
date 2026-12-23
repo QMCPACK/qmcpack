@@ -1125,7 +1125,7 @@ attributes:
   +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
   | ``debug``:math:`^o`           | boolean      | yes/no               | no                     | *No current function*              |
   +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``sources``:math:`^o`         | text array   | ``particleset.name`` |   ``"e"``              | Classical particles                |
+  | ``sources``:math:`^o`         | text array   | ``particleset.name`` | None                   | Classical particles                |
   +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
 
 Additional information:
@@ -1142,7 +1142,7 @@ Additional information:
    is 1.0 Bohr\ :math:`^3`.
 
 -  ``sources:`` If unspecified, only pair correlations between
-   each species of quantum particle will be measured. For each classical
+   each species of quantum particle will be measured, i.e. usually the electron-electron pair correlations. For each classical
    particleset specified by ``sources``, additional pair
    correlations between each quantum and classical species will be
    measured. Typically there is only one classical particleset (e.g.,
@@ -1490,6 +1490,10 @@ Additional information:
 -  ``name:`` Must be unique. A dataset with blocked statistical data for
    the energy density will appear in the ``stat.h5`` files labeled as
    ``name``.
+-  ``ion_points:`` With ``static`` and ``ion_points="yes"``, the ion
+   contributions are excluded from the grids. The ``ions/value`` dataset
+   contains weight, kinetic energy (zero for static ions), and potential
+   energy for each ion and block.
 - **Important:** in order for the estimator to work, a traces XML input element (<traces array="yes" write="no"/>) must appear following the <qmcsystem/> element and prior to any <qmc/> element.
 
 .. code-block:: xml
@@ -1865,7 +1869,8 @@ Additional information:
    (active for ``integrator=uniform/ density``).
 
 -  ``warmup:`` Number of warmup Metropolis steps at the start of the run
-   before data collection (active for ``integrator=density``).
+   before data collection (active for ``integrator=density``). A value of
+   zero discards one initial batch of ``samples`` proposals.
 
 -  ``timestep:`` Drift-diffusion time step used in Metropolis sampling
    (active for ``integrator=density``).
