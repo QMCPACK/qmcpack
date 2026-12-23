@@ -104,28 +104,10 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
       ++npairs;
     }
 
-  // source-target tables
-  std::vector<std::string> slist, dlist;
-  const int ntables = elecs.getNumDistTables();
-  for (int k = 0; k < ntables; ++k)
-    if (elecs.getName() != elecs.getDistTable(k).get_origin().getName())
-      dlist.push_back(elecs.getDistTable(k).get_origin().getName());
-
   std::set<int> others_sorted;
-  auto& sources = input_.get_sources();
-  for (int i = 0; i < sources.size(); ++i)
-  {
-    int k = 0;
-    while (k < dlist.size())
-    {
-      if (slist[i] == dlist[k])
-      {
-        others_sorted.insert(k + 1);
-        break;
-      }
-      ++k;
-    }
-  }
+  for (const auto& source : input_.get_sources())
+    if (source != elecs.getName())
+      others_sorted.insert(elecs.addTable(getParticleSet(pset_pool, source)));
   other_ids_.resize(others_sorted.size());
   other_offsets_.resize(others_sorted.size());
   copy(others_sorted.begin(), others_sorted.end(), other_ids_.begin());
@@ -222,13 +204,12 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
   }
 }
 
-ParticleSet& PairCorrelationEstimator::getParticleSet(PSPool& pset_pool, const std::string& psname) const
+const ParticleSet& PairCorrelationEstimator::getParticleSet(const PSPool& pset_pool, const std::string& psname) const
 {
   auto pset_iter(pset_pool.find(psname));
   if (pset_iter == pset_pool.end())
   {
-    throw UniformCommunicateError("Particle set pool does not contain \"" + psname +
-                                  "\" so StructureFactorEstimator::get_particleset fails!");
+    throw UniformCommunicateError("PairCorrelation source particle set \"" + psname + "\" was not found");
   }
   return *(pset_iter->second.get());
 }
@@ -276,8 +257,8 @@ void PairCorrelationEstimator::set_norm_factor()
   /*
      Number of species-pair-specific gofr's to compute
      E.g. "uu", "dd", "ud", & etc.
-     Note the addition +1 bin, which is for the total gofr of the system
-     (which seems not to get saved to h5 file. Why compute it then?)
+     The additional channel holds the electron-ion normalization before
+     dividing by the number of source ions.
   */
   const Real n_channels = num_species_ * (num_species_ - 1) / 2 + num_species_ + 1;
   norm_factor_.resize(n_channels, num_bins_);
@@ -289,24 +270,16 @@ void PairCorrelationEstimator::set_norm_factor()
      Nid the number of particles expected for a uniformly random distribution
      with the same number density
   */
-  Real r_bin_start       = 0.;
-  const Real ftpi        = 4. / 3 * M_PI;
-  const Real n_tot_pairs = n_e_ * (n_e_ - 1) / 2;
+  const Real ftpi = 4. / 3 * M_PI;
   for (int i = 0; i < num_bins_; i++)
   {
     // Separation for current bin
-    r_bin_start = static_cast<Real>(i) * delta_;
-
-    // Number density of pairs
-    Real rho = n_tot_pairs / volume_;
+    const Real r_bin_start = static_cast<Real>(i) * delta_;
 
     // Volume of spherical shell of thickness Delta
     Real bin_volume = ftpi * (std::pow(r_bin_start + delta_, 3) - std::pow(r_bin_start, 3));
 
-    // Expected number of pairs of particles separated by distance r assuming
-    // they are uniformly randomly distributed (ideal gas-like)
-    Real nid           = rho * bin_volume;
-    norm_factor_(0, i) = 1. / nid;
+    norm_factor_(0, i) = volume_ / (n_e_ * bin_volume);
     int indx{1};
 
     // Do same as above, but for each unique pair of species
@@ -318,8 +291,8 @@ void PairCorrelationEstimator::set_norm_factor()
       {
         const Real nn         = n_vec_[n];
         const Real npairs     = (m == n ? (nn * (nn - 1) / 2.) : (nn * nm));
-        rho                   = npairs / volume_;
-        nid                   = rho * bin_volume;
+        const Real rho        = npairs / volume_;
+        const Real nid        = rho * bin_volume;
         norm_factor_(indx, i) = 1. / nid;
         indx++;
       }
