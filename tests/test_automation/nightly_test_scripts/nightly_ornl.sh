@@ -283,11 +283,7 @@ case "$sys" in
 		
 		if [[ $sys != *"nompi"* ]]; then
 		    # Make PySCF workflows available
-		    export PYTHONPATH=${test_dir}/qmcpack/utils/afqmctools/:$PYTHONPATH
 		    export PYTHONPATH=${test_dir}/qmcpack/src/QMCTools/:$PYTHONPATH
-
-		    # For debugging module availability etc. can check if afmctools are working here
-		    #${test_dir}/qmcpack/utils/afqmctools/bin/pyscf_to_afqmc.py
 		fi
 		;;
     gccold*mpi*) echo $ourenv
@@ -488,20 +484,6 @@ fi
 
 # Boilerplate for all tests
 CMCFG="$CMCFG -DQMC_DATA=${QMC_DATA} -DENABLE_TIMERS=1"
-
-# Selectively enable AFQMC
-if [[ $sys == *"nompi"* ]]; then
-    echo "AFQMC is disabled for this build without MPI."
-    CMCFG="$CMCFG -DBUILD_AFQMC=0"
-else
-    if [[ $sys == *"offload"* ]]; then
-	echo "AFQMC is disabled for this offload build."
-	CMCFG="$CMCFG -DBUILD_AFQMC=0"
-    else
-	echo "AFQMC build option is enabled."
-	CMCFG="$CMCFG -DBUILD_AFQMC=1"
-    fi
-fi
 
 # Adjust which tests are run to control overall runtime
 case "$sys" in

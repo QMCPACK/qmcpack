@@ -34,7 +34,9 @@ void MultiBsplineOffloadMapper<T>::mapToDevice()
     {
       auto* coefs = spline_m->coefs;
       PRAGMA_OFFLOAD("omp target enter data map(to: spline_m[:1]) map(alloc: coefs[:spline_m->coefs_size])")
+#if !defined(QMC_OFFLOAD_USM)
       omptarget_mem_usage.creditUsage(sizeof(decltype(*spline_m)) + spline_m->coefs_size * sizeof(T));
+#endif
       T* device_ptr = nullptr;
       PRAGMA_OFFLOAD("omp target data use_device_ptr(coefs)") { device_ptr = coefs; }
       block_coefs_dev_[ib] = device_ptr;
@@ -66,7 +68,9 @@ MultiBsplineOffloadMapper<T>::~MultiBsplineOffloadMapper()
     {
       auto* coefs = spline_m->coefs;
       PRAGMA_OFFLOAD("omp target exit data map(delete: spline_m[:1]) map(delete: coefs[:spline_m->coefs_size])")
+#if !defined(QMC_OFFLOAD_USM)
       omptarget_mem_usage.debitUsage(sizeof(decltype(*spline_m)) + spline_m->coefs_size * sizeof(T));
+#endif
     }
   }
 }

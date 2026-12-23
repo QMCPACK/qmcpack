@@ -11,6 +11,7 @@
 #include "SpinDensityInput.h"
 
 #include <cmath>
+#include <limits>
 
 #include "EstimatorInput.h"
 #include <CPU/math.hpp>
@@ -60,6 +61,12 @@ void SpinDensityInput::SpinDensityInputSection::checkParticularValidity()
     throw UniformCommunicateError(error_tag + "dr and grid are provided, this is ambiguous");
   if (!has("dr") && !has("grid"))
     throw UniformCommunicateError(error_tag + "must provide dr or grid");
+
+  if (has("grid"))
+    for (Real count : get<PosType>("grid"))
+      if (!qmcplusplus::isfinite(count) || count < 1 || count > std::numeric_limits<int>::max() ||
+          count != std::trunc(count))
+        throw UniformCommunicateError(error_tag + "grid dimensions must be positive integers in the range of int");
 
   if (has("folding") && get<bool>("folding") && !has("cell"))
     throw UniformCommunicateError(error_tag + "folding requires an explicitly defined cell");

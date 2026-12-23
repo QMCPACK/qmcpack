@@ -96,10 +96,6 @@ def create_label_sets():
             # https://github.com/QMCPACK/qmcpack/issues/998
             "long-LiH_pp-sd_lcao_hf_jas-vmc-spindensity",
             "short-LiH_pp-sd_lcao_hf_jas-vmc-spindensity",
-            # https://github.com/QMCPACK/qmcpack/issues/1040
-            "short-diamondC_pp-nomsd-afqmc_hyb_nn2",
-            "short-diamondC_pp-nomsd-afqmc_incmf_nn2",
-            "short-diamondC_pp-nomsd-afqmc_nn2",
         ]
     )
 
@@ -155,9 +151,9 @@ def create_label_sets():
             "short-LiH_pp-sd_lcao_hf_XML_jas-vmc",
             "short-LiH_solid_1x1x1_pp_x-sd_hf_noj-dmcnl",
             "short-LiH_solid_1x1x1_hybridrep_pp_x-sd_hf_noj-vmc",
-            "short-diamondC_1x1x1_pp-sd_jas-vmc_kspace-r1-t16",
+            "short-diamondC_1x1x1_pp-sd_jas_kspace-vmc-r1-t16",
             "short-diamondC_2x1x1_pp-sd_jas-dmc-r1-t16",
-            "short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmc",
+            "short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmcbatch",
             "short-bccH_1x1x1_ae-sd_jas-dmc",
             "short-NiO_a4_e48_pp-sd_jas-dmc_TMv1v3",
             "long-heg_14_gamma-sd_jas-vmc-r1-t16",
@@ -262,16 +258,9 @@ def create_label_sets():
         unsupported |= set(
             [
                 "deterministic-estimator-skinetic",
-                "short-afqmc-N2_vdz",
-                "short-diamondC_pp-nomsd-afqmc",
-                "short-diamondC_pp-nomsd-afqmc_hyb",
-                "short-diamondC_pp-nomsd-afqmc_hyb_nn2",
-                "short-diamondC_pp-nomsd-afqmc_incmf",
-                "short-diamondC_pp-nomsd-afqmc_incmf_nn2",
-                "short-diamondC_pp-nomsd-afqmc_nn2",
                 "short-diamondC_1x1x1_hybridrep_pp-sd_jas-vmc",
-                "short-diamondC_1x1x1_pp-sd_jas-vmc_kspace",
-                "short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmc",
+                "short-diamondC_1x1x1_pp-sd_jas_kspace-vmc",
+                "short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmcbatch",
                 "short-LiH_solid_1x1x1_hybridrep_pp_x-sd_hf_noj-vmc",
                 "short-monoO_1x1x1_pp-sd_j3-vmc",
                 "short-NiO_a4_e48_pp-sd_j3-vmcbatch",
@@ -310,7 +299,6 @@ def create_label_sets():
     if aos and cpu and real and full:
         abort |= set(
             [
-                "long-NiO_afm-nomsd-afqmc",
                 "short-c_no-hf_vmc-4-4",
             ]
         )
@@ -342,11 +330,6 @@ def create_label_sets():
         )
     # end if
     if soa and cpu and real and full:
-        abort |= set(
-            [
-                "long-NiO_afm-nomsd-afqmc",
-            ]
-        )
         check_fail |= set(
             [
                 "short-diamondC_2x1x1_pp-sd_lcao_jas-vmc",  # ionion fails

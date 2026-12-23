@@ -336,7 +336,7 @@ def test_qmcpack_c20(tmp_path):
             ],
         files = [
             ('pwscf',      'input', 'runs/c20/scf/scf.in'),
-            ('pw2qmcpack', 'input', 'runs/c20/nscf/p2q.in'),
+            ('pw2qmcpack', 'input', 'runs/c20/scf/p2q.in'),
             ('qmcpack',    'input', 'runs/c20/opt/opt.in.xml'),
             ('qmcpack',    'input', 'runs/c20/qmc/qmc.in.xml'),
             ],

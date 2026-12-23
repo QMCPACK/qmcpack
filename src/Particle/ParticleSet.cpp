@@ -574,7 +574,7 @@ void ParticleSet::mw_makeMoveAllParticles(const RefVectorWithLeader<ParticleSet>
   if (p_leader.structure_factor_)
   {
     auto sk_list = extractSKRefList(p_list);
-    StructFact::mw_updateAllPart(sk_list, p_list, p_leader.mw_structure_factor_data_handle_);
+    StructFact::mw_updateAllPart(sk_list, p_list);
   }
   for (ParticleSet& pset : p_list)
     pset.active_ptcl_ = -1;
@@ -628,16 +628,11 @@ void ParticleSet::mw_computeNewPosDistTables(const RefVectorWithLeader<ParticleS
 
   p_leader.coordinates_->mw_copyActivePos(extractCoordsRefList(p_list), iat, new_positions);
 
+  const int dist_tables_size = p_leader.DistTables.size();
+  for (int i = 0; i < dist_tables_size; ++i)
   {
-    const int dist_tables_size = p_leader.DistTables.size();
-    for (int i = 0; i < dist_tables_size; ++i)
-    {
-      const auto dt_list(extractDTRefList(p_list, i));
-      p_leader.DistTables[i]->mw_move(dt_list, p_list, new_positions, iat, maybe_accept);
-    }
-
-    // DistTables mw_move calls are asynchronous. Wait for them before return.
-    PRAGMA_OFFLOAD("omp taskwait")
+    const auto dt_list(extractDTRefList(p_list, i));
+    p_leader.DistTables[i]->mw_move(dt_list, p_list, new_positions, iat, maybe_accept);
   }
 }
 
@@ -804,28 +799,9 @@ void ParticleSet::acceptMove(Index_t iat)
   active_ptcl_ = -1;
 }
 
-void ParticleSet::acceptMoveForwardMode(Index_t iat)
+void ParticleSet::accept_rejectMove(Index_t iat, bool accepted)
 {
-  assert(iat == active_ptcl_);
-  ScopedTimer update_scope(myTimers[PS_accept]);
-  //Update position + distance-table
-  coordinates_->setOneParticlePos(active_pos_, iat);
-  for (int i = 0; i < DistTables.size(); i++)
-    DistTables[i]->updatePartial(iat, true);
-
-  R[iat]       = active_pos_;
-  spins[iat]   = active_spin_val_;
-  active_ptcl_ = -1;
-}
-
-void ParticleSet::accept_rejectMove(Index_t iat, bool accepted, bool forward_mode)
-{
-  if (forward_mode)
-    if (accepted)
-      acceptMoveForwardMode(iat);
-    else
-      rejectMoveForwardMode(iat);
-  else if (accepted)
+  if (accepted)
     acceptMove(iat);
   else
     rejectMove(iat);
@@ -840,67 +816,45 @@ void ParticleSet::rejectMove(Index_t iat)
   active_ptcl_ = -1;
 }
 
-void ParticleSet::rejectMoveForwardMode(Index_t iat)
-{
-  assert(iat == active_ptcl_);
-  //Update distance-table
-  for (int i = 0; i < DistTables.size(); i++)
-    DistTables[i]->updatePartial(iat, false);
-  active_ptcl_ = -1;
-}
-
 template<CoordsType CT>
 void ParticleSet::mw_accept_rejectMove(const RefVectorWithLeader<ParticleSet>& p_list,
                                        Index_t iat,
-                                       const std::vector<bool>& isAccepted,
-                                       bool forward_mode)
+                                       const std::vector<bool>& isAccepted)
 {
   if constexpr (CT == CoordsType::POS_SPIN)
     mw_accept_rejectSpinMove(p_list, iat, isAccepted);
-  mw_accept_rejectMove(p_list, iat, isAccepted, forward_mode);
+  mw_accept_rejectMove(p_list, iat, isAccepted);
 }
 
 
 void ParticleSet::mw_accept_rejectMove(const RefVectorWithLeader<ParticleSet>& p_list,
                                        Index_t iat,
-                                       const std::vector<bool>& isAccepted,
-                                       bool forward_mode)
+                                       const std::vector<bool>& isAccepted)
 {
-  if (forward_mode)
+  ParticleSet& p_leader = p_list.getLeader();
+  ScopedTimer update_scope(p_leader.myTimers[PS_accept]);
+
+  const auto coords_list(extractCoordsRefList(p_list));
+  std::vector<SingleParticlePos> new_positions;
+  new_positions.reserve(p_list.size());
+  for (const ParticleSet& pset : p_list)
+    new_positions.push_back(pset.active_pos_);
+  p_leader.coordinates_->mw_acceptParticlePos(coords_list, iat, new_positions, isAccepted);
+
+  auto& dts = p_leader.DistTables;
+  for (int i = 0; i < dts.size(); ++i)
   {
-    ParticleSet& p_leader = p_list.getLeader();
-    ScopedTimer update_scope(p_leader.myTimers[PS_accept]);
-
-    const auto coords_list(extractCoordsRefList(p_list));
-    std::vector<SingleParticlePos> new_positions;
-    new_positions.reserve(p_list.size());
-    for (const ParticleSet& pset : p_list)
-      new_positions.push_back(pset.active_pos_);
-    p_leader.coordinates_->mw_acceptParticlePos(coords_list, iat, new_positions, isAccepted);
-
-    auto& dts = p_leader.DistTables;
-    for (int i = 0; i < dts.size(); ++i)
-    {
-      const auto dt_list(extractDTRefList(p_list, i));
-      dts[i]->mw_updatePartial(dt_list, iat, isAccepted);
-    }
-
-    for (int iw = 0; iw < p_list.size(); iw++)
-    {
-      assert(iat == p_list[iw].active_ptcl_);
-      if (isAccepted[iw])
-        p_list[iw].R[iat] = p_list[iw].active_pos_;
-      p_list[iw].active_ptcl_ = -1;
-      assert(p_list[iw].R[iat] == p_list[iw].coordinates_->getAllParticlePos()[iat]);
-    }
+    const auto dt_list(extractDTRefList(p_list, i));
+    dts[i]->mw_update(dt_list, iat, isAccepted);
   }
-  else
+
+  for (int iw = 0; iw < p_list.size(); iw++)
   {
-    // loop over single walker acceptMove/rejectMove doesn't work safely.
-    // need to code carefully for both coordinate and distance table updates
-    // disable non-forward mode cases
-    if (!forward_mode)
-      throw std::runtime_error("BUG calling mw_accept_rejectMove in non-forward mode");
+    assert(iat == p_list[iw].active_ptcl_);
+    if (isAccepted[iw])
+      p_list[iw].R[iat] = p_list[iw].active_pos_;
+    p_list[iw].active_ptcl_ = -1;
+    assert(p_list[iw].R[iat] == p_list[iw].coordinates_->getAllParticlePos()[iat]);
   }
 }
 
@@ -963,8 +917,7 @@ void ParticleSet::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<Par
     return;
   }
 
-  // Keep the original full crowd ordering. Some offload distance-table resources are
-  // shared and indexed by their original walker slot even when only a mask is restored.
+  // Recompute distance tables for rejected walkers using the full crowd and rejection mask.
   auto& dts = p_list.getLeader().DistTables;
   for (size_t idt = 0; idt < dts.size(); ++idt)
   {
@@ -977,7 +930,7 @@ void ParticleSet::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<Par
     // StructFact has no masked full-update API. Recompute the original full crowd to retain
     // batched execution and preserve crowd-indexed resource ordering.
     auto sk_list = extractSKRefList(p_list);
-    StructFact::mw_updateAllPart(sk_list, p_list, p_list.getLeader().mw_structure_factor_data_handle_);
+    StructFact::mw_updateAllPart(sk_list, p_list);
   }
   mw_mem.all_particle_move_active = false;
 }
@@ -988,8 +941,6 @@ void ParticleSet::donePbyP(bool skipSK)
   coordinates_->donePbyP();
   if (!skipSK && structure_factor_)
     structure_factor_->updateAllPart(*this);
-  for (size_t i = 0; i < DistTables.size(); ++i)
-    DistTables[i]->finalizePbyP(*this);
   active_ptcl_ = -1;
 }
 
@@ -1007,14 +958,7 @@ void ParticleSet::mw_donePbyP(const RefVectorWithLeader<ParticleSet>& p_list, bo
   if (!skipSK && p_leader.structure_factor_)
   {
     auto sk_list = extractSKRefList(p_list);
-    StructFact::mw_updateAllPart(sk_list, p_list, p_leader.mw_structure_factor_data_handle_);
-  }
-
-  auto& dts = p_leader.DistTables;
-  for (int i = 0; i < dts.size(); ++i)
-  {
-    const auto dt_list(extractDTRefList(p_list, i));
-    dts[i]->mw_finalizePbyP(dt_list, p_list);
+    StructFact::mw_updateAllPart(sk_list, p_list);
   }
 }
 
@@ -1119,10 +1063,6 @@ void ParticleSet::createResource(ResourceCollection& collection) const
 {
   collection.addResource(std::make_unique<ParticleSetMultiWalkerMem>());
   coordinates_->createResource(collection);
-  for (int i = 0; i < DistTables.size(); i++)
-    DistTables[i]->createResource(collection);
-  if (structure_factor_)
-    collection.addResource(std::make_unique<SKMultiWalkerMem>());
 }
 
 void ParticleSet::acquireResource(ResourceCollection& collection, const RefVectorWithLeader<ParticleSet>& p_list)
@@ -1130,11 +1070,6 @@ void ParticleSet::acquireResource(ResourceCollection& collection, const RefVecto
   auto& ps_leader          = p_list.getLeader();
   ps_leader.mw_mem_handle_ = collection.lendResource<ParticleSetMultiWalkerMem>();
   ps_leader.coordinates_->acquireResource(collection, extractCoordsRefList(p_list));
-  for (int i = 0; i < ps_leader.DistTables.size(); i++)
-    ps_leader.DistTables[i]->acquireResource(collection, extractDTRefList(p_list, i));
-
-  if (ps_leader.structure_factor_)
-    p_list.getLeader().mw_structure_factor_data_handle_ = collection.lendResource<SKMultiWalkerMem>();
 }
 
 void ParticleSet::releaseResource(ResourceCollection& collection, const RefVectorWithLeader<ParticleSet>& p_list)
@@ -1142,11 +1077,6 @@ void ParticleSet::releaseResource(ResourceCollection& collection, const RefVecto
   auto& ps_leader = p_list.getLeader();
   collection.takebackResource(ps_leader.mw_mem_handle_);
   ps_leader.coordinates_->releaseResource(collection, extractCoordsRefList(p_list));
-  for (int i = 0; i < ps_leader.DistTables.size(); i++)
-    ps_leader.DistTables[i]->releaseResource(collection, extractDTRefList(p_list, i));
-
-  if (ps_leader.structure_factor_)
-    collection.takebackResource(p_list.getLeader().mw_structure_factor_data_handle_);
 }
 
 RefVectorWithLeader<DistanceTable> ParticleSet::extractDTRefList(const RefVectorWithLeader<ParticleSet>& p_list, int id)
@@ -1195,10 +1125,8 @@ template void ParticleSet::mw_makeMoveAllParticles<CoordsType::POS_SPIN>(
     std::vector<bool>& are_valid);
 template void ParticleSet::mw_accept_rejectMove<CoordsType::POS>(const RefVectorWithLeader<ParticleSet>& p_list,
                                                                  Index_t iat,
-                                                                 const std::vector<bool>& isAccepted,
-                                                                 bool forward_mode);
+                                                                 const std::vector<bool>& isAccepted);
 template void ParticleSet::mw_accept_rejectMove<CoordsType::POS_SPIN>(const RefVectorWithLeader<ParticleSet>& p_list,
                                                                       Index_t iat,
-                                                                      const std::vector<bool>& isAccepted,
-                                                                      bool forward_mode);
+                                                                      const std::vector<bool>& isAccepted);
 } // namespace qmcplusplus

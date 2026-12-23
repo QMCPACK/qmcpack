@@ -20,6 +20,7 @@
 #define QMCPLUSPLUS_LRHANLDERBASE_AND_DUMMY_H
 
 #include "coulomb_types.h"
+#include "LongRange/PhaseFactors1D.h"
 #include "LongRange/StructFact.h"
 #include "Particle/ParticleSet.h"
 
@@ -107,15 +108,92 @@ struct LRHandlerBase
     return vk;
   }
 
-  /** Evaluate the long-range potential with the open BC for the D-1 direction */
-  virtual mRealType evaluate_slab(pRealType z,
-                                  const std::vector<int>& kshell,
-                                  const pRealType* restrict rk1_r,
-                                  const pRealType* restrict rk1_i,
-                                  const pRealType* restrict rk2_r,
-                                  const pRealType* restrict rk2_i) const
+  /** Evaluate the long-range slab self-term (z = 0) with open BC in the D-1 direction */
+  virtual mRealType evaluate_slab_r0(const std::vector<int>& kshell) const { return 0.0; }
+
+  /** Evaluate the charge-weighted long-range slab potential over a row of n_pairs minimum-image displacements dr.
+   *  Requires zero twist in klists (minimum-image lattice shifts R satisfy k.R = 2*pi*n.m only when twist == 0).
+   */
+  virtual mRealType evaluate_slab(const Lattice& lrbox,
+                                  const KContainer& klists,
+                                  const VectorSoaContainer<pRealType, OHMMS_DIM>& dr,
+                                  size_t n_pairs,
+                                  const pRealType* restrict charges,
+                                  PhaseFactors1D<OHMMS_DIM, 64, pRealType>& phase1d) const
   {
     return 0.0;
+  }
+
+  /** Evaluate per-particle long-range potential on particles A interacting with charge density of B:
+   *  v_out[i] += 0.5 * chargeA[i] * \sum_k F_k Re[ e^{-i k.r_i} * (\sum_s chargeB_spec[s] * rhokB[s][k]) ]
+   *  Uses 1D-factorized phase tables (O(mmax) per particle, 3 sincos per particle) and O(Nk) pre-contracted rhok.
+   *  Returns the sum over all particles i of the added contributions.
+   */
+  template<typename OutReal>
+  inline mRealType evaluatePerParticle(const ParticleSet& A,
+                                       const ParticleSet& B,
+                                       const std::vector<pRealType>& chargeA,
+                                       const std::vector<pRealType>& chargeB_spec,
+                                       OutReal* v_out) const
+  {
+    const auto& klists         = B.getSimulationCell().getKLists();
+    const auto& kshell         = klists.getKShell();
+    const auto& kpts           = klists.getKpts();
+    const StructFact& skB      = B.getSK();
+    const size_t nk            = kshell[MaxKshell];
+    const size_t num_species_B = chargeB_spec.size();
+
+    std::vector<mRealType> fk_rhok_r(nk, 0.0);
+    std::vector<mRealType> fk_rhok_i(nk, 0.0);
+    for (size_t s = 0; s < num_species_B; ++s)
+    {
+      const mRealType qs        = chargeB_spec[s];
+      const pRealType* rhok_r_s = skB.rhok_r[s];
+      const pRealType* rhok_i_s = skB.rhok_i[s];
+      for (int ks = 0, ki = 0; ks < MaxKshell; ++ks)
+      {
+        const mRealType w = qs * Fk_symm[ks];
+        for (; ki < kshell[ks + 1]; ++ki)
+        {
+          fk_rhok_r[ki] += w * rhok_r_s[ki];
+          fk_rhok_i[ki] += w * rhok_i_s[ki];
+        }
+      }
+    }
+
+    const auto& lrbox           = A.getLRBox();
+    const auto& pos_soa         = A.getCoordinates().getAllParticlePos();
+    const size_t num_ptcls_A    = chargeA.size();
+    constexpr size_t block_size = 64;
+    PhaseFactors1D<OHMMS_DIM, block_size, pRealType> phase1d(klists.getMMax(), klists.getTwist());
+    alignas(QMC_SIMD_ALIGNMENT) pRealType cr[block_size];
+    alignas(QMC_SIMD_ALIGNMENT) pRealType ci[block_size];
+    alignas(QMC_SIMD_ALIGNMENT) mRealType v_block[block_size];
+    mRealType vlr_tot = 0.0;
+
+    for (size_t ip = 0; ip < num_ptcls_A; ip += block_size)
+    {
+      const size_t nb = std::min(block_size, num_ptcls_A - ip);
+      phase1d.compute(lrbox, pos_soa, ip, nb);
+      for (size_t p = 0; p < nb; ++p)
+        v_block[p] = 0.0;
+      for (size_t ki = 0; ki < nk; ++ki)
+      {
+        phase1d.evalBatch(kpts[ki], nb, cr, ci);
+        const mRealType wr = fk_rhok_r[ki];
+        const mRealType wi = fk_rhok_i[ki];
+#pragma omp simd
+        for (size_t p = 0; p < nb; ++p)
+          v_block[p] += wr * cr[p] + wi * ci[p];
+      }
+      for (size_t p = 0; p < nb; ++p)
+      {
+        const mRealType v1 = 0.5 * chargeA[ip + p] * v_block[p];
+        v_out[ip + p] += v1;
+        vlr_tot += v1;
+      }
+    }
+    return vlr_tot;
   }
 
   /** evaluate \f$\sum_k F_{k} \rho^1_{-{\bf k}} \rho^2_{\bf k}\f$
@@ -132,18 +210,44 @@ struct LRHandlerBase
                            std::vector<pRealType>& Zat,
                            std::vector<TinyVector<pRealType, OHMMS_DIM>>& grad1) const
   {
-    const Matrix<pRealType>& e2ikrA_r = A.getSK().eikr_r;
-    const Matrix<pRealType>& e2ikrA_i = A.getSK().eikr_i;
-    const pRealType* rhokB_r          = B.getSK().rhok_r[specB];
-    const pRealType* rhokB_i          = B.getSK().rhok_i[specB];
-    const std::vector<PosType>& kpts  = A.getSimulationCell().getKLists().getKptsCart();
-    for (int ki = 0; ki < Fk.size(); ki++)
+    const auto& klists                    = A.getSimulationCell().getKLists();
+    const auto& kpts                      = klists.getKpts();
+    const std::vector<PosType>& kpts_cart = klists.getKptsCart();
+    const pRealType* rhokB_r              = B.getSK().rhok_r[specB];
+    const pRealType* rhokB_i              = B.getSK().rhok_i[specB];
+    const size_t nk                       = Fk.size();
+    const auto& lrbox                     = A.getLRBox();
+    const auto& pos_soa                   = A.getCoordinates().getAllParticlePos();
+    const size_t num_ptcls_A              = Zat.size();
+    constexpr size_t block_size           = 64;
+    PhaseFactors1D<OHMMS_DIM, block_size, pRealType> phase1d(klists.getMMax(), klists.getTwist());
+    alignas(QMC_SIMD_ALIGNMENT) pRealType cr[block_size];
+    alignas(QMC_SIMD_ALIGNMENT) pRealType ci[block_size];
+    alignas(QMC_SIMD_ALIGNMENT) mRealType g_block[OHMMS_DIM][block_size];
+
+    for (size_t ip = 0; ip < num_ptcls_A; ip += block_size)
     {
-      PosType k = kpts[ki];
-      for (int iat = 0; iat < Zat.size(); iat++)
+      const size_t nb = std::min(block_size, num_ptcls_A - ip);
+      phase1d.compute(lrbox, pos_soa, ip, nb);
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        for (size_t p = 0; p < nb; ++p)
+          g_block[d][p] = 0.0;
+      for (size_t ki = 0; ki < nk; ++ki)
       {
-        grad1[iat] -= Zat[iat] * k * Fkg[ki] * (e2ikrA_r(iat, ki) * rhokB_i[ki] - e2ikrA_i(iat, ki) * rhokB_r[ki]);
+        phase1d.evalBatch(kpts[ki], nb, cr, ci);
+        const mRealType fr = Fkg[ki] * rhokB_r[ki];
+        const mRealType fi = Fkg[ki] * rhokB_i[ki];
+        for (int d = 0; d < OHMMS_DIM; ++d)
+        {
+          const mRealType kd = kpts_cart[ki][d];
+#pragma omp simd
+          for (size_t p = 0; p < nb; ++p)
+            g_block[d][p] += kd * (cr[p] * fi - ci[p] * fr);
+        }
       }
+      for (size_t p = 0; p < nb; ++p)
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          grad1[ip + p][d] -= Zat[ip + p] * g_block[d][p];
     }
   }
 

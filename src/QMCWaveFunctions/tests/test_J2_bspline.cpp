@@ -14,6 +14,9 @@
 #include "OhmmsData/Libxml2Doc.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Particle/ParticleSet.h"
+#include "Particle/VirtualParticleSet.h"
+#include "QMCHamiltonians/NLPPJob.h"
+#include "ResourceCollection.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "QMCWaveFunctions/Jastrow/BsplineFunctor.h"
 #include "QMCWaveFunctions/Jastrow/RadialJastrowBuilder.h"
@@ -74,7 +77,7 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
 
   RadialJastrowBuilder jastrow(c, elec_);
 
-  using J2Type = TwoBodyJastrow<BsplineFunctor<RealType>>;
+  using J2Type = TwoBodyJastrow<RealType>;
   auto j2_uptr = jastrow.buildComponent(jas1);
   J2Type* j2   = dynamic_cast<J2Type*>(j2_uptr.get());
   REQUIRE(j2);
@@ -166,7 +169,8 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
                      {11.40, 0, 0, 0}};
 
 
-  BsplineFunctor<RealType>* bf = j2->getPairFunctions()[0];
+  auto* bf = dynamic_cast<BsplineFunctor<RealType>*>(j2->getPairFunctions()[0]);
+  REQUIRE(bf);
 
   for (int i = 0; i < N; i++)
   {
@@ -235,6 +239,19 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
   CHECK(std::real(ratios2[0]) == Approx(0.9871985577));
   CHECK(std::real(ratios2[1]) == Approx(0.9989268241));
 
+  const std::vector<ValueType> weights2 = {ValueType(0.7), ValueType(-1.3)};
+  Vector<ValueType> dhpsioverpsi_vp(num_opt_vars);
+  dhpsioverpsi_vp = ValueType(0);
+  j2->evaluateWeightedDerivRatios(VP, optvars, weights2, ratios2, dhpsioverpsi_vp);
+
+  std::vector<std::vector<ValueType>> expected_dratio = {
+      {-5.981454147688e-02, -8.702833586384e-03, 6.835070839660e-02, 1.666666666667e-04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
+      {-4.532727188475e-03, -1.940710866367e-03, 6.424046325443e-03, 4.939172939967e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
+  };
+  for (int i = 0; i < num_opt_vars; ++i)
+    CHECK(dhpsioverpsi_vp[i] == ValueApprox(weights2[0] * ValueType(0.9871985577) * expected_dratio[0][i] +
+                                            weights2[1] * ValueType(0.9989268241) * expected_dratio[1][i]));
+
   //test acceptMove
   elec_.makeMove(1, newpos - elec_.R[1]);
   PsiValue ratio_1 = j2->ratio(elec_, 1);
@@ -243,5 +260,102 @@ TEST_CASE("BSpline builder Jastrow J2", "[wavefunction]")
 
   CHECK(std::real(ratio_1) == Approx(0.9871985577));
   CHECK(std::real(j2->get_log_value()) == Approx(0.0883791773));
+}
+
+TEST_CASE("BSpline Jastrow J2 mw_evaluateRatios", "[wavefunction]")
+{
+  Communicate& c(*OHMMS::Controller);
+  using ValueType = QMCTraits::ValueType;
+  using PosType   = QMCTraits::PosType;
+
+  auto run_case = [&](DynamicCoordinateKind kind, bool use_offload) {
+    const SimulationCell simulation_cell;
+    ParticleSet elec0(simulation_cell, kind);
+    elec0.setName("elec");
+    elec0.create({2, 2});
+    elec0.R[0]                    = {1.0, 0.2, -0.1};
+    elec0.R[1]                    = {-0.3, 0.8, 0.4};
+    elec0.R[2]                    = {0.0, 0.0, 0.0};
+    elec0.R[3]                    = {0.6, -0.7, 0.9};
+    SpeciesSet& tspecies          = elec0.getSpeciesSet();
+    int upIdx                     = tspecies.addSpecies("u");
+    int downIdx                   = tspecies.addSpecies("d");
+    int chargeIdx                 = tspecies.addAttribute("charge");
+    tspecies(chargeIdx, upIdx)    = -1;
+    tspecies(chargeIdx, downIdx)  = -1;
+    elec0.resetGroups();
+
+    const std::string xml = std::string(R"(<tmp>
+<jastrow name="J2" type="Two-Body" function="Bspline" gpu=")") +
+                            (use_offload ? "yes" : "no") + R"(">
+   <correlation rcut="10" size="10" speciesA="u" speciesB="d">
+      <coefficients id="ud" type="Array"> 0.02904699284 -0.1004179 -0.1752703883 -0.2232576505 -0.2728029201 -0.3253286875 -0.3624525145 -0.3958223107 -0.4268582166 -0.4394531176</coefficients>
+    </correlation>
+</jastrow>
+</tmp>)";
+
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml));
+    xmlNodePtr jas = xmlFirstElementChild(doc.getRoot());
+
+    RadialJastrowBuilder jastrow(c, elec0);
+    auto j2_0 = jastrow.buildComponent(jas);
+    REQUIRE(j2_0);
+    elec0.update();
+
+    ParticleSet elec1(elec0);
+    elec1.R[0] += PosType(0.25, -0.15, 0.3);
+    elec1.R[2] += PosType(-0.1, 0.2, 0.15);
+    elec1.update();
+    auto j2_1 = j2_0->makeClone(elec1);
+
+    RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1});
+    RefVectorWithLeader<WaveFunctionComponent> wfc_list(*j2_0, {*j2_0, *j2_1});
+
+    ResourceCollection pset_res("test_j2_pset_res");
+    ResourceCollection wfc_res("test_j2_wfc_res");
+    elec0.createResource(pset_res);
+    j2_0->createResource(wfc_res);
+    ResourceCollectionTeamLock<ParticleSet> pset_lock(pset_res, p_list);
+    ResourceCollectionTeamLock<WaveFunctionComponent> wfc_lock(wfc_res, wfc_list);
+
+    ParticleSet::mw_update(p_list);
+    j2_0->mw_recompute(wfc_list, p_list, {true, true});
+
+    VirtualParticleSet vp0(elec0), vp1(elec1);
+    RefVectorWithLeader<VirtualParticleSet> vp_list(vp0, {vp0, vp1});
+    RefVectorWithLeader<const VirtualParticleSet> const_vp_list(vp0, {vp0, vp1});
+    ResourceCollection vp_res("test_j2_vp_res");
+    vp0.createResource(vp_res);
+    ResourceCollectionTeamLock<VirtualParticleSet> vp_lock(vp_res, vp_list);
+
+    // Ragged VP counts across walkers; both ref particles belong to the same spin group (up: 0 and 1)
+    const std::vector<PosType> deltaV0{{0.1, 0.2, -0.1}, {-0.2, 0.3, 0.4}, {0.4, -0.2, 0.1}};
+    const std::vector<PosType> deltaV1{{0.3, -0.1, 0.2}, {-0.15, 0.25, -0.3}};
+    const NLPPJob<RealType> job0(0, 0, 0.0, PosType(0));
+    const NLPPJob<RealType> job1(0, 1, 0.0, PosType(0));
+
+    VirtualParticleSet::mw_makeMoves(vp_list, p_list, {deltaV0, deltaV1}, {job0, job1}, false);
+    std::vector<std::vector<ValueType>> mw_ratios{std::vector<ValueType>(deltaV0.size()),
+                                                  std::vector<ValueType>(deltaV1.size())};
+    j2_0->mw_evaluateRatios(wfc_list, const_vp_list, mw_ratios);
+
+    // Compare against single-walker host evaluateRatios
+    VirtualParticleSet vp0_ref(elec0), vp1_ref(elec1);
+    vp0_ref.makeMoves(elec0, job0.electron_id, deltaV0, false, job0.ion_id);
+    vp1_ref.makeMoves(elec1, job1.electron_id, deltaV1, false, job1.ion_id);
+    std::vector<ValueType> ref_ratios0(deltaV0.size()), ref_ratios1(deltaV1.size());
+    j2_0->evaluateRatios(vp0_ref, ref_ratios0);
+    j2_1->evaluateRatios(vp1_ref, ref_ratios1);
+
+    for (size_t k = 0; k < deltaV0.size(); ++k)
+      CHECK(mw_ratios[0][k] == ValueApprox(ref_ratios0[k]));
+    for (size_t k = 0; k < deltaV1.size(); ++k)
+      CHECK(mw_ratios[1][k] == ValueApprox(ref_ratios1[k]));
+  };
+
+  run_case(DynamicCoordinateKind::DC_POS, false);
+  run_case(DynamicCoordinateKind::DC_POS_OFFLOAD, false);
+  run_case(DynamicCoordinateKind::DC_POS_OFFLOAD, true);
 }
 } // namespace qmcplusplus

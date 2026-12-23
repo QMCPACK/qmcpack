@@ -121,12 +121,6 @@
 /* Using boost::stacktrace */
 #cmakedefine ENABLE_STACKTRACE @ENABLE_STACKTRACE@
 
-/* For AFQMC compilation  */
-#cmakedefine BUILD_AFQMC @BUILD_AFQMC@
-
-/* For AFQMC compilation  */
-#cmakedefine BUILD_AFQMC_WITH_NCCL @BUILD_AFQMC_WITH_NCCL@
-
 #cmakedefine DEBUG_PSIBUFFER_ON @DEBUG_PSIBUFFER_ON@
 
 /* Disable trace manager and associated features */

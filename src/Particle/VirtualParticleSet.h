@@ -52,6 +52,9 @@ private:
   // resize internal storage
   void resize(const size_t nptcl);
 
+  /// update coordinates and evaluate host distance tables requested via DTModes::NEED_VP_FULL_TABLE_ON_HOST
+  static void mw_updateDistTables(const RefVectorWithLeader<VirtualParticleSet>& vp_list);
+
 public:
   /// Reference particle
   int refPtcl;
@@ -104,6 +107,10 @@ public:
   static const RefVectorWithLeader<const DistanceTableAB> extractDTRefList(
       const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
       int id);
+  /**Extract list of Coordinates
+    */
+  static RefVectorWithLeader<const DynamicCoordinates> extractCoordsRefList(
+      const RefVectorWithLeader<const VirtualParticleSet>& vp_list);
   /**Extract list of VP coordinates, flattened over all walkers
     */
   static const std::vector<QMCTraits::PosType> extractVPCoords(

@@ -44,43 +44,44 @@ The overall structure of the input file reflects different aspects of the QMC si
   <simulation>
 
   <project id="my_vmc" series="0">
-    ...
+    <!-- ... -->
   </project>
 
   <qmcsystem>
 
     <simulationcell>
-      ...
+      <!-- ... -->
     </simulationcell>
 
     <particleset name="e">
-      ...
+      <!-- ... -->
     </particleset>
 
     <particleset name="ion0">
-      ...
+      <!-- ... -->
     </particleset>
 
-    <wavefunction name="psi0" ... >
-      ...
+    <wavefunction name="psi0">
+      <!-- Additional attributes and elements omitted. -->
       <determinantset>
         <slaterdeterminant>
-          ..
+          <!-- ... -->
         </slaterdeterminant>
       </determinantset>
-      <jastrow type="One-Body" ... >
-         ...
+      <jastrow type="One-Body">
+        <!-- ... -->
       </jastrow>
-      <jastrow type="Two-Body" ... >
-        ...
+      <jastrow type="Two-Body">
+        <!-- ... -->
       </jastrow>
     </wavefunction>
 
-    <hamiltonian name="h0" ... >
-      <pairpot type="coulomb" name="ElecElec" ... />
-      <pairpot type="coulomb" name="IonIon"   ... />
-      <pairpot type="pseudo" name="PseudoPot" ... >
-        ...
+    <hamiltonian name="h0">
+      <!-- Additional attributes omitted. -->
+      <pairpot type="coulomb" name="ElecElec"/>
+      <pairpot type="coulomb" name="IonIon"/>
+      <pairpot type="pseudo" name="PseudoPot">
+        <!-- ... -->
       </pairpot>
     </hamiltonian>
 
@@ -95,7 +96,7 @@ The overall structure of the input file reflects different aspects of the QMC si
 
   </simulation>
 
-The omitted portions ``...`` are more fine-grained inputs such as the axes of the simulation cell, the number of up and down electrons, positions of atomic species, external orbital files, starting Jastrow parameters, and external pseudopotential files.
+This simplified schematic omits attributes and elements for details such as the axes of the simulation cell, the number of up and down electrons, positions of atomic species, external orbital files, starting Jastrow parameters, and external pseudopotential files.
 
 Project
 -------
@@ -134,7 +135,7 @@ In addition, a file named by the project ``id`` plus ``.STOP``, in this case ``m
 Driver version
 ~~~~~~~~~~~~~~
 The ``driver_version`` parameter selects between the current performance-portable batched drivers and the previous drivers (now referred to as the 'legacy drivers').
-The values for this parameter are ``legacy`` or ``batch`` (alternately, ``batched``). The default for this parameter is ``batch``.
+The values for this parameter are ``legacy`` or ``batch`` (alternately, ``batched``). The default for this parameter is ``batch``. Note that wavefunction optimization is only supported by the batched driver.
 
 
 Random number initialization
