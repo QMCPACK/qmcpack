@@ -51,7 +51,7 @@ The most basic way to work with pseudopotentials in Nexus is to use ``settings``
     from nexus import generate_physical_system, generate_pwscf
 
     settings(
-        pseudo_dir = "/tmp/ccECP",
+        pseudo_dir = "/your/path/to/ccECP",
         ...
         )
 
@@ -77,6 +77,8 @@ Using :py:func:`~.generate_pseudoset`
 -------------------------------------
 
 The variables returned by the methods described here can be passed into a generate function (e.g. :py:func:`~.generate_pwscf`), but require that you also pass the system to be simulated (created with :py:func:`~.generate_physical_system`) using the ``system`` keyword argument.
+
+Alternatively, you can pass the returned variables directly to :py:func:`~.generate_physical_system`, which then can be passed in lieu of the ``pseudos`` keyword (see :ref:`Example 2 <example-2>` for what this looks like in practice).
 
 The following sections provide examples for how to use :py:func:`~.generate_pseudoset` for a variety of situations, primarily focused on the layout of a user's pseudopotential files.
 
@@ -149,6 +151,7 @@ Users familiar with the legacy :py:func:`~.ppset` or that have a custom pseudopo
 
     run_project()
 
+.. _example-2:
 
 Example 2 - Search by Simulation Package Name
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -184,7 +187,7 @@ If you are using Nexus for just one code, e.g. driving high-throughput Quantum E
             from nexus import settings, generate_pseudoset, run_project
             from nexus import generate_physical_system, generate_pwscf
 
-            settings(pseudo_dir = "/tmp/ccECP")
+            settings(pseudo_dir = "/your/path/to/ccECP")
 
             pseudos = generate_pseudoset(code = "quantum_espresso")
 
@@ -209,7 +212,7 @@ If you are using Nexus for just one code, e.g. driving high-throughput Quantum E
             from nexus import generate_physical_system, generate_pwscf
 
             pseudos = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/ccECP",
+                pseudo_dir = "/your/path/to/ccECP",
                 code       = "quantum_espresso",
                 )
 
@@ -217,9 +220,9 @@ If you are using Nexus for just one code, e.g. driving high-throughput Quantum E
             # PseudoSet(
             #     codes = {'quantum_espresso'},
             #     pseudos = {
-            #         'C': PosixPath('/tmp/ccECP/C.ccECP.upf'),
-            #         'H': PosixPath('/tmp/ccECP/H.ccECP.upf'),
-            #         'O': PosixPath('/tmp/ccECP/O.ccECP.upf'),
+            #         'C': PosixPath('/your/path/to/ccECP/C.ccECP.upf'),
+            #         'H': PosixPath('/your/path/to/ccECP/H.ccECP.upf'),
+            #         'O': PosixPath('/your/path/to/ccECP/O.ccECP.upf'),
             #     },
             #     Zeff_map = {},
             # )
@@ -253,7 +256,7 @@ If you are driving multiple codes with Nexus, e.g. running an RMG calculation fo
             from nexus import generate_pseudoset
 
             pseudos = generate_pseudoset(
-                pseudo_dir = "/tmp/ccECP",
+                pseudo_dir = "/your/path/to/ccECP",
                 extension  = {"rmg": ".xml"},
                 )
 
@@ -265,7 +268,7 @@ If you are driving multiple codes with Nexus, e.g. running an RMG calculation fo
             from nexus import PseudoSet
 
             pseudos = PseudoSet.from_mixed_dir(
-                pseudo_dir = "/tmp/ccECP",
+                pseudo_dir = "/your/path/to/ccECP",
                 extensions = {"rmg": ".xml"},
                 )
 
@@ -275,7 +278,7 @@ Example 4 - Searching by Inclusion Pattern
 
 .. code-block:: none
 
-    /tmp/pseudo_dir
+    /your/path/to/pseudo_dir
     ├── C.ccECP.gamess
     ├── C.ccECP.nwchem
     ├── C.ccECP.upf
@@ -318,19 +321,19 @@ Example 4 - Searching by Inclusion Pattern
             from nexus import generate_pseudoset
 
             uspp = generate_pseudoset(
-                pseudo_dir = "/tmp/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 code       = "quantum_espresso",
                 include    = "*USPP*",
                 )
 
             ncpp = generate_pseudoset(
-                pseudo_dir = "/tmp/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 code       = "quantum_espresso",
                 include    = "*NCPP*",
                 )
 
             ccECP = generate_pseudoset(
-                pseudo_dir = "/tmp/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 code       = "quantum_espresso",
                 include    = "*ccECP*",
                 )
@@ -343,19 +346,19 @@ Example 4 - Searching by Inclusion Pattern
             from nexus import PseudoSet
 
             uspp = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 code       = "quantum_espresso",
                 include    = "*USPP*",
                 )
 
             ncpp = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 code       = "quantum_espresso",
                 include    = "*NCPP*",
                 )
 
             ccECP = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 code       = "quantum_espresso",
                 include    = "*ccECP*",
                 )
@@ -366,7 +369,7 @@ Example 5 - Searching by Exclusion Pattern
 
 .. code-block:: none
 
-    /tmp/vasp_pseudos/
+    /your/path/to/vasp_pseudos/
     ├── C
     │   └── POTCAR
     ├── C_GW
@@ -407,22 +410,22 @@ A more specialized case involving VASP pseudopotentials requires the use of both
             from nexus import generate_pseudoset
 
             pseudos = generate_pseudoset(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 code       = "vasp",
                 exclude    = "*_*",
                 )
             sv_pseudos = generate_pseudoset(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 code       = "vasp",
                 include    = "*_sv", # Leave out trailing asterisk to not match after 'sv'
                 )
             sv_gw_pseudos = generate_pseudoset(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 code       = "vasp",
                 include    = "*sv_GW",
                 )
             gw_pseudos = generate_pseudoset(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 code       = "vasp",
                 include    = "*_GW",
                 exclude    = "*sv*",
@@ -436,19 +439,19 @@ A more specialized case involving VASP pseudopotentials requires the use of both
             from nexus import PseudoSet
 
             pseudos = PseudoSet.from_dir( # No `code` specified, uses auto-detect
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 exclude    = "*_*",
                 )
             sv_pseudos = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 include    = "*_sv", # Leave out trailing asterisk to not match after 'sv'
                 )
             sv_gw_pseudos = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 include    = "*_sv_GW",
                 )
             gw_pseudos = PseudoSet.from_dir(
-                pseudo_dir = "/tmp/vasp_pseudos",
+                pseudo_dir = "/your/path/to/vasp_pseudos",
                 include    = "*_GW", # Include those ending with '_GW'
                 exclude    = "*sv*", # But not those containing 'sv'
                 )
@@ -478,7 +481,7 @@ For those wishing for a path of least resistance migration, a short example is p
             from nexus import generate_pw2qmcpack, generate_qmcpack
 
             settings(
-                pseudo_dir = "/path/to/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 ...
                 )
             # Use a label
@@ -529,7 +532,7 @@ For those wishing for a path of least resistance migration, a short example is p
             from nexus import generate_pw2qmcpack, generate_qmcpack
 
             settings(
-                pseudo_dir = "/path/to/pseudo_dir",
+                pseudo_dir = "/your/path/to/pseudo_dir",
                 ...
                 )
             # Assign to variable
@@ -543,13 +546,13 @@ For those wishing for a path of least resistance migration, a short example is p
 
             scf = generate_pwscf(
                 system = system,
-                 # Pass system with bound pseudos
+                # Pass system with bound pseudos
                 ...
                 )
 
             nscf = generate_pwscf(
                 system = system,
-                 # Pass system with bound pseudos
+                # Pass system with bound pseudos
                 ...
                 )
 
@@ -557,13 +560,13 @@ For those wishing for a path of least resistance migration, a short example is p
 
             opt = generate_qmcpack(
                 system = system,
-                 # Pass system with bound pseudos
+                # Pass system with bound pseudos
                 ...
                 )
 
             qmc = generate_qmcpack(
                 system = system,
-                 # Pass system with bound pseudos
+                # Pass system with bound pseudos
                 ...
                 )
 
