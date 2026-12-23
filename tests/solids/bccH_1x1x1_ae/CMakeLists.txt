@@ -151,6 +151,16 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_RMC_SCALARS #series#
 )
 
+# Check RMCUpdateAllWithDrift driver using all-particle updates
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_rmc_all.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES BCC_H_RMC_SCALARS #series#
+)
+
 # Check CPU time limit
 cpu_limit_run("bccH_1x1x1_ae-rmc-1-1" "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae" 1 1 120 qmc_cpu_limit_rmc.xml)
 
