@@ -51,7 +51,7 @@ LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : 
   gZeff.resize(ions.getSpeciesSet().getTotalNum(), 0);
 }
 
-void LocalECPotential::createResource(ResourceCollection& collection) const
+void LocalECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res        = std::make_unique<LocalECPotentialMultiWalkerResource>();
   auto resource_index = collection.addResource(std::move(new_res));

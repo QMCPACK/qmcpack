@@ -126,7 +126,7 @@ public:
                               const std::vector<ListenerVector<RealType>>& ion_listeners) const override;
 
   /// Allocate per-particle energy buffers for the source set and, for AB interactions, the target set.
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /// Borrow the scratch buffers for the leader to reuse across all walkers during per-particle evaluation.
   void acquireResource(ResourceCollection& collection, const RefVectorWithLeader<OperatorBase>& o_list) const override;

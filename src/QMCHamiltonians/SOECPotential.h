@@ -71,7 +71,7 @@ public:
   void setRandomGenerator(RandomBase<FullPrecRealType>* rng) override { my_rng_ = rng; }
 
   //initialize shared resource and hand to collection
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   //acquire a shared resource
   void acquireResource(ResourceCollection& collection, const RefVectorWithLeader<OperatorBase>& o_list) const override;

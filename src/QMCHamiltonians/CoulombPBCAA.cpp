@@ -189,14 +189,6 @@ void CoulombPBCAA::deleteParticleQuantities()
 }
 #endif
 
-void CoulombPBCAA::informOfPerParticleListener()
-{
-  if (use_offload_)
-    throw UniformCommunicateError(
-        "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
-  OperatorBase::informOfPerParticleListener();
-}
-
 CoulombPBCAA::Return_t CoulombPBCAA::evaluate(ParticleSet& P)
 {
   if (is_active)
@@ -976,11 +968,16 @@ void CoulombPBCAA::evalPerParticleConsts(Vector<RealType>& pp_consts) const
   }
 }
 
-void CoulombPBCAA::createResource(ResourceCollection& collection) const
+void CoulombPBCAA::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<CoulombPBCAAMultiWalkerResource>();
-  if (hasListener())
+  if (has_per_particle_listener)
+  {
+    if (use_offload_)
+      throw UniformCommunicateError(
+          "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
     evalPerParticleConsts(new_res->pp_consts);
+  }
   auto resource_index = collection.addResource(std::move(new_res));
 }
 
