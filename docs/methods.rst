@@ -293,14 +293,8 @@ Additional information:
   An increased acceptance ratio alone does not establish better sampling
   efficiency.
 
-- ``usedrift`` The VMC is implemented in algorithms with or without drift. In
-  the no-drift algorithm, moves are proposed with a Gaussian distribution. The
-  standard deviation for each electron is :math:`\sqrt{\tau/m_i}`, where
-  :math:`m_i` is its mass. In the drift algorithm, electrons are moved by
-  Langevin dynamics. For ``move=allp``, the configured drift modifier limits
-  each particle's drift independently using :math:`\tau/m_i`. The collective
-  Metropolis decision includes the reverse-minus-forward log transition
-  probability, summed over every particle in the walker.
+- ``usedrift`` Enables or disables drift in VMC move proposals. When enabled,
+  the drift is controlled by ``drift_modifier``, described below.
 
 - ``drift_modifier`` Specifies the scheme used to scale the drift velocity near nodal surfaces or regions of large gradient. Currently, only ``UNR`` is supported, which implements the drift scaling algorithm of Umrigar, Nightingale, and Runge (Eq. 35 in :cite:`Umrigar1993`):
 
