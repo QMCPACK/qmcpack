@@ -128,10 +128,8 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
   }
 
   RealType logpsi(Psi.evaluateLog(W));
-  RealType logGf                                    = -0.5 * Dot(deltaR, deltaR);
-  RealType Action_forward                           = -0.5 * logGf;
-  curhead.Properties(W.reptile->TransProb[forward]) = -0.5 * Dot(deltaR, deltaR);
-  curhead.Properties(W.reptile->Action[forward])    = 0.5 * 0.5 * Dot(deltaR, deltaR);
+  RealType logGf          = -0.5 * Dot(deltaR, deltaR);
+  RealType Action_forward = -0.5 * logGf;
 
   W.reptile->saveTransProb(curhead, +1, logGf);
   W.reptile->saveAction(curhead, +1, Action_forward);
@@ -150,9 +148,6 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
 
   W.reptile->saveTransProb(W, -1, logGb);
   //W.reptile->saveAction(W,-1,Action_backward);
-
-  W.Properties(W.reptile->TransProb[backward]) = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
-  W.Properties(W.reptile->Action[backward])    = 0.5 * m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
 
   Walker_t &lastbead(W.reptile->getTail()), nextlastbead(W.reptile->getNext());
   //Implementing the fixed-node approximation.  If phase difference is not a multiple of 2pi, bounce away from node.
@@ -197,7 +192,7 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
 
     RealType oldhead_e = curhead.Properties(WP::LOCALENERGY);
     RealType oldtail_e = lastbead.Properties(WP::LOCALENERGY);
-    RealType newhead_e = W.Properties(WP::LOCALENERGY);
+    RealType newhead_e = eloc;
     RealType newtail_e = nextlastbead.Properties(WP::LOCALENERGY);
 
     RealType head_forward  = W.reptile->getTransProb(curhead, +1);
@@ -243,12 +238,10 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
     W.saveWalker(overwriteWalker);
     overwriteWalker.G = Psi.getG();
     overwriteWalker.L = Psi.getL();
-    overwriteWalker.Properties(WP::LOCALENERGY)                = eloc;
-    overwriteWalker.Properties(W.reptile->Action[forward])     = 0;
-    overwriteWalker.Properties(W.reptile->Action[backward])    = W.Properties(W.reptile->Action[backward]);
-    overwriteWalker.Properties(W.reptile->Action[2])           = W.Properties(W.reptile->Action[2]);
-    overwriteWalker.Properties(W.reptile->TransProb[forward])  = W.Properties(W.reptile->TransProb[forward]);
-    overwriteWalker.Properties(W.reptile->TransProb[backward]) = W.Properties(W.reptile->TransProb[backward]);
+    overwriteWalker.Properties(WP::LOCALENERGY) = eloc;
+    W.reptile->saveAction(overwriteWalker, +1, 0);
+    W.reptile->saveTransProb(overwriteWalker, +1, 0);
+    W.reptile->saveTransProb(overwriteWalker, -1, logGb);
     overwriteWalker.resetProperty(logpsi, Psi.getPhase(), eloc);
     H.auxHevaluate(Psi, W, overwriteWalker, true, false); //properties but not collectables.
     H.saveProperty(overwriteWalker.getPropertyBase());
@@ -357,11 +350,8 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   //RealType* restrict old_headProp ((*it)->getPropertyBase());
   //old_headProp[TransProb[forward]]= 0.5*Dot(deltaR,deltaR);
 
-  curhead.Properties(W.reptile->TransProb[forward]) = -0.5 * Dot(deltaR, deltaR);
-  curhead.Properties(W.reptile->Action[forward])    = 0.5 * 0.5 * Dot(deltaR, deltaR);
-
   RealType logGf = -0.5 * Dot(deltaR, deltaR);
-  //W.reptile->saveTransProb(curhead,+1,logGf);
+  W.reptile->saveTransProb(curhead, +1, logGf);
 
   Walker_t::ParticlePos fromdeltaR(deltaR);
 
@@ -370,14 +360,10 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
     setScaledDrift(m_tauovermass, Psi.getG(), drift);
   else
     assignDrift(m_tauovermass, Psi.getG(), drift);
-  fromdeltaR = curhead.R - W.R - drift;
-  FullPrecRealType* restrict new_headProp(W.getPropertyBase());
-  W.Properties(W.reptile->TransProb[backward]) = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
-  W.Properties(W.reptile->Action[backward])    = 0.5 * m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
-
+  fromdeltaR     = curhead.R - W.R - drift;
   RealType logGb = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
 
-  // W.reptile->saveTransProb(W,-1, logGb);
+  W.reptile->saveTransProb(W, -1, logGb);
 
   Walker_t &lastbead(W.reptile->getTail()), nextlastbead(W.reptile->getNext());
   //Implementing the fixed-node approximation.  If phase difference is not a multiple of 2pi, bounce away from node.
@@ -393,8 +379,7 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
     //app_log()<<"hit a node.  Bouncing...\n";
     return;
   }
-  RealType eloc                 = H.evaluate(Psi, W);
-  W.Properties(WP::LOCALENERGY) = eloc;
+  RealType eloc = H.evaluate(Psi, W);
   //new_headProp[Action[2]]= 0.5*Tau*eloc;
   ////////////////////////////////////////////////////////////////////////
   ///  Like DMC, this filters the local energy to ignore divergences near pathological points in phase space.
@@ -423,7 +408,7 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
 
     RealType oldhead_e = curhead.Properties(WP::LOCALENERGY);
     RealType oldtail_e = lastbead.Properties(WP::LOCALENERGY);
-    RealType newhead_e = W.Properties(WP::LOCALENERGY);
+    RealType newhead_e = eloc;
     RealType newtail_e = nextlastbead.Properties(WP::LOCALENERGY);
 
     RealType head_forward  = W.reptile->getTransProb(curhead, +1);
@@ -463,9 +448,7 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
     //        app_log()<<"W.Properties(WP::LOCALENERGY)="<<W.Properties(WP::LOCALENERGY)<< std::endl;
 
     //  app_log()<<"---------------\n";
-    acceptProb = std::exp(-dS_0 +
-                          (nextlastbead.Properties(W.reptile->TransProb[backward]) -
-                           curhead.Properties(W.reptile->TransProb[forward]))); //tail_backward - head_forward);
+    acceptProb = std::exp(-dS_0 + (tail_backward - head_forward));
     //     acceptProb=std::min(1.0,std::exp(-dS + -(curhead.Properties(LOGPSI) + lastbead.Properties(LOGPSI) - logpsi - nextlastbead.Properties(LOGPSI)) + tail_backward - head_forward));
   }
   else
@@ -495,10 +478,8 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
     W.saveWalker(overwriteWalker);
     overwriteWalker.G = Psi.getG();
     overwriteWalker.L = Psi.getL();
-    overwriteWalker.Properties(WP::LOCALENERGY)             = eloc;
-    overwriteWalker.Properties(W.reptile->Action[forward])  = 0;
-    overwriteWalker.Properties(W.reptile->Action[backward]) = W.Properties(W.reptile->Action[backward]);
-    overwriteWalker.Properties(W.reptile->Action[2])        = W.Properties(W.reptile->Action[2]);
+    overwriteWalker.Properties(WP::LOCALENERGY) = eloc;
+    W.reptile->saveAction(overwriteWalker, +1, 0);
     //overwriteWalker.Properties(W.reptile->TransProb[forward])=W.Properties(W.reptile->TransProb[forward]);
     W.reptile->saveTransProb(overwriteWalker, +1, 0);
     W.reptile->saveTransProb(overwriteWalker, -1, logGb);
