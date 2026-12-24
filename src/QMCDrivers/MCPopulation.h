@@ -66,7 +66,7 @@ private:
   // Then these too can be references.
   TrialWaveFunction& trial_wf_;
   ParticleSet& elec_particle_set_;
-  QMCHamiltonian& hamiltonian_;
+  const QMCHamiltonian& hamiltonian_;
   // At the moment these are "clones" but I think this design pattern smells.
   UPtrVector<ParticleSet> walker_elec_particle_sets_;
   UPtrVector<TrialWaveFunction> walker_trial_wavefunctions_;
@@ -98,7 +98,7 @@ public:
                int this_rank,
                ParticleSet& elecs,
                TrialWaveFunction& trial_wf,
-               QMCHamiltonian& hamiltonian_);
+               const QMCHamiltonian& hamiltonian_);
 
   ~MCPopulation();
   MCPopulation(MCPopulation&)            = delete;
@@ -197,8 +197,7 @@ public:
   ParticleSet& get_golden_electrons() { return elec_particle_set_; }
   const TrialWaveFunction& get_golden_twf() const { return trial_wf_; }
   TrialWaveFunction& get_golden_twf() { return trial_wf_; }
-  // TODO: the fact this is needed is sad remove need for its existence.
-  QMCHamiltonian& get_golden_hamiltonian() { return hamiltonian_; }
+  const QMCHamiltonian& get_golden_hamiltonian() const { return hamiltonian_; }
 
   void set_num_global_walkers(IndexType num_global_walkers) { num_global_walkers_ = num_global_walkers; }
   void set_num_local_walkers(IndexType num_local_walkers) { num_local_walkers_ = num_local_walkers; }

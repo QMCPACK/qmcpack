@@ -928,9 +928,9 @@ QMCHamiltonian::FullPrecRealType QMCHamiltonian::getEnsembleAverage()
   return sum;
 }
 
-RefVector<OperatorBase> QMCHamiltonian::getTWFDependentComponents()
+RefVector<const OperatorBase> QMCHamiltonian::getTWFDependentComponents() const
 {
-  RefVector<OperatorBase> components;
+  RefVector<const OperatorBase> components;
   for (int i = 0; i < H.size(); i++)
     if (H[i]->dependsOnWaveFunction())
       components.push_back(*H[i]);

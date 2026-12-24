@@ -96,7 +96,7 @@ public:
 
   /** return components, auxH not included, depending on TWF.
    */
-  RefVector<OperatorBase> getTWFDependentComponents();
+  RefVector<const OperatorBase> getTWFDependentComponents() const;
 
 #if !defined(REMOVE_TRACEMANAGER)
   ///initialize trace data
