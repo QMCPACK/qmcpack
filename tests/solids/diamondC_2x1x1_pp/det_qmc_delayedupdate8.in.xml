@@ -2,7 +2,7 @@
 <simulation>
    <project id="det_qmc" series="0">
       <application name="qmcapp" role="molecu" class="serial" version="1.0"/>
-    <parameter name="driver_version">legacy</parameter>
+    <parameter name="driver_version">batched</parameter>
    </project>
    <random seed="1010"/>
    <qmcsystem>
@@ -84,7 +84,8 @@
       </hamiltonian>
    </qmcsystem>
    <qmc method="vmc" move="pbyp">
-      <parameter name="walkers"             >    1               </parameter>
+      <parameter name="total_walkers"       >    1               </parameter>
+      <parameter name="usedrift"            >    yes             </parameter>
       <parameter name="blocks"              >    3               </parameter>
       <parameter name="steps"               >    3               </parameter>
       <parameter name="subSteps"            >    2               </parameter>
