@@ -153,7 +153,7 @@ public:
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */

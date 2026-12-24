@@ -845,7 +845,7 @@ void NonLocalECPotential::addComponent(int groupID, std::unique_ptr<NonLocalECPC
   PPset[groupID] = std::move(ppot);
 }
 
-void NonLocalECPotential::createResource(ResourceCollection& collection) const
+void NonLocalECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<NonLocalECPotentialMultiWalkerResource>();
   if (vp_)

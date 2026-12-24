@@ -18,7 +18,7 @@ namespace qmcplusplus
 CostFunctionCrowdData::CostFunctionCrowdData(int crowd_size,
                                              ParticleSet& P,
                                              TrialWaveFunction& Psi,
-                                             QMCHamiltonian& H,
+                                             const QMCHamiltonian& H,
                                              RandomBase<FullPrecRealType>& Rng)
     : h0_res_("h0 resource"), e0_(0.0), e2_(0.0), wgt_(0.0)
 {
@@ -40,7 +40,7 @@ CostFunctionCrowdData::CostFunctionCrowdData(int crowd_size,
   // need makeClone to setup internal my_index_ of a new copy.
   const auto components = H.getTWFDependentComponents();
   QMCHamiltonian H_KE("h_free");
-  for (OperatorBase& component : components)
+  for (const OperatorBase& component : components)
     H_KE.addOperator(component.makeClone(P, Psi), component.getName());
   H_KE.createResource(h0_res_);
 
