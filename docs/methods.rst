@@ -287,10 +287,11 @@ Additional information:
   explicitly selected ``allp`` mode proposes a collective all-particle move and
   is intended for specialized applications, not as a generally faster or
   better replacement. All-particle moves support position coordinates only
-  and require non-serialized crowd walkers; ``usedrift`` may be enabled or
-  disabled. Collective moves retain electron-count-dependent timestep
-  constraints, so an increased acceptance ratio alone does not establish better
-  sampling efficiency.
+  and require non-serialized crowd walkers. As electron count increases,
+  maintaining a comparable acceptance ratio generally requires reducing the
+  user-specified timestep; no automatic electron-count scaling is applied.
+  An increased acceptance ratio alone does not establish better sampling
+  efficiency.
 
 - ``usedrift`` The VMC is implemented in algorithms with or without drift. In
   the no-drift algorithm, moves are proposed with a Gaussian distribution. The
