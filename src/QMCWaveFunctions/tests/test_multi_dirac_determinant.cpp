@@ -17,6 +17,7 @@
 #include "QMCWaveFunctions/ElectronGas/FreeOrbital.h"
 #include "QMCWaveFunctions/Fermion/MultiDiracDeterminant.h"
 #include "QMCWaveFunctions/Fermion/MultiDiracDeterminantAdjoint.h"
+#include "ResourceCollection.h"
 
 //#include <stdio.h>
 #include <string>
@@ -96,6 +97,133 @@ TEST_CASE("SmallMatrixDetCalculator::evaluate-Small", "[wavefunction][fermion][m
   CHECK(double_test.generic_evaluate(1 << 3) == Approx(-1.1086723208));
   CHECK(double_test.generic_evaluate(1 << 7) == Approx(-1.3432116824));
   CHECK(double_test.generic_evaluate(1 << 12) == Approx(-1.3586431786));
+}
+
+/** Excitation levels from 6 up are computed on the host even if the lower levels are offloaded.
+ * At every level, the multi-walker ratios and gradients must match the single-walker ones.
+ */
+TEST_CASE("MultiDiracDeterminant multi-walker high excitation", "[wavefunction][fermion][multidet]")
+{
+  using ValueType = QMCTraits::ValueType;
+  using GradType  = QMCTraits::GradType;
+  using PosType   = QMCTraits::PosType;
+
+  const int nelec = 8;
+  const int norb  = 16;
+
+  const SimulationCell simulation_cell;
+  ParticleSet elec(simulation_cell);
+  elec.setName("e");
+  elec.create({nelec});
+  elec.R[0] = {0.2, 0.5, 0.8};
+  elec.R[1] = {1.3, 0.4, 1.9};
+  elec.R[2] = {2.5, 1.1, 0.3};
+  elec.R[3] = {0.7, 2.2, 1.4};
+  elec.R[4] = {1.8, 2.7, 2.6};
+  elec.R[5] = {3.1, 0.9, 2.1};
+  elec.R[6] = {2.2, 3.0, 1.0};
+  elec.R[7] = {0.9, 1.6, 3.3};
+  elec.update();
+
+  ParticleSet elec2(elec);
+  for (int i = 0; i < nelec; i++)
+    elec2.R[i] += PosType(0.05 * i, -0.03 * i, 0.04);
+  elec2.update();
+
+  std::vector<PosType> kpts;
+  kpts.reserve(norb);
+  for (int ix = 0; ix < 2; ++ix)
+    for (int iy = 0; iy < 2; ++iy)
+      for (int iz = 0; iz < 4; ++iz)
+        kpts.emplace_back(1.7 * ix + 0.3 * iz, 1.9 * iy + 0.4 * ix, 1.3 * iz + 0.2 * iy);
+
+  // excitation levels 0, 1, 6, 6 and 8
+  std::vector<ci_configuration2> cfgs(5);
+  cfgs[0].occup = {0, 1, 2, 3, 4, 5, 6, 7};
+  cfgs[1].occup = {0, 1, 2, 3, 4, 5, 6, 8};
+  cfgs[2].occup = {0, 1, 8, 9, 10, 11, 12, 13};
+  cfgs[3].occup = {2, 3, 9, 10, 11, 12, 14, 15};
+  cfgs[4].occup = {8, 9, 10, 11, 12, 13, 14, 15};
+
+  const std::vector<size_t> C2_in = {0, 1, 2, 3, 4};
+  std::vector<size_t> C2_sorted;
+
+  MultiDiracDeterminant det(std::make_unique<FreeOrbital>("free_orb", kpts), false, 0, nelec);
+  det.createDetData(0, cfgs, C2_in, C2_sorted);
+  REQUIRE(det.getMaxExcLevel() == 8);
+  REQUIRE(det.getNdetPerExcLevel(6) == 2);
+  MultiDiracDeterminant det2(det);
+  // single-walker references
+  MultiDiracDeterminant det_ref(det);
+  MultiDiracDeterminant det2_ref(det);
+
+  det.evaluateForWalkerMove(elec);
+  det2.evaluateForWalkerMove(elec2);
+  det_ref.evaluateForWalkerMove(elec);
+  det2_ref.evaluateForWalkerMove(elec2);
+
+  const RefVectorWithLeader<ParticleSet> p_list(elec, {elec, elec2});
+  const RefVectorWithLeader<MultiDiracDeterminant> det_list(det, {det, det2});
+  const RefVector<MultiDiracDeterminant> det_ref_list{det_ref, det2_ref};
+
+  ResourceCollection det_res("test_det_res");
+  det.createResource(det_res);
+  ResourceCollectionTeamLock<MultiDiracDeterminant> mw_det_lock(det_res, det_list);
+
+#if defined(MIXED_PRECISION)
+  const double eps = 5e-2;
+#else
+  const double eps = 1e-6;
+#endif
+
+  const int nw    = det_list.size();
+  const int ndets = det.getNumDets();
+  const int iat   = 2;
+  Matrix<ValueType, OffloadAllocator<ValueType>> mw_grads(OHMMS_DIM * nw, ndets);
+
+  auto check_grads = [&](int iw, const Matrix<GradType>& grads_ref) {
+    for (int k = 0; k < ndets; ++k)
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(mw_grads(OHMMS_DIM * iw + d, k) == ValueApprox(grads_ref(k, iat)[d]).epsilon(eps));
+  };
+
+  auto check_ratios = [&](int iw) {
+    const auto& ratios     = det_list[iw].getNewRatiosToRefDet();
+    const auto& ratios_ref = det_ref_list[iw].get().getNewRatiosToRefDet();
+    for (int k = 0; k < ndets; ++k)
+      CHECK(ratios[k] == ValueApprox(ratios_ref[k]).epsilon(eps));
+  };
+
+  // gradients at the current positions
+  MultiDiracDeterminant::mw_evaluateGrads(det_list, p_list, iat, mw_grads);
+  mw_grads.updateFrom();
+  for (int iw = 0; iw < nw; ++iw)
+  {
+    det_ref_list[iw].get().evaluateGrads(p_list[iw], iat);
+    check_grads(iw, det_ref_list[iw].get().getGrads());
+  }
+
+  // ratios of a proposed move
+  const PosType disp(0.08, -0.06, 0.05);
+  for (int iw = 0; iw < nw; ++iw)
+    p_list[iw].makeMove(iat, disp);
+
+  MultiDiracDeterminant::mw_evaluateDetsForPtclMove(det_list, p_list, iat);
+  for (int iw = 0; iw < nw; ++iw)
+  {
+    det_ref_list[iw].get().evaluateDetsForPtclMove(p_list[iw], iat);
+    check_ratios(iw);
+  }
+
+  // ratios and gradients of a proposed move
+  MultiDiracDeterminant::mw_evaluateDetsAndGradsForPtclMove(det_list, p_list, iat, mw_grads);
+  mw_grads.updateFrom();
+  for (int iw = 0; iw < nw; ++iw)
+  {
+    det_ref_list[iw].get().evaluateDetsAndGradsForPtclMove(p_list[iw], iat);
+    check_ratios(iw);
+    check_grads(iw, det_ref_list[iw].get().getNewGrads());
+  }
 }
 
 TEST_CASE("MultiDiracDeterminantAdjoint", "[wavefunction]")
