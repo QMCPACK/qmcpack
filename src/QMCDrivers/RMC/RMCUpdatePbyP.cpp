@@ -232,6 +232,8 @@ void RMCUpdatePbyPWithDrift::advanceWalkersVMC()
   Walker_t& centerbead = W.reptile->getCenter();
   W.loadWalker(centerbead, true);
   W.update();
+  if (!H.getAuxTWFDependentComponents(true, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead); //evaluate collectables but not properties.
   // Traces->buffer_sample();
 }
@@ -363,6 +365,8 @@ void RMCUpdatePbyPWithDrift::advanceWalkersRMC()
   Walker_t& centerbead = W.reptile->getCenter();
   W.loadWalker(centerbead, true);
   W.update();                                      //Called to recompute S(k) and distance tables.
+  if (!H.getAuxTWFDependentComponents(false, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead, false, true); //evaluate properties?  false.  Collectables?  true.
 }
 

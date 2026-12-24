@@ -512,6 +512,8 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   }
   W.loadWalker(centerbead, true);
   W.update(false);                                 //skip S(k) evaluation?  False
+  if (!H.getAuxTWFDependentComponents(false, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead, false, true); //collectables, but not properties
 }
 

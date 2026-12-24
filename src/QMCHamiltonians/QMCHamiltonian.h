@@ -98,6 +98,10 @@ public:
    */
   RefVector<OperatorBase> getTWFDependentComponents();
 
+  /** return auxH components depending on TWF, filtered by property/collectable mode.
+   */
+  RefVector<OperatorBase> getAuxTWFDependentComponents(bool do_properties = true, bool do_collectables = true) const;
+
 #if !defined(REMOVE_TRACEMANAGER)
   ///initialize trace data
   void initialize_traces(TraceManager& tm, ParticleSet& P);
