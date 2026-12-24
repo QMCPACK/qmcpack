@@ -128,8 +128,6 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
   fromdeltaR     = curhead.R - W.R - drift;
   RealType logGb = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
 
-  W.reptile->saveTransProb(W, -1, logGb);
-
   //Implementing the fixed-node approximation.  If phase difference is not a multiple of 2pi, bounce away from node.
   if (branchEngine->phaseChanged(Psi.getPhaseDiff()))
   {
@@ -242,8 +240,6 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   fromdeltaR     = curhead.R - W.R - drift;
   RealType logGb = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
 
-  W.reptile->saveTransProb(W, -1, logGb);
-
   Walker_t &lastbead(W.reptile->getTail()), nextlastbead(W.reptile->getNext());
   //Implementing the fixed-node approximation.  If phase difference is not a multiple of 2pi, bounce away from node.
   if (branchEngine->phaseChanged(Psi.getPhaseDiff()))
@@ -265,7 +261,7 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
     RealType newtail_e = nextlastbead.Properties(WP::LOCALENERGY);
 
     RealType head_forward  = W.reptile->getTransProb(curhead, +1);
-    RealType head_backward = W.reptile->getTransProb(W, -1);
+    RealType head_backward = logGb;
     RealType tail_backward = W.reptile->getTransProb(nextlastbead, -1);
 
     RealType dS_head = branchEngine->symLinkAction(head_forward, head_backward, newhead_e, oldhead_e);

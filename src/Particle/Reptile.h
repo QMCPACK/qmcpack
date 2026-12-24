@@ -147,24 +147,11 @@ public:
     IndexType transindex                           = (1 - d * direction) / 2;
     walker.Properties(nPsi, TransProb[transindex]) = val;
   }
-
-  void saveTransProb(ParticleSet& W, IndexType d, RealType val, IndexType nPsi = 0)
-  {
-    //IndexType repdirection=circbuffer.get_direction();
-    IndexType transindex                      = (1 - d * direction) / 2;
-    W.Properties(nPsi, TransProb[transindex]) = val;
-  }
   RealType getTransProb(Walker_t& walker, IndexType d, RealType nPsi = 0)
   {
     //IndexType repdirection=circbuffer.get_direction();
     IndexType transindex = (1 - d * direction) / 2;
     return walker.Properties(nPsi, TransProb[transindex]);
-  }
-  RealType getTransProb(ParticleSet& W, IndexType d, RealType nPsi = 0)
-  {
-    //IndexType repdirection=circbuffer.get_direction();
-    IndexType transindex = (1 - d * direction) / 2;
-    return W.Properties(nPsi, TransProb[transindex]);
   }
 
 
