@@ -151,6 +151,66 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_RMC_SCALARS #series#
 )
 
+# Check RMCUpdateAllWithDrift driver using all-particle updates
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_rmc_all.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES BCC_H_RMC_SCALARS #series#
+)
+
+# Deterministic RMCUpdatePbyP tests
+list(APPEND DET_BCC_H_RMC_1_1_SCALARS "totenergy" "-1.5956386924 0.00005")
+list(APPEND DET_BCC_H_RMC_1_1_SCALARS "potential" "-1.4518088186 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc.in.xml
+  PROCS 1
+  THREADS 1
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_1_1_SCALARS
+)
+
+list(APPEND DET_BCC_H_RMC_2_2_SCALARS "totenergy" "-1.8515664041 0.00005")
+list(APPEND DET_BCC_H_RMC_2_2_SCALARS "potential" "-1.8066302582 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc.in.xml
+  PROCS 2
+  THREADS 2
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_2_2_SCALARS
+)
+
+# Deterministic RMCUpdateAllWithDrift tests
+list(APPEND DET_BCC_H_RMC_ALL_1_1_SCALARS "totenergy" "-1.5846877694 0.00005")
+list(APPEND DET_BCC_H_RMC_ALL_1_1_SCALARS "potential" "-1.4950754764 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc_all.in.xml
+  PROCS 1
+  THREADS 1
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_ALL_1_1_SCALARS
+)
+
+list(APPEND DET_BCC_H_RMC_ALL_2_2_SCALARS "totenergy" "-1.8557253182 0.00005")
+list(APPEND DET_BCC_H_RMC_ALL_2_2_SCALARS "potential" "-1.9587948231 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc_all.in.xml
+  PROCS 2
+  THREADS 2
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_ALL_2_2_SCALARS
+)
+
 # Check CPU time limit
 cpu_limit_run("bccH_1x1x1_ae-rmc-1-1" "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae" 1 1 120 qmc_cpu_limit_rmc.xml)
 
