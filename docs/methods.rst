@@ -289,9 +289,7 @@ Additional information:
   better replacement. All-particle moves support position coordinates only
   and require non-serialized crowd walkers. As electron count increases,
   maintaining a comparable acceptance ratio generally requires reducing the
-  user-specified timestep; no automatic electron-count scaling is applied.
-  An increased acceptance ratio alone does not establish better sampling
-  efficiency.
+  user-specified timestep.
 
 - ``usedrift`` Enables or disables drift in VMC move proposals. When enabled,
   the drift is controlled by ``drift_modifier``, described below.
