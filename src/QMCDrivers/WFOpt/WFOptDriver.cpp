@@ -43,15 +43,15 @@ namespace qmcplusplus
 using MatrixOperators::product;
 
 
-WFOptDriver::WFOptDriver(
-    const ProjectData& project_data,
-    QMCDriverInput&& qmcdriver_input,
-    VMCDriverInput&& vmcdriver_input,
-    WalkerConfigurations& wc,
-    MCPopulation&& population,
-    const RefVector<RandomBase<FullPrecRealType>>& rng_refs,
-    SampleStack& samples,
-    Communicate& comm)
+WFOptDriver::WFOptDriver(const ProjectData& project_data,
+                         QMCDriverInput&& qmcdriver_input,
+                         VMCDriverInput&& vmcdriver_input,
+                         WalkerConfigurations& wc,
+                         MCPopulation&& population,
+                         TrialWaveFunction& trial_wf,
+                         const RefVector<RandomBase<FullPrecRealType>>& rng_refs,
+                         SampleStack& samples,
+                         Communicate& comm)
     : QMCDriverNew(
           project_data,
           std::move(qmcdriver_input),
@@ -92,6 +92,7 @@ WFOptDriver::WFOptDriver(
       cost_function_timer_(createGlobalTimer("WFOptDriver::CostFunction", timer_level_medium)),
       sr_solver_timer_(createGlobalTimer("WFOptDriver::StochasticReconfiguration", timer_level_medium)),
       wfNode(NULL),
+      trial_wf_(trial_wf),
       vmcdriver_input_(vmcdriver_input),
       samples_(samples)
 {
@@ -625,9 +626,9 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
 
   bool success = true;
   //allways reset optTarget
-  optTarget = std::make_unique<CostFunction>(population_.get_golden_electrons(), population_.get_golden_twf(),
-                                                       population_.get_golden_hamiltonian(), samples_,
-                                                       awc.walkers_per_crowd, myComm);
+  optTarget = std::make_unique<CostFunction>(population_.get_golden_electrons(), trial_wf_,
+                                             population_.get_golden_hamiltonian(), samples_, awc.walkers_per_crowd,
+                                             myComm);
   optTarget->setStream(&app_log());
   if (reportH5)
     optTarget->reportH5 = true;
