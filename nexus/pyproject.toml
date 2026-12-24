@@ -36,7 +36,8 @@ dev = [
     "xmltodict>=1.0.4", # Required by `dev_utils/gen_pwscf_input_data.py`.
 ]
 docs = [
-    "sphinx>=9.1.1",
+    "docutils>=0.23.1",
+    "sphinx>=9.2.0",
     "sphinxcontrib-bibtex>=2.7.0",
     "pydata-sphinx-theme>=0.25.0",
     "numpydoc>=1.11.0",
@@ -45,6 +46,9 @@ docs = [
     "sphinx-copybutton>=0.5.2",
     {include-group = "dev"},
 ]
+
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }
 
 [project.optional-dependencies]
 full = [
