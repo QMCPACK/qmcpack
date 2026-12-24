@@ -17,9 +17,9 @@ documentation can be built locally: ``make html`` builds the HTML documentation,
 gives help and lists additional build options.
 
 Building the documentation requires Sphinx, BibTeX support, and the Read the Docs theme. To match the hosted build, use a
-Python 3.12 virtual environment and run ``pip install -r requirements.txt`` from ``docs/``, then run
+Python 3.14 virtual environment and run ``pip install -r requirements.txt`` from ``docs/``, then run
 ``make html SPHINXOPTS=-W`` to treat warnings as errors. To refresh the pinned dependencies, run
-``pip-compile --upgrade --strip-extras requirements.in`` with pip-tools under Python 3.12. If using Spack, the packages are available as
+``pip-compile --upgrade --strip-extras requirements.in`` with pip-tools under Python 3.14. If using Spack, the packages are available as
 ``py-sphinx``, ``py-sphinxcontrib-bibtex``, and ``py-sphinx-rtd-theme``.
 
 **Desirable:**
