@@ -34,7 +34,7 @@ public:
   CostFunctionCrowdData(int crowd_size,
                         ParticleSet& P,
                         TrialWaveFunction& Psi,
-                        QMCHamiltonian& H,
+                        const QMCHamiltonian& H,
                         RandomBase<FullPrecRealType>& Rng);
 
   /// Set the log_psi_* arrays to zero

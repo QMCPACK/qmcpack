@@ -34,10 +34,6 @@ EnergyDensityTest::EnergyDensityTest(Communicate& comm,
     : gold_elem_(make_gold_elem(comm, test_project_.getRuntimeOptions())),
       walkers_(num_walkers, MCPWalker(gold_elem_.pset_elec.getTotalNum()))
 {
-  // This has to be first because before the golden Hamiltonian is copied
-  // it needs to know if there are per particle listeners.
-  gold_elem_.ham.informOperatorsOfListener();
-
   psets_ = testing::generateRandomParticleSets(gold_elem_.pset_elec, gold_elem_.pset_ions, deterministic_rs_,
                                                num_walkers, generate_test_data);
 
@@ -65,7 +61,7 @@ EnergyDensityTest::EnergyDensityTest(Communicate& comm,
 
   RefVector<QMCHamiltonian> ham_refs = convertUPtrToRefVector(hams_);
 
-  hams_[0]->createResource(ham_res_);
+  hams_[0]->createResource(ham_res_, true);
   psets_[0].createResource(pset_res_);
   twfs_[0]->createResource(wfc_res_);
 }

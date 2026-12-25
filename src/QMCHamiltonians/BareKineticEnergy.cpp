@@ -575,7 +575,7 @@ void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
     Bstrain[ig] = mine[ig];
 }
 
-void BareKineticEnergy::createResource(ResourceCollection& collection) const
+void BareKineticEnergy::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res        = std::make_unique<MultiWalkerResource>();
   auto resource_index = collection.addResource(std::move(new_res));

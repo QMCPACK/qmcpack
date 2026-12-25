@@ -338,7 +338,7 @@ void SOECPotential::addComponent(int groupID, std::unique_ptr<SOECPComponent>&& 
   ppset_[groupID] = std::move(ppot);
 }
 
-void SOECPotential::createResource(ResourceCollection& collection) const
+void SOECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<SOECPotentialMultiWalkerResource>();
   if (vp_)
