@@ -35,7 +35,7 @@ public:
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 
   // pure virtual functions require overrider
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final; // required
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final; // required
 
   // allocate multiple columns in scalar.dat
   void addObservables(PropertySetType& plist, BufferType& collectables) override;

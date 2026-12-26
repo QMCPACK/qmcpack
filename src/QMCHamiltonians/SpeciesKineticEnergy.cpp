@@ -118,7 +118,7 @@ SpeciesKineticEnergy::Return_t SpeciesKineticEnergy::evaluate(TrialWaveFunction&
   return value_;
 }
 
-std::unique_ptr<OperatorBase> SpeciesKineticEnergy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> SpeciesKineticEnergy::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   return std::make_unique<SpeciesKineticEnergy>(*this);
 }

@@ -98,7 +98,7 @@ struct ConservedEnergy : public OperatorBase
     return true;
   }
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final
   {
     return std::make_unique<ConservedEnergy>();
   }

@@ -121,6 +121,8 @@ void VMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
   if (debug_checks_ & DriverDebugChecks::CHECKGL_AFTER_MOVES)
     checkLogAndGL(W, Psi, "checkGL_after_moves");
   W.saveWalker(thisWalker);
+  thisWalker.G = Psi.getG();
+  thisWalker.L = Psi.getL();
   buffer_timer_.stop();
   // end PbyP moves
   hamiltonian_timer_.start();
