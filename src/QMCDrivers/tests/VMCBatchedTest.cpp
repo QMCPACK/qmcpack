@@ -189,24 +189,25 @@ VMCBatchedSummary VMCBatchedTest::runAllParticleNoDrift(int walkers_per_crowd)
       // Check the cached final state against a fresh serial evaluation at unchanged positions.
       ParticleSet& particles = walker_elecs[walker].get();
       const auto saved_log   = wf.get().getLogPsi();
-      const auto saved_G     = particles.G;
-      const auto saved_L     = particles.L;
+      const auto saved_G     = wf.get().getG();
+      const auto saved_L     = wf.get().getL();
       const auto fresh_log   = wf.get().evaluateLog(particles);
       // Use the working precision of the wavefunction calculation, including mixed-precision builds.
       const auto tolerance = std::numeric_limits<QMCTraits::RealType>::epsilon() * 1000;
       const auto close     = [tolerance](auto actual, auto expected) {
         return std::abs(actual - expected) <= tolerance * (1 + std::abs(expected));
       };
-      if (!close(saved_log, fresh_log) || saved_G.size() != particles.G.size() || saved_L.size() != particles.L.size())
+      if (!close(saved_log, fresh_log) || saved_G.size() != wf.get().getG().size() ||
+          saved_L.size() != wf.get().getL().size())
         fail("log/GL numeric mismatch", crowd_index, walker);
       else
       {
         for (std::size_t i = 0; i < saved_G.size(); ++i)
           for (int d = 0; d < OHMMS_DIM; ++d)
-            if (!close(saved_G[i][d], particles.G[i][d]))
+            if (!close(saved_G[i][d], wf.get().getG()[i][d]))
               fail("GL numeric mismatch", crowd_index, walker);
         for (std::size_t i = 0; i < saved_L.size(); ++i)
-          if (!close(saved_L[i], particles.L[i]))
+          if (!close(saved_L[i], wf.get().getL()[i]))
             fail("L numeric mismatch", crowd_index, walker);
       }
     }

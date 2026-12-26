@@ -711,6 +711,8 @@ void RotatedSPOs::evaluateDerivativesWF(ParticleSet& P,
 }
 
 void RotatedSPOs::evaluateDerivatives(ParticleSet& P,
+                                      const ParticleSet::ParticleGradient& G,
+                                      const ParticleSet::ParticleLaplacian& L,
                                       const OptVariables& optvars,
                                       Vector<ValueType>& dlogpsi,
                                       Vector<ValueType>& dhpsioverpsi,
@@ -770,8 +772,8 @@ void RotatedSPOs::evaluateDerivatives(ParticleSet& P,
   // IMPORTANT NOTE:  The value of P.L holds \nabla^2 ln[\psi] but we need  \frac{\nabla^2 \psi}{\psi} and this is what myL_J will hold
   for (int a = 0, iat = FirstIndex; a < nel; a++, iat++)
   {
-    myG_J[a] = (P.G[iat] - myG_temp[a]);
-    myL_J[a] = (P.L[iat] + dot(P.G[iat], P.G[iat]) - myL_temp[a]);
+    myG_J[a] = (G[iat] - myG_temp[a]);
+    myL_J[a] = (L[iat] + dot(G[iat], G[iat]) - myL_temp[a]);
   }
   //possibly replace wit BLAS calls
   for (int i = 0; i < nel; i++)
@@ -829,6 +831,8 @@ void RotatedSPOs::evaluateDerivatives(ParticleSet& P,
 }
 
 void RotatedSPOs::evaluateDerivatives(ParticleSet& P,
+                                      const ParticleSet::ParticleGradient& G,
+                                      const ParticleSet::ParticleLaplacian& L,
                                       const OptVariables& optvars,
                                       Vector<ValueType>& dlogpsi,
                                       Vector<ValueType>& dhpsioverpsi,
@@ -907,8 +911,8 @@ void RotatedSPOs::evaluateDerivatives(ParticleSet& P,
     // IMPORTANT NOTE:  The value of P.L holds \nabla^2 ln[\psi] but we need  \frac{\nabla^2 \psi}{\psi} and this is what myL_J will hold
     for (int iat = 0; iat < (myL_temp.size()); iat++)
     {
-      myG_J[iat] = (P.G[iat] - myG_temp[iat]);
-      myL_J[iat] = (P.L[iat] + dot(P.G[iat], P.G[iat]) - myL_temp[iat]);
+      myG_J[iat] = (G[iat] - myG_temp[iat]);
+      myL_J[iat] = (L[iat] + dot(G[iat], G[iat]) - myL_temp[iat]);
     }
 
 

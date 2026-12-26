@@ -554,9 +554,7 @@ void kSpaceJastrow::checkOutVariables(const OptVariables& active)
 //                  Evaluation functions                     //
 ///////////////////////////////////////////////////////////////
 
-kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P,
-                                                   ParticleSet::ParticleGradient& G,
-                                                   ParticleSet::ParticleLaplacian& L)
+kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   const int n_elec   = P.getTotalNum();
   const size_t n_two = two_body_G_.Gvecs.size();
@@ -568,16 +566,16 @@ kSpaceJastrow::LogValue kSpaceJastrow::evaluateLog(const ParticleSet& P,
     for (size_t iG = 0; iG < n_two; iG++)
       two_body_rhoG_[iG] += two_body_e2iGr_new_[iG];
   }
-  return evaluateGL(P, G, L, false);
+  return evaluateGL(P, log_gl, false);
 }
 
-kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P,
-                                                  ParticleSet::ParticleGradient& G,
-                                                  ParticleSet::ParticleLaplacian& L,
-                                                  bool fromscratch)
+kSpaceJastrow::LogValue kSpaceJastrow::evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch)
 {
   if (fromscratch)
-    return evaluateLog(P, G, L);
+    return evaluateLog(P, log_gl);
+
+  auto& G = log_gl.G;
+  auto& L = log_gl.L;
 
   RealType j1(0), j2(0);
   const int n_elec           = P.getTotalNum();
@@ -810,9 +808,9 @@ void kSpaceJastrow::registerData(ParticleSet& P, WFBufferType& buf)
   }
 }
 
-kSpaceJastrow::LogValue kSpaceJastrow::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+kSpaceJastrow::LogValue kSpaceJastrow::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
 {
-  log_value_ = evaluateGL(P, P.G, P.L, fromscratch);
+  log_value_ = evaluateGL(P, log_gl, fromscratch);
   buf.put(two_body_rhoG_.data(), two_body_rhoG_.data() + two_body_rhoG_.size());
   buf.put(one_body_uat_.data(), one_body_uat_.data() + one_body_uat_.size());
   return log_value_;
@@ -876,6 +874,7 @@ void kSpaceJastrow::evaluateDerivativesWF(ParticleSet& P, const OptVariables& ac
 }
 
 void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
+                                        const LogGL& log_gl,
                                         const OptVariables& active,
                                         Vector<ValueType>& dlogpsi,
                                         Vector<ValueType>& dhpsioverpsi)
@@ -898,7 +897,7 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
           const ComplexType z = qmcplusplus::conj(one_body_e2iGr_[i]);
           // Real part of coeff
           dlogpsi[kk] += ValueType(prefactor_ * real(z));
-          convertToReal(dot(P.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
+          convertToReal(dot(log_gl.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
           dhpsioverpsi[kk] +=
               ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(z) +
                         prefactor_ * real(z * eye) * tmp_dot);
@@ -943,7 +942,7 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
         const int kk = two_body_opt_.varIndex(two_body_var_map_[i]);
         if (kk >= 0)
         {
-          convertToReal(dot(P.G[iat], two_body_G_.Gvecs[i]), tmp_dot);
+          convertToReal(dot(log_gl.G[iat], two_body_G_.Gvecs[i]), tmp_dot);
           dhpsioverpsi[kk] += ValueType(prefactor_ * RealType(2) * tmp_dot *
                                         imag(qmcplusplus::conj(two_body_rhoG_[i]) * two_body_e2iGr_new_[i]));
         }

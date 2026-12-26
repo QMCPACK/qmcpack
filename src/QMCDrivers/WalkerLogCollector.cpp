@@ -95,16 +95,16 @@ void WalkerLogCollector::collect(const MCPWalker& walker,
       Stmp(p) = (WLog::Real)walker.spins[p];
     bar.collect("S", Stmp);
   }
-  //   per-particle gradient(log(psi)) (pset.G)
+  //   per-particle gradient(log(psi)) (wfn.getG())
   Gtmp.resize(nparticles, ndim);
   for (size_t p = 0; p < nparticles; ++p)
     for (size_t d = 0; d < ndim; ++d)
-      Gtmp(p, d) = (WLog::PsiVal)pset.G[p][d];
+      Gtmp(p, d) = (WLog::PsiVal)wfn.getG()[p][d];
   bar.collect("G", Gtmp);
-  //   per-particle laplacian(log(psi)) (pset.L)
+  //   per-particle laplacian(log(psi)) (wfn.getL())
   Ltmp.resize(nparticles);
   for (size_t p = 0; p < nparticles; ++p)
-    Ltmp(p) = (WLog::PsiVal)pset.L[p];
+    Ltmp(p) = (WLog::PsiVal)wfn.getL()[p];
   bar.collect("L", Ltmp);
   bar.resetCollect();
 

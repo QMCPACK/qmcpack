@@ -590,7 +590,12 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   //In this section, we're going to test that values and various derivatives come out
   //correctly at the reference configuration.
 
-  LogValue logref = dd.evaluateLog(elec_, G, L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G        = G;
+  log_gl.L        = L;
+  LogValue logref = dd.evaluateLog(elec_, log_gl);
+  G               = log_gl.G;
+  L               = log_gl.L;
 
   CHECK(logref == ComplexApprox(Value(-1.1619939279564413, 0.8794794652468605)));
   CHECK(G[0][0] == ComplexApprox(Value(0.13416635, 0.2468612)));
@@ -678,7 +683,12 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   G      = 0.0; //evalauteLog += onto the G and L arguments.  So we zero them out.
   L      = 0.0;
   SG     = 0.0;
-  lognew = dd.evaluateLog(elec_, G, L);
+  WaveFunctionComponent::LogGL log_gl_new;
+  log_gl_new.G = G;
+  log_gl_new.L = L;
+  lognew = dd.evaluateLog(elec_, log_gl_new);
+  G            = log_gl_new.G;
+  L            = log_gl_new.L;
 
   for (int iat = 0; iat < nelec; iat++)
     dd.evalGradWithSpin(elec_, iat, SG[iat]);
@@ -720,26 +730,30 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   L2.resize(nelec);
 
   //Check initial values for both walkers
-  RefVector<ParticleGradient> G_list  = {G, G2};
-  RefVector<ParticleLaplacian> L_list = {L, L2};
+  WaveFunctionComponent::LogGL log_gl_mw, log_gl_mw2;
+  log_gl_mw.G  = G;
+  log_gl_mw.L  = L;
+  log_gl_mw2.G = G2;
+  log_gl_mw2.L = L2;
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list = {log_gl_mw, log_gl_mw2};
   ParticleSet::mw_update(p_ref_list);
-  sd.mw_evaluateLog(sd_ref_list, p_ref_list, G_list, L_list);
+  sd.mw_evaluateLog(sd_ref_list, p_ref_list, log_gl_list);
   for (int iw = 0; iw < sd_ref_list.size(); iw++)
   {
     PsiValue ref = sd_ref_list[iw].getValue();
     CHECK(std::log(ref) == ComplexApprox(Value(-1.1619939279564413, 0.8794794652468605)));
-    CHECK(G_list[iw].get()[0][0] == ComplexApprox(Value(0.13416635, 0.2468612)));
-    CHECK(G_list[iw].get()[0][1] == ComplexApprox(Value(-1.1165475, 0.71497753)));
-    CHECK(G_list[iw].get()[0][2] == ComplexApprox(Value(0.0178403, 0.08212244)));
-    CHECK(G_list[iw].get()[1][0] == ComplexApprox(Value(1.00240841, 0.12371593)));
-    CHECK(G_list[iw].get()[1][1] == ComplexApprox(Value(1.62679698, -0.41080777)));
-    CHECK(G_list[iw].get()[1][2] == ComplexApprox(Value(1.81324632, 0.78589013)));
-    CHECK(G_list[iw].get()[2][0] == ComplexApprox(Value(-1.10994555, 0.15525902)));
-    CHECK(G_list[iw].get()[2][1] == ComplexApprox(Value(-0.46335602, -0.50809713)));
-    CHECK(G_list[iw].get()[2][2] == ComplexApprox(Value(-1.751199, 0.10949589)));
-    CHECK(L_list[iw].get()[0] == ComplexApprox(Value(-2.06554158, 1.18145239)));
-    CHECK(L_list[iw].get()[1] == ComplexApprox(Value(-5.06340536, 0.82126749)));
-    CHECK(L_list[iw].get()[2] == ComplexApprox(Value(-4.82375261, -1.97943258)));
+    CHECK(log_gl_list[iw].get().G[0][0] == ComplexApprox(Value(0.13416635, 0.2468612)));
+    CHECK(log_gl_list[iw].get().G[0][1] == ComplexApprox(Value(-1.1165475, 0.71497753)));
+    CHECK(log_gl_list[iw].get().G[0][2] == ComplexApprox(Value(0.0178403, 0.08212244)));
+    CHECK(log_gl_list[iw].get().G[1][0] == ComplexApprox(Value(1.00240841, 0.12371593)));
+    CHECK(log_gl_list[iw].get().G[1][1] == ComplexApprox(Value(1.62679698, -0.41080777)));
+    CHECK(log_gl_list[iw].get().G[1][2] == ComplexApprox(Value(1.81324632, 0.78589013)));
+    CHECK(log_gl_list[iw].get().G[2][0] == ComplexApprox(Value(-1.10994555, 0.15525902)));
+    CHECK(log_gl_list[iw].get().G[2][1] == ComplexApprox(Value(-0.46335602, -0.50809713)));
+    CHECK(log_gl_list[iw].get().G[2][2] == ComplexApprox(Value(-1.751199, 0.10949589)));
+    CHECK(log_gl_list[iw].get().L[0] == ComplexApprox(Value(-2.06554158, 1.18145239)));
+    CHECK(log_gl_list[iw].get().L[1] == ComplexApprox(Value(-5.06340536, 0.82126749)));
+    CHECK(log_gl_list[iw].get().L[2] == ComplexApprox(Value(-4.82375261, -1.97943258)));
   }
 
   //Move particle 1 in each walker
@@ -779,9 +793,9 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   sd.mw_evalGrad(sd_ref_list, p_ref_list, 1, grads);
   for (int iw = 0; iw < grads.size(); iw++)
   {
-    CHECK(grads[iw][0] == ComplexApprox(G_list[iw].get()[1][0]));
-    CHECK(grads[iw][1] == ComplexApprox(G_list[iw].get()[1][1]));
-    CHECK(grads[iw][2] == ComplexApprox(G_list[iw].get()[1][2]));
+    CHECK(grads[iw][0] == ComplexApprox(log_gl_list[iw].get().G[1][0]));
+    CHECK(grads[iw][1] == ComplexApprox(log_gl_list[iw].get().G[1][1]));
+    CHECK(grads[iw][2] == ComplexApprox(log_gl_list[iw].get().G[1][2]));
   }
 
   std::fill(grads.begin(), grads.end(), 0);
@@ -789,9 +803,9 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   sd.mw_evalGradWithSpin(sd_ref_list, p_ref_list, 1, grads, spingrads);
   for (int iw = 0; iw < grads.size(); iw++)
   {
-    CHECK(grads[iw][0] == ComplexApprox(G_list[iw].get()[1][0]));
-    CHECK(grads[iw][1] == ComplexApprox(G_list[iw].get()[1][1]));
-    CHECK(grads[iw][2] == ComplexApprox(G_list[iw].get()[1][2]));
+    CHECK(grads[iw][0] == ComplexApprox(log_gl_list[iw].get().G[1][0]));
+    CHECK(grads[iw][1] == ComplexApprox(log_gl_list[iw].get().G[1][1]));
+    CHECK(grads[iw][2] == ComplexApprox(log_gl_list[iw].get().G[1][2]));
     CHECK(spingrads[iw] == ComplexApprox(Value(1.18922259, 2.80414598)));
   }
 
@@ -799,18 +813,16 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   ParticleSet::mw_makeMove(p_ref_list, 1, displs);
   ParticleSet::mw_accept_rejectMove<CoordsType::POS_SPIN>(p_ref_list, 1, {true, true});
 
-  G  = 0;
-  L  = 0;
-  G2 = 0;
-  L2 = 0;
-  sd.mw_evaluateLog(sd_ref_list, p_ref_list, G_list, L_list);
+  log_gl_mw.reset();
+  log_gl_mw2.reset();
+  sd.mw_evaluateLog(sd_ref_list, p_ref_list, log_gl_list);
   for (int iw = 0; iw < sd_ref_list.size(); iw++)
   {
     PsiValue ref = sd_ref_list[iw].getValue();
     CHECK(std::log(ref) == ComplexApprox(Value(-0.41337396772929913, 1.4774106123071726)));
-    CHECK(G_list[iw].get()[1][0] == ComplexApprox(Value(0.5496675534224996, -0.07968022499097227)));
-    CHECK(G_list[iw].get()[1][1] == ComplexApprox(Value(0.4927399293808675, -0.29971549854643653)));
-    CHECK(G_list[iw].get()[1][2] == ComplexApprox(Value(1.2792642963632226, 0.12110307514989149)));
+    CHECK(log_gl_list[iw].get().G[1][0] == ComplexApprox(Value(0.5496675534224996, -0.07968022499097227)));
+    CHECK(log_gl_list[iw].get().G[1][1] == ComplexApprox(Value(0.4927399293808675, -0.29971549854643653)));
+    CHECK(log_gl_list[iw].get().G[1][2] == ComplexApprox(Value(1.2792642963632226, 0.12110307514989149)));
   }
 
   sd.mw_evalGradWithSpin(sd_ref_list, p_ref_list, 1, grads, spingrads);

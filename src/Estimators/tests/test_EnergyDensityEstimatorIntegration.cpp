@@ -54,12 +54,8 @@ TEST_CASE("EnergyDensityEstimatorIntegration::multirank_reduction", "[estimators
 
   auto ham_lock = ResourceCollectionTeamLock<QMCHamiltonian>(eden_test.getHamRes(), ham_list);
 
-  auto pset_list    = eden_test.getPSetList();
-  auto pset_lock    = ResourceCollectionTeamLock<ParticleSet>(eden_test.getPSetRes(), pset_list);
-  pset_list[0].L[0] = 1.0;
-  pset_list[1].L[1] = 1.0;
-  pset_list[2].L[2] = 1.0;
-  pset_list[3].L[3] = 1.0;
+  auto pset_list = eden_test.getPSetList();
+  auto pset_lock = ResourceCollectionTeamLock<ParticleSet>(eden_test.getPSetRes(), pset_list);
 
   auto twf_list = eden_test.getTwfList();
   auto twf_lock = ResourceCollectionTeamLock<TrialWaveFunction>(eden_test.getTwfRes(), twf_list);
@@ -132,12 +128,8 @@ TEST_CASE("EnergyDensityEstimatorIntegration::operator_reporting", "[estimators]
 
   auto ham_lock = ResourceCollectionTeamLock<QMCHamiltonian>(eden_test.getHamRes(), ham_list);
 
-  auto pset_list    = eden_test.getPSetList();
-  auto pset_lock    = ResourceCollectionTeamLock<ParticleSet>(eden_test.getPSetRes(), pset_list);
-  pset_list[0].L[0] = 1.0;
-  pset_list[1].L[1] = 1.0;
-  pset_list[2].L[2] = 1.0;
-  pset_list[3].L[3] = 1.0;
+  auto pset_list = eden_test.getPSetList();
+  auto pset_lock = ResourceCollectionTeamLock<ParticleSet>(eden_test.getPSetRes(), pset_list);
 
   auto twf_list = eden_test.getTwfList();
   auto twf_lock = ResourceCollectionTeamLock<TrialWaveFunction>(eden_test.getTwfRes(), twf_list);

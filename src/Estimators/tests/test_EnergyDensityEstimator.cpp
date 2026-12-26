@@ -118,11 +118,6 @@ TEST_CASE("NEEnergyDensityEstimator::AccumulateIntegration", "[estimators]")
   auto pset_list = eden_test.getPSetList();
   auto pset_lock = ResourceCollectionTeamLock(eden_test.getPSetRes(), pset_list);
 
-  pset_list[0].L[0] = 1.0;
-  pset_list[1].L[1] = 1.0;
-  pset_list[2].L[2] = 1.0;
-  pset_list[3].L[3] = 1.0;
-
   ParticleSet::mw_update(pset_list);
 
   auto twf_list = eden_test.getTwfList();
@@ -277,11 +272,6 @@ TEST_CASE("NEEnergyDensityEstimator::Collect", "[estimators]")
 
   auto pset_list = eden_test.getPSetList();
   auto pset_lock = ResourceCollectionTeamLock(eden_test.getPSetRes(), pset_list);
-
-  pset_list[0].L[0] = 1.0;
-  pset_list[1].L[1] = 1.0;
-  pset_list[2].L[2] = 1.0;
-  pset_list[3].L[3] = 1.0;
 
   ParticleSet::mw_update(pset_list);
 

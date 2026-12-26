@@ -96,7 +96,12 @@ TEST_CASE("ExampleHe", "[wavefunction]")
   all_lap.resize(nelec);
 
   // Set the base expectations for wavefunction value and derivatives
-  LogValue logpsi = example_he->evaluateLog(elec, all_grad, all_lap);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G        = all_grad;
+  log_gl.L        = all_lap;
+  LogValue logpsi = example_he->evaluateLog(elec, log_gl);
+  all_grad        = log_gl.G;
+  all_lap         = log_gl.L;
 
   // Comparisons are performed at a single set of electron coordinates.  This should be expanded.
 
@@ -161,7 +166,12 @@ TEST_CASE("ExampleHe", "[wavefunction]")
   new_lap.resize(nelec);
 
   // wavefunction value and derivatives at new position
-  LogValue new_logpsi = example_he->evaluateLog(elec, new_grad, new_lap);
+  WaveFunctionComponent::LogGL new_log_gl;
+  new_log_gl.G        = new_grad;
+  new_log_gl.L        = new_lap;
+  LogValue new_logpsi = example_he->evaluateLog(elec, new_log_gl);
+  new_grad            = new_log_gl.G;
+  new_lap             = new_log_gl.L;
   elec.R[0]           = oldpos;
   elec.update();
 
@@ -202,7 +212,12 @@ TEST_CASE("ExampleHe", "[wavefunction]")
   grad_plus_h.resize(nelec);
   lap_plus_h.resize(nelec);
 
-  LogValue logpsi_plus_h = example_he->evaluateLog(elec, grad_plus_h, lap_plus_h);
+  WaveFunctionComponent::LogGL log_gl_plus_h;
+  log_gl_plus_h.G        = grad_plus_h;
+  log_gl_plus_h.L        = lap_plus_h;
+  LogValue logpsi_plus_h = example_he->evaluateLog(elec, log_gl_plus_h);
+  grad_plus_h            = log_gl_plus_h.G;
+  lap_plus_h             = log_gl_plus_h.L;
 
   //phase change is not allowed in finite difference
   REQUIRE(std::imag(logpsi_plus_h) == std::imag(logpsi));
@@ -212,7 +227,10 @@ TEST_CASE("ExampleHe", "[wavefunction]")
 
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
-  example_he->evaluateDerivatives(elec, var_param, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = all_grad;
+  _d_log_gl_0.L = all_lap;
+  example_he->evaluateDerivatives(elec, _d_log_gl_0, var_param, dlogpsi, dhpsioverpsi);
 
   CHECK(dlogpsi[0] == ValueApprox(std::real(fd_logpsi)).epsilon(h));
 

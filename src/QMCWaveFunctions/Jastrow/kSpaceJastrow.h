@@ -191,14 +191,9 @@ public:
   void checkOutVariables(const OptVariables& active) override;
   void extractOptimizableObjectRefs(UniqueOptObjRefs& opt_obj_refs) override;
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
-  LogValue evaluateGL(const ParticleSet& P,
-                      ParticleSet::ParticleGradient& G,
-                      ParticleSet::ParticleLaplacian& L,
-                      bool fromscratch = false) override;
+  LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch = false) override;
 
   PsiValue ratio(ParticleSet& P, int iat) override;
   GradType evalGrad(ParticleSet& P, int iat) override;
@@ -210,7 +205,7 @@ public:
   /// Register persistent state (@c two_body_rhoG_ and @c one_body_uat_) in the walker buffer
   void registerData(ParticleSet& P, WFBufferType& buf) override;
   /// Evaluate G/L and write persistent state to the walker buffer
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override;
   /// Restore persistent state from the walker buffer in \f$O(N_e + N_{G2})\f$
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
 
@@ -224,6 +219,7 @@ public:
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override;
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& active,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override;

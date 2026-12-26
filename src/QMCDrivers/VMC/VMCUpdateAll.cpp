@@ -57,10 +57,10 @@ void VMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
     {
       assignDrift(Tau, MassInvP, thisWalker.G, drift); // fill variable drift
       if (W.makeMoveAllParticlesWithDrift(thisWalker, drift, deltaR, SqrtTauOverMass))
-      { // W.R = thisWalker.R + drift + deltaR; W.DistTables,SK are updated; W.G,L are now stale
-        RealType logpsi = Psi.evaluateLog(W); // update W.G,L; update Psi.PhaseValue,log_real_
+      { // W.R = thisWalker.R + drift + deltaR; W.DistTables,SK are updated; Psi.log_gl_ is now stale
+        RealType logpsi = Psi.evaluateLog(W); // update Psi.log_gl_ and Psi.log_psi_
         RealType logGf  = -0.5 * Dot(deltaR, deltaR);
-        assignDrift(Tau, MassInvP, W.G, drift);      // update drift at proposed configuration
+        assignDrift(Tau, MassInvP, Psi.getG(), drift); // update drift at proposed configuration
         deltaR         = thisWalker.R - W.R - drift; // hijack deltaR to hold reverse move
         RealType logGb = logBackwardGF(deltaR);
 
@@ -69,7 +69,7 @@ void VMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
         if (RandomGen() <= g)
         {
           thisWalker.R = W.R;
-          thisWalker.G = W.G;
+          thisWalker.G = Psi.getG();
           ++nAccept;
           logpsi_old = logpsi;
           updated    = true;
@@ -79,8 +79,8 @@ void VMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
     else
     {
       if (W.makeMoveAllParticles(thisWalker, deltaR, SqrtTauOverMass))
-      {                                       // W.R += dR*dt; W.DistTables,SK are updated; W.G,L are now stale
-        RealType logpsi = Psi.evaluateLog(W); // update W.G,L at changed W.R; update Psi.log_real_,PhaseValue
+      {                                       // W.R += dR*dt; W.DistTables,SK are updated; Psi.log_gl_ is now stale
+        RealType logpsi = Psi.evaluateLog(W); // update Psi.log_gl_ and Psi.log_psi_ at changed W.R
         RealType g      = std::exp(2.0 * (logpsi - logpsi_old));
         if (RandomGen() <= g)
         {                        // move is accepted; logpsi_old and R_old are stale
@@ -93,17 +93,17 @@ void VMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
     }
 
     if (!updated)
-    { // W.R,G,L,DistTables,SK are not updated. i.e. they are still consistent
+    { // W.R,DistTables,SK and Psi.log_gl_ are not updated. i.e. they are still consistent
       thisWalker.Age++;
       ++nReject;
     }
   }
 
   if (!updated)
-  {                                  // W.G and W.L have to be computed because the last move was rejected
+  {                                  // Psi.log_gl_ has to be computed because the last move was rejected
     W.loadWalker(thisWalker, false); // move W back to last accepted configuration
     W.update();                      // update W.DistTables and SK
-    logpsi_old = Psi.evaluateLog(W); // update W.G,L
+    logpsi_old = Psi.evaluateLog(W); // update Psi.log_gl_
   } // W and logpsi_old are up-to-date at this point
 
   RealType eloc = H.evaluate(

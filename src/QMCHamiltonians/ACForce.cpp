@@ -121,14 +121,14 @@ ACForce::Return_t ACForce::evaluate(TrialWaveFunction& psi, ParticleSet& P)
     el_grad = 0;
 
     ham_.evaluateElecGrad(psi, P, el_grad, delta_);
-    swt_.computeSWT(P, ions_, el_grad, P.G, sw_pulay_, sw_grad_);
+    swt_.computeSWT(P, ions_, el_grad, psi.getG(), sw_pulay_, sw_grad_);
   }
 
   //Now we compute the regularizer.
   //WE ASSUME THAT psi.evaluateLog(P) HAS ALREADY BEEN CALLED AND Grad(logPsi)
   //IS ALREADY UP TO DATE FOR THIS CONFIGURATION.
 
-  f_epsilon_ = compute_regularizer_f(psi.G, reg_epsilon_);
+  f_epsilon_ = compute_regularizer_f(psi.getG(), reg_epsilon_);
 
   return 0.0;
 };

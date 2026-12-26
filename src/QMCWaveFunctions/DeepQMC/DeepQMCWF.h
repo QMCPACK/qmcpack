@@ -58,23 +58,18 @@ public:
   /// Return the concrete wavefunction component class name.
   std::string getClassName() const override { return "DeepQMCWF"; }
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override;
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override;
 
   void mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                       const RefVectorWithLeader<ParticleSet>& p_list,
-                      const RefVector<ParticleSet::ParticleGradient>& G_list,
-                      const RefVector<ParticleSet::ParticleLaplacian>& L_list) const override;
+                      const RefVector<LogGL>& log_gl_list) const override;
   void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                   const RefVectorWithLeader<ParticleSet>& p_list,
-                                  const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                  const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                  const RefVector<LogGL>& log_gl_list,
                                   const std::vector<bool>& evaluate_mask) const override;
   void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                         const RefVectorWithLeader<ParticleSet>& p_list,
-                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                        const RefVector<LogGL>& log_gl_list,
                                         const std::vector<bool>& accepted) const override;
 
   void mw_prepareGroup(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -101,8 +96,7 @@ public:
   void mw_completeUpdates(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list) const override;
   void mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                      const RefVectorWithLeader<ParticleSet>& p_list,
-                     const RefVector<ParticleSet::ParticleGradient>& G_list,
-                     const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                     const RefVector<LogGL>& log_gl_list,
                      bool fromscratch) const override;
 
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override;
@@ -112,10 +106,11 @@ public:
   PsiValue ratioGrad(ParticleSet& P, int iat, GradType& grad_iat) override;
 
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override;
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override;
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override;

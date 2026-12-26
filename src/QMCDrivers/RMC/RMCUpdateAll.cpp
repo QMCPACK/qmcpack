@@ -122,9 +122,9 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
   Walker_t::ParticlePos fromdeltaR(deltaR);
 
   if (scaleDrift == true)
-    setScaledDrift(m_tauovermass, W.G, drift);
+    setScaledDrift(m_tauovermass, Psi.getG(), drift);
   else
-    assignDrift(m_tauovermass, W.G, drift);
+    assignDrift(m_tauovermass, Psi.getG(), drift);
   fromdeltaR     = curhead.R - W.R - drift;
   RealType logGb = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
 
@@ -144,6 +144,8 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
     MCWalkerConfiguration::Walker_t& overwriteWalker(W.reptile->getNewHead());
 
     W.saveWalker(overwriteWalker);
+    overwriteWalker.G = Psi.getG();
+    overwriteWalker.L = Psi.getL();
     overwriteWalker.Properties(WP::LOCALENERGY) = eloc;
     W.reptile->saveTransProb(overwriteWalker, +1, 0);
     W.reptile->saveTransProb(overwriteWalker, -1, logGb);
@@ -172,9 +174,9 @@ void RMCUpdateAllWithDrift::initWalkers(WalkerIter_t it, WalkerIter_t it_end)
     W.R = (*it)->R;
     W.update();
     RealType logpsi(Psi.evaluateLog(W));
-    (*it)->G          = W.G;
-    (*it)->L          = W.L;
-    RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+    (*it)->G          = Psi.getG();
+    (*it)->L          = Psi.getL();
+    RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, Psi.getG(), drift);
     RealType ene      = H.evaluate(Psi, W);
     H.auxHevaluate(Psi, W);
     (*it)->resetProperty(logpsi, Psi.getPhase(), ene, 0.0, 0.0, nodecorr);
@@ -234,9 +236,9 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   Walker_t::ParticlePos fromdeltaR(deltaR);
 
   if (scaleDrift == true)
-    setScaledDrift(m_tauovermass, W.G, drift);
+    setScaledDrift(m_tauovermass, Psi.getG(), drift);
   else
-    assignDrift(m_tauovermass, W.G, drift);
+    assignDrift(m_tauovermass, Psi.getG(), drift);
   fromdeltaR     = curhead.R - W.R - drift;
   RealType logGb = -m_oneover2tau * Dot(fromdeltaR, fromdeltaR);
 
@@ -291,6 +293,8 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
       equilToDoSteps = equilSteps;
     }
     W.saveWalker(overwriteWalker);
+    overwriteWalker.G = Psi.getG();
+    overwriteWalker.L = Psi.getL();
     overwriteWalker.Properties(WP::LOCALENERGY) = eloc;
     W.reptile->saveTransProb(overwriteWalker, +1, 0);
     W.reptile->saveTransProb(overwriteWalker, -1, logGb);
@@ -317,6 +321,8 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   }
   W.loadWalker(centerbead, true);
   W.update(false);                                 //skip S(k) evaluation?  False
+  if (!H.getAuxTWFDependentComponents(false, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead, false, true); //collectables, but not properties
 }
 

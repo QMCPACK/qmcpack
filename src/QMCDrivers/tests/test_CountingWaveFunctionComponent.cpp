@@ -29,13 +29,13 @@ struct CountingCrowd
       particles.push_back(std::make_unique<ParticleSet>(simulation_cell));
       components.push_back(std::make_unique<testing::CountingWaveFunctionComponent>());
     }
+    log_gls.resize(size);
     for (auto& component : components)
       wfc_list.push_back(*component);
-    for (auto& particle : particles)
+    for (std::size_t i = 0; i < size; ++i)
     {
-      p_list.push_back(*particle);
-      G_list.push_back(particle->G);
-      L_list.push_back(particle->L);
+      p_list.push_back(*particles[i]);
+      log_gl_list.push_back(log_gls[i]);
     }
     component_list = std::make_unique<RefVectorWithLeader<WaveFunctionComponent>>(*components.front(), wfc_list);
     particle_list  = std::make_unique<RefVectorWithLeader<ParticleSet>>(*particles.front(), p_list);
@@ -44,10 +44,10 @@ struct CountingCrowd
   const SimulationCell simulation_cell;
   std::vector<std::unique_ptr<ParticleSet>> particles;
   std::vector<std::unique_ptr<testing::CountingWaveFunctionComponent>> components;
+  std::vector<WaveFunctionComponent::LogGL> log_gls;
   RefVectorWithLeader<WaveFunctionComponent>::BaseVec wfc_list;
   RefVectorWithLeader<ParticleSet>::BaseVec p_list;
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
   std::unique_ptr<RefVectorWithLeader<WaveFunctionComponent>> component_list;
   std::unique_ptr<RefVectorWithLeader<ParticleSet>> particle_list;
 };
@@ -57,14 +57,13 @@ TEST_CASE("CountingWaveFunctionComponent clones have independent state", "[drive
   testing::CountingWaveFunctionComponent original;
   const SimulationCell simulation_cell;
   ParticleSet particles(simulation_cell);
-  ParticleSet::ParticleGradient gradient;
-  ParticleSet::ParticleLaplacian laplacian;
-  original.evaluateLog(particles, gradient, laplacian);
+  WaveFunctionComponent::LogGL log_gl;
+  original.evaluateLog(particles, log_gl);
   auto clone          = original.makeClone(particles);
   auto& counted_clone = static_cast<testing::CountingWaveFunctionComponent&>(*clone);
   REQUIRE(original.getEvaluationCount() == 1);
   REQUIRE(counted_clone.getEvaluationCount() == 0);
-  counted_clone.evaluateLog(particles, gradient, laplacian);
+  counted_clone.evaluateLog(particles, log_gl);
   REQUIRE(original.getEvaluationCount() == 1);
   REQUIRE(counted_clone.getEvaluationCount() == 1);
   REQUIRE(original.getProposals().empty());
@@ -89,7 +88,7 @@ TEST_CASE("CountingWaveFunctionComponent records all-particle masks and resoluti
     {
       CountingCrowd crowd(size);
       const auto& leader = *crowd.components.front();
-      leader.mw_evaluateLogAllParticles(*crowd.component_list, *crowd.particle_list, crowd.G_list, crowd.L_list, mask);
+      leader.mw_evaluateLogAllParticles(*crowd.component_list, *crowd.particle_list, crowd.log_gl_list, mask);
       for (std::size_t i = 0; i < size; ++i)
       {
         const auto& proposals = crowd.components[i]->getProposals();
@@ -106,9 +105,9 @@ TEST_CASE("CountingWaveFunctionComponent records all-particle masks and resoluti
           std::any_of(accepted.begin(), accepted.end(), [&](bool value) { return value != accepted.front(); });
       CountingCrowd crowd(size);
       const auto& leader = *crowd.components.front();
-      leader.mw_evaluateLogAllParticles(*crowd.component_list, *crowd.particle_list, crowd.G_list, crowd.L_list,
+      leader.mw_evaluateLogAllParticles(*crowd.component_list, *crowd.particle_list, crowd.log_gl_list,
                                         std::vector<bool>(size, true));
-      leader.mw_accept_rejectMoveAllParticles(*crowd.component_list, *crowd.particle_list, crowd.G_list, crowd.L_list,
+      leader.mw_accept_rejectMoveAllParticles(*crowd.component_list, *crowd.particle_list, crowd.log_gl_list,
                                               accepted);
       for (std::size_t i = 0; i < size; ++i)
       {

@@ -76,8 +76,8 @@ void RMCUpdatePbyPWithDrift::initWalkersForPbyP(WalkerIter_t it, WalkerIter_t it
     Psi.copyFromBuffer(W, awalker.DataSet);
     Psi.evaluateLog(W);
     RealType logpsi = Psi.updateBuffer(W, awalker.DataSet, false);
-    awalker.G       = W.G;
-    awalker.L       = W.L;
+    awalker.G       = Psi.getG();
+    awalker.L       = Psi.getL();
     RealType eloc   = H.evaluate(Psi, W);
     awalker.resetProperty(logpsi, Psi.getPhase(), eloc);
   }
@@ -232,6 +232,8 @@ void RMCUpdatePbyPWithDrift::advanceWalkersVMC()
   Walker_t& centerbead = W.reptile->getCenter();
   W.loadWalker(centerbead, true);
   W.update();
+  if (!H.getAuxTWFDependentComponents(true, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead); //evaluate collectables but not properties.
   // Traces->buffer_sample();
 }
@@ -363,6 +365,8 @@ void RMCUpdatePbyPWithDrift::advanceWalkersRMC()
   Walker_t& centerbead = W.reptile->getCenter();
   W.loadWalker(centerbead, true);
   W.update();                                      //Called to recompute S(k) and distance tables.
+  if (!H.getAuxTWFDependentComponents(false, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead, false, true); //evaluate properties?  false.  Collectables?  true.
 }
 

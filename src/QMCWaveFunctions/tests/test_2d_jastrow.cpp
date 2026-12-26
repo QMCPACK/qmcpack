@@ -91,25 +91,27 @@ TEST_CASE("Jastrow 2D", "[wavefunction]")
   REQUIRE(j2);
 
   // Step 2: test Jastrow vglh
-  double logpsi = real(j2->evaluateLog(elec, elec.G, elec.L));
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(elec.getTotalNum());
+  double logpsi = real(j2->evaluateLog(elec, log_gl));
   CHECK(real(logpsi) == Approx(-1.51908));
-  CHECK(real(elec.G[0][0]) == Approx(0.08490220791));
-  CHECK(real(elec.G[0][1]) == Approx(-0.006958062051));
-  CHECK(real(elec.G[1][0]) == Approx(-0.1325957095));
-  CHECK(real(elec.G[1][1]) == Approx(0.01872445072));
-  CHECK(real(elec.G[2][0]) == Approx(0.004059085343));
-  CHECK(real(elec.G[2][1]) == Approx(0.009109497845));
-  CHECK(real(elec.G[3][0]) == Approx(0.04363441629));
-  CHECK(real(elec.G[3][1]) == Approx(-0.02087588652));
+  CHECK(real(log_gl.G[0][0]) == Approx(0.08490220791));
+  CHECK(real(log_gl.G[0][1]) == Approx(-0.006958062051));
+  CHECK(real(log_gl.G[1][0]) == Approx(-0.1325957095));
+  CHECK(real(log_gl.G[1][1]) == Approx(0.01872445072));
+  CHECK(real(log_gl.G[2][0]) == Approx(0.004059085343));
+  CHECK(real(log_gl.G[2][1]) == Approx(0.009109497845));
+  CHECK(real(log_gl.G[3][0]) == Approx(0.04363441629));
+  CHECK(real(log_gl.G[3][1]) == Approx(-0.02087588652));
   for (int i = 0; i < nelec; i++)
   {
     for (int l = 0; l < OHMMS_DIM; l++)
-      CHECK(imag(elec.G[i][l]) == Approx(0));
-    CHECK(real(elec.G[i][2]) == Approx(0)); // ndim=2
+      CHECK(imag(log_gl.G[i][l]) == Approx(0));
+    CHECK(real(log_gl.G[i][2]) == Approx(0)); // ndim=2
   }
   const std::vector<RealType> lap_values = {-0.00916449, -0.0166369, -0.00351783, -0.0153977};
   for (int m = 0; m < nelec; m++)
-    CHECK(real(elec.L[m]) == Approx(lap_values[m]));
+    CHECK(real(log_gl.L[m]) == Approx(lap_values[m]));
 
   WaveFunctionComponent::HessVector grad_grad_psi;
   grad_grad_psi.resize(nelec);
@@ -171,7 +173,7 @@ TEST_CASE("Jastrow 2D", "[wavefunction]")
   j2->checkOutVariables(optvars);
   dlogpsi.resize(NumOptimizables);
   dhpsioverpsi.resize(NumOptimizables);
-  j2->evaluateDerivatives(elec, optvars, dlogpsi, dhpsioverpsi);
+  j2->evaluateDerivatives(elec, log_gl, optvars, dlogpsi, dhpsioverpsi);
   app_log() << std::endl << "reporting dlogpsi and dhpsioverpsi" << std::scientific << std::endl;
   for (int iparam = 0; iparam < NumOptimizables; iparam++)
     app_log() << "param=" << iparam << " : " << dlogpsi[iparam] << "  " << dhpsioverpsi[iparam] << std::endl;

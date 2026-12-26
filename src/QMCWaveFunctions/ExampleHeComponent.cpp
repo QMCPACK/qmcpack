@@ -62,10 +62,10 @@ bool ExampleHeComponent::put(xmlNodePtr cur)
   return true;
 }
 
-ExampleHeComponent::LogValue ExampleHeComponent::evaluateLog(const ParticleSet& P,
-                                                             ParticleSet::ParticleGradient& G,
-                                                             ParticleSet::ParticleLaplacian& L)
+ExampleHeComponent::LogValue ExampleHeComponent::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
+  auto& G = log_gl.G;
+  auto& L = log_gl.L;
   const auto& ee_table = P.getDistTableAA(my_table_ee_idx_);
   DistanceTable::DistRow ee_dist(2);
   DistanceTable::DisplRow ee_displ(2);
@@ -199,8 +199,11 @@ ExampleHeComponent::PsiValue ExampleHeComponent::ratioGrad(ParticleSet& P, int i
 }
 
 
-ExampleHeComponent::LogValue ExampleHeComponent::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
-{ return evaluateLog(P, P.G, P.L); }
+ExampleHeComponent::LogValue ExampleHeComponent::updateBuffer(ParticleSet& P,
+                                                               LogGL& log_gl,
+                                                               WFBufferType& buf,
+                                                               bool fromscratch)
+{ return evaluateLog(P, log_gl); }
 
 std::unique_ptr<WaveFunctionComponent> ExampleHeComponent::makeClone(ParticleSet& tpq) const
 { return std::make_unique<ExampleHeComponent>(*this); }
@@ -222,6 +225,7 @@ void ExampleHeComponent::resetParametersExclusive(const OptVariables& active)
 }
 
 void ExampleHeComponent::evaluateDerivatives(ParticleSet& P,
+                                             const LogGL& log_gl,
                                              const OptVariables& optvars,
                                              Vector<ValueType>& dlogpsi,
                                              Vector<ValueType>& dhpsioverpsi)

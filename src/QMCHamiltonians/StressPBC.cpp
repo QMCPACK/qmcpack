@@ -299,7 +299,7 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateKineticSymTensor(Tr
     const RealType minv = 1.0 / mass[ig];
     for (int iat = P.first(ig); iat < P.last(ig); ++iat)
     {
-      complex_ktensor += outerProduct(P.G[iat], P.G[iat]) * static_cast<ParticleSet::SingleParticleValue>(minv);
+      complex_ktensor += outerProduct(psi.getG()[iat], psi.getG()[iat]) * static_cast<ParticleSet::SingleParticleValue>(minv);
       complex_ktensor += grad_grad_psi[iat] * minv;
     }
   }

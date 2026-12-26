@@ -82,6 +82,7 @@ TEST_CASE("Stress BCC H Ewald3D", "[hamiltonian]")
   StressPBC est(ions, elec);
 
   elec.update();
+  psi.evaluateLog(elec);
   est.evaluate(psi, elec);
 
   // i-i = e-e stress is validated against Quantum Espresso's ewald method
@@ -164,6 +165,7 @@ TEST_CASE("Coulomb stress derivatives vs StressPBC reference", "[hamiltonian]")
   // Trusted reference
   StressPBC stress_ref(ions, elec);
   elec.update();
+  psi.evaluateLog(elec);
   stress_ref.evaluate(psi, elec);
 
   // New operator-level implementations

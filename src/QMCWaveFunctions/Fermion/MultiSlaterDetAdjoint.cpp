@@ -94,9 +94,7 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateVGLFromDets(const
   return total_log;
 }
 
-WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateLog(const ParticleSet& P,
-                                                                   ParticleSet::ParticleGradient& G,
-                                                                   ParticleSet::ParticleLaplacian& L)
+WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   ScopedTimer local_timer(EvaluateTimer_);
   for (size_t id = 0; id < Dets.size(); ++id)
@@ -109,10 +107,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::evaluateLog(const Particl
 
   log_value_ = evaluateVGLFromDets(P, myG, myL);
 
-  G += myG;
-  for (size_t i = 0; i < L.size(); ++i)
-    L[i] += myL[i] - dot(myG[i], myG[i]);
-
+  log_gl.G += myG;
+  for (size_t i = 0; i < log_gl.L.size(); ++i)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
   return log_value_;
 }
 
@@ -213,7 +210,10 @@ void MultiSlaterDetAdjoint::registerData(ParticleSet& P, WFBufferType& buf)
   buf.add(psi_ratio_to_ref_det_);
 }
 
-WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::updateBuffer(ParticleSet& P,
+                                                                    LogGL& log_gl,
+                                                                    WFBufferType& buf,
+                                                                    bool fromscratch)
 {
   ScopedTimer local_timer(UpdateTimer_);
   for (size_t id = 0; id < Dets.size(); ++id)
@@ -221,9 +221,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetAdjoint::updateBuffer(ParticleSet&
 
   log_value_ = evaluateVGLFromDets(P, myG, myL);
 
-  P.G += myG;
-  for (size_t i = 0; i < P.L.size(); ++i)
-    P.L[i] += myL[i] - dot(myG[i], myG[i]);
+  log_gl.G += myG;
+  for (size_t i = 0; i < log_gl.L.size(); ++i)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
 
   buf.put(log_value_);
   buf.put(psi_ratio_to_ref_det_);
@@ -352,6 +352,7 @@ void MultiSlaterDetAdjoint::evaluateDerivativesWF(ParticleSet& P,
 }
 
 void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
+                                                const LogGL& log_gl,
                                                 const OptVariables& optvars,
                                                 Vector<ValueType>& dlogpsi,
                                                 Vector<ValueType>& dhpsioverpsi)
@@ -384,8 +385,8 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
     for (size_t i = 0; i < P.getTotalNum(); ++i)
     {
       lapl_sum += static_cast<PsiValue>(myL_temp[i]);
-      gg += static_cast<PsiValue>(dot(myG_temp[i], myG_temp[i]) - dot(P.G[i], myG_temp[i]));
-      drift_diff[i] = P.G[i] - myG_temp[i];
+      gg += static_cast<PsiValue>(dot(myG_temp[i], myG_temp[i]) - dot(log_gl.G[i], myG_temp[i]));
+      drift_diff[i] = log_gl.G[i] - myG_temp[i];
     }
 
     std::vector<ValueVector> k_dets(Dets.size());
@@ -454,7 +455,7 @@ void MultiSlaterDetAdjoint::evaluateDerivatives(ParticleSet& P,
     std::vector<Matrix<ValueType>> all_lapls(Dets.size());
     for (size_t id = 0; id < Dets.size(); ++id)
       Dets[id]->evaluateGradsLaplsAllDets(all_grads[id], all_lapls[id]);
-    evaluateMultiDiracDeterminantDerivatives(P, optvars, dlogpsi, dhpsioverpsi, all_grads, all_lapls);
+    evaluateMultiDiracDeterminantDerivatives(P, log_gl, optvars, dlogpsi, dhpsioverpsi, all_grads, all_lapls);
   }
 }
 
@@ -494,6 +495,7 @@ void MultiSlaterDetAdjoint::evaluateWeightedDerivRatios(const VirtualParticleSet
 }
 
 void MultiSlaterDetAdjoint::evaluateMultiDiracDeterminantDerivatives(ParticleSet& P,
+                                                                     const LogGL& log_gl,
                                                                      const OptVariables& optvars,
                                                                      Vector<ValueType>& dlogpsi,
                                                                      Vector<ValueType>& dhpsioverpsi,
@@ -508,10 +510,10 @@ void MultiSlaterDetAdjoint::evaluateMultiDiracDeterminantDerivatives(ParticleSet
     throw std::runtime_error(
         "MultiSlaterDetAdjoint::evaluateDerivatives only compatible with two quantum particle types.");
 
-  Dets[0]->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, *Dets[1],
+  Dets[0]->evaluateDerivatives(P, log_gl.G, log_gl.L, optvars, dlogpsi, dhpsioverpsi, *Dets[1],
                                static_cast<ValueType>(psi_ratio_to_ref_det_), *C, (*C2node)[0], (*C2node)[1],
                                all_grads[0], all_grads[1], all_lapls[0], all_lapls[1]);
-  Dets[1]->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, *Dets[0],
+  Dets[1]->evaluateDerivatives(P, log_gl.G, log_gl.L, optvars, dlogpsi, dhpsioverpsi, *Dets[0],
                                static_cast<ValueType>(psi_ratio_to_ref_det_), *C, (*C2node)[1], (*C2node)[0],
                                all_grads[1], all_grads[0], all_lapls[1], all_lapls[0]);
 }

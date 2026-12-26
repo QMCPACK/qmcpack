@@ -494,9 +494,9 @@ void QMCDriverNew::checkLogAndGL(Crowd& crowd, const std::string_view location, 
 
   for (int iw = 0; iw < log_values.size(); iw++)
   {
-    log_values[iw] = {walker_twfs[iw].getLogPsi(), walker_twfs[iw].getPhase()};
-    Gs.push_back(walker_twfs[iw].G);
-    Ls.push_back(walker_twfs[iw].L);
+    log_values[iw] = walker_twfs[iw].getLogPsiValue();
+    Gs.push_back(walker_twfs[iw].getG());
+    Ls.push_back(walker_twfs[iw].getL());
   }
 
   ps_dispatcher.flex_update(walker_elecs);
@@ -512,9 +512,9 @@ void QMCDriverNew::checkLogAndGL(Crowd& crowd, const std::string_view location, 
   std::ostringstream msg;
   for (int iw = 0; iw < log_values.size(); iw++)
   {
-    auto& ref_G = walker_twfs[iw].G;
-    auto& ref_L = walker_twfs[iw].L;
-    TrialWaveFunction::LogValue ref_log{walker_twfs[iw].getLogPsi(), walker_twfs[iw].getPhase()};
+    auto& ref_G = walker_twfs[iw].getG();
+    auto& ref_L = walker_twfs[iw].getL();
+    TrialWaveFunction::LogValue ref_log = walker_twfs[iw].getLogPsiValue();
     if (std::abs(std::exp(log_values[iw]) - std::exp(ref_log)) > std::abs(std::exp(ref_log)) * threshold)
     {
       success = false;

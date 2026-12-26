@@ -190,12 +190,12 @@ void test_hcpBe_rotation(bool use_single_det, bool use_nlpp_batched)
   double logval = psi.evaluateLog(elec);
   CHECK(logval == Approx(-1.2865633501081344));
 
-  CHECK(elec.G[0][0] == ValueApprox(0.54752651));
-  CHECK(elec.L[0] == ValueApprox(11.066512459947848));
+  CHECK(psi.getG()[0][0] == ValueApprox(0.54752651));
+  CHECK(psi.getL()[0] == ValueApprox(11.066512459947848));
 #if defined(MIXED_PRECISION)
-  CHECK(elec.L[1] == ValueApprox(-0.4830868071).epsilon(1e-3));
+  CHECK(psi.getL()[1] == ValueApprox(-0.4830868071).epsilon(1e-3));
 #else
-  CHECK(elec.L[1] == ValueApprox(-0.4831061477045371));
+  CHECK(psi.getL()[1] == ValueApprox(-0.4831061477045371));
 #endif
 
   // Parameter derivatives of just the wavefunction

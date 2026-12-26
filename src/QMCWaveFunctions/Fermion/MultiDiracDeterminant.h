@@ -161,6 +161,8 @@ public:
   int build_occ_vec(const OffloadVector<int>& data, const size_t nel, const size_t nmo, std::vector<int>& occ_vec);
 
   void evaluateDerivatives(ParticleSet& P,
+                           const ParticleSet::ParticleGradient& G,
+                           const ParticleSet::ParticleLaplacian& L,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi,

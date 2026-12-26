@@ -100,7 +100,10 @@ TEST_CASE("J1 evaluate derivatives Jastrow", "[wavefunction]")
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
-  twf_component_list[0]->evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_0;
+  _d_log_gl_0.G = twf.getG();
+  _d_log_gl_0.L = twf.getL();
+  twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_0, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated
   std::vector<ValueType> expected_dlogpsi      = {-0.9336294487, -1.0196051794};
@@ -201,7 +204,10 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species", "[wavefunction]")
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
-  twf_component_list[0]->evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_1;
+  _d_log_gl_1.G = twf.getG();
+  _d_log_gl_1.L = twf.getL();
+  twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_1, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated independently
   std::vector<ValueType> expected_dlogpsi      = {-0.6360001724, -1.1764442146, -0.9336294487, -1.0196051794};
@@ -324,7 +330,10 @@ TEST_CASE("J1 evaluate derivatives Jastrow with two species one without Jastrow"
   Vector<ValueType> dlogpsi(nparam);
   Vector<ValueType> dhpsioverpsi(nparam);
   //twf.evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
-  twf_component_list[0]->evaluateDerivatives(elec_, active, dlogpsi, dhpsioverpsi);
+  WaveFunctionComponent::LogGL _d_log_gl_2;
+  _d_log_gl_2.G = twf.getG();
+  _d_log_gl_2.L = twf.getL();
+  twf_component_list[0]->evaluateDerivatives(elec_, _d_log_gl_2, active, dlogpsi, dhpsioverpsi);
 
   // Numbers not validated independently
   std::vector<ValueType> expected_dlogpsi      = {-0.9336294487, -1.0196051794};
