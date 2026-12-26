@@ -38,7 +38,7 @@ SelfHealingOverlapLegacy::SelfHealingOverlapLegacy(const TrialWaveFunction& wfn)
 
 SelfHealingOverlapLegacy::~SelfHealingOverlapLegacy() = default;
 
-std::unique_ptr<OperatorBase> SelfHealingOverlapLegacy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> SelfHealingOverlapLegacy::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<SelfHealingOverlapLegacy>(*this); }
 
 

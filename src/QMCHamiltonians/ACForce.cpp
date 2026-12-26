@@ -41,7 +41,7 @@ ACForce::ACForce(ParticleSet& source, ParticleSet& target, TrialWaveFunction& ps
   psi_in.getOrCreateTWFFastDerivWrapper(target);
 };
 
-std::unique_ptr<OperatorBase> ACForce::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> ACForce::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   APP_ABORT("ACForce::makeClone(ParticleSet&,TrialWaveFunction&) shouldn't be called");
   return nullptr;

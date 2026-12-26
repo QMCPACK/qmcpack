@@ -325,7 +325,7 @@ void SOECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase>& o_l
   }
 }
 
-std::unique_ptr<OperatorBase> SOECPotential::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> SOECPotential::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   return std::make_unique<SOECPotential>(*this, qp);
 }
@@ -338,7 +338,7 @@ void SOECPotential::addComponent(int groupID, std::unique_ptr<SOECPComponent>&& 
   ppset_[groupID] = std::move(ppot);
 }
 
-void SOECPotential::createResource(ResourceCollection& collection) const
+void SOECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<SOECPotentialMultiWalkerResource>();
   if (vp_)

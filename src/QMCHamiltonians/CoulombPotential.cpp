@@ -414,7 +414,7 @@ void CoulombPotential::mw_evaluatePerParticle(const RefVectorWithLeader<Operator
   }
 }
 
-void CoulombPotential::createResource(ResourceCollection& collection) const
+void CoulombPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto resource = std::make_unique<CoulombPotentialMultiWalkerResource>();
   resource->va_samples.resize(nCenters);

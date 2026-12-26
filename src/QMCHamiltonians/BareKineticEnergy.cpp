@@ -576,7 +576,7 @@ void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
     Bstrain[ig] = mine[ig];
 }
 
-void BareKineticEnergy::createResource(ResourceCollection& collection) const
+void BareKineticEnergy::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res        = std::make_unique<MultiWalkerResource>();
   auto resource_index = collection.addResource(std::move(new_res));
@@ -772,7 +772,7 @@ bool BareKineticEnergy::get(std::ostream& os) const
   return true;
 }
 
-std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<BareKineticEnergy>(qp); }
 
 } // namespace qmcplusplus

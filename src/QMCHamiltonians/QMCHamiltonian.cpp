@@ -300,12 +300,6 @@ void QMCHamiltonian::mw_registerLocalIonPotentialListener(QMCHamiltonian& ham_le
   ham_leader.mw_res_handle_.getResource().ion_potential_listeners_.push_back(listener);
 }
 
-void QMCHamiltonian::informOperatorsOfListener()
-{
-  for (int i = 0; i < H.size(); ++i)
-    H[i]->informOfPerParticleListener();
-}
-
 #if !defined(REMOVE_TRACEMANAGER)
 void QMCHamiltonian::initialize_traces(TraceManager& tm, ParticleSet& P)
 {
@@ -934,9 +928,9 @@ QMCHamiltonian::FullPrecRealType QMCHamiltonian::getEnsembleAverage()
   return sum;
 }
 
-RefVector<OperatorBase> QMCHamiltonian::getTWFDependentComponents()
+RefVector<const OperatorBase> QMCHamiltonian::getTWFDependentComponents() const
 {
-  RefVector<OperatorBase> components;
+  RefVector<const OperatorBase> components;
   for (int i = 0; i < H.size(); i++)
     if (H[i]->dependsOnWaveFunction())
       components.push_back(*H[i]);
@@ -1029,11 +1023,11 @@ std::vector<int> QMCHamiltonian::mw_makeNonLocalMoves(const RefVectorWithLeader<
   return num_accepts;
 }
 
-void QMCHamiltonian::createResource(ResourceCollection& collection) const
+void QMCHamiltonian::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto resource_index = collection.addResource(std::make_unique<QMCHamiltonianMultiWalkerResource>());
   for (int i = 0; i < H.size(); ++i)
-    H[i]->createResource(collection);
+    H[i]->createResource(collection, has_per_particle_listener);
 }
 
 void QMCHamiltonian::acquireResource(ResourceCollection& collection,

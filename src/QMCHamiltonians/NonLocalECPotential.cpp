@@ -845,7 +845,7 @@ void NonLocalECPotential::addComponent(int groupID, std::unique_ptr<NonLocalECPC
   PPset[groupID] = std::move(ppot);
 }
 
-void NonLocalECPotential::createResource(ResourceCollection& collection) const
+void NonLocalECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<NonLocalECPotentialMultiWalkerResource>();
   if (vp_)
@@ -867,7 +867,7 @@ void NonLocalECPotential::releaseResource(ResourceCollection& collection,
   collection.takebackResource(O_leader.mw_res_handle_);
 }
 
-std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<NonLocalECPotential>(*this, qp); }
 
 } // namespace qmcplusplus

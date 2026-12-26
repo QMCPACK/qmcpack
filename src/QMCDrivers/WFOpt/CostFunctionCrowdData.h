@@ -33,8 +33,8 @@ public:
   /// Create the arrays of crowd_size and create object copies
   CostFunctionCrowdData(int crowd_size,
                         ParticleSet& P,
-                        TrialWaveFunction& Psi,
-                        QMCHamiltonian& H,
+                        const TrialWaveFunction& Psi,
+                        const QMCHamiltonian& H,
                         RandomBase<FullPrecRealType>& Rng);
 
   /// Set the log_psi_* arrays to zero

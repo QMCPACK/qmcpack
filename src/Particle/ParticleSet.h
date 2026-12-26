@@ -58,8 +58,6 @@ class ParticleSet : public QMCTraits, public OhmmsElementBase, public PtclOnLatt
 public:
   /// walker type
   using Walker_t = Walker<QMCTraits, PtclOnLatticeTraits>;
-  /// container type to store the property
-  using PropertyContainer_t = Walker_t::PropertyContainer_t;
   /// buffer type for a serialized buffer
   using Buffer_t = PooledData<RealType>;
 
@@ -106,14 +104,7 @@ public:
    */
   PropertySetType PropertyList;
 
-  /** properties of the current walker
-   *
-   * The internal order is identical to PropertyList, which holds
-   * the matching names.
-   */
-  PropertyContainer_t Properties;
-
-  /** observables in addition to those registered in Properties/PropertyList
+  /** observables in addition to those registered in PropertyList
    *
    * Such observables as density, gofr, sk are not stored per walker but
    * collected during QMC iterations.
@@ -478,18 +469,6 @@ public:
   void donePbyP(bool skipSK = false);
   /// batched version of donePbyP
   static void mw_donePbyP(const RefVectorWithLeader<ParticleSet>& p_list, bool skipSK = false);
-
-  ///return the address of the values of Hamiltonian terms
-  inline FullPrecRealType* restrict getPropertyBase() { return Properties.data(); }
-
-  ///return the address of the values of Hamiltonian terms
-  inline const FullPrecRealType* restrict getPropertyBase() const { return Properties.data(); }
-
-  ///return the address of the i-th properties
-  inline FullPrecRealType* restrict getPropertyBase(int i) { return Properties[i]; }
-
-  ///return the address of the i-th properties
-  inline const FullPrecRealType* restrict getPropertyBase(int i) const { return Properties[i]; }
 
   inline void setTwist(const SingleParticlePos& t) { myTwist = t; }
   inline const SingleParticlePos& getTwist() const { return myTwist; }
