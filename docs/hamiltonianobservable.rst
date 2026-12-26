@@ -1377,11 +1377,11 @@ Additional information:
 -  ``source``: The “target” particleset to measure distances to.
 
 -  ``sgroup``: The “target” particle group to measure distances to. For
-   example, in :ref:`Listing 33 <Listing 33>` the distance from the up
+   example, in :numref:`Listing 33` the distance from the up
    electron (“u”) to the origin of the coordinate system is recorded.
 
 -  ``per_xyz``: Used to record direction-resolved distance. In
-   :ref:`Listing 33 <Listing 33>`, the x,y,z coordinates of the up electron
+   :numref:`Listing 33`, the x,y,z coordinates of the up electron
    will be recorded separately if ``per_xyz=yes``.
 
 -  ``hdf5``: Used to record particle-resolved distances in the h5 file

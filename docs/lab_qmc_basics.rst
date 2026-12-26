@@ -141,7 +141,7 @@ from DFT-LDA orbitals for a neutral oxygen atom.  If you had trouble with the ps
 step, preconverted pseudopotential files are located in the ``oxygen_atom/reference`` directory.
 
 QE input for the DFT-LDA ground state of the neutral oxygen atom can be found in ``O.q0.dft.in``
-and also in :ref:`Listing 58 <Listing 58>`.  Setting ``wf_collect=.true.`` instructs QE to write the
+and also in :numref:`Listing 58`.  Setting ``wf_collect=.true.`` instructs QE to write the
 orbitals to disk at the end of the run. Option ``wf_collect=.true.`` could be a potential problem
 in large simulations; therefore, we recommend avoiding it and using the converter pw2qmcpack in parallel
 (see details in :ref:`pw2qmcpack`).
@@ -216,7 +216,7 @@ The DFT run should take a few minutes to complete.  If desired, you can track th
 
   !    total energy              =     -31.57553905 Ry
 
-The orbitals have been written in a format native to QE in the ``O.q0.save`` directory.  We will convert them into the ESHDF format expected by QMCPACK by using the ``pw2qmcpack.x`` tool.  The input for ``pw2qmcpack.x`` can be found in the file ``O.q0.p2q.in`` and also in :ref:`Listing 59 <Listing 59>`.
+The orbitals have been written in a format native to QE in the ``O.q0.save`` directory.  We will convert them into the ESHDF format expected by QMCPACK by using the ``pw2qmcpack.x`` tool.  The input for ``pw2qmcpack.x`` can be found in the file ``O.q0.p2q.in`` and also in :numref:`Listing 59`.
 
 .. code-block::
   :caption: ``pw2qmcpack.x`` input file for orbital conversion (``O.q0.p2q.in``)
