@@ -84,7 +84,7 @@ struct L2Potential : public OperatorBase
     return true;
   }
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
 
   /** Add a RadialPotentialType of a species
    * @param groupID index of the ion species
