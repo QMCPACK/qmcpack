@@ -184,7 +184,7 @@ public:
   virtual bool get(std::ostream& os) const = 0;
 
   // TODO: add docs
-  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const = 0;
+  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const = 0;
 
   //////// VIRTUAL FUNCTIONS ////////////////
 
@@ -688,7 +688,7 @@ public:
 
 private:
   inline Return_t evaluate(TrialWaveFunction& psi, ParticleSet& pset) final { return evaluate(pset); }
-  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, TrialWaveFunction& psi) const final
+  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, const TrialWaveFunction& psi) const final
   {
     return makeClone(pset);
   }

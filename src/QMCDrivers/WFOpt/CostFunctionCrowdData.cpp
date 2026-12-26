@@ -17,7 +17,7 @@ namespace qmcplusplus
 {
 CostFunctionCrowdData::CostFunctionCrowdData(int crowd_size,
                                              ParticleSet& P,
-                                             TrialWaveFunction& Psi,
+                                             const TrialWaveFunction& Psi,
                                              const QMCHamiltonian& H,
                                              RandomBase<FullPrecRealType>& Rng)
     : h0_res_("h0 resource"), e0_(0.0), e2_(0.0), wgt_(0.0)

@@ -154,7 +154,7 @@ public:
    */
   void releaseResource(ResourceCollection& collection, const RefVectorWithLeader<OperatorBase>& o_list) const override;
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const override;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const override;
 
   void addComponent(int groupID, std::unique_ptr<NonLocalECPComponent>&& pp);
 

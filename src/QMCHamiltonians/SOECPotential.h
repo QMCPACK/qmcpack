@@ -64,7 +64,7 @@ public:
     return true;
   }
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
 
   void addComponent(int groupID, std::unique_ptr<SOECPComponent>&& pp);
 

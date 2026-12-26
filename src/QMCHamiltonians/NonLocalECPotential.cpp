@@ -867,7 +867,7 @@ void NonLocalECPotential::releaseResource(ResourceCollection& collection,
   collection.takebackResource(O_leader.mw_res_handle_);
 }
 
-std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<NonLocalECPotential>(*this, qp); }
 
 } // namespace qmcplusplus
