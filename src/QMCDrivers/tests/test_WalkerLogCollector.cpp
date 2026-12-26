@@ -68,7 +68,7 @@ TEST_CASE("WalkerLogCollector::collect", "[estimators]")
   {
     walker.R          = pset.R;
     walker.spins      = pset.spins;
-    walker.Properties = pset.Properties;
+    walker.Properties.resize(1, pset.PropertyList.size());
     walker.registerData();
     walker.DataSet.allocate();
   }

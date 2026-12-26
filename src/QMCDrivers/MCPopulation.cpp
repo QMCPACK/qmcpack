@@ -76,9 +76,8 @@ void MCPopulation::createWalkers(IndexType num_walkers, const WalkerConfiguratio
   // Hack to hopefully insure no truly new walkers will be made by spawn, since I suspect that
   // doesn't capture everything that needs to make a walker + elements valid to load from a transferred
   // buffer;
-  // Ye: need to resize walker_t and ParticleSet Properties
+  // Ye: need to resize walker_t Properties
   // Really MCPopulation does not own this elec_particle_set_  seems like it should be immutable
-  elec_particle_set_.Properties.resize(1, elec_particle_set_.PropertyList.size());
 
   // This pattern is begging for a micro benchmark, is this really better
   // than the simpler walkers_.pushback;
@@ -123,7 +122,7 @@ void MCPopulation::createWalkers(IndexType num_walkers, const WalkerConfiguratio
       walkers_[iw]->spins = elec_particle_set_.spins;
     }
 
-    walkers_[iw]->Properties = elec_particle_set_.Properties;
+    walkers_[iw]->Properties.resize(1, elec_particle_set_.PropertyList.size());
     walkers_[iw]->registerData();
     walkers_[iw]->DataSet.allocate();
 
