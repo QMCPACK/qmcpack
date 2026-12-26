@@ -765,7 +765,7 @@ bool BareKineticEnergy::get(std::ostream& os) const
   return true;
 }
 
-std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<BareKineticEnergy>(qp); }
 
 } // namespace qmcplusplus

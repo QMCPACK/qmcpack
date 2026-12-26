@@ -27,7 +27,7 @@ namespace qmcplusplus
 MCPopulation::MCPopulation(int num_ranks,
                            int this_rank,
                            ParticleSet& elecs,
-                           TrialWaveFunction& trial_wf,
+                           const TrialWaveFunction& trial_wf,
                            const QMCHamiltonian& hamiltonian)
     : trial_wf_(trial_wf), elec_particle_set_(elecs), hamiltonian_(hamiltonian), num_ranks_(num_ranks), rank_(this_rank)
 {}
