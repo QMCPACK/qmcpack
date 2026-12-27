@@ -215,7 +215,14 @@ TEST_CASE("MultiDiracDeterminant multi-walker high excitation", "[wavefunction][
     check_ratios(iw);
   }
 
-  // ratios and gradients of a proposed move
+  // ratios and gradients of a different proposed move
+  const PosType disp2(-0.07, 0.09, -0.04);
+  for (int iw = 0; iw < nw; ++iw)
+  {
+    p_list[iw].rejectMove(iat);
+    p_list[iw].makeMove(iat, disp2);
+  }
+
   MultiDiracDeterminant::mw_evaluateDetsAndGradsForPtclMove(det_list, p_list, iat, mw_grads);
   mw_grads.updateFrom();
   for (int iw = 0; iw < nw; ++iw)
