@@ -446,7 +446,7 @@ A list of options for ``sposet_collection`` is given in :numref:`table4`.
 
 The definition of the set of atom-centered basis functions is given by the ``basisset`` block and the ``sposet`` defined within ``sposet_collection``.
 The ``basisset`` input block is composed from a collection of ``atomicBasisSet`` input blocks, one for each atomic species in the simulation where basis functions are centered.
-The general structure for ``basisset`` and ``atomicBasisSet`` are given in :ref:`Listing 4 <Listing 4>`, and the corresponding lists of options are given in
+The general structure for ``basisset`` and ``atomicBasisSet`` are given in :numref:`Listing 4`, and the corresponding lists of options are given in
 :numref:`table5` and :numref:`table6`.
 
 ``sposet_collection`` element:
@@ -653,7 +653,7 @@ Orbitals in region C are computed as the regular B-spline basis described in :re
 
   S(r) = \frac{1}{2}-\frac{1}{2} tanh \left[\alpha\left(\frac{r-r_{\rm A/B}}{r_{\rm B/C}-r_{\rm A/B}}-\frac{1}{2}\right)\right]
 
-To enable hybrid orbital representation, the input XML needs to see the tag ``hybridrep="yes"`` shown in :ref:`Listing 6 <Listing 6>`.
+To enable hybrid orbital representation, the input XML needs to see the tag ``hybridrep="yes"`` shown in :numref:`Listing 6`.
 
 .. code-block:: xml
   :caption: Hybrid orbital representation input example.
@@ -665,7 +665,7 @@ To enable hybrid orbital representation, the input XML needs to see the tag ``hy
     ...
   </sposet_collection>
 
-Second, the information describing the atomic regions is required in the particle set, shown in :ref:`Listing 7 <Listing 7>`.
+Second, the information describing the atomic regions is required in the particle set, shown in :numref:`Listing 7`.
 
 .. code-block:: xml
   :caption: particleset elements for ions with information needed by hybrid orbital representation.
@@ -852,7 +852,7 @@ Single determinant wavefunctions
 --------------------------------
 
 Placing a single determinant for each spin is the most used ansatz for the antisymmetric part of a trial wavefunction.
-The input XML block for ``slaterdeterminant`` is given in :ref:`Listing 1 <Listing 1>`. A list of options is given in
+The input XML block for ``slaterdeterminant`` is given in :numref:`Listing 1`. A list of options is given in
 :numref:`Table2`.
 
 ``slaterdeterminant`` element:
@@ -941,7 +941,6 @@ Multideterminant wavefunctions
 ``multideterminant`` element:
 
 
-.. _Table_msd:
 .. table::
 
      +-----------------+--------------------+
@@ -952,19 +951,20 @@ Multideterminant wavefunctions
 
 Attribute:
 
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| Name                  | Datatype | Values   | Default                  | Description                               |
-+=======================+==========+==========+==========================+===========================================+
-| ``optimize``          | Text     | yes/no   | yes                      | Enable optimization.                      |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| ``spo_up``            | Text     |          |                          | The name of SPO for spin up electrons     |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| ``spo_down``          | Text     |          |                          | The name of SPO for spin down electrons   |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| ``algorithm``         | Text     |          | precomputed_table_method | Slater matrix inversion scheme.           |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
+.. _Table_msd:
+.. table:: Options for the ``multideterminant`` XML-block.
 
-.. centered:: Table 3 Options for the ``multideterminant`` XML-block.
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | Name                  | Datatype | Values   | Default                  | Description                               |
+   +=======================+==========+==========+==========================+===========================================+
+   | ``optimize``          | Text     | yes/no   | yes                      | Enable optimization.                      |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | ``spo_up``            | Text     |          |                          | The name of SPO for spin up electrons     |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | ``spo_down``          | Text     |          |                          | The name of SPO for spin down electrons   |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | ``algorithm``         | Text     |          | precomputed_table_method | Slater matrix inversion scheme.           |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
 
 Additional information:
 
