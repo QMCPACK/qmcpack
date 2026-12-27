@@ -816,20 +816,65 @@ void test_DiracDeterminantBatched_spinor_update(const int delay_rank, DetMatInve
   sd.mw_evalGradWithSpin(sd_ref_list, p_ref_list, 1, grads, spingrads);
   for (int iw = 0; iw < grads.size(); iw++)
     CHECK(spingrads[iw] == ComplexApprox(Value(1.164708841479661, 0.9576425115390172)));
+
+  sd.mw_evalGrad(sd_ref_list, p_ref_list, 1, grads);
+  for (int iw = 0; iw < grads.size(); iw++)
+  {
+    CHECK(grads[iw][0] == ComplexApprox(Value(0.5496675534224996, -0.07968022499097227)));
+    CHECK(grads[iw][1] == ComplexApprox(Value(0.4927399293808675, -0.29971549854643653)));
+    CHECK(grads[iw][2] == ComplexApprox(Value(1.2792642963632226, 0.12110307514989149)));
+  }
+
+  //Move particle 1 back and accept the move in the determinants as well.
+  //With delay_rank > 1, this update is still pending when the gradients are evaluated below.
+  displs.positions = {-dr, -dr};
+  displs.spins     = {-ds, -ds};
+  ParticleSet::mw_makeMove(p_ref_list, 1, displs);
+  sd.mw_ratioGradWithSpin(sd_ref_list, p_ref_list, 1, ratios, grads, spingrads);
+  sd.mw_accept_rejectMove(sd_ref_list, p_ref_list, 1, {true, true}, true);
+  ParticleSet::mw_accept_rejectMove<CoordsType::POS_SPIN>(p_ref_list, 1, {true, true});
+
+  //All the gradients must be back to their initial values
+  const std::vector<Grad> grads_ref =
+      {{Value(0.13416635, 0.2468612), Value(-1.1165475, 0.71497753), Value(0.0178403, 0.08212244)},
+       {Value(1.00240841, 0.12371593), Value(1.62679698, -0.41080777), Value(1.81324632, 0.78589013)},
+       {Value(-1.10994555, 0.15525902), Value(-0.46335602, -0.50809713), Value(-1.751199, 0.10949589)}};
+  const std::vector<Complex> spingrads_ref = {{-1.05686704, -2.01802154},
+                                              {1.18922259, 2.80414598},
+                                              {-0.62617675, -0.51093984}};
+
+  auto check_grads = [&](const std::vector<int>& iats) {
+    for (const int iat : iats)
+    {
+      sd.mw_evalGradWithSpin(sd_ref_list, p_ref_list, iat, grads, spingrads);
+      for (int iw = 0; iw < grads.size(); iw++)
+      {
+        CHECK(grads[iw][0] == ComplexApprox(grads_ref[iat][0]));
+        CHECK(grads[iw][1] == ComplexApprox(grads_ref[iat][1]));
+        CHECK(grads[iw][2] == ComplexApprox(grads_ref[iat][2]));
+        CHECK(spingrads[iw] == ComplexApprox(spingrads_ref[iat]));
+      }
+    }
+  };
+
+  //The inverse row of particle 1 is only available again once its own update is completed
+  check_grads({0, 2});
+  sd.mw_completeUpdates(sd_ref_list);
+  check_grads({0, 1, 2});
 }
 
 TEST_CASE("DiracDeterminantBatched_spinor_update", "[wavefunction][fermion]")
 {
-  /* Uncomment when DelayedUpdateBatched::mw_evalGradWithSpin is implemented
+  // no delay and maximum delay 2
+  for (const int delay_rank : {1, 2})
+  {
 #if defined(ENABLE_OFFLOAD) && defined(ENABLE_CUDA)
-  test_DiracDeterminantBatched_spinor_update<
-      PlatformKind::CUDA>(1, DetMatInvertor::ACCEL);
-  test_DiracDeterminantBatched_spinor_update<
-      PlatformKind::CUDA>(1, DetMatInvertor::HOST);
+    test_DiracDeterminantBatched_spinor_update<PlatformKind::CUDA>(delay_rank, DetMatInvertor::ACCEL);
+    test_DiracDeterminantBatched_spinor_update<PlatformKind::CUDA>(delay_rank, DetMatInvertor::HOST);
 #endif
-*/
-  test_DiracDeterminantBatched_spinor_update<PlatformKind::OMPTARGET>(1, DetMatInvertor::ACCEL);
-  test_DiracDeterminantBatched_spinor_update<PlatformKind::OMPTARGET>(1, DetMatInvertor::HOST);
+    test_DiracDeterminantBatched_spinor_update<PlatformKind::OMPTARGET>(delay_rank, DetMatInvertor::ACCEL);
+    test_DiracDeterminantBatched_spinor_update<PlatformKind::OMPTARGET>(delay_rank, DetMatInvertor::HOST);
+  }
 }
 #endif
 } // namespace qmcplusplus

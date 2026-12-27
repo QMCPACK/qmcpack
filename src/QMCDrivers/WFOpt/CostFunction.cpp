@@ -38,7 +38,7 @@ namespace qmcplusplus
 {
 CostFunction::CostFunction(ParticleSet& w,
                                                TrialWaveFunction& psi,
-                                               QMCHamiltonian& h,
+                                               const QMCHamiltonian& h,
                                                SampleStack& samples,
                                                const std::vector<int>& walkers_per_crowd,
                                                Communicate& comm)
@@ -304,7 +304,6 @@ void CostFunction::checkConfigurations(EngineHandle& handle)
   }
   //    synchronize the random number generator with the node
   (*MoverRng[0]) = (*RngSaved[0]);
-  H.setRandomGenerator(MoverRng[0]);
 
 
   // Create crowd-local storage for evaluation
@@ -502,7 +501,6 @@ void CostFunction::checkConfigurationsSR(EngineHandle& handle)
   }
   //    synchronize the random number generator with the node
   (*MoverRng[0]) = (*RngSaved[0]);
-  H.setRandomGenerator(MoverRng[0]);
 
 
   // Create crowd-local storage for evaluation
@@ -683,7 +681,6 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
   {
     // synchronize the random number generator with the node
     (*MoverRng[0]) = (*RngSaved[0]);
-    H.setRandomGenerator(MoverRng[0]);
   }
 
   // Ensure number of samples did not change after getConfiguration

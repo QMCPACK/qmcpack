@@ -249,7 +249,7 @@ void QMCUpdateBase::initWalkersForPbyP(WalkerIter_t it, WalkerIter_t it_end)
     // a particular case, no walker enters in this call.
     // but need to free the memory of Psi.
     Walker_t dummy_walker(W.getTotalNum());
-    dummy_walker.Properties = W.Properties;
+    dummy_walker.Properties.resize(1, W.PropertyList.size());
     dummy_walker.registerData();
     Psi.registerData(W, dummy_walker.DataSet);
   }

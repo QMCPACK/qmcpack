@@ -184,7 +184,7 @@ public:
   virtual bool get(std::ostream& os) const = 0;
 
   // TODO: add docs
-  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const = 0;
+  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const = 0;
 
   //////// VIRTUAL FUNCTIONS ////////////////
 
@@ -472,7 +472,7 @@ public:
 
    * @param collection 
    */
-  virtual void createResource(ResourceCollection& collection) const;
+  virtual void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const;
 
   /**
    * @brief Acquire a shared resource from a collection
@@ -515,10 +515,6 @@ public:
   virtual void getRequiredTraces(TraceManager& tm);
 #endif
 
-  // TODO: add docs
-
-  virtual void informOfPerParticleListener() { has_listener_ = true; }
-
   bool isClassical() const noexcept;
   bool isQuantum() const noexcept;
   bool isClassicalClassical() const noexcept;
@@ -538,8 +534,6 @@ public:
    * @return false 
    */
   bool isNonLocal() const noexcept;
-
-  bool hasListener() const noexcept;
 #if !defined(REMOVE_TRACEMANAGER)
 
   /**
@@ -653,11 +647,6 @@ private:
   Array<RealType, 1>* value_sample_;
 #endif
 
-  /** Is there a per particle listener
-   *  sadly this is necessary due to state machines
-   */
-  bool has_listener_ = false;
-
   ///quantum_domain_ of the (particle) operator, default = no_quantum_domain
   QuantumDomains quantum_domain_;
   ///energy domain of the operator (kinetic/potential), default = no_energy_domain
@@ -699,7 +688,7 @@ public:
 
 private:
   inline Return_t evaluate(TrialWaveFunction& psi, ParticleSet& pset) final { return evaluate(pset); }
-  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, TrialWaveFunction& psi) const final
+  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, const TrialWaveFunction& psi) const final
   {
     return makeClone(pset);
   }

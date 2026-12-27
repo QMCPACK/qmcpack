@@ -92,7 +92,7 @@ private:
 
   void set_norm_factor();
 
-  ParticleSet& getParticleSet(PSPool& psetpool, const std::string& psname) const;
+  const ParticleSet& getParticleSet(const PSPool& psetpool, const std::string& psname) const;
 
 private:
   const PairCorrelationInput& input_;

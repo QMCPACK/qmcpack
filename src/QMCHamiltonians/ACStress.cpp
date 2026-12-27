@@ -32,7 +32,7 @@ ACStress::ACStress(ParticleSet& target, TrialWaveFunction& psi_in, QMCHamiltonia
   psi_in.getOrCreateTWFFastDerivWrapper(target);
 }
 
-std::unique_ptr<OperatorBase> ACStress::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> ACStress::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   APP_ABORT("ACStress::makeClone(ParticleSet&,TrialWaveFunction&) shouldn't be called");
   return nullptr;

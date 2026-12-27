@@ -64,14 +64,14 @@ public:
     return true;
   }
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
 
   void addComponent(int groupID, std::unique_ptr<SOECPComponent>&& pp);
 
   void setRandomGenerator(RandomBase<FullPrecRealType>* rng) override { my_rng_ = rng; }
 
   //initialize shared resource and hand to collection
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   //acquire a shared resource
   void acquireResource(ResourceCollection& collection, const RefVectorWithLeader<OperatorBase>& o_list) const override;
