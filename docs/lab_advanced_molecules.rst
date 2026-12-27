@@ -1063,12 +1063,12 @@ A QMCPACK wavefunction XML block is a combination of a determinantset,
 which contains the antisymmetric part of the wavefunction and one or
 more Jastrow blocks. The syntax of the antisymmetric block depends on
 whether the wavefunction is a single determinant or a multideterminant
-expansion. :ref:`Listing 62 <Listing 62>` shows the general
+expansion. :numref:`Listing 62` shows the general
 structure of the single-determinant case. The determinantset block is
 composed of a basisset block, which defines the atomic orbital basis
 set, and a slaterdeterminant block, which defines the SPOs and
 occupation numbers of the Slater determinant.
-:ref:`Listing 63 <Listing 63>` shows a (piece of a) sample
+:numref:`Listing 63` shows a (piece of a) sample
 of a slaterdeterminant block. The slaterdeterminant block consists of
 two determinant blocks, one for each electron spin. The parameter “size”
 in the determinant block refers to the number of SPOs present while the
@@ -1098,7 +1098,7 @@ basis functions per SPO.
     -0.00000000000000e+00 -3.20000000000000e-05  1.60000000000000e-05  1.60000000000000e-05
     -0.00000000000000e+00 -0.00000000000000e+00 -0.00000000000000e+00  7.00000000000000e-06
 
-:ref:`Listing 64 <Listing 64>` shows the general structure of the multideterminant case.
+:numref:`Listing 64` shows the general structure of the multideterminant case.
 Similar to the
 single-determinant case, the determinantset must contain a basisset block. This definition is
 identical to the one described previously. In this case, the definition of the SPOs
@@ -1176,7 +1176,7 @@ should be aware of.
    list.
 
 The remaining part of the determinantset block is the definition of Jastrow factor. Any
-number of these can be defined. :ref:`Listing 65 <Listing 65>` shows a sample Jastrow
+number of these can be defined. :numref:`Listing 65` shows a sample Jastrow
 block including 1-, 2- and 3-body terms. This is the standard block produced by
 ``convert4qmc`` with the option -add3BodyJ (this particular example is for a water molecule).
 Optimization of individual radial functions can be turned on/off using the “optimize”

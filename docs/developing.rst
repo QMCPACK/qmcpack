@@ -1132,7 +1132,7 @@ Lightweight representation of a Markov chain walker's state. It is managed durin
 
 Walker Identifiers (walker_id)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-The ``Walker::walker_id_`` and ``Walker::parent_id_`` allow logging walkers for later constructing trajectories etc. The basic data relations involved are shown in :numref:`fig1`. In each QMC section each walker ID will be unique and is generated using the equation
+The ``Walker::walker_id_`` and ``Walker::parent_id_`` allow logging walkers for later constructing trajectories etc. The basic data relations involved are shown in :numref:`walker-id-diagram`. In each QMC section each walker ID will be unique and is generated using the equation
 
 .. math::
   :label: eq_walker_id
@@ -1141,10 +1141,12 @@ The ``Walker::walker_id_`` and ``Walker::parent_id_`` allow logging walkers for 
 
 where ``num_walkers_created_`` is a member variable of the sole ```MCPopulation`` object on the rank and initially set to 0. Each walkers ``parent_id`` is set to 0 when it is constructed and is assigned to ``walker_id`` of the walker it is transferred or copied from. If that assignment is from previous section's or run's ``WalkerConfigurations`` object then the value of the ``Walker::getWalkerID()`` is multiplied by -1. If the Walker's initial configuration comes from the golden particle set the parent_id will be 0.
 
-.. _fig1:
+.. _walker-id-diagram:
 .. figure:: /uml/WalkerID_chen.pdf
     :width: 400
     :align: center
+
+    Relationships between walkers, their parents, moves, and simulation steps.
 
 During DMC branching and load-balancing, there are two distinct mechanisms by which new walkers appear on each rank.
 One is when a walker is transferred from another rank, the other is when walkers of multiplicity >= 2 are split.
