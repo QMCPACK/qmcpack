@@ -58,7 +58,7 @@ public:
 };
 } // namespace testing
 
-void doSOECPotentialTest(bool use_VPs)
+void doSOECPotentialTest(bool use_VPs, bool ragged_jobs = false)
 {
   using Real         = QMCTraits::RealType;
   using FullPrecReal = QMCTraits::FullPrecRealType;
@@ -182,6 +182,12 @@ void doSOECPotentialTest(bool use_VPs)
   ECPComponentBuilder ecp_comp_builder("test_read_soecp", c);
   REQUIRE(ecp_comp_builder.read_pp_file("so_ecp_test.xml"));
   UPtr<SOECPComponent> so_ecp_comp = std::move(ecp_comp_builder.pp_so);
+  if (ragged_jobs)
+  {
+    const Real outside_cutoff = so_ecp_comp->getRmax() + 1;
+    elec2.R[0]                = {outside_cutoff, 0, 0};
+    elec2.R[1]                = {0, outside_cutoff, 0};
+  }
   so_ecp.addComponent(0, std::move(so_ecp_comp));
   UPtr<OperatorBase> so_ecp2_ptr = so_ecp.makeClone(elec2, *psi_clone);
   auto& so_ecp2                  = dynamic_cast<SOECPotential&>(*so_ecp2_ptr);
@@ -219,6 +225,18 @@ void doSOECPotentialTest(bool use_VPs)
 
   ParticleSet::mw_update(p_list);
   TrialWaveFunction::mw_evaluateLog(twf_list, p_list);
+
+  if (ragged_jobs)
+  {
+    // Only the first walker contributes jobs to the no-VP batch.
+    const auto value = so_ecp.evaluateDeterministic(psi, elec);
+    REQUIRE(value == Approx(-3.530511241));
+    REQUIRE(so_ecp2.evaluateDeterministic(*psi_clone, elec2) == Approx(0.0));
+    testing::TestSOECPotential::mw_evaluateImpl(o_list, twf_list, p_list, std::nullopt, true);
+    CHECK(so_ecp.getValue() == Approx(value));
+    CHECK(so_ecp2.getValue() == Approx(0.0));
+    return;
+  }
 
   ListenerOption<Real> listener_opt{listeners, ion_listeners};
   testing::TestSOECPotential::mw_evaluateImpl(o_list, twf_list, p_list, listener_opt, true);
@@ -296,5 +314,7 @@ TEST_CASE("SOECPotential", "[hamiltonian]")
   //do test without VPs. This uses legacy APIs for TWF in the mw_ SOECP APIs
   doSOECPotentialTest(false);
 }
+
+TEST_CASE("SOECPotential no-VP fallback with ragged job counts", "[hamiltonian]") { doSOECPotentialTest(false, true); }
 
 } // namespace qmcplusplus

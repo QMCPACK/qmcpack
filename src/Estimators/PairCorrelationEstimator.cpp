@@ -10,7 +10,9 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "PairCorrelationEstimator.h"
+#include <limits>
 #include <set>
+#include "CPU/math.hpp"
 #include "OperatorEstBase.h"
 #include <DistanceTable.h>
 
@@ -29,7 +31,7 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
     n_vec_[i] = elecs.last(i) - elecs.first(i);
   n_e_ = elecs.getTotalNum();
 
-  d_aa_id_ = elecs.addTable(elecs, DTModes::NEED_FULL_TABLE_ON_HOST_AFTER_DONEPBYP);
+  d_aa_id_ = elecs.addTable(elecs, DTModes::ALL_OFF);
 
   // legacy behavior is that the input rmax wins these are overwritten by input tags for rmax
   if (elecs.getLattice().SuperCellEnum)
@@ -43,6 +45,12 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
     volume_ = 1.0;
   }
 
+  if (!qmcplusplus::isfinite(rmax_) || rmax_ <= 0 ||
+      (input_.get_explicit_set_delta() &&
+       (!qmcplusplus::isfinite(input_.get_delta()) || input_.get_delta() <= 0)) ||
+      input_.get_nbins() <= 0)
+    throw UniformCommunicateError("PairCorrelation requires positive, finite rmax and dr and a positive bin count");
+
   // This reproduces as well I as I could figure it out the behavior
   // of the legacy gofr wrt different combinations of input atrributes
   if (input_.get_explicit_set_nbins() && !(input_.get_explicit_set_delta()))
@@ -52,8 +60,11 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
   }
   else if (!(input_.get_explicit_set_nbins()) && input_.get_explicit_set_delta())
   {
-    delta_    = input_.get_delta();
-    num_bins_ = static_cast<int>(rmax_ / delta_);
+    delta_ = input_.get_delta();
+    const Real bins = std::floor(rmax_ / delta_);
+    if (!qmcplusplus::isfinite(bins) || bins < 1 || bins > static_cast<double>(std::numeric_limits<int>::max()))
+      throw UniformCommunicateError("PairCorrelation rmax/dr does not yield a supported number of full bins");
+    num_bins_ = static_cast<int>(bins);
   }
   else if (input_.get_explicit_set_nbins() && input_.get_explicit_set_delta())
   {
@@ -78,6 +89,7 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
     delta_    = rmax_ / static_cast<Real>(num_bins_);
   }
 
+  rmax_ = std::min(rmax_, static_cast<Real>(num_bins_) * delta_);
   delta_inv_ = 1.0 / delta_;
 
   std::map<int, int> pair_map;
@@ -92,28 +104,10 @@ PairCorrelationEstimator::PairCorrelationEstimator(const PairCorrelationInput& p
       ++npairs;
     }
 
-  // source-target tables
-  std::vector<std::string> slist, dlist;
-  const int ntables = elecs.getNumDistTables();
-  for (int k = 0; k < ntables; ++k)
-    if (elecs.getName() != elecs.getDistTable(k).get_origin().getName())
-      dlist.push_back(elecs.getDistTable(k).get_origin().getName());
-
   std::set<int> others_sorted;
-  auto& sources = input_.get_sources();
-  for (int i = 0; i < sources.size(); ++i)
-  {
-    int k = 0;
-    while (k < dlist.size())
-    {
-      if (slist[i] == dlist[k])
-      {
-        others_sorted.insert(k + 1);
-        break;
-      }
-      ++k;
-    }
-  }
+  for (const auto& source : input_.get_sources())
+    if (source != elecs.getName())
+      others_sorted.insert(elecs.addTable(getParticleSet(pset_pool, source)));
   other_ids_.resize(others_sorted.size());
   other_offsets_.resize(others_sorted.size());
   copy(others_sorted.begin(), others_sorted.end(), other_ids_.begin());
@@ -162,6 +156,8 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
                                           const RefVector<QMCHamiltonian>& hams,
                                           RandomBase<FullPrecReal>& rng)
 {
+  DistanceTable::DistRow dist(n_e_);
+  DistanceTable::DisplRow displ(n_e_);
   for (int iw = 0; iw < walkers.size(); ++iw)
   {
     Real weight       = walkers[iw].get().Weight;
@@ -169,17 +165,17 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
     const auto& dii(pset.getDistTableAA(d_aa_id_));
     for (int iat = 1; iat < dii.centers(); ++iat)
     {
-      const auto& dist = dii.getDistRow(iat);
-      const int ig     = pset.GroupID[iat];
+      dii.evalRow(pset, iat, dist, displ, 0, iat);
+      const int ig = pset.GroupID[iat];
       for (int j = 0; j < iat; ++j)
       {
         const Real r = dist[j];
         if (r < rmax_)
         {
-          const int loc     = static_cast<int>(delta_inv_ * r);
+          const int loc     = std::min(static_cast<int>(delta_inv_ * r), num_bins_ - 1);
           const int jg      = pset.GroupID[j];
           const int pair_id = gen_pair_id(ig, jg, num_species_);
-          data_[pair_id * num_bins_ + loc] += norm_factor_(pair_id + 1, loc);
+          data_[pair_id * num_bins_ + loc] += weight * norm_factor_(pair_id + 1, loc);
         }
       }
     }
@@ -198,8 +194,8 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
           if (r < rmax_)
           {
             int toff = (gid[j] + koff) * num_bins_;
-            int loc  = static_cast<int>(delta_inv_ * r);
-            data_[toff + loc] += norm_factor_(0, loc) * overNI;
+            int loc  = std::min(static_cast<int>(delta_inv_ * r), num_bins_ - 1);
+            data_[toff + loc] += weight * norm_factor_(0, loc) * overNI;
           }
         }
       }
@@ -208,13 +204,12 @@ void PairCorrelationEstimator::accumulate(const RefVector<MCPWalker>& walkers,
   }
 }
 
-ParticleSet& PairCorrelationEstimator::getParticleSet(PSPool& pset_pool, const std::string& psname) const
+const ParticleSet& PairCorrelationEstimator::getParticleSet(const PSPool& pset_pool, const std::string& psname) const
 {
   auto pset_iter(pset_pool.find(psname));
   if (pset_iter == pset_pool.end())
   {
-    throw UniformCommunicateError("Particle set pool does not contain \"" + psname +
-                                  "\" so StructureFactorEstimator::get_particleset fails!");
+    throw UniformCommunicateError("PairCorrelation source particle set \"" + psname + "\" was not found");
   }
   return *(pset_iter->second.get());
 }
@@ -262,8 +257,8 @@ void PairCorrelationEstimator::set_norm_factor()
   /*
      Number of species-pair-specific gofr's to compute
      E.g. "uu", "dd", "ud", & etc.
-     Note the addition +1 bin, which is for the total gofr of the system
-     (which seems not to get saved to h5 file. Why compute it then?)
+     The additional channel holds the electron-ion normalization before
+     dividing by the number of source ions.
   */
   const Real n_channels = num_species_ * (num_species_ - 1) / 2 + num_species_ + 1;
   norm_factor_.resize(n_channels, num_bins_);
@@ -275,24 +270,16 @@ void PairCorrelationEstimator::set_norm_factor()
      Nid the number of particles expected for a uniformly random distribution
      with the same number density
   */
-  Real r_bin_start       = 0.;
-  const Real ftpi        = 4. / 3 * M_PI;
-  const Real n_tot_pairs = n_e_ * (n_e_ - 1) / 2;
+  const Real ftpi = 4. / 3 * M_PI;
   for (int i = 0; i < num_bins_; i++)
   {
     // Separation for current bin
-    r_bin_start = static_cast<Real>(i) * delta_;
-
-    // Number density of pairs
-    Real rho = n_tot_pairs / volume_;
+    const Real r_bin_start = static_cast<Real>(i) * delta_;
 
     // Volume of spherical shell of thickness Delta
     Real bin_volume = ftpi * (std::pow(r_bin_start + delta_, 3) - std::pow(r_bin_start, 3));
 
-    // Expected number of pairs of particles separated by distance r assuming
-    // they are uniformly randomly distributed (ideal gas-like)
-    Real nid           = rho * bin_volume;
-    norm_factor_(0, i) = 1. / nid;
+    norm_factor_(0, i) = volume_ / (n_e_ * bin_volume);
     int indx{1};
 
     // Do same as above, but for each unique pair of species
@@ -304,8 +291,8 @@ void PairCorrelationEstimator::set_norm_factor()
       {
         const Real nn         = n_vec_[n];
         const Real npairs     = (m == n ? (nn * (nn - 1) / 2.) : (nn * nm));
-        rho                   = npairs / volume_;
-        nid                   = rho * bin_volume;
+        const Real rho        = npairs / volume_;
+        const Real nid        = rho * bin_volume;
         norm_factor_(indx, i) = 1. / nid;
         indx++;
       }

@@ -15,6 +15,7 @@
 
 
 #include "OneSplineOrbData.hpp"
+#include <fftw3.h>
 #include "spline2/einspline_impl.hpp"
 #include "einspline_helper.hpp"
 
@@ -53,7 +54,7 @@ void OneSplineOrbData::clear()
   einspline::destroy(spline_r);
   einspline::destroy(spline_i);
   if (FFTplan != nullptr)
-    fftw_destroy_plan(FFTplan);
+    fftw_destroy_plan(static_cast<fftw_plan>(FFTplan));
   FFTplan = nullptr;
 }
 
@@ -70,7 +71,7 @@ void OneSplineOrbData::fft_spline(const Vector<std::complex<double>>& cG,
                                   const bool rotate)
 {
   unpack4fftw(cG, gvecs, mesh_size_, FFTbox);
-  fftw_execute(FFTplan);
+  fftw_execute(static_cast<fftw_plan>(FFTplan));
   if (isComplex_)
   {
     if (rotate)

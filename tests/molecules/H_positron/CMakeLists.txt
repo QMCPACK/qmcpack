@@ -12,25 +12,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND H_POSITRON_SD_SCALARS "samples" "160000 0.0")
 
   qmc_run_and_check(
-    short-H_positron-sd_lcao_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    qmc_short-SD-H_Ground.in.xml
-    1
-    16
-    TRUE
-    0
-    H_POSITRON_SD_SCALARS # VMC
+    BASE_NAME short-H_positron-sd_lcao_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE qmc_short-SD-H_Ground.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES H_POSITRON_SD_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    short-H_positron-sd_lcao_hf_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    qmc_short_vmcbatch-SD-H_Ground.in.xml
-    1
-    16
-    TRUE
-    0
-    H_POSITRON_SD_SCALARS # VMC
+    BASE_NAME short-H_positron-sd_lcao_hf_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE qmc_short_vmcbatch-SD-H_Ground.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES H_POSITRON_SD_SCALARS # VMC
   )
 
   list(APPEND H_POSITRON_MD_SCALARS "kinetic" "0.66325047 0.003595")
@@ -40,25 +36,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND H_POSITRON_MD_SCALARS "samples" "160000 0.0")
 
   qmc_run_and_check(
-    short-H_positron-msd_lcao_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    qmc_short-MD-H_Ground.in.xml
-    1
-    16
-    TRUE
-    0
-    H_POSITRON_MD_SCALARS # VMC
+    BASE_NAME short-H_positron-msd_lcao_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE qmc_short-MD-H_Ground.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES H_POSITRON_MD_SCALARS # VMC
   )
 
   qmc_run_and_check(
-    short-H_positron-msd_lcao_hf_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    qmc_short_vmcbatch-MD-H_Ground.in.xml
-    1
-    16
-    TRUE
-    0
-    H_POSITRON_MD_SCALARS # VMC
+    BASE_NAME short-H_positron-msd_lcao_hf_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE qmc_short_vmcbatch-MD-H_Ground.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES H_POSITRON_MD_SCALARS # VMC
   )
 
   # Deterministic test
@@ -76,14 +68,11 @@ if(NOT QMC_COMPLEX)
   endif()
 
   qmc_run_and_check(
-    deterministic-H_positron-sd_lcao_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    det_qmc-SD-H_Ground.in.xml
-    1
-    1
-    TRUE
-    0
-    DET_H_POSITRON_SD_SCALARS # VMC
+    BASE_NAME deterministic-H_positron-sd_lcao_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE det_qmc-SD-H_Ground.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_H_POSITRON_SD_SCALARS # VMC
   )
 
   if(QMC_MIXED_PRECISION)
@@ -99,14 +88,11 @@ if(NOT QMC_COMPLEX)
   endif()
 
   qmc_run_and_check(
-    deterministic-H_positron-sd_lcao_hf_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    det_qmc_vmcbatch-SD-H_Ground.in.xml
-    1
-    1
-    TRUE
-    0
-    DET_H_POSITRON_VMCBATCH_SD_SCALARS # VMC
+    BASE_NAME deterministic-H_positron-sd_lcao_hf_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE det_qmc_vmcbatch-SD-H_Ground.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_H_POSITRON_VMCBATCH_SD_SCALARS # VMC
   )
 
 
@@ -123,14 +109,11 @@ if(NOT QMC_COMPLEX)
   endif()    
 
   qmc_run_and_check(
-    deterministic-H_positron-msd_lcao_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    det_qmc-MD-H_Ground.in.xml
-    1
-    1
-    TRUE
-    0
-    DET_H_POSITRON_MD_SCALARS # VMC
+    BASE_NAME deterministic-H_positron-msd_lcao_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE det_qmc-MD-H_Ground.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_H_POSITRON_MD_SCALARS # VMC
   )
 
   if(QMC_MIXED_PRECISION)
@@ -146,14 +129,11 @@ if(NOT QMC_COMPLEX)
   endif()
 
   qmc_run_and_check(
-    deterministic-H_positron-msd_lcao_hf_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
-    det_qmc_vmcbatch-MD-H_Ground.in.xml
-    1
-    1
-    TRUE
-    0
-    DET_H_POSITRON_VMCBATCH_MD_SCALARS # VMC
+    BASE_NAME deterministic-H_positron-msd_lcao_hf_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H_positron"
+    INPUT_FILE det_qmc_vmcbatch-MD-H_Ground.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_H_POSITRON_VMCBATCH_MD_SCALARS # VMC
   )
 
 else()

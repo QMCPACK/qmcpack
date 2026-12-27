@@ -43,7 +43,7 @@ struct MultiSlaterDetTableMethod::MultiSlaterDetTableMethodMultiWalkerResource :
 MultiSlaterDetTableMethod::MultiSlaterDetTableMethod(ParticleSet& targetPtcl,
                                                      std::vector<std::unique_ptr<MultiDiracDeterminant>>&& dets,
                                                      bool use_pre_computing)
-    : OptimizableObject("CI"),
+    : MultiSlaterDetBase("CI"),
       RatioTimer(createGlobalTimer(getClassName() + "::ratio")),
       offload_timer(createGlobalTimer(getClassName() + "::offload")),
       EvalGradTimer(createGlobalTimer(getClassName() + "::evalGrad")),
@@ -52,7 +52,6 @@ MultiSlaterDetTableMethod::MultiSlaterDetTableMethod(ParticleSet& targetPtcl,
       UpdateTimer(createGlobalTimer(getClassName() + "::updateBuffer")),
       AccRejTimer(createGlobalTimer(getClassName() + "::Accept_Reject")),
       EvaluateTimer(createGlobalTimer(getClassName() + "::evaluate")),
-      CI_Optimizable(false),
       use_pre_computing_(use_pre_computing)
 {
   Dets = std::move(dets);
@@ -75,11 +74,7 @@ void MultiSlaterDetTableMethod::initialize(std::unique_ptr<std::vector<std::vect
                                            bool optimizable,
                                            bool CI_optimizable)
 {
-  C2node         = std::move(C2node_in);
-  C              = std::move(C_in);
-  myVars         = std::move(myVars_in);
-  csf_data_      = std::move(csf_data_in);
-  CI_Optimizable = CI_optimizable;
+  initializeCI(std::move(C2node_in), std::move(C_in), std::move(myVars_in), std::move(csf_data_in), CI_optimizable);
 }
 
 MultiSlaterDetTableMethod::~MultiSlaterDetTableMethod() = default;
@@ -91,14 +86,7 @@ std::unique_ptr<WaveFunctionComponent> MultiSlaterDetTableMethod::makeClone(Part
     dets_clone.emplace_back(std::make_unique<MultiDiracDeterminant>(*det));
 
   auto clone = std::make_unique<MultiSlaterDetTableMethod>(tqp, std::move(dets_clone), use_pre_computing_);
-
-  clone->CI_Optimizable = CI_Optimizable;
-  clone->C2node         = C2node;
-  clone->C              = C;
-  clone->myVars         = myVars;
-
-  clone->csf_data_ = csf_data_;
-
+  clone->copyCIStateFrom(*this);
   return clone;
 }
 
@@ -744,67 +732,13 @@ void MultiSlaterDetTableMethod::extractOptimizableObjectRefs(UniqueOptObjRefs& o
     Dets[i]->extractOptimizableObjectRefs(opt_obj_refs);
 }
 
-void MultiSlaterDetTableMethod::checkInVariablesExclusive(OptVariables& active)
-{
-  if (CI_Optimizable && myVars->size())
-  {
-    myVars->setIndexDefault();
-    active.insertFrom(*myVars);
-  }
-}
-
 void MultiSlaterDetTableMethod::checkOutVariables(const OptVariables& active)
 {
-  if (CI_Optimizable)
-    myVars->getIndex(active);
+  checkOutCIVariables(active);
 
   for (size_t id = 0; id < Dets.size(); id++)
     if (Dets[id]->isOptimizable())
       Dets[id]->checkOutVariables(active);
-}
-
-void MultiSlaterDetTableMethod::resetParametersExclusive(const OptVariables& active)
-{
-  if (CI_Optimizable)
-  {
-    if (csf_data_)
-    {
-      ValueType* restrict CSFcoeff_p = csf_data_->coeffs.data();
-      for (int i = 0; i < csf_data_->coeffs.size() - 1; i++)
-      {
-        int loc = myVars->where(i);
-        if (loc >= 0)
-        {
-          CSFcoeff_p[i + 1] = (*myVars)[i] = active[loc];
-        }
-      }
-      int cnt                                 = 0;
-      ValueType* restrict C_p                 = C->data();
-      const RealType* restrict CSFexpansion_p = csf_data_->expansion.data();
-      for (int i = 0; i < csf_data_->dets_per_csf.size(); i++)
-      {
-        for (int k = 0; k < csf_data_->dets_per_csf[i]; k++)
-        {
-          C_p[cnt] = CSFcoeff_p[i] * CSFexpansion_p[cnt];
-          cnt++;
-        }
-      }
-      //for(int i=0; i<Dets.size(); i++) Dets[i]->resetParameters(active);
-    }
-    else
-    {
-      ValueType* restrict C_p = C->data();
-      for (int i = 0; i < C->size() - 1; i++)
-      {
-        int loc = myVars->where(i);
-        if (loc >= 0)
-        {
-          C_p[i + 1] = (*myVars)[i] = active[loc];
-        }
-      }
-      //for(int i=0; i<Dets.size(); i++) Dets[i]->resetParameters(active);
-    }
-  }
 }
 
 void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
@@ -813,18 +747,8 @@ void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
                                                     Vector<ValueType>& dhpsioverpsi)
 {
   evaluateDerivativesWF(P, optvars, dlogpsi);
-  if (CI_Optimizable)
+  if (hasActiveCIVars())
   {
-    bool recalculate(false);
-    for (int k = 0; k < myVars->size(); ++k)
-    {
-      int kk = myVars->where(k);
-      if (kk < 0)
-        continue;
-      recalculate = true;
-    }
-    // need to modify for CSF later on, right now assume Slater Det basis
-    if (recalculate)
     {
       ValueType psiinv = static_cast<ValueType>(PsiValue(1.0) / psi_ratio_to_ref_det_);
       laplSum.resize(Dets.size());
@@ -977,18 +901,8 @@ void MultiSlaterDetTableMethod::evaluateDerivativesWF(ParticleSet& P,
                                                       const OptVariables& optvars,
                                                       Vector<ValueType>& dlogpsi)
 {
-  if (CI_Optimizable)
+  if (hasActiveCIVars())
   {
-    bool recalculate(false);
-    for (int k = 0; k < myVars->size(); ++k)
-    {
-      int kk = myVars->where(k);
-      if (kk < 0)
-        continue;
-      recalculate = true;
-    }
-
-    if (recalculate)
     {
       Vector<ValueType> dlogpsi_local;
       evaluateDerivativesMSD(dlogpsi_local);
@@ -1025,21 +939,13 @@ void MultiSlaterDetTableMethod::calcIndividualDetRatios(Vector<ValueType>& ratio
   }
 }
 
-const std::vector<WaveFunctionComponent::ValueType>& MultiSlaterDetTableMethod::getLinearExpansionCoefs() const
-{
-  // CI only for now
-  assert(!csf_data_);
-  return *C;
-}
-
-
 void MultiSlaterDetTableMethod::evaluateDerivativesMSD(Vector<ValueType>& dlogpsi,
-                                                       std::optional<std::pair<unsigned, PsiValue>> move) const
+                                                       std::optional<unsigned> move_det_id) const
 {
   // when not using a new position, the result doesn't get affected by det_id, thus choose 0.
-  const unsigned det_id  = move ? move->first : 0;
-  const auto& detValues0 = move ? Dets[det_id]->getNewRatiosToRefDet() : Dets[det_id]->getRatiosToRefDet();
-  const ValueType psiinv = static_cast<ValueType>(PsiValue(1.0) / (move ? move->second : psi_ratio_to_ref_det_));
+  const unsigned det_id  = move_det_id.value_or(0);
+  const auto& detValues0 = move_det_id ? Dets[det_id]->getNewRatiosToRefDet() : Dets[det_id]->getRatiosToRefDet();
+  const ValueType psiinv = static_cast<ValueType>(PsiValue(1.0) / psi_ratio_to_ref_det_);
 
   if (csf_data_) // CSF
   {
@@ -1077,54 +983,53 @@ void MultiSlaterDetTableMethod::evaluateDerivativesMSD(Vector<ValueType>& dlogps
   }
 }
 
-void MultiSlaterDetTableMethod::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                                    const OptVariables& optvars,
-                                                    std::vector<ValueType>& ratios,
-                                                    Matrix<ValueType>& dratios)
+void MultiSlaterDetTableMethod::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                            const OptVariables& optvars,
+                                                            const std::vector<ValueType>& weights,
+                                                            const std::vector<ValueType>& comp_ratios,
+                                                            Vector<ValueType>& dhpsioverpsi)
 {
-  const unsigned det_id = getDetID(VP.refPtcl);
+  if (!hasActiveCIVars())
+    return;
 
-  bool recalculate(false);
-  if (CI_Optimizable)
-    for (int k = 0; k < myVars->size(); ++k)
-    {
-      int kk = myVars->where(k);
-      if (kk < 0)
-        continue;
-      recalculate = true;
-    }
+  const size_t nq = comp_ratios.size();
+  assert(weights.size() == nq);
+  assert(VP.getTotalNum() == nq);
+
+  const unsigned det_id = getDetID(VP.refPtcl);
 
   // calculate derivatives based on the reference electron position
   Vector<ValueType> dlogpsi_ref, dlogpsi_vp;
-  if (recalculate)
-    evaluateDerivativesMSD(dlogpsi_ref);
+  evaluateDerivativesMSD(dlogpsi_ref);
 
-  for (size_t iat = 0; iat < VP.getTotalNum(); ++iat)
+  const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
+  assert(dlogpsi_ref.size() == nparams);
+
+  ValueType w_sum(0);
+  for (size_t iat = 0; iat < nq; ++iat)
+    w_sum += weights[iat] * comp_ratios[iat];
+
+  for (int i = 0; i < nparams; i++)
+  {
+    int kk = myVars->where(i);
+    if (kk < 0)
+      continue;
+    dhpsioverpsi[kk] -= w_sum * dlogpsi_ref[i];
+  }
+
+  for (size_t iat = 0; iat < nq; ++iat)
   {
     Dets[det_id]->evaluateDetsForPtclMove(VP, iat, VP.refPtcl);
-    const OffloadVector<ValueType>& detValues0 = Dets[det_id]->getNewRatiosToRefDet();
+    const ValueType wq_ref = weights[iat] * static_cast<ValueType>(Dets[det_id]->getRefDetRatio());
+    evaluateDerivativesMSD(dlogpsi_vp, det_id);
+    assert(dlogpsi_vp.size() == nparams);
 
-    // calculate VP ratios
-    PsiValue psiNew = computeRatio_NewMultiDet_to_NewRefDet(det_id);
-    ratios[iat]     = Dets[det_id]->getRefDetRatio();
-    if (ratios[iat] != ValueType(0))
-      ratios[iat] *= psiNew / psi_ratio_to_ref_det_;
-
-    // calculate VP ratios derivatives
-    if (recalculate)
+    for (int i = 0; i < nparams; i++)
     {
-      evaluateDerivativesMSD(dlogpsi_vp, std::make_pair(det_id, psiNew));
-
-      const size_t nparams = csf_data_ ? csf_data_->coeffs.size() - 1 : C->size() - 1;
-      assert(dlogpsi_vp.size() == nparams);
-
-      for (int i = 0; i < nparams; i++)
-      {
-        int kk = myVars->where(i);
-        if (kk < 0)
-          continue;
-        dratios[iat][kk] = dlogpsi_vp[i] - dlogpsi_ref[i];
-      }
+      int kk = myVars->where(i);
+      if (kk < 0)
+        continue;
+      dhpsioverpsi[kk] += wq_ref * dlogpsi_vp[i];
     }
   }
 }
@@ -1263,5 +1168,14 @@ void MultiSlaterDetTableMethod::registerTWFFastDerivWrapper(const ParticleSet& P
     Dets[i]->registerTWFFastDerivWrapper(P, twf);
   }
   twf.addMultiSlaterDet(P, this);
+}
+
+std::vector<TWFFastDerivWrapper::MultiDiracDetView> MultiSlaterDetTableMethod::getMultiDiracDetViews() const
+{
+  std::vector<TWFFastDerivWrapper::MultiDiracDetView> views;
+  views.reserve(Dets.size());
+  for (const auto& det : Dets)
+    views.push_back(TWFFastDerivWrapper::MultiDiracDetView::from(*det));
+  return views;
 }
 } // namespace qmcplusplus

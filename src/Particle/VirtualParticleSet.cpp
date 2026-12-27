@@ -54,9 +54,9 @@ VirtualParticleSet::VirtualParticleSet(const ParticleSet& p, size_t dt_count_lim
   {
     size_t tid = DistTables.size();
     auto& dt   = p.getDistTable(i);
-    DistTables.push_back(createDistanceTable(dt.get_origin(), myName, null_out));
-    if (!(dt.getModes() & DTModes::NEED_VP_FULL_TABLE_ON_HOST))
-      DistTables[tid]->setModes(DTModes::MW_EVALUATE_RESULT_NO_TRANSFER_TO_HOST);
+    DistTables.push_back(createDistanceTableAB(dt.get_origin(), myName, null_out));
+    if (dt.getModes() & DTModes::NEED_VP_FULL_TABLE_ON_HOST)
+      DistTables[tid]->setModes(DTModes::NEED_VP_FULL_TABLE_ON_HOST);
     app_debug() << "  ... VirtualParticleSet::VirtualParticleSet Create Table #" << tid << " "
                 << DistTables[tid]->getName() << std::endl;
   }
@@ -120,6 +120,29 @@ const RefVectorWithLeader<const DistanceTableAB> VirtualParticleSet::extractDTRe
     dt_list.push_back(d_table);
   }
   return dt_list;
+}
+
+RefVectorWithLeader<const DynamicCoordinates> VirtualParticleSet::extractCoordsRefList(
+    const RefVectorWithLeader<const VirtualParticleSet>& vp_list)
+{
+  RefVectorWithLeader<const DynamicCoordinates> coords_list(vp_list.getLeader().getCoordinates());
+  coords_list.reserve(vp_list.size());
+  for (const VirtualParticleSet& vp : vp_list)
+    coords_list.push_back(vp.getCoordinates());
+  return coords_list;
+}
+
+void VirtualParticleSet::mw_updateDistTables(const RefVectorWithLeader<VirtualParticleSet>& vp_list)
+{
+  auto& vp_leader = vp_list.getLeader();
+  for (VirtualParticleSet& vp : vp_list)
+    vp.coordinates_->setAllParticlePos(vp.R);
+
+  auto& dts = vp_leader.DistTables;
+  for (size_t i = 0; i < dts.size(); ++i)
+    if (dts[i]->getModes() & DTModes::NEED_VP_FULL_TABLE_ON_HOST)
+      for (VirtualParticleSet& vp : vp_list)
+        vp.DistTables[i]->evaluate(vp);
 }
 
 
@@ -202,9 +225,6 @@ void VirtualParticleSet::mw_makeMoves(const RefVectorWithLeader<VirtualParticleS
   auto& mw_refPctls = vp_leader.getMultiWalkerRefPctls();
   mw_refPctls.resize(nVPs);
 
-  RefVectorWithLeader<ParticleSet> p_list(vp_leader);
-  p_list.reserve(vp_list.size());
-
   size_t ivp = 0;
   for (int iw = 0; iw < vp_list.size(); iw++)
   {
@@ -225,12 +245,11 @@ void VirtualParticleSet::mw_makeMoves(const RefVectorWithLeader<VirtualParticleS
         vp.spins[k] = refp_list[iw].spins[vp.refPtcl]; //no spin deltas in this API
       mw_refPctls[ivp] = vp.refPtcl;
     }
-    p_list.push_back(vp);
   }
   assert(ivp == nVPs);
 
   mw_refPctls.updateTo();
-  ParticleSet::mw_update(p_list);
+  mw_updateDistTables(vp_list);
 }
 
 void VirtualParticleSet::mw_makeMovesWithSpin(const RefVectorWithLeader<VirtualParticleSet>& vp_list,
@@ -253,9 +272,6 @@ void VirtualParticleSet::mw_makeMovesWithSpin(const RefVectorWithLeader<VirtualP
   auto& mw_refPctls = vp_leader.getMultiWalkerRefPctls();
   mw_refPctls.resize(nVPs);
 
-  RefVectorWithLeader<ParticleSet> p_list(vp_leader);
-  p_list.reserve(vp_list.size());
-
   size_t ivp = 0;
   for (int iw = 0; iw < vp_list.size(); iw++)
   {
@@ -277,12 +293,11 @@ void VirtualParticleSet::mw_makeMovesWithSpin(const RefVectorWithLeader<VirtualP
       vp.spins[k]      = refp_list[iw].spins[vp.refPtcl] + deltaS[k];
       mw_refPctls[ivp] = vp.refPtcl;
     }
-    p_list.push_back(vp);
   }
   assert(ivp == nVPs);
 
   mw_refPctls.updateTo();
-  ParticleSet::mw_update(p_list);
+  mw_updateDistTables(vp_list);
 }
 
 } // namespace qmcplusplus

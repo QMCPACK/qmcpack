@@ -16,7 +16,7 @@
 #ifndef QMCPLUSPLUS_FAKEFUNCTOR_H
 #define QMCPLUSPLUS_FAKEFUNCTOR_H
 
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include <cmath>
 #include "OhmmsPETE/TinyVector.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
@@ -24,30 +24,33 @@
 namespace qmcplusplus
 {
 template<class T>
-struct FakeFunctor : public OptimizableFunctorBase
+struct FakeFunctor : public RadialFunctor<T>
 {
-  ///default constructor
-  FakeFunctor(const std::string& my_name) : OptimizableFunctorBase(my_name) {}
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
 
-  constexpr static bool isOMPoffload() { return false; }
+  ///default constructor
+  FakeFunctor(const std::string& my_name) : RadialFunctor<T>(my_name) {}
 
   void setCusp(real_type cusp) override {}
 
-  OptimizableFunctorBase* makeClone() const override { return new FakeFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new FakeFunctor(*this); }
 
   void reset() override {}
 
-  inline real_type evaluate(real_type r) const { return 0.0; }
+  inline real_type evaluate(real_type r) const override { return 0.0; }
 
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     dudr   = 0.0;
     d2udr2 = 0.0;
     return 0.0;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     dudr   = 0.0;
     d2udr2 = 0.0;
@@ -59,64 +62,24 @@ struct FakeFunctor : public OptimizableFunctorBase
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   { return 0.0; }
-
-  static void mw_evaluateV(const int num_groups,
-                           const FakeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  {}
 
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
-  {}
-
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const FakeFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             T* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const T* mw_dist, // [nw][DIM+1][n_padded]
-                             T* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {}
 
   inline real_type f(real_type r) override { return evaluate(r); }
 
   inline real_type df(real_type r) override { return 0.0; }
-
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const FakeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           T* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const T* mw_dist, // [nw][DIM+1][n_padded]
-                           T* mw_allUat,     // [nw][DIM+2][n_padded]
-                           T* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  {}
 
   inline bool evaluateDerivatives(real_type r, std::vector<TinyVector<real_type, 3>>& derivs) override
   {

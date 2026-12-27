@@ -84,8 +84,8 @@ set(DRIVER_TEST_SRC
     test_DMCBatched.cpp
     test_L2Diffusion.cpp
     test_SFNBranch.cpp
-    test_QMCCostFunctionBatched.cpp
-    test_QMCCostFunctionBase.cpp
+    test_CostFunction.cpp
+    test_CostFunctionInput.cpp
     test_LinearMethod.cpp
     test_ConjugateGradient.cpp
     test_Eigensolver.cpp

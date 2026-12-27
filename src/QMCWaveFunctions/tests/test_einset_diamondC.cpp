@@ -331,6 +331,133 @@ TEST_CASE("Einspline SPO from HDF diamond_1x1x1", "[wavefunction]")
   }
 }
 
+// Strain derivatives of the orbitals under the strained-coordinate convention phi_eps(r') = phi(r):
+//   d phi / d e_{mu,nu} = 0,  d (d_lambda phi) / d e_{mu,nu} = -delta_{lambda,mu} d_nu phi,
+//   d (laplacian phi) / d e_{mu,nu} = -2 d_mu d_nu phi.
+// The single-component and all-components entry points of SPOSet must reproduce this exactly.
+void test_einset_diamond_strain(bool use_offload)
+{
+  using ValueMatrix = SPOSet::ValueMatrix;
+  using GradMatrix  = SPOSet::GradMatrix;
+  using ValueType   = SPOSet::ValueType;
+
+  Communicate& c(*OHMMS::Controller);
+
+  Lattice lattice;
+  lattice.R = {3.37316115, 3.37316115, 0.0, 0.0, 3.37316115, 3.37316115, 3.37316115, 0.0, 3.37316115};
+
+  ParticleSetPool ptcl = ParticleSetPool(c);
+  ptcl.createSimulationCellByLattice(lattice);
+  auto ions_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  auto elec_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+  ParticleSet& ions_(*ions_uptr);
+  ParticleSet& elec_(*elec_uptr);
+
+  ions_.setName("ion");
+  ptcl.addParticleSet(std::move(ions_uptr));
+  ions_.create({2});
+  ions_.R[0] = {0.0, 0.0, 0.0};
+  ions_.R[1] = {1.68658058, 1.68658058, 1.68658058};
+  ions_.update();
+
+  elec_.setName("elec");
+  ptcl.addParticleSet(std::move(elec_uptr));
+  elec_.create({2});
+  elec_.R[0] = {0.1, 0.2, 0.3};
+  elec_.R[1] = {0.0, 1.0, 0.5};
+  elec_.update();
+
+  SpeciesSet& tspecies       = elec_.getSpeciesSet();
+  int upIdx                  = tspecies.addSpecies("u");
+  int chargeIdx              = tspecies.addAttribute("charge");
+  tspecies(chargeIdx, upIdx) = -1;
+
+  std::string spo_xml = R"XML(
+<sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget">
+    <sposet name="updet" size="8"/>
+</sposet_collection>)XML";
+  if (!use_offload)
+    spo_xml = std::regex_replace(spo_xml, std::regex("omptarget"), "no");
+
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(spo_xml));
+  xmlNodePtr root = doc.getRoot();
+  xmlNodePtr ein1 = xmlFirstElementChild(root);
+
+  EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, root);
+  auto spo = einSet.createSPOSetFromXML(ein1);
+  REQUIRE(spo);
+  REQUIRE(spo->isOMPoffload() == use_offload);
+
+  const int nel   = elec_.R.size();
+  const int norbs = spo->getOrbitalSetSize();
+
+  // reference orbital derivatives
+  SPOSet::ValueVector psiV(norbs);
+  SPOSet::GradVector gradV(norbs);
+  SPOSet::HessVector hessV(norbs);
+
+  // all-components output, filled once and compared with every single-component call
+  SPOSet::StrainValueMatrices dphi_all, dlapl_all;
+  SPOSet::StrainGradMatrices dgrad_all;
+  for (int comp = 0; comp < OHMMS_DIM * OHMMS_DIM; ++comp)
+  {
+    dphi_all[comp].resize(nel, norbs);
+    dlapl_all[comp].resize(nel, norbs);
+    dgrad_all[comp].resize(nel, norbs);
+  }
+  spo->evaluateGradStrainAll(elec_, 0, nel, dphi_all, dgrad_all, dlapl_all);
+
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      CAPTURE(mu, nu);
+      const int comp = mu * OHMMS_DIM + nu;
+
+      ValueMatrix dphi(nel, norbs), dlapl(nel, norbs);
+      GradMatrix dgrad(nel, norbs);
+      spo->evaluateGradStrain(elec_, 0, nel, mu, nu, dphi, dgrad, dlapl);
+
+      // values-only overload: must overwrite stale data with zeros
+      ValueMatrix dphi_only(nel, norbs);
+      dphi_only = ValueType(1.0);
+      spo->evaluateGradStrain(elec_, 0, nel, mu, nu, dphi_only);
+
+      for (int iel = 0; iel < nel; ++iel)
+      {
+        spo->evaluateVGH(elec_, iel, psiV, gradV, hessV);
+        for (int iorb = 0; iorb < norbs; ++iorb)
+        {
+          CAPTURE(iel, iorb);
+          // the definition, from the orbital gradient and Hessian
+          CHECK(dphi(iel, iorb) == ValueType(0.0));
+          CHECK(dphi_only(iel, iorb) == ValueType(0.0));
+          for (int lambda = 0; lambda < OHMMS_DIM; ++lambda)
+          {
+            CAPTURE(lambda);
+            if (lambda == mu)
+              CHECK(dgrad(iel, iorb)[lambda] == -gradV[iorb][nu]);
+            else
+              CHECK(dgrad(iel, iorb)[lambda] == ValueType(0.0));
+          }
+          CHECK(dlapl(iel, iorb) == ValueType(-2.0) * hessV[iorb](mu, nu));
+
+          // the all-components entry point reproduces the single-component call exactly
+          CHECK(dphi_all[comp](iel, iorb) == dphi(iel, iorb));
+          CHECK(dlapl_all[comp](iel, iorb) == dlapl(iel, iorb));
+          for (int lambda = 0; lambda < OHMMS_DIM; ++lambda)
+            CHECK(dgrad_all[comp](iel, iorb)[lambda] == dgrad(iel, iorb)[lambda]);
+        }
+      }
+    }
+}
+
+TEST_CASE("Einspline SPO strain derivatives", "[wavefunction]")
+{
+  test_einset_diamond_strain(true);
+  test_einset_diamond_strain(false);
+}
+
 TEST_CASE("Einspline SPO from HDF diamond_2x1x1 5 electrons", "[wavefunction]")
 {
   Communicate& c(*OHMMS::Controller);

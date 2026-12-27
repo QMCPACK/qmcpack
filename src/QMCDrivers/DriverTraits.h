@@ -11,7 +11,6 @@ enum class QMCRunType
   CSVMC,
   DMC,      /**< DMC type: dmc, dmc-ptcl*/
   RMC,      /**< RMC type: rmc, rmc-ptcl */
-  VMC_OPT,  /*!< Optimization with vmc blocks */
   LINEAR_OPTIMIZE,
   WF_TEST,
   VMC_BATCH,

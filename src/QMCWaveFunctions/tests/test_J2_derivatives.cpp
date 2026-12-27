@@ -18,7 +18,7 @@
 namespace qmcplusplus
 {
 
-using FakeJasFunctor = FakeFunctor<OHMMS_PRECISION>;
+using FakeJasFunctor = FakeFunctor<QMCTraits::RealType>;
 
 TEST_CASE("TwoBodyJastrow simple", "[wavefunction]")
 {
@@ -26,7 +26,7 @@ TEST_CASE("TwoBodyJastrow simple", "[wavefunction]")
   ParticleSet elec(simulation_cell);
   elec.setName("e");
   elec.create({1, 1});
-  TwoBodyJastrow<FakeJasFunctor> jorb("J2_fake", elec, false);
+  TwoBodyJastrow<QMCTraits::RealType> jorb("J2_fake", elec, false);
 
   OptVariables active;
   jorb.checkOutVariables(active);
@@ -38,7 +38,7 @@ TEST_CASE("TwoBodyJastrow one species and two variables", "[wavefunction]")
   ParticleSet elec(simulation_cell);
   elec.setName("e");
   elec.create({1, 1});
-  TwoBodyJastrow<FakeJasFunctor> jorb("J2_fake", elec, false);
+  TwoBodyJastrow<QMCTraits::RealType> jorb("J2_fake", elec, false);
 
   auto j2_uptr = std::make_unique<FakeJasFunctor>("test_fake");
   auto& j2     = *j2_uptr;
@@ -84,7 +84,7 @@ TEST_CASE("TwoBodyJastrow two variables", "[wavefunction]")
   const SimulationCell simulation_cell;
   ParticleSet elec = get_two_species_particleset(simulation_cell);
 
-  TwoBodyJastrow<FakeJasFunctor> jorb("J2_fake", elec, false);
+  TwoBodyJastrow<QMCTraits::RealType> jorb("J2_fake", elec, false);
 
   auto j2a_uptr = std::make_unique<FakeJasFunctor>("test_fake_a");
   auto& j2a     = *j2a_uptr;
@@ -151,7 +151,7 @@ TEST_CASE("TwoBodyJastrow variables fail", "[wavefunction]")
   const SimulationCell simulation_cell;
   ParticleSet elec = get_two_species_particleset(simulation_cell);
 
-  TwoBodyJastrow<FakeJasFunctor> jorb("J2_fake", elec, false);
+  TwoBodyJastrow<QMCTraits::RealType> jorb("J2_fake", elec, false);
 
   auto j2a_uptr = std::make_unique<FakeJasFunctor>("test_fake_a");
   auto& j2a     = *j2a_uptr;
@@ -217,7 +217,7 @@ TEST_CASE("TwoBodyJastrow other variables", "[wavefunction]")
   const SimulationCell simulation_cell;
   ParticleSet elec = get_two_species_particleset(simulation_cell);
 
-  TwoBodyJastrow<FakeJasFunctor> jorb("J2_fake", elec, false);
+  TwoBodyJastrow<QMCTraits::RealType> jorb("J2_fake", elec, false);
 
   auto j2a_uptr = std::make_unique<FakeJasFunctor>("test_fake_a");
   auto& j2a     = *j2a_uptr;
@@ -299,7 +299,7 @@ TEST_CASE("TwoBodyJastrow Jastrow three particles of three types", "[wavefunctio
   elec.R[0] = {-0.28, 0.0225, -2.709};
   elec.R[1] = {-1.08389, 1.9679, -0.0128914};
   elec.R[2] = {-2.08389, 0.9679, 0.0128914};
-  TwoBodyJastrow<FakeJasFunctor> jorb("J2_fake", elec, false);
+  TwoBodyJastrow<QMCTraits::RealType> jorb("J2_fake", elec, false);
 
   // 0 uu  (0,0)
   // 1 ud  (0,1)

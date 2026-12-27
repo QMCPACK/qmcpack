@@ -726,7 +726,7 @@ which will install all of the optional dependencies for Nexus.
 Updating the lockfile
 ^^^^^^^^^^^^^^^^^^^^^
 
-Updating the ``uv.lock`` file should only be done when there has been a bump in the Nexus version or if a dependency has been added/removed from Nexus.
+Update the ``uv.lock`` file when the Nexus version changes or when dependencies are added, removed, or updated, including security updates.
 
 To update the ``uv.lock`` file, run
 

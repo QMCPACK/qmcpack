@@ -39,7 +39,7 @@ void ParticleSet::createSK()
   if (Lattice.SuperCellEnum != SUPERCELL_OPEN)
   {
     app_log() << "\n  Creating Structure Factor for periodic systems " << LRBox.LR_kc << std::endl;
-    structure_factor_ = std::make_unique<StructFact>(LRBox, simulation_cell_.getKLists());
+    structure_factor_ = std::make_unique<StructFact>(simulation_cell_.getKLists());
   }
 
   //set the mass array
@@ -53,15 +53,6 @@ void ParticleSet::createSK()
   }
 
   coordinates_->setAllParticlePos(R);
-}
-
-void ParticleSet::turnOnPerParticleSK()
-{
-  if (structure_factor_)
-    structure_factor_->turnOnStorePerParticle(*this);
-  else
-    throw std::runtime_error("ParticleSet::turnOnPerParticleSK trying to turn on per particle storage in "
-                             "structure_factor_ but structure_factor_ has not been created.");
 }
 
 

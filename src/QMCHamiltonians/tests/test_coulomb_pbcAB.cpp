@@ -175,7 +175,6 @@ TEST_CASE("CoulombAB::Listener", "[hamiltonian]")
   ion_species(pChargeIdx, pIdx) = 1;
   ions.createSK();
   ions.update();
-  ions.turnOnPerParticleSK();
 
   ParticleSet ions2(ions);
   ions2.update();
@@ -195,7 +194,6 @@ TEST_CASE("CoulombAB::Listener", "[hamiltonian]")
 
   elec.createSK();
   elec.update();
-  elec.turnOnPerParticleSK();
 
   ParticleSet elec2(elec);
 

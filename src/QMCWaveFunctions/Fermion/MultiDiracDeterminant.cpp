@@ -1107,7 +1107,7 @@ void MultiDiracDeterminant::resize()
   }
 }
 
-void MultiDiracDeterminant::buildOptVariables(std::vector<size_t>& C2node)
+void MultiDiracDeterminant::buildOptVariables(const std::vector<size_t>& C2node)
 {
   if (!isOptimizable())
     return;

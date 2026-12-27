@@ -61,6 +61,7 @@ public:
   using Walker_t         = OperatorBase::Walker_t;
   using WP               = WalkerProperties::Indexes;
   using ValueMatrix      = SPOSet::ValueMatrix;
+  using GradMatrix       = SPOSet::GradMatrix;
   enum
   {
     DIM = OHMMS_DIM
@@ -95,7 +96,7 @@ public:
 
   /** return components, auxH not included, depending on TWF.
    */
-  RefVector<OperatorBase> getTWFDependentComponents();
+  RefVector<const OperatorBase> getTWFDependentComponents() const;
 
 #if !defined(REMOVE_TRACEMANAGER)
   ///initialize trace data
@@ -143,17 +144,6 @@ public:
   static void mw_registerLocalEnergyListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
   static void mw_registerLocalPotentialListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
   static void mw_registerLocalIonPotentialListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
-
-  /** Some Hamiltonian components need to be informed that they are in a per particle reporting
-   *  situation so additional state can be added either to them or the objects they are strongly coupled with.
-   *
-   *  This includes evalation of hamiltonian components constants on a per particle basis and informing a components
-   *  attached particle set that it needs to store per particle values for StructFact. This is a reason that the
-   *  coupling between Hamiltonian components and particle sets can strong and must be correct.
-   *
-   *  This is not desirable and hopefully this state transformation message can be removed.
-   */
-  void informOperatorsOfListener();
 
   ///return true if
   inline bool hasPhysicalNLPP() const { return hasPhysicalNLPP_; }
@@ -303,6 +293,42 @@ public:
                              ParticleSet::ParticlePos& dedr,
                              ParticleSet::ParticlePos& wf_grad);
 
+  /** evaluate local energy derivatives with respect to strain using the fast derivative pathway
+   * @param P target particle set (electrons)
+   * @param psi_in Trial wave function
+   * @param psi_wrapper fast derivative wrapper
+   * @param dEdStrain fast-derivative contribution to d/dε (H Psi / Psi)
+   * @param wf_strain_grad d/dε log(Psi)
+   * @param update_particleset call P.update() first.  Callers evaluating from the auxiliary-Hamiltonian
+   *        stage of a driver step, where H.evaluate has just used P's distance tables and structure
+   *        factor, can pass false to skip a full redundant recomputation of both.
+   */
+  void evaluateStrainDerivsFast(ParticleSet& P,
+                                TrialWaveFunction& psi_in,
+                                TWFFastDerivWrapper& psi_wrapper,
+                                Tensor<RealType, OHMMS_DIM>& dEdStrain,
+                                Tensor<RealType, OHMMS_DIM>& wf_strain_grad,
+                                bool update_particleset = true);
+
+  /** Multi-walker version of evaluateStrainDerivsFast.
+   *
+   * There is no batched/offload implementation of the strain fast-derivative path yet, so this is the
+   * seam where one can be added. It currently falls back to calling the single-walker host
+   * implementation once per walker, so results are identical to evaluateStrainDerivsFast.
+   * Every walker must have its own TWFFastDerivWrapper (TrialWaveFunction::getOrCreateTWFFastDerivWrapper).
+   *
+   * @param ham_list per-walker Hamiltonians
+   * @param wf_list per-walker trial wave functions
+   * @param p_list per-walker electron particle sets
+   * @param dEdStrain_list per-walker output, see evaluateStrainDerivsFast
+   * @param wf_strain_grad_list per-walker output, see evaluateStrainDerivsFast
+   */
+  static void mw_evaluateStrainDerivsFast(const RefVectorWithLeader<QMCHamiltonian>& ham_list,
+                                          const RefVectorWithLeader<TrialWaveFunction>& wf_list,
+                                          const RefVectorWithLeader<ParticleSet>& p_list,
+                                          const RefVector<Tensor<RealType, OHMMS_DIM>>& dEdStrain_list,
+                                          const RefVector<Tensor<RealType, OHMMS_DIM>>& wf_strain_grad_list);
+
   /** Evaluate the electron gradient of the local energy.
   * @param psi Trial Wave Function
   * @param P electron particle set
@@ -398,7 +424,7 @@ public:
   static void updateKinetic(QMCHamiltonian& ham, ParticleSet& pset);
 
   /// initialize a shared resource and hand it to a collection
-  void createResource(ResourceCollection& collection) const;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const;
   /** acquire external resource
    * Note: use RAII ResourceCollectionLock whenever possible
    */
@@ -442,6 +468,13 @@ private:
   NewTimer& eval_vals_derivs_timer_;
   /// Total timer for H ion deriv evaluation;
   NewTimer& eval_ion_derivs_fast_timer_;
+  /// timers for the fast strain-derivative (ACStress) path
+  NewTimer& strain_total_timer_;
+  NewTimer& strain_setup_timer_;
+  NewTimer& strain_jastrow_timer_;
+  NewTimer& strain_orbital_timer_;
+  NewTimer& strain_opB_timer_;
+  NewTimer& strain_direct_timer_;
   /// timers for H components
   std::vector<std::reference_wrapper<NewTimer>> my_timers_;
   ///types of component operators

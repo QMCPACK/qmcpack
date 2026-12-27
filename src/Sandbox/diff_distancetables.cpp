@@ -125,13 +125,19 @@ int main(int argc, char** argv)
   //SoA check symmetry
   double sym_err = 0.0;
   int nn         = 0;
+  DistanceTable::DistRow r_i(nels), r_j(nels);
+  DistanceTable::DisplRow dr_i(nels), dr_j(nels);
   for (int iel = 0; iel < nels; ++iel)
+  {
+    d_ee.evalRow(els, iel, r_i, dr_i, 0, nels);
     for (int jel = iel + 1; jel < nels; ++jel)
     {
-      RealType dsym = std::abs(d_ee.getDistRow(jel)[iel] - d_ee.getDistRow(iel)[jel]);
+      d_ee.evalRow(els, jel, r_j, dr_j, iel, iel + 1);
+      RealType dsym = std::abs(r_j[iel] - r_i[jel]);
       sym_err += dsym;
       ++nn;
     }
+  }
   cout << "---------------------------------" << endl;
   cout << "AA SoA(upper) - SoA(lower) distances     = " << sym_err / nn << endl;
 

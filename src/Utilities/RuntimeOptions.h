@@ -12,6 +12,8 @@
 #ifndef QMCPLUSPLUS_RUNTIMEOPTIONS_H__
 #define QMCPLUSPLUS_RUNTIMEOPTIONS_H__
 
+#include "config.h"
+
 namespace qmcplusplus
 {
 
@@ -34,7 +36,7 @@ struct RuntimeOptions
 #endif
             ),
         is_mixed_precision(
-#ifdef QMC_MIXED_PRECISION
+#ifdef MIXED_PRECISION
             true
 #else
             false

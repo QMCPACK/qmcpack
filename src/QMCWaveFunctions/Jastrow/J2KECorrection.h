@@ -17,11 +17,12 @@
 #include <cmath>
 #include <vector>
 #include <ParticleSet.h>
+#include "RadialFunctor.h"
 
 namespace qmcplusplus
 {
 // helper class to activate KEcorr during optimizing Jastrow
-template<typename RT, class FT>
+template<typename RT>
 class J2KECorrection
 {
   size_t num_groups_;
@@ -29,11 +30,11 @@ class J2KECorrection
   RT num_elecs_;
   RT vol;
   RT G0mag;
-  const std::vector<FT*>& F_;
+  const std::vector<RadialFunctor<RT>*>& F_;
   bool SK_enabled;
 
 public:
-  J2KECorrection(const ParticleSet& targetPtcl, const std::vector<FT*>& F)
+  J2KECorrection(const ParticleSet& targetPtcl, const std::vector<RadialFunctor<RT>*>& F)
       : num_groups_(targetPtcl.groups()),
         num_elecs_(targetPtcl.getTotalNum()),
         vol(targetPtcl.getLattice().Volume),
@@ -66,7 +67,7 @@ public:
         int Nj = num_elec_in_groups_[j];
         if (F_[i * num_groups_ + j])
         {
-          FT& ufunc = *(F_[i * num_groups_ + j]);
+          RadialFunctor<RT>& ufunc = *(F_[i * num_groups_ + j]);
           RT radius = ufunc.cutoff_radius;
           RT k      = G0mag;
           RT dr     = radius / (RT)(numPoints - 1);

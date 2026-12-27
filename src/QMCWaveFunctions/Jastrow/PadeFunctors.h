@@ -20,7 +20,7 @@
  */
 #ifndef QMCPLUSPLUS_PADEFUNCTORS_H
 #define QMCPLUSPLUS_PADEFUNCTORS_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 // #include <vector>
@@ -35,8 +35,12 @@ namespace qmcplusplus
  * Similar to PadeJastrow with a scale.
  */
 template<class T>
-struct PadeFunctor : public OptimizableFunctorBase
+struct PadeFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   ///true, if A is optimizable
   bool Opt_A;
   ///true, if B is optimizable
@@ -62,10 +66,8 @@ struct PadeFunctor : public OptimizableFunctorBase
 
   ///default constructor
   PadeFunctor(const std::string& my_name)
-      : OptimizableFunctorBase(my_name), Opt_A(false), Opt_B(true), A(1.0), B0(1.0), Scale(1.0), ID_A("0"), ID_B("0")
+      : RadialFunctor<T>(my_name), Opt_A(false), Opt_B(true), A(1.0), B0(1.0), Scale(1.0), ID_A("0"), ID_B("0")
   { reset(); }
-
-  constexpr static bool isOMPoffload() { return false; }
 
   void setCusp(real_type cusp) override
   {
@@ -74,7 +76,7 @@ struct PadeFunctor : public OptimizableFunctorBase
     reset();
   }
 
-  OptimizableFunctorBase* makeClone() const override { return new PadeFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new PadeFunctor(*this); }
 
   void reset() override
   {
@@ -86,9 +88,9 @@ struct PadeFunctor : public OptimizableFunctorBase
     AoverB = A / B;
   }
 
-  inline real_type evaluate(real_type r) const { return A * r / (1.0 + B * r) - AoverB; }
+  inline real_type evaluate(real_type r) const override { return A * r / (1.0 + B * r) - AoverB; }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     dudr        = A * u * u;
@@ -96,7 +98,7 @@ struct PadeFunctor : public OptimizableFunctorBase
     return A * u * r - AoverB;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     dudr        = A * u * u;
@@ -108,8 +110,8 @@ struct PadeFunctor : public OptimizableFunctorBase
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -121,16 +123,16 @@ struct PadeFunctor : public OptimizableFunctorBase
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const PadeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {
@@ -148,12 +150,12 @@ struct PadeFunctor : public OptimizableFunctorBase
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -161,21 +163,8 @@ struct PadeFunctor : public OptimizableFunctorBase
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
-
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const PadeFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             T* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const T* mw_dist, // [nw][DIM+1][n_padded]
-                             T* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("PadeFunctor mw_evaluateVGL not implemented!"); }
 
   inline real_type f(real_type r) override { return evaluate(r) - AoverB; }
 
@@ -185,21 +174,6 @@ struct PadeFunctor : public OptimizableFunctorBase
     real_type res = evaluate(r, dudr, d2udr2);
     return dudr;
   }
-
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const PadeFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           T* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const T* mw_dist, // [nw][DIM+1][n_padded]
-                           T* mw_allUat,     // [nw][DIM+2][n_padded]
-                           T* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
-  { throw std::runtime_error("PadeFunctor mw_updateVGL not implemented!"); }
 
   /// compute derivatives with respect to A and B
   inline bool evaluateDerivatives(real_type r, std::vector<TinyVector<real_type, 3>>& derivs) override
@@ -311,8 +285,12 @@ struct PadeFunctor : public OptimizableFunctorBase
  * Prototype of the template parameter of TwoBodyJastrow and OneBodyJastrow
  */
 template<class T>
-struct Pade2ndOrderFunctor : public OptimizableFunctorBase
+struct Pade2ndOrderFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   ///coefficients
   real_type A, B, C, C2;
   bool Opt_A, Opt_B, Opt_C;
@@ -325,10 +303,10 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
 
   ///constructor
   Pade2ndOrderFunctor(const std::string& my_name, real_type a = 1.0, real_type b = 1.0, real_type c = 1.0)
-      : OptimizableFunctorBase(my_name), A(a), B(b), C(c), ID_A("0"), ID_B("0"), ID_C("0")
+      : RadialFunctor<T>(my_name), A(a), B(b), C(c), ID_A("0"), ID_B("0"), ID_C("0")
   { reset(); }
 
-  OptimizableFunctorBase* makeClone() const override { return new Pade2ndOrderFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new Pade2ndOrderFunctor(*this); }
 
   /** reset the internal variables.
    */
@@ -342,7 +320,7 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
   /**@param r the distance
     @return \f$ u(r) = \frac{a*r+c*r^2}{1+b*r} \f$
     */
-  inline real_type evaluate(real_type r) const
+  inline real_type evaluate(real_type r) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     real_type v = A * r + C * r * r;
@@ -355,7 +333,7 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
    @param d2udr2 return value  \f$ d^2u/dr^2 = -2ab/(1+br)^3 \f$
    @return \f$ u(r) = \frac{a*r+c*r^2}{1+b*r} \f$
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     real_type v = A * r + C * r * r;
@@ -365,7 +343,7 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
     return u * v;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     real_type u = 1.0 / (1.0 + B * r);
     real_type v = A * r + C * r * r;
@@ -379,8 +357,8 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -392,16 +370,16 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const Pade2ndOrderFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {
@@ -419,12 +397,12 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -432,7 +410,7 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
   real_type f(real_type r) override { return evaluate(r); }
@@ -612,8 +590,12 @@ struct Pade2ndOrderFunctor : public OptimizableFunctorBase
 * Prototype of the template parameter of TwoBodyJastrow and OneBodyJastrow
 */
 template<class T>
-struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
+struct PadeTwo2ndOrderFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   ///coefficients
   real_type A, B, C, D;
   bool Opt_A, Opt_B, Opt_C, Opt_D;
@@ -642,7 +624,7 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
         ID_D("0")
   { reset(); }
 
-  OptimizableFunctorBase* makeClone() const override { return new PadeTwo2ndOrderFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new PadeTwo2ndOrderFunctor(*this); }
 
   /** reset the internal variables.
    */
@@ -651,14 +633,14 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
     // A = a; B=b; C = c;
   }
 
-  inline real_type evaluate(real_type r)
+  inline real_type evaluate(real_type r) const override
   {
     real_type br(B * r);
     real_type dr(D * r);
     return (A * r + br * r) / (1.0 + C * C * r + dr * dr);
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type ar(A * r);
     real_type br(B * r);
@@ -671,7 +653,7 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
     return (A * r + br * r) * bttm;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     d3udr3 = 0;
     return evaluate(r, dudr, d2udr2);
@@ -680,8 +662,8 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -693,12 +675,12 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -706,7 +688,7 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
   real_type f(real_type r) override { return evaluate(r); }
@@ -922,8 +904,12 @@ struct PadeTwo2ndOrderFunctor : public OptimizableFunctorBase
  * Prototype of the template parameter of TwoBodyJastrow and OneBodyJastrow
  */
 template<class T>
-struct ScaledPadeFunctor : public OptimizableFunctorBase
+struct ScaledPadeFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   ///coefficients
   real_type A, B, C;
   real_type OneOverC, B2;
@@ -931,7 +917,7 @@ struct ScaledPadeFunctor : public OptimizableFunctorBase
   ///constructor
   explicit ScaledPadeFunctor(real_type a = 1.0, real_type b = 1.0, real_type c = 1.0) : A(a), B(b), C(c) { reset(); }
 
-  OptimizableFunctorBase* makeClone() const override { return new ScaledPadeFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new ScaledPadeFunctor(*this); }
 
   /** reset the internal variables.
    */
@@ -945,7 +931,7 @@ struct ScaledPadeFunctor : public OptimizableFunctorBase
    * @param r the distance
    * @return \f$ u(r_{eff}) = a*r_{eff}/(1+b*r_{eff}) \f$
    */
-  inline real_type evaluate(real_type r)
+  inline real_type evaluate(real_type r) const override
   {
     real_type reff((1.0 - std::exp(-C * r)) * OneOverC);
     return A * reff / (1.0 + B * reff);
@@ -957,7 +943,7 @@ struct ScaledPadeFunctor : public OptimizableFunctorBase
    * @param d2udr2 return value  \f$ d^2u/dr^2 \f$
    * @return \f$ u(r_{eff}) = a*r_{eff}/(1+b*r_{eff}) \f$
    */
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     real_type reff_1(std::exp(-C * r));
     real_type reff((1.0 - reff_1) * OneOverC);
@@ -969,7 +955,7 @@ struct ScaledPadeFunctor : public OptimizableFunctorBase
     return A * u * reff;
   }
 
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type d3udr3)
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     real_type reff_1(std::exp(-C * r));
     real_type reff((1.0 - reff_1) * OneOverC);

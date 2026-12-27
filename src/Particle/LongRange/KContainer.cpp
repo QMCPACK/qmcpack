@@ -39,6 +39,7 @@ void KContainerT<REAL>::updateKLists(const Lattice& lattice,
                                      bool useSphere)
 {
   kcutoff = kc;
+  twist_  = twist;
   if (kcutoff <= 0.0)
   {
     APP_ABORT("  Illegal cutoff for KContainer");
@@ -223,7 +224,6 @@ void KContainerT<REAL>::BuildKLists(const Lattice& lattice,
   std::map<int64_t, std::vector<int>*>::iterator it(kpts_sorted.begin());
   kpts_.resize(numk);
   kpts_cart_.resize(numk);
-  kpts_cart_soa_.resize(numk);
   ksq_.resize(numk);
   kshell.resize(kpts_sorted.size() + 1, 0);
   int ok = 0, ish = 0;
@@ -234,9 +234,8 @@ void KContainerT<REAL>::BuildKLists(const Lattice& lattice,
     {
       int ik             = (*vit);
       kpts_[ok]          = kpts_tmp[ik];
-      kpts_cart_[ok]     = kpts_cart_tmp[ik];
-      kpts_cart_soa_(ok) = kpts_cart_tmp[ik];
-      ksq_[ok]           = ksq_tmp[ik];
+      kpts_cart_[ok] = kpts_cart_tmp[ik];
+      ksq_[ok]       = ksq_tmp[ik];
       ++vit;
       ++ok;
     }
@@ -244,7 +243,6 @@ void KContainerT<REAL>::BuildKLists(const Lattice& lattice,
     ++it;
     ++ish;
   }
-  kpts_cart_soa_.updateTo();
 
   it = kpts_sorted.begin();
   std::map<int64_t, std::vector<int>*>::iterator e_it(kpts_sorted.end());

@@ -40,6 +40,8 @@ if(NOT QMC_COMPLEX)
 else()
   set(HAM_SRCS ${HAM_SRCS} test_SOECPotential.cpp)
 endif()
+# ZVZB stress matrix test: the complex build uses the twisted plane-wave orbitals, the real build the Gamma point ones.
+set(FORCE_SRCS ${FORCE_SRCS} test_zvzb_stress.cpp)
 
 set(FORCE_SRCS ${FORCE_SRCS} test_ion_derivs.cpp)
 
@@ -51,6 +53,18 @@ set(UTEST_INPUT_FILES ${ALIASED_FILES}
     ${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx/C_diamond-twist-third.h5
     ${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx/C_diamond-twist-third-cart.h5
     fname Na2.structure.xml simple.txt)
+
+# ZVZB stress matrix test data: referenced by their literal filenames via href in the wfj.xml inputs below.
+# The complex build reads the orbitals of a twist, the real build those of the Gamma point.
+if(QMC_COMPLEX)
+  set(ZVZB_STRESS_DATA_DIR ${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp_strained_cplx)
+else()
+  set(ZVZB_STRESS_DATA_DIR ${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp_strained_gamma)
+endif()
+list(APPEND UTEST_INPUT_FILES
+    ${ZVZB_STRESS_DATA_DIR}/pwscf.pwscf.h5
+    ${ZVZB_STRESS_DATA_DIR}/qmc_strained.noj.wfj.xml
+    ${ZVZB_STRESS_DATA_DIR}/qmc_strained.wfj.xml)
 
 foreach(fname cn.wfnoj.xml cn.wfj.xml cn.msd-wfnoj.xml cn.msd-1det-wfnoj.xml cn.msd-1det-wfj.xml cn.msd-wfj.xml C_diamond-twist-third-cart.wfj.xml)
   list(APPEND UTEST_INPUT_FILES ${qmcpack_SOURCE_DIR}/src/QMCWaveFunctions/tests/${fname})

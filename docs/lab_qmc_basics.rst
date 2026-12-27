@@ -141,7 +141,7 @@ from DFT-LDA orbitals for a neutral oxygen atom.  If you had trouble with the ps
 step, preconverted pseudopotential files are located in the ``oxygen_atom/reference`` directory.
 
 QE input for the DFT-LDA ground state of the neutral oxygen atom can be found in ``O.q0.dft.in``
-and also in :ref:`Listing 58 <Listing 58>`.  Setting ``wf_collect=.true.`` instructs QE to write the
+and also in :numref:`Listing 58`.  Setting ``wf_collect=.true.`` instructs QE to write the
 orbitals to disk at the end of the run. Option ``wf_collect=.true.`` could be a potential problem
 in large simulations; therefore, we recommend avoiding it and using the converter pw2qmcpack in parallel
 (see details in :ref:`pw2qmcpack`).
@@ -216,7 +216,7 @@ The DFT run should take a few minutes to complete.  If desired, you can track th
 
   !    total energy              =     -31.57553905 Ry
 
-The orbitals have been written in a format native to QE in the ``O.q0.save`` directory.  We will convert them into the ESHDF format expected by QMCPACK by using the ``pw2qmcpack.x`` tool.  The input for ``pw2qmcpack.x`` can be found in the file ``O.q0.p2q.in`` and also in :ref:`Listing 59 <Listing 59>`.
+The orbitals have been written in a format native to QE in the ``O.q0.save`` directory.  We will convert them into the ESHDF format expected by QMCPACK by using the ``pw2qmcpack.x`` tool.  The input for ``pw2qmcpack.x`` can be found in the file ``O.q0.p2q.in`` and also in :numref:`Listing 59`.
 
 .. code-block::
   :caption: ``pw2qmcpack.x`` input file for orbital conversion (``O.q0.p2q.in``)
@@ -427,7 +427,7 @@ The log file output will appear in ``O.q0.opt.out``.  The beginning of each line
 ::
 
   =========================================================
-    Start QMCFixedSampleLinearOptimize
+    Start WFOptDriver
     File Root O.q0.opt.s011 append = no
   =========================================================
 
@@ -853,8 +853,8 @@ Nexus is driven by simple user-defined scripts that resemble keyword-driven inpu
 
   qmc_calcs = [                         # list QMC calculation methods
       vmc(                                  #   VMC
-          walkers     =   1,                #     1 walker
-          warmupsteps =  50,                #    50 MC steps for warmup
+          total_walkers =   4,              #     4 walkers total
+          warmupsteps   =  50,              #    50 MC steps for warmup
           blocks      = 200,                #   200 blocks
           steps       =  10,                #    10 steps per block
           timestep    =  .4                 #   0.4 1/Ha timestep
@@ -871,6 +871,7 @@ Nexus is driven by simple user-defined scripts that resemble keyword-driven inpu
       )
 
   qmc = generate_qmcpack(                # make a qmcpack simulation
+      driver       = 'batched',             # use batched drivers
       identifier   = 'example',             # prefix files with 'example'
       path         = 'scale_1.0',           # run in ./scale_1.0 directory
       system       = dimer,                 # run the dimer system
@@ -938,6 +939,7 @@ Objects representing QMCPACK simulations are then constructed with the ``generat
 .. code-block:: python
 
   opt = generate_qmcpack(
+      driver       = 'batched',
       identifier   = 'opt',
       ...
       jastrows     = [('J1','bspline',8,5.0),
@@ -953,7 +955,6 @@ Objects representing QMCPACK simulations are then constructed with the ``generat
                   warmupsteps          = 50,
                   blocks               = 200,
                   substeps             = 1,
-                  walkers              = 1,
                   minwalkers           = 0.5,
                   maxweight            = 1e9,
                   usedrift             = False,
@@ -973,18 +974,18 @@ Objects representing QMCPACK simulations are then constructed with the ``generat
   sims.append(opt)
 
   qmc = generate_qmcpack(
+      driver       = 'batched',
       identifier   = 'qmc',
       ...
       jastrows     = [],
       calculations = [
           vmc(
-              walkers     =   1,
-              warmupsteps =  30,
-              blocks      =  20,
-              steps       =  10,
-              substeps    =   2,
-              timestep    =  .4,
-              samples     = 2048
+              warmupsteps   =  30,
+              blocks        =  20,
+              steps         =  10,
+              substeps      =   2,
+              timestep      =  .4,
+              total_walkers = 2048
               ),
           dmc(
               warmupsteps   = 100,

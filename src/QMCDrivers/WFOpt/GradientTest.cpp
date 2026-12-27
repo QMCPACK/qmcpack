@@ -11,12 +11,12 @@
 
 
 #include "GradientTest.h"
-#include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
 
 namespace qmcplusplus
 {
 
-void GradientTest::run(QMCCostFunctionBase& costFunc, const std::string& root_name)
+void GradientTest::run(CostFunction& costFunc, const std::string& root_name)
 {
   const auto& opt_vars = costFunc.getOptVariables();
   const int num_params = opt_vars.size();

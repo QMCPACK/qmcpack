@@ -1132,7 +1132,7 @@ Lightweight representation of a Markov chain walker's state. It is managed durin
 
 Walker Identifiers (walker_id)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-The ``Walker::walker_id_`` and ``Walker::parent_id_`` allow logging walkers for later constructing trajectories etc. The basic data relations involved are shown in :numref:`fig1`. In each QMC section each walker ID will be unique and is generated using the equation
+The ``Walker::walker_id_`` and ``Walker::parent_id_`` allow logging walkers for later constructing trajectories etc. The basic data relations involved are shown in :numref:`walker-id-diagram`. In each QMC section each walker ID will be unique and is generated using the equation
 
 .. math::
   :label: eq_walker_id
@@ -1141,10 +1141,12 @@ The ``Walker::walker_id_`` and ``Walker::parent_id_`` allow logging walkers for 
 
 where ``num_walkers_created_`` is a member variable of the sole ```MCPopulation`` object on the rank and initially set to 0. Each walkers ``parent_id`` is set to 0 when it is constructed and is assigned to ``walker_id`` of the walker it is transferred or copied from. If that assignment is from previous section's or run's ``WalkerConfigurations`` object then the value of the ``Walker::getWalkerID()`` is multiplied by -1. If the Walker's initial configuration comes from the golden particle set the parent_id will be 0.
 
-.. _fig1:
+.. _walker-id-diagram:
 .. figure:: /uml/WalkerID_chen.pdf
     :width: 400
     :align: center
+
+    Relationships between walkers, their parents, moves, and simulation steps.
 
 During DMC branching and load-balancing, there are two distinct mechanisms by which new walkers appear on each rank.
 One is when a walker is transferred from another rank, the other is when walkers of multiplicity >= 2 are split.
@@ -1452,31 +1454,6 @@ Wavefunction optimizer
 ^^^^^^^^^^^^^^^^^^^^^^
 
 to be added.
-
-Auxiliary field QMC
-~~~~~~~~~~~~~~~~~~~
-
-The AFQMC implementation in QMCPACK relies heavily on linear algebra operations from BLAS/LAPACK. The performance of the code is netirely dependent on the performance of these libraries. See below for a detailed list of the main routines used from BLAS/LAPACK. Since the AFQMC code can work with both single and double precision builds, all 4 versions of these routines (S,C,D,Z) are generally needed, for this reason we omit the data type label.
-
--  BLAS1: SCAL, COPY, DOT, AXPY
-
--  BLAS2: GEMV, GER
-
--  BLAS3: GEMM
-
--  LAPACK: GETRF, GETRI, GELQF, UNGLQ, ORGLQ, GESVD, HEEVR, HEGVX
-
-While the dimensions of the matrix operations will depend entirely on
-the details of the calculation, typical matrix dimensions range from the
-100s, for small system sizes, to over 20000 for the largest calculations
-attempted so far. For builds with GPU accelerators, we make use of
-batched and strided implementations of these routines. Batched
-implementations of GEMM, GETRF, GETRI, GELQF and UNGLQ are particularly
-important for the performance of the GPU build on small to medium size
-problems. Batched implementations of DOT, AXPY and GEMV would also be
-quite useful, but they are not yet generally available. On GPU builds,
-the code uses batched implementations of these routines when available
-by default.
 
 Slater-backflow wavefunction implementation details
 ---------------------------------------------------

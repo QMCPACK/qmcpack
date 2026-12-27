@@ -110,11 +110,7 @@ xmlXPathContextPtr Libxml2Document::getXPathContext()
 
 void Libxml2Document::dump(const std::string& newxml) { xmlSaveFormatFile(newxml.c_str(), m_doc, 1); }
 
-void Libxml2Document::addChild(xmlNodePtr newnode)
-{
-  xmlKeepBlanksDefault(1);
-  xmlAddChild(m_root, newnode);
-}
+void Libxml2Document::addChild(xmlNodePtr newnode) { xmlAddChild(m_root, newnode); }
 
 void Libxml2Document::addChild(const std::string& expression, xmlNodePtr newnode)
 {

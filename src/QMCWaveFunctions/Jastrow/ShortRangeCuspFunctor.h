@@ -15,7 +15,7 @@
  */
 #ifndef QMCPLUSPLUS_SHORTRANGECUSPFUNCTOR_H
 #define QMCPLUSPLUS_SHORTRANGECUSPFUNCTOR_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 #include <stdexcept>
@@ -54,8 +54,12 @@ namespace qmcplusplus
 *
 **********************************************************************************************************/
 template<class T>
-struct ShortRangeCuspFunctor : public OptimizableFunctorBase
+struct ShortRangeCuspFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
   //*****************************************************************************//
   //*******************************  Member Data ********************************//
   //*****************************************************************************//
@@ -85,7 +89,7 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
 
   ///default constructor
   ShortRangeCuspFunctor(const std::string& my_name)
-      : OptimizableFunctorBase(my_name),
+      : RadialFunctor<T>(my_name),
         Opt_A(false),
         Opt_R0(true),
         Opt_B(true),
@@ -109,16 +113,16 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   }
 
   ///clone the functor
-  OptimizableFunctorBase* makeClone() const override { return new ShortRangeCuspFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new ShortRangeCuspFunctor(*this); }
 
-  ///Implement the reset function, which was pure virtual in OptimizableFunctorBase, even though we don't need it
+  ///Implement the reset function, which was pure virtual in RadialFunctor, even though we don't need it
   void reset() override
   {
     //cutoff_radius = 1.0e4; //some big range
   }
 
   ///compute U(r) at a particular value of r
-  inline real_type evaluate(real_type r) const
+  inline real_type evaluate(real_type r) const override
   {
     // the functor will be almost exactly zero at long range, so just return that if r is beyond the hard cutoff
     if (r >= cutoff_radius)
@@ -141,7 +145,7 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   }
 
   ///compute U(r), dU/dr, and d^2U/dr^2 at a particular value of r
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2) const override
   {
     // the functor will be almost exactly zero at long range, so just return that if r is beyond the hard cutoff
     if (r >= cutoff_radius)
@@ -195,7 +199,7 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   }
 
   ///compute U(r), dU/dr, d^2U/dr^2, and d^3U/dr^3
-  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const
+  inline real_type evaluate(real_type r, real_type& dudr, real_type& d2udr2, real_type& d3udr3) const override
   {
     ReportEngine PRE("ShortRangeCuspFunctor", "evaluate(r, dudr, d2udr2, d3udr3)");
     PRE.error("evaluate(r, dudr, d2udr2, d3udr3) not implemented for ShortRangeCuspFunctor", true);
@@ -206,8 +210,8 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
     real_type sum(0);
     for (int idx = iStart; idx < iEnd; idx++)
@@ -219,16 +223,16 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   /** evaluate sum of the pair potentials FIXME
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  static void mw_evaluateV(const int num_groups,
-                           const ShortRangeCuspFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const T* mw_dist,
-                           const int dist_stride,
-                           T* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer)
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<T>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const T* mw_dist,
+                    const int dist_stride,
+                    T* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override
   {
     for (int ip = 0; ip < num_pairs; ip++)
     {
@@ -247,12 +251,12 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {
     for (int idx = iStart; idx < iEnd; idx++)
     {
@@ -260,7 +264,7 @@ struct ShortRangeCuspFunctor : public OptimizableFunctorBase
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
   ///compute U(r) at a particular distance or return zero if beyond the cutoff

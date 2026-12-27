@@ -13,7 +13,7 @@
 #define QMCPLUSPLUS_GRADIENTTEST_H
 
 #include "GradientTestInput.h"
-#include "QMCDrivers/WFOpt/QMCCostFunctionBase.h"
+#include "QMCDrivers/WFOpt/CostFunction.h"
 #include <fstream>
 
 /**
@@ -57,7 +57,7 @@ public:
   GradientTest(GradientTestInput&& input) : input_(std::move(input)), first_(true), param_deriv_index_(0) {}
 
   // Compute and compare the numerical and analytic gradients
-  void run(QMCCostFunctionBase& costFunc, const std::string& root_name);
+  void run(CostFunction& costFunc, const std::string& root_name);
 
 private:
   GradientTestInput input_;

@@ -30,14 +30,6 @@ case "$1" in
       CMAKE_OPTIONS="-DQMC_MPI=ON"
     fi
 
-    # AFQMC configuration
-    if [[ "${GH_JOBNAME}" =~ (-AFQMC) ]] ; then
-      echo 'Configure for AFQMC build -DBUILD_AFQMC=ON'
-      CMAKE_OPTIONS="$CMAKE_OPTIONS -DBUILD_AFQMC=ON"
-    else
-      CMAKE_OPTIONS="$CMAKE_OPTIONS -DBUILD_AFQMC=OFF"
-    fi
-
     # OpenMP or not configuration
     if [[ "${GH_JOBNAME}" =~ (-NoOMP) ]] ; then
       echo 'Configure for build without OpenMP'
@@ -129,11 +121,20 @@ case "$1" in
        module list
     fi
     
+    # For purposes of test coverage, disable parallel HDF5 in select complex builds
+    case "${GH_JOBNAME}" in
+      *"Clang22-MPI"*"Complex"*)
+        CMAKE_OPTIONS="$CMAKE_OPTIONS -DENABLE_PHDF5=OFF"
+        ;;
+      *"GCC15-MPI"*"-Gcov-Complex"*)
+        CMAKE_OPTIONS="$CMAKE_OPTIONS -DENABLE_PHDF5=OFF"
+        ;;
+    esac
+
     case "${GH_JOBNAME}" in
       *"macOS-GCC16"*"-Real"*)
         echo 'Configure for building on macOS using gcc16'
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=gcc-16 \
               -DCMAKE_CXX_COMPILER=g++-16 \
               -DQMC_INSTALL_NEXUS=OFF \
               ${GITHUB_WORKSPACE}
@@ -142,60 +143,28 @@ case "$1" in
       *"macOS-AppleClang"*"-Real"*)
         echo "Configure for building on macOS using Apple's clang compiler"
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=clang \
               -DCMAKE_CXX_COMPILER=clang++ \
               -DQMC_INSTALL_NEXUS=OFF \
               ${GITHUB_WORKSPACE}
       ;;
-      *"GCC9-MPI"**)
-        echo 'Configure for GCC9 MPI'
-        export OMPI_CC=gcc-9
-        export OMPI_CXX=g++-9
-        # Make current environment variables available to subsequent steps
-        echo "OMPI_CC=gcc-9" >> $GITHUB_ENV
-        echo "OMPI_CXX=g++-9" >> $GITHUB_ENV
+      *"GCC9"*)
+        echo 'Configure for GCC9'
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=mpicc \
-              -DCMAKE_CXX_COMPILER=mpicxx \
-              ${GITHUB_WORKSPACE}
-      ;;
-        *"GCC9-NoMPI"**)
-        echo 'Configure for GCC9 NoMPI'
-        cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=gcc-9 \
               -DCMAKE_CXX_COMPILER=g++-9 \
               ${GITHUB_WORKSPACE}
       ;;
       *"GCC15-MPI"*"-Gcov"*)
         echo 'Configure for code coverage with gcc and gcovr -DENABLE_GCOV=TRUE and upload reports to Codecov'
-
-        # For consistency with other compiler usage, while usually the default, specify gcc to OpenMPI wrappers.
-        export OMPI_CC=gcc-15
-        export OMPI_CXX=g++-15
-        # Make current environment variables available to subsequent steps
-        echo "OMPI_CC=gcc-15" >> $GITHUB_ENV
-        echo "OMPI_CXX=g++-15" >> $GITHUB_ENV
-
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=mpicc \
-              -DCMAKE_CXX_COMPILER=mpicxx \
+              -DCMAKE_CXX_COMPILER=g++-15 \
               -DENABLE_GCOV=TRUE \
               -DENABLE_PYCOV=TRUE \
               ${GITHUB_WORKSPACE}
       ;;
       *"GCC"*"-Gcov"*)
         echo 'Configure for code coverage with gcc and gcovr -DENABLE_GCOV=TRUE and upload reports to Codecov'
-
-        # For consistency with other compiler usage, while usually the default, specify gcc to OpenMPI wrappers.
-        export OMPI_CC=gcc
-        export OMPI_CXX=g++
-        # Make current environment variables available to subsequent steps
-        echo "OMPI_CC=gcc" >> $GITHUB_ENV
-        echo "OMPI_CXX=g++" >> $GITHUB_ENV
-
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=mpicc \
-              -DCMAKE_CXX_COMPILER=mpicxx \
+              -DCMAKE_CXX_COMPILER=g++ \
               -DENABLE_GCOV=TRUE \
               -DENABLE_PYCOV=TRUE \
               ${GITHUB_WORKSPACE}
@@ -205,7 +174,6 @@ case "$1" in
         # figure out the actual target used by -march=native
         gcc-15 -march=native -Q --help=target
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=gcc-15 \
               -DCMAKE_CXX_COMPILER=g++-15 \
               -DCMAKE_CXX_FLAGS=-Werror \
               ${GITHUB_WORKSPACE}
@@ -213,109 +181,40 @@ case "$1" in
       *"GCC"*"-Werror"*)
         echo 'Configure for building with gcc -Werror flag enabled'
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=gcc \
               -DCMAKE_CXX_COMPILER=g++ \
               -DCMAKE_CXX_FLAGS=-Werror \
               ${GITHUB_WORKSPACE}
       ;;
       *"GCC"*) # Generic builds with gcc
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=gcc \
               -DCMAKE_CXX_COMPILER=g++ \
               ${GITHUB_WORKSPACE}
       ;;
       *"Clang22-NoMPI"*"-Offload"*)
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=clang-22 \
               -DCMAKE_CXX_COMPILER=clang++-22 \
               -DQMC_GPU=openmp \
               -DOFFLOAD_TARGET=x86_64-pc-linux-gnu \
               -DUSE_OBJECT_TARGET=ON \
               ${GITHUB_WORKSPACE}
       ;;
-      *"Clang22-NoMPI"*)
+      *"Clang22"*)
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=clang-22 \
               -DCMAKE_CXX_COMPILER=clang++-22 \
-              ${GITHUB_WORKSPACE}
-      ;;
-      *"Clang22-MPI"*)
-        export OMPI_CC=clang-22
-        export OMPI_CXX=clang++-22        
-        echo "OMPI_CC=clang-22" >> $GITHUB_ENV
-        echo "OMPI_CXX=clang++-22" >> $GITHUB_ENV
-        cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=mpicc \
-              -DCMAKE_CXX_COMPILER=mpiCC \
               ${GITHUB_WORKSPACE}
       ;;
       *"Clang16"*"-Offload"*)
         echo 'Configure for building OpenMP offload with clang16 on x86_64 target'
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=clang-16 \
               -DCMAKE_CXX_COMPILER=clang++-16 \
               -DQMC_GPU=openmp \
               -DOFFLOAD_TARGET=x86_64-pc-linux-gnu \
               -DUSE_OBJECT_TARGET=ON \
               ${GITHUB_WORKSPACE}
       ;;
-      *"Clang15"*"-CUDA-AFQMC-Offload"*)
-        echo "Configure for building with CUDA and AFQMC using OpenMP offload on x86_64 " \
-              "with latest llvm, need built-from-source OpenBLAS due to bug in rpm"
-
-        # todo: update to llvm 15 release, currently using release candidate
-        export OMPI_CC=/opt/llvm/15.0.0/bin/clang
-        export OMPI_CXX=/opt/llvm/15.0.0/bin/clang++
-        
-        # Make current environment variables available to subsequent steps
-        echo "OMPI_CC=/opt/llvm/15.0.0/bin/clang" >> $GITHUB_ENV
-        echo "OMPI_CXX=/opt/llvm/15.0.0/bin/clang++" >> $GITHUB_ENV
-
-        # Confirm that cuda 11.2 gets picked up by the compiler
-        /opt/llvm/15.0.0/bin/clang++ -v
-
-        cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
-              -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
-              -DQMC_GPU="cuda;openmp" \
-              -DQMC_GPU_ARCHS=sm_70 \
-              -DCMAKE_PREFIX_PATH="/opt/OpenBLAS/0.3.18" \
-              -DQMC_DATA=$QMC_DATA_DIR \
-              ${GITHUB_WORKSPACE}
-      ;;
       *"Clang"*) # Generic builds with clang
         cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=clang \
               -DCMAKE_CXX_COMPILER=clang++ \
-              ${GITHUB_WORKSPACE}
-      ;;
-      *"Intel21"*"-CUDA-AFQMC"*)
-        echo "Configure for building with CUDA and AFQMC  " \
-             "with Intel classic compiler in OneAPI 2021 (to be deprecated in 2023), " \
-             "need built-from-source OpenBLAS due to bug in rpm"
-        
-        source /opt/intel/oneapi/setvars.sh
-        unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH
-
-        export OMPI_CC=/opt/intel/oneapi/compiler/2023.0.0/linux/bin/intel64/icc
-        export OMPI_CXX=/opt/intel/oneapi/compiler/2023.0.0/linux/bin/intel64/icpc
-        
-        # Make current environment variables available to subsequent steps
-        echo "OMPI_CC=/opt/intel/oneapi/compiler/2023.0.0/linux/bin/intel64/icc" >> $GITHUB_ENV
-        echo "OMPI_CXX=/opt/intel/oneapi/compiler/2023.0.0/linux/bin/intel64/icpc" >> $GITHUB_ENV
-
-        cmake -GNinja $CMAKE_OPTIONS \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
-              -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
-              -DCMAKE_C_FLAGS="-diag-disable=10441" \
-              -DCMAKE_CXX_FLAGS="-diag-disable=10441" \
-              -DCMAKE_CUDA_FLAGS="-diag-disable=10441" \
-              -DQMC_GPU=cuda \
-              -DQMC_GPU_ARCHS=sm_70 \
-              -DCMAKE_PREFIX_PATH="/opt/OpenBLAS/0.3.18" \
-              -DQMC_DATA=$QMC_DATA_DIR \
               ${GITHUB_WORKSPACE}
       ;;
     esac
@@ -397,16 +296,6 @@ EOF
     then
        # Clang helper threads used by target nowait is very broken. Disable this feature
        export LIBOMP_USE_HIDDEN_HELPER_TASK=0
-    fi
-
-    if [[ "${GH_JOBNAME}" =~ (AFQMC-Offload) ]]
-    then
-       export LD_LIBRARY_PATH=/usr/lib64/openmpi/lib:${LD_LIBRARY_PATH}
-    fi
-
-    if [[ "${GH_JOBNAME}" =~ (Intel21) ]]
-    then
-       source /opt/intel/oneapi/setvars.sh
     fi
 
     if [[ "${GH_JOBNAME}" =~ (MKL) ]]

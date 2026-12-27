@@ -25,11 +25,7 @@
 #include "LongRange/StructFact.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include "J2KECorrection.h"
-
-#include "BsplineFunctor.h"
-#include "PadeFunctors.h"
-#include "UserFunctor.h"
-#include "FakeFunctor.h"
+#include "RadialFunctor.h"
 
 namespace qmcplusplus
 {
@@ -46,20 +42,18 @@ struct TwoBodyJastrowMultiWalkerMem;
  *
  * Based on TwoBodyJastrow.h with these considerations
  * - DistanceTable using SoA containers
- * - support mixed precision: FT::real_type != OHMMS_PRECISION
+ * - support mixed precision: T != FullPrecRealType
  * - loops over the groups: elminated PairID
  * - support simd function
  * - double the loop counts
  * - Memory use is O(N). 
  */
-template<class FT>
+template<typename T>
 class TwoBodyJastrow : public WaveFunctionComponent
 {
 public:
-  ///alias FuncType
-  using FuncType = FT;
   ///type of each component U, dU, d2U;
-  using valT = typename FT::real_type;
+  using valT = T;
   ///element position type
   using posT = TinyVector<valT, DIM>;
   ///use the same container
@@ -106,16 +100,16 @@ private:
   aligned_vector<valT> DistCompressed;
   aligned_vector<int> DistIndice;
   ///Uniquue J2 set for cleanup
-  std::map<std::string, std::unique_ptr<FT>> J2Unique;
+  std::map<std::string, std::unique_ptr<RadialFunctor<T>>> J2Unique;
   ///Container for \f$F[ig*NumGroups+jg]\f$. treat every pointer as a reference.
-  std::vector<FT*> F;
+  std::vector<RadialFunctor<T>*> F;
   ///optimizable variables extracted from functors
   OptVariables myVars;
 
   /// e-e table ID
   const int my_table_ID_;
   // helper for compute J2 Chiesa KE correction
-  J2KECorrection<RealType, FT> j2_ke_corr_helper;
+  J2KECorrection<RealType> j2_ke_corr_helper;
 
   /// Map indices from subcomponent variables to component variables
   std::vector<std::pair<int, int>> OffSet;
@@ -158,7 +152,7 @@ public:
   ~TwoBodyJastrow() override;
 
   /** add functor for (ia,ib) pair */
-  void addFunc(int ia, int ib, std::unique_ptr<FT> j);
+  void addFunc(int ia, int ib, std::unique_ptr<RadialFunctor<T>> j);
 
   void checkSanity() const override;
 
@@ -250,7 +244,7 @@ public:
 
   inline RealType KECorrection() override { return KEcorr; }
 
-  const std::vector<FT*>& getPairFunctions() const { return F; }
+  const std::vector<RadialFunctor<T>*>& getPairFunctions() const { return F; }
 
   // Accessors for unit testing
   std::pair<int, int> getComponentOffset(int index) { return OffSet.at(index); }
@@ -264,15 +258,29 @@ public:
 
   void evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi) override;
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override;
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override;
+
+  ValueType evalStrainGrad(const ParticleSet& P,
+                           const int mu,
+                           const int nu,
+                           ParticleSet::ParticleGradient& G,
+                           ParticleSet::ParticleLaplacian& L) override;
+
+  void evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                 const int mu,
+                                 const int nu,
+                                 std::vector<ValueType>& ratios,
+                                 std::vector<ValueType>& dratios) override;
+
+  void evaluateStrainDerivRatiosAll(const VirtualParticleSet& VP,
+                                    std::vector<ValueType>& ratios,
+                                    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios) override;
 };
 
-extern template class TwoBodyJastrow<BsplineFunctor<QMCTraits::RealType>>;
-extern template class TwoBodyJastrow<PadeFunctor<QMCTraits::RealType>>;
-extern template class TwoBodyJastrow<UserFunctor<QMCTraits::RealType>>;
-extern template class TwoBodyJastrow<FakeFunctor<QMCTraits::RealType>>;
+extern template class TwoBodyJastrow<QMCTraits::RealType>;
 } // namespace qmcplusplus
 #endif

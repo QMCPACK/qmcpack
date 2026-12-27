@@ -8,7 +8,7 @@ find_path(MKL_SYCL_INCLUDE_DIR NAMES oneapi/mkl/spec.hpp
 
 find_library(MKL_SYCL_LIB mkl_sycl
   HINTS $ENV{MKLROOT}
-  PATH_SUFFIXES lib/intel64 lib
+  PATH_SUFFIXES lib lib/intel64
 )
 
 include(FindPackageHandleStandardArgs)

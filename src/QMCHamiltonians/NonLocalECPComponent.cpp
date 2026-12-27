@@ -117,7 +117,6 @@ NonLocalECPComponent::RealType NonLocalECPComponent::evaluateOne(ParticleSet& W,
                                                                  bool use_DLA)
 {
   buildQuadraturePointDeltaPosAndPartialPotential(r, dr, deltaV_, knot_pots_);
-
   const bool use_TMDLA = tmove_xy && use_DLA;
 
   if (vp)
@@ -588,7 +587,6 @@ void NonLocalECPComponent::evaluateOneBodyOpMatrixContribution(ParticleSet& W,
 
   phi_row.resize(numOrbs);
   temp_row.resize(numOrbs);
-
   buildQuadraturePointDeltaPosAndPartialPotential(r, dr, deltaV_, knot_pots_);
 
   for (int j = 0; j < nknot; j++)
@@ -813,6 +811,186 @@ void NonLocalECPComponent::evaluateOneBodyOpMatrixdRContribution(ParticleSet& W,
       dB[idim][sid][thisEIndex][iorb] += RealType(-1.0) * gpot[iorb][idim] - glpoly[iorb][idim] + gwfn[iorb][idim];
 }
 
+void NonLocalECPComponent::evaluateOneBodyOpMatrixStrainContributions(
+    ParticleSet& W,
+    VirtualParticleSet& vp,
+    const int iat,
+    const TWFFastDerivWrapper& psi,
+    const int iel,
+    const RealType r,
+    const PosType& dr,
+    std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>& Bstrain)
+{
+  using ValueVector = SPOSet::ValueVector;
+  using GradVector  = SPOSet::GradVector;
+
+  constexpr RealType czero(0);
+  constexpr RealType cone(1);
+  constexpr int ncomp = OHMMS_DIM * OHMMS_DIM;
+
+  const IndexType gid        = W.getGroupID(iel);
+  const IndexType sid        = psi.getTWFGroupIndex(gid);
+  const IndexType firstIndex = W.first(gid);
+  const IndexType thisIndex  = iel - firstIndex;
+  const IndexType norbs      = psi.numOrbitals(sid);
+
+  SPOSet& spo(*psi.getSPOSet(sid));
+
+  buildQuadraturePointDeltaPosAndPartialPotential(r, dr, deltaV_, knot_pots_);
+
+  const RealType rinv             = cone / r;
+  const RealType drad_strain_unit = rinv; // drad_strain(mu,nu) = dr[mu] * dr[nu] * rinv
+
+  // --------------------------------------------------------------------
+  // 1. Jastrow ratios and pure strain derivative ratios through the VP, per component
+  // --------------------------------------------------------------------
+  vp.makeMoves(W, iel, deltaV_, true, iat);
+  std::vector<ValueType> jratios_all(nknot);
+  std::array<std::vector<ValueType>, ncomp> djratios_pure;
+  for (auto& d : djratios_pure)
+    d.resize(nknot);
+  psi.evaluateJastrowStrainDerivRatiosAll(vp, jratios_all, djratios_pure);
+
+  // --------------------------------------------------------------------
+  // 2. Radial potential values and derivatives
+  // --------------------------------------------------------------------
+  std::vector<RealType> vrad_loc(nchannel), dvrad_loc(nchannel);
+  for (int ip = 0; ip < nchannel; ip++)
+  {
+    RealType secondderiv = 0.0;
+    vrad_loc[ip]         = nlpp_m[ip]->splint(r, dvrad_loc[ip], secondderiv) * wgt_angpp_m[ip];
+  }
+
+  // --------------------------------------------------------------------
+  // 3. Quantities at each quadrature point that do not depend on (mu,nu):
+  //    orbital values and gradients, Jastrow gradient and the moved position.
+  //    The explicit orbital strain derivative at q is -q[mu] * grad_nu phi(q) (the orbital is strained
+  //    with the coordinates, phi_eps(r') = phi(r)); it is built from the gradient obtained here instead of
+  //    re-evaluating the orbitals for every component.
+  // --------------------------------------------------------------------
+  ValueVector phi_row(norbs), lapl_scratch_row(norbs);
+  GradVector gradphi_row(norbs);
+  ValueMatrix phi_q(nknot, norbs);
+  GradMatrix gradphi_q(nknot, norbs);
+  std::vector<GradType> gradJ_q(nknot);
+  std::vector<PosType> q_active(nknot);
+
+  for (int j = 0; j < nknot; j++)
+  {
+    W.makeMove(iel, deltaV_[j], false);
+    q_active[j] = W.activeR(iel);
+    spo.evaluateVGL(W, iel, phi_row, gradphi_row, lapl_scratch_row);
+    for (int iorb = 0; iorb < norbs; iorb++)
+    {
+      phi_q(j, iorb)     = phi_row[iorb];
+      gradphi_q(j, iorb) = gradphi_row[iorb];
+    }
+    gradJ_q[j] = GradType(0.0);
+    psi.calcJastrowRatioGrad(W, iel, gradJ_q[j]);
+    W.rejectMove(iel);
+  }
+
+  // --------------------------------------------------------------------
+  // 4. Accumulate every component
+  // --------------------------------------------------------------------
+  // Quantities that depend on the knot only, not on (mu,nu): cos(theta) and the Legendre polynomials and
+  // their derivatives for every angular momentum channel.
+  std::vector<RealType> zz_q(nknot);
+  Matrix<RealType> lpol_q(nknot, lmax + 1), dlpol_q(nknot, lmax + 1);
+  for (int j = 0; j < nknot; j++)
+  {
+    const PosType uj = rrotsgrid_m[j];
+    zz_q[j]          = dot(dr, uj) * rinv;
+
+    lpol[0]            = cone;
+    dlpol[0]           = czero;
+    RealType lpolprev  = czero;
+    RealType dlpolprev = czero;
+    for (int l = 0; l < lmax; l++)
+    {
+      lpol[l + 1]  = (Lfactor1[l] * zz_q[j] * lpol[l] - l * lpolprev) * Lfactor2[l];
+      dlpol[l + 1] = (Lfactor1[l] * (zz_q[j] * dlpol[l] + lpol[l]) - l * dlpolprev) * Lfactor2[l];
+      lpolprev     = lpol[l];
+      dlpolprev    = dlpol[l];
+    }
+    for (int l = 0; l <= lmax; l++)
+    {
+      lpol_q(j, l)  = lpol[l];
+      dlpol_q(j, l) = dlpol[l];
+    }
+  }
+  // per-channel prefactors of one (component, knot), computed once per knot instead of once per orbital
+  std::vector<RealType> vterm_l(nchannel), pterm_l(nchannel), base_l(nchannel);
+
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      const int comp             = mu * OHMMS_DIM + nu;
+      const RealType drad_strain = dr[mu] * dr[nu] * drad_strain_unit;
+      auto& Bcomp                = Bstrain[comp][sid];
+
+      for (int j = 0; j < nknot; j++)
+      {
+        const ValueType jratio       = jratios_all[j];
+        const ValueType djratio_pure = djratios_pure[comp][j];
+
+        // Extra quadrature correction for the Jastrow ratio derivative: Delta q . grad_q J
+        const PosType u   = rrotsgrid_m[j];
+        const RealType zz = zz_q[j];
+
+        // Delta q = dq_actual - dq_affine
+        GradType delta_q_extra(0.0);
+        delta_q_extra[mu] -= r * u[nu];
+        for (int idim = 0; idim < OHMMS_DIM; ++idim)
+          delta_q_extra[idim] += u[idim] * drad_strain;
+
+        const ValueType extra_jratio_term = jratio * dot(gradJ_q[j], delta_q_extra);
+
+        const ValueType djratio = djratio_pure + extra_jratio_term;
+
+        // Angular derivative pieces (Legendre values were computed once per knot above)
+        const RealType dcosth = u[mu] * dr[nu] * rinv - zz * dr[mu] * dr[nu] * rinv * rinv;
+
+        // dq / d epsilon for the orbital term: ion_pos = r_i - dr, at the reference configuration
+        const PosType ion_pos = W.R[iel] - dr;
+
+        GradType dq(0.0);
+        dq[mu] += ion_pos[nu];
+        for (int idim = 0; idim < OHMMS_DIM; ++idim)
+          dq[idim] += u[idim] * drad_strain;
+
+        for (int l = 0; l < nchannel; l++)
+        {
+          const int lchan = angpp_m[l];
+
+          vterm_l[l] = dvrad_loc[l] * drad_strain * lpol_q(j, lchan) * sgridweight_m[j];
+
+          pterm_l[l] = vrad_loc[l] * dlpol_q(j, lchan) * dcosth * sgridweight_m[j];
+
+          base_l[l] = vrad_loc[l] * lpol_q(j, lchan) * sgridweight_m[j];
+        }
+
+        for (int iorb = 0; iorb < norbs; iorb++)
+        {
+          ValueType total_contrib = ValueType(0.0);
+
+          const ValueType phi_qj = phi_q(j, iorb);
+          // explicit orbital strain derivative at q: -q[mu] d_nu phi(q)
+          const ValueType dphi_explicit = -ValueType(q_active[j][mu]) * gradphi_q(j, iorb)[nu];
+          const ValueType dphi_q        = dphi_explicit + dot(gradphi_q(j, iorb), dq);
+
+          for (int l = 0; l < nchannel; l++)
+          {
+            total_contrib += ValueType(vterm_l[l]) * jratio * phi_qj + ValueType(pterm_l[l]) * jratio * phi_qj +
+                ValueType(base_l[l]) * djratio * phi_qj + ValueType(base_l[l]) * jratio * dphi_q;
+          }
+
+          Bcomp[thisIndex][iorb] += total_contrib;
+        }
+      }
+    }
+}
+
 ///Randomly rotate sgrid_m
 void NonLocalECPComponent::rotateQuadratureGrid(const TensorType& rmat)
 {
@@ -857,6 +1035,7 @@ void NonLocalECPComponent::calculateKnotPartialProduct(RealType r, const PosType
     RealType lsum = 0.0;
     for (int l = 0; l < nchannel; l++)
       lsum += vrad[l] * lpol[angpp_m[l]];
+
     knot_prods[j] = lsum * sgridweight_m[j];
   }
 }

@@ -20,6 +20,7 @@
 #include "Configuration.h"
 #include <ResourceHandle.h>
 #include "Particle/DistanceTable.h"
+#include "Particle/VirtualParticleSet.h"
 #include "CPU/VectorOps.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 #include "Utilities/qmc_common.h"
@@ -27,11 +28,7 @@
 #include "CPU/SIMD/aligned_allocator.hpp"
 #include "CPU/SIMD/algorithm.hpp"
 
-#include "BsplineFunctor.h"
-#include "SplineFunctors.h"
-#include "UserFunctor.h"
-#include "ShortRangeCuspFunctor.h"
-#include "PadeFunctors.h"
+#include "RadialFunctor.h"
 
 namespace qmcplusplus
 {
@@ -42,13 +39,11 @@ struct J1OrbitalSoAMultiWalkerMem;
 /** @ingroup WaveFunctionComponent
  *  @brief Specialization for one-body Jastrow function using multiple functors
  */
-template<class FT>
+template<typename T>
 class J1OrbitalSoA : public WaveFunctionComponent
 {
-  ///alias FuncType
-  using FuncType = FT;
   ///type of each component U, dU, d2U;
-  using valT = typename FT::real_type;
+  using valT = T;
   ///element position type
   using posT = TinyVector<valT, OHMMS_DIM>;
   ///use the same container
@@ -89,13 +84,13 @@ class J1OrbitalSoA : public WaveFunctionComponent
   Vector<posT> Grad;
   Vector<valT> Lap;
   ///Container for \f$F[ig*NIons+jg]\f$
-  std::vector<FT*> J1Functors;
+  std::vector<RadialFunctor<T>*> J1Functors;
   /** functor for each ion group
    * Conceptually, this is different from unique functions.
    * In a spin polarized system, two species may share the same J1 functor.
    * FIXME However this is not supported right now. Each species needs its dedicated function.
    */
-  std::vector<FT*> GroupFunctors;
+  std::vector<RadialFunctor<T>*> GroupFunctors;
 
   std::vector<std::pair<int, int>> OffSet;
   Vector<RealType> dLogPsi;
@@ -185,7 +180,7 @@ class J1OrbitalSoA : public WaveFunctionComponent
 
 protected:
   ///container for the unique Jastrow functions
-  std::vector<std::unique_ptr<FT>> J1UniqueFunctors;
+  std::vector<std::unique_ptr<RadialFunctor<T>>> J1UniqueFunctors;
 
 public:
   J1OrbitalSoA(const std::string& obj_name, const ParticleSet& ions, ParticleSet& els, bool use_offload);
@@ -214,7 +209,7 @@ public:
     DistIndice.resize(Nions);
   }
 
-  void addFunc(int source_type, std::unique_ptr<FT> afunc, int target_type = -1)
+  void addFunc(int source_type, std::unique_ptr<RadialFunctor<T>> afunc, int target_type = -1)
   {
     for (int i = 0; i < J1Functors.size(); i++)
       if (Ions.getGroupID(i) == source_type)
@@ -368,7 +363,7 @@ public:
 
       for (size_t i = 0; i < ns; ++i)
       {
-        FT* func = J1Functors[i];
+        RadialFunctor<T>* func = J1Functors[i];
         if (func == nullptr)
           continue;
         int first(OffSet[i].first);
@@ -502,12 +497,12 @@ public:
 
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet& tqp) const override
   {
-    auto j1copy = std::make_unique<J1OrbitalSoA<FT>>(my_name_, Ions, tqp, use_offload_);
+    auto j1copy = std::make_unique<J1OrbitalSoA<T>>(my_name_, Ions, tqp, use_offload_);
     for (size_t i = 0, n = J1UniqueFunctors.size(); i < n; ++i)
     {
       if (J1UniqueFunctors[i] != nullptr)
       {
-        auto fc = std::make_unique<FT>(*J1UniqueFunctors[i].get());
+        auto fc = std::unique_ptr<RadialFunctor<T>>(J1UniqueFunctors[i]->makeClone());
         j1copy->addFunc(i, std::move(fc));
       }
     }
@@ -559,12 +554,16 @@ public:
 
   /**@} */
 
-  void evaluateDerivRatios(const VirtualParticleSet& VP,
-                           const OptVariables& optvars,
-                           std::vector<ValueType>& ratios,
-                           Matrix<ValueType>& dratios) override
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override
   {
-    evaluateRatios(VP, ratios);
+    const size_t nt = VP.getTotalNum();
+    assert(weights.size() == nt);
+    assert(comp_ratios.size() == nt);
+
     bool recalculate(false);
     std::vector<bool> rcsingles(myVars.size(), false);
     for (int k = 0; k < myVars.size(); ++k)
@@ -580,17 +579,23 @@ public:
     {
       const size_t NumVars = myVars.size();
       const auto& d_table  = VP.getDistTableAB(myTableID);
-      std::vector<RealType> derivs_ref(NumVars);
       std::vector<RealType> derivs(NumVars);
 
       const size_t ns = d_table.sources();
-      const size_t nt = VP.getTotalNum();
+
+      std::vector<ValueType> w_eff(nt);
+      ValueType w_sum(0);
+      for (size_t j = 0; j < nt; ++j)
+      {
+        w_eff[j] = weights[j] * comp_ratios[j];
+        w_sum += w_eff[j];
+      }
 
       const auto& dist_ref = VP.getRefPS().getDistTableAB(myTableID).getDistRow(VP.refPtcl);
 
       for (size_t i = 0; i < ns; ++i)
       {
-        FT* func = J1Functors[i];
+        RadialFunctor<T>* func = J1Functors[i];
         if (func == nullptr)
           continue;
         int first(OffSet[i].first);
@@ -601,17 +606,19 @@ public:
             recalcFunc = true;
         if (recalcFunc)
         {
-          //first calculate the old derivatives VP.refPctl.
-          std::fill(derivs_ref.begin(), derivs_ref.end(), 0);
-          func->evaluateDerivatives(dist_ref[i], derivs_ref);
+          //first calculate the old derivatives VP.refPtcl.
+          std::fill(derivs.begin(), derivs.end(), 0);
+          func->evaluateDerivatives(dist_ref[i], derivs);
+          for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
+            dhpsioverpsi[p] += w_sum * derivs[ip];
           for (size_t j = 0; j < nt; ++j)
           {
+            const ValueType wj = w_eff[j];
             std::fill(derivs.begin(), derivs.end(), 0);
-            //first calculate the new derivatives
-            func->evaluateDerivatives(VP.getDistTableAB(myTableID).getDistRow(j)[i], derivs);
-            //compute the new derivatives - old derivatives
+            //calculate the new derivatives
+            func->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
             for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
-              dratios[j][p] += derivs_ref[ip] - derivs[ip];
+              dhpsioverpsi[p] -= wj * derivs[ip];
           }
         }
       }
@@ -684,14 +691,195 @@ public:
     }
     return g_return;
   }
+
+  inline ValueType evalStrainGrad(const ParticleSet& P,
+                                  const int mu,
+                                  const int nu,
+                                  ParticleSet::ParticleGradient& G,
+                                  ParticleSet::ParticleLaplacian& L) override
+  {
+    ValueType strain_grad = ValueType(0.0);
+
+    const auto& d_ie = P.getDistTableAB(myTableID);
+
+    constexpr valT lapfac = OHMMS_DIM - RealType(1);
+
+    for (int iel = 0; iel < Nelec; ++iel)
+    {
+      const auto& dist  = d_ie.getDistRow(iel);
+      const auto& displ = d_ie.getDisplRow(iel);
+
+      for (int iat = 0; iat < Nions; ++iat)
+      {
+        const int gid = Ions.getGroupID(iat);
+        auto* func    = J1UniqueFunctors[gid].get();
+        if (func == nullptr)
+          continue;
+
+        valT dudr(0.0), d2udr2(0.0), d3udr3(0.0);
+        func->evaluate(dist[iat], dudr, d2udr2, d3udr3);
+
+        const posT& dr   = displ[iat];
+        const valT r     = dist[iat];
+        const valT rinv  = 1.0 / r;
+        const valT rinv2 = rinv * rinv;
+
+        // A = u'(r)/r
+        const valT A = dudr * rinv;
+        // B = u''(r) - u'(r)/r
+        const valT B = d2udr2 - dudr * rinv;
+
+        strain_grad += ValueType(dr[mu] * dr[nu] * dudr / r);
+        // Add contribution to the three Cartesian components lambda = 0,1,2
+        for (int lambda = 0; lambda < OHMMS_DIM; ++lambda)
+        {
+          G[iel][lambda] += (lambda == nu ? A * dr[mu] : valT(0.0)) + B * dr[lambda] * dr[mu] * dr[nu] * rinv2;
+        }
+
+        // ----- strain derivative of laplacian -----
+        const valT lapl_deriv_radial = d3udr3 + lapfac * (d2udr2 * rinv - dudr * rinv2);
+
+        L[iel] -= dr[mu] * dr[nu] * rinv * lapl_deriv_radial;
+      }
+    }
+
+    //RCC If QMCPACK returns -J, then this needs to be -d/dstrain J.
+    return -strain_grad;
+  }
+
+
+  inline void evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                        const int mu,
+                                        const int nu,
+                                        std::vector<ValueType>& ratios,
+                                        std::vector<ValueType>& dratios) override
+  {
+    const int refPtcl = VP.refPtcl;
+
+    const auto& ref_dist  = VP.getRefPS().getDistTableAB(myTableID).getDistRow(refPtcl);
+    const auto& ref_displ = VP.getRefPS().getDistTableAB(myTableID).getDisplRow(refPtcl);
+
+    // scalar strain derivative at the reference position
+    ValueType dJ_ref = ValueType(0.0);
+    for (int iat = 0; iat < Nions; ++iat)
+    {
+      const int gid = Ions.getGroupID(iat);
+      auto* func    = J1UniqueFunctors[gid].get();
+      if (func == nullptr)
+        continue;
+
+      valT dudr = 0, d2udr2 = 0, d3udr3 = 0;
+      func->evaluate(ref_dist[iat], dudr, d2udr2, d3udr3);
+
+      const posT& dr = ref_displ[iat];
+      const valT r   = ref_dist[iat];
+
+      dJ_ref -= ValueType(dr[mu] * dr[nu] * dudr / r);
+    }
+
+    // ratio and strain derivative for each virtual point
+    const auto& vp_table = VP.getDistTableAB(myTableID);
+
+    for (int k = 0; k < ratios.size(); ++k)
+    {
+      const auto& dist  = vp_table.getDistRow(k);
+      const auto& displ = vp_table.getDisplRow(k);
+
+      // moved-point scalar J1 contribution
+      const ValueType J_q = computeU(dist);
+      ratios[k]           = std::exp(Vat[refPtcl] - J_q);
+
+      // scalar strain derivative at the virtual point
+      ValueType dJ_q = ValueType(0.0);
+      for (int iat = 0; iat < Nions; ++iat)
+      {
+        const int gid = Ions.getGroupID(iat);
+        auto* func    = J1UniqueFunctors[gid].get();
+        if (func == nullptr)
+          continue;
+
+        valT dudr = 0, d2udr2 = 0, d3udr3 = 0;
+        func->evaluate(dist[iat], dudr, d2udr2, d3udr3);
+
+        const posT& dr = displ[iat];
+        const valT r   = dist[iat];
+
+        dJ_q -= ValueType(dr[mu] * dr[nu] * dudr / r);
+      }
+
+      dratios[k] = ratios[k] * (dJ_q - dJ_ref);
+    }
+  }
+
+  inline void evaluateStrainDerivRatiosAll(const VirtualParticleSet& VP,
+                                           std::vector<ValueType>& ratios,
+                                           std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios) override
+  {
+    const int refPtcl = VP.refPtcl;
+
+    const auto& ref_dist  = VP.getRefPS().getDistTableAB(myTableID).getDistRow(refPtcl);
+    const auto& ref_displ = VP.getRefPS().getDistTableAB(myTableID).getDisplRow(refPtcl);
+
+    // scalar strain derivative at the reference position
+    std::array<ValueType, OHMMS_DIM * OHMMS_DIM> dJ_ref;
+    dJ_ref.fill(ValueType(0.0));
+    for (int iat = 0; iat < Nions; ++iat)
+    {
+      const int gid = Ions.getGroupID(iat);
+      auto* func    = J1UniqueFunctors[gid].get();
+      if (func == nullptr)
+        continue;
+
+      valT dudr = 0, d2udr2 = 0, d3udr3 = 0;
+      func->evaluate(ref_dist[iat], dudr, d2udr2, d3udr3);
+
+      const posT& dr = ref_displ[iat];
+      const valT r   = ref_dist[iat];
+
+      for (int mu = 0; mu < OHMMS_DIM; ++mu)
+        for (int nu = 0; nu < OHMMS_DIM; ++nu)
+          dJ_ref[mu * OHMMS_DIM + nu] -= ValueType(dr[mu] * dr[nu] * dudr / r);
+    }
+
+    // ratio and strain derivative for each virtual point
+    const auto& vp_table = VP.getDistTableAB(myTableID);
+
+    for (int k = 0; k < ratios.size(); ++k)
+    {
+      const auto& dist  = vp_table.getDistRow(k);
+      const auto& displ = vp_table.getDisplRow(k);
+
+      // moved-point scalar J1 contribution
+      const ValueType J_q = computeU(dist);
+      ratios[k]           = std::exp(Vat[refPtcl] - J_q);
+
+      // scalar strain derivative at the virtual point
+      std::array<ValueType, OHMMS_DIM * OHMMS_DIM> dJ_q;
+      dJ_q.fill(ValueType(0.0));
+      for (int iat = 0; iat < Nions; ++iat)
+      {
+        const int gid = Ions.getGroupID(iat);
+        auto* func    = J1UniqueFunctors[gid].get();
+        if (func == nullptr)
+          continue;
+
+        valT dudr = 0, d2udr2 = 0, d3udr3 = 0;
+        func->evaluate(dist[iat], dudr, d2udr2, d3udr3);
+
+        const posT& dr = displ[iat];
+        const valT r   = dist[iat];
+
+        for (int mu = 0; mu < OHMMS_DIM; ++mu)
+          for (int nu = 0; nu < OHMMS_DIM; ++nu)
+            dJ_q[mu * OHMMS_DIM + nu] -= ValueType(dr[mu] * dr[nu] * dudr / r);
+      }
+
+      for (int c = 0; c < OHMMS_DIM * OHMMS_DIM; ++c)
+        dratios[c][k] = ratios[k] * (dJ_q[c] - dJ_ref[c]);
+    }
+  }
 };
 
-extern template class J1OrbitalSoA<BsplineFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<
-    CubicSplineSingle<QMCTraits::RealType, CubicBspline<QMCTraits::RealType, LINEAR_1DGRID, FIRSTDERIV_CONSTRAINTS>>>;
-extern template class J1OrbitalSoA<UserFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<ShortRangeCuspFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<PadeFunctor<QMCTraits::RealType>>;
-extern template class J1OrbitalSoA<Pade2ndOrderFunctor<QMCTraits::RealType>>;
+extern template class J1OrbitalSoA<QMCTraits::RealType>;
 } // namespace qmcplusplus
 #endif

@@ -19,7 +19,7 @@ namespace qmcplusplus
 {
 TEST_CASE("UserJastrowFunctor", "[wavefunction]")
 {
-  using RealType = OptimizableFunctorBase::real_type;
+  using RealType = RadialFunctor<QMCTraits::RealType>::real_type;
 
   UserFunctor<RealType> uf("test_functor");
 

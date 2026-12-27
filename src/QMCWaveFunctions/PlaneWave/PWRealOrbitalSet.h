@@ -100,6 +100,15 @@ public:
   /// Evaluate projected values, Cartesian gradients, and Laplacians.
   void evaluateVGL(const ParticleSet& P, int iat, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi) override;
 
+  /** Evaluate projected values, Cartesian gradients, and Cartesian Hessians at P.activeR(iat).
+   * Needed by the default strain derivatives of SPOSet (SPOSet::evaluateGradStrain).
+   */
+  void evaluateVGH(const ParticleSet& P,
+                   int iat,
+                   ValueVector& psi,
+                   GradVector& dpsi,
+                   HessVector& grad_grad_psi) override;
+
   /** Evaluate projected VGL for particles in [first, last).
    * Output matrices require last-first rows and OrbitalSetSize columns.
    */

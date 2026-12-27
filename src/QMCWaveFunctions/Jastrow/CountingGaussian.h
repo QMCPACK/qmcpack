@@ -19,7 +19,7 @@
 namespace qmcplusplus
 {
 
-// doesn't inherit from OptimizableFunctorBase since this is a function of the entire position vector
+// doesn't inherit from RadialFunctor since this is a function of the entire position vector
 class CountingGaussian
 {
   using RealType   = QMCTraits::RealType;

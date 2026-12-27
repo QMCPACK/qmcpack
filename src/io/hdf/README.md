@@ -32,8 +32,7 @@ Users only need `hdf_archive` class to open/close and read/write files.
 `hdf_dataproxy` is a template class to support any kind of datatype written to HDF5 file as a single dataset.
 Its specialization are 
 STL containers, including vector, bitset and string, in `hdf_stl.h`;
-OhmmsPETE containers, including Vector, Matrix and Array, in `hdf_pete.h`;
-Afredo's multi container for multidimentional arrays, in `hdf_multi.h`.
+and OhmmsPETE containers, including Vector, Matrix and Array, in `hdf_pete.h`.
 Users are recommended to include the corresponding header if a non-STL data container is used.
 
 `hdf_hyperslab.h` supports hyperslab selection in filespace. In production.
@@ -41,9 +40,8 @@ Users are recommended to include the corresponding header if a non-STL data cont
 
 `hdf_hyperslab` reads from  and writes into data containers which requires `../type_traits/container_traits.h`
 to support features like resizing containers.
-`container_traits` has specializations for STL vector in `container_traits.h`,
- OhmmsPETE containers in `container_traits_ohmms.h`
- and Afredo's multidimentional arrays `container_traits_multi.h`
+`container_traits` has specializations for STL vector in `container_traits.h`
+and OhmmsPETE containers in `container_traits_ohmms.h`.
 When using `hdf_hyperslab`, users are required to include the corresponding header if a non-STL data container is used.
 
 Although users need to include a few headers to operate a feature with full functionality, it reduces header file entanglement and saves compilation time.

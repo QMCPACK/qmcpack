@@ -12,14 +12,13 @@
 list(APPEND HEG54J2RPA_SCALARS "totenergy" "-4.209725  0.02") # total energy
 
 qmc_run_and_check(
-  short-heg_54_J2rpa-vmcbatch
-  "${qmcpack_SOURCE_DIR}/tests/heg/heg_54_J2rpa"
-  heg.rpa.rs5.xml
-  4
-  4
-  TRUE
-  1
-  HEG54J2RPA_SCALARS)
+  BASE_NAME short-heg_54_J2rpa-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_54_J2rpa"
+  INPUT_FILE heg.rpa.rs5.xml
+  PROCS 4
+  THREADS 4
+  SERIES 1
+  SCALAR_VALUES HEG54J2RPA_SCALARS)
 
 # Fixed-seed references after correcting accepted k-space densities and
 # proposed gradients, checked against full recomputation (PR #6386).
@@ -44,24 +43,18 @@ if(QMC_COMPLEX)
     list(APPEND DET_HEG54J2RPA_BATCHED_SCALARS "eeenergy" "-7.32758304 0.000001")
   endif()
   qmc_run_and_check(
-    deterministic-heg_54-sd_jas_j2rpa-vmc
-    "${qmcpack_SOURCE_DIR}/tests/heg/heg_54_J2rpa"
-    det_heg.rpa.rs5.xml
-    1
-    1
-    TRUE
-    1
-    DET_HEG54J2RPA_SCALARS)
+    BASE_NAME deterministic-heg_54-sd_jas_j2rpa-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_54_J2rpa"
+    INPUT_FILE det_heg.rpa.rs5.xml
+    SERIES 1
+    SCALAR_VALUES DET_HEG54J2RPA_SCALARS)
 
   qmc_run_and_check(
-    deterministic-heg_54-sd_jas_j2rpa-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/heg/heg_54_J2rpa"
-    det_heg.rpa.rs5_batched.xml
-    1
-    1
-    TRUE
-    1
-    DET_HEG54J2RPA_BATCHED_SCALARS)
+    BASE_NAME deterministic-heg_54-sd_jas_j2rpa-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_54_J2rpa"
+    INPUT_FILE det_heg.rpa.rs5_batched.xml
+    SERIES 1
+    SCALAR_VALUES DET_HEG54J2RPA_BATCHED_SCALARS)
 else()
   ## real code should not be ran with a twist
   ##if(QMC_MIXED_PRECISION)

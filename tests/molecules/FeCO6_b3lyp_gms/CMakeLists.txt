@@ -12,25 +12,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND FeCO6_GMS_SHORT "totenergy" "-250.43439 0.035") # total energy
   list(APPEND FeCO6_GMS_SHORT "samples" "48000 0.0") # samples
   qmc_run_and_check(
-    short-FeCO6-sd_lcao_hf_gms_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
-    vmc_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    FeCO6_GMS_SHORT # VMC
+    BASE_NAME short-FeCO6-sd_lcao_hf_gms_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
+    INPUT_FILE vmc_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES FeCO6_GMS_SHORT # VMC
   )
 
   qmc_run_and_check(
-    short-FeCO6-sd_lcao_hf_gms_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
-    vmcbatch_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    FeCO6_GMS_SHORT # VMC
+    BASE_NAME short-FeCO6-sd_lcao_hf_gms_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
+    INPUT_FILE vmcbatch_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES FeCO6_GMS_SHORT # VMC
   )
 
   list(APPEND FeCO6_GMS_LONG "kinetic" "163.8407 0.088") # kinetic energy
@@ -38,25 +34,21 @@ if(NOT QMC_COMPLEX)
   list(APPEND FeCO6_GMS_LONG "totenergy" "-250.43439 0.012") # total energy
   list(APPEND FeCO6_GMS_LONG "samples" "480000 0.0") # samples
   qmc_run_and_check(
-    long-FeCO6-sd_lcao_hf_gms_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
-    vmc_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    FeCO6_GMS_LONG # VMC
+    BASE_NAME long-FeCO6-sd_lcao_hf_gms_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
+    INPUT_FILE vmc_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES FeCO6_GMS_LONG # VMC
   )
 
   qmc_run_and_check(
-    long-FeCO6-sd_lcao_hf_gms_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
-    vmcbatch_long_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    FeCO6_GMS_LONG # VMC
+    BASE_NAME long-FeCO6-sd_lcao_hf_gms_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
+    INPUT_FILE vmcbatch_long_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES FeCO6_GMS_LONG # VMC
   )
 
   if(QMC_MIXED_PRECISION)
@@ -80,14 +72,11 @@ if(NOT QMC_COMPLEX)
   endif()
 
   qmc_run_and_check(
-    deterministic-FeCO6-sd_lcao_hf_gms_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
-    det_vmc_noj.in.xml
-    1
-    1
-    TRUE
-    0
-    DET_FeCO6_GMS_SHORT # VMC
+    BASE_NAME deterministic-FeCO6-sd_lcao_hf_gms_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
+    INPUT_FILE det_vmc_noj.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_FeCO6_GMS_SHORT # VMC
   )
 
   if(QMC_MIXED_PRECISION)
@@ -111,14 +100,11 @@ if(NOT QMC_COMPLEX)
   endif()
 
   qmc_run_and_check(
-    deterministic-FeCO6-sd_lcao_hf_gms_noj-vmcbatch
-    "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
-    det_vmcbatch_noj.in.xml
-    1
-    1
-    TRUE
-    0
-    DET_FeCO6_GMS_SHORT_BATCHED # VMC
+    BASE_NAME deterministic-FeCO6-sd_lcao_hf_gms_noj-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/FeCO6_b3lyp_gms"
+    INPUT_FILE det_vmcbatch_noj.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_FeCO6_GMS_SHORT_BATCHED # VMC
   )
 
 else()

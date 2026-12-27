@@ -21,7 +21,7 @@ $dire_codegen_warning
  */
 #ifndef QMCPLUSPLUS_USERFUNCTOR_H
 #define QMCPLUSPLUS_USERFUNCTOR_H
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "OhmmsData/AttributeSet.h"
 #include <cmath>
 // #include <vector>
@@ -35,8 +35,12 @@ $func_str
  *
  */
 template<class T>
-struct UserFunctor : public OptimizableFunctorBase
+struct UserFunctor : public RadialFunctor<T>
 {
+  using Base      = RadialFunctor<T>;
+  using real_type = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
 
 $param_defs
 
@@ -46,9 +50,9 @@ $param_defs
 // void setCusp(real_type cusp)
 $set_cusp
 
-  OptimizableFunctorBase* makeClone() const { return new UserFunctor(*this); }
+  RadialFunctor<T>* makeClone() const override { return new UserFunctor(*this); }
 
-  void reset()
+  void reset() override
   {
   }
 
@@ -67,8 +71,8 @@ $evaluate_func_3rd_derivative
   inline real_type evaluateV(const int iat,
                              const int iStart,
                              const int iEnd,
-                             const T* restrict _distArray,
-                             T* restrict distArrayCompressed) const
+                             const real_type* restrict _distArray,
+                             real_type* restrict distArrayCompressed) const override
   {
   // specialized evaluation loop?
     real_type sum(0);
@@ -81,12 +85,12 @@ $evaluate_func_3rd_derivative
   inline void evaluateVGL(const int iat,
                           const int iStart,
                           const int iEnd,
-                          const T* distArray,
-                          T* restrict valArray,
-                          T* restrict gradArray,
-                          T* restrict laplArray,
-                          T* restrict distArrayCompressed,
-                          int* restrict distIndices) const
+                          const real_type* distArray,
+                          real_type* restrict valArray,
+                          real_type* restrict gradArray,
+                          real_type* restrict laplArray,
+                          real_type* restrict distArrayCompressed,
+                          int* restrict distIndices) const override
   {
     // specialized evaluation loop?
     for (int idx = iStart; idx < iEnd; idx++)
@@ -95,12 +99,12 @@ $evaluate_func_3rd_derivative
       gradArray[idx] /= distArray[idx];
     }
     if (iat >= iStart && iat < iEnd)
-      valArray[iat] = gradArray[iat] = laplArray[iat] = T(0);
+      valArray[iat] = gradArray[iat] = laplArray[iat] = real_type(0);
   }
 
-  inline real_type f(real_type r) { return evaluate(r); }
+  inline real_type f(real_type r) override { return evaluate(r); }
 
-  inline real_type df(real_type r)
+  inline real_type df(real_type r) override
   {
     real_type dudr, d2udr2;
     real_type res = evaluate(r, dudr, d2udr2);

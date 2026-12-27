@@ -84,14 +84,15 @@ TEST_CASE("symmetric_distance_table OpenBC", "[particle]")
 
   const int TableID = source.addTable(source);
   source.update();
-  const auto& d_aa      = source.getDistTableAA(TableID);
-  const auto& aa_dists  = d_aa.getDistances();
-  const auto& aa_displs = d_aa.getDisplacements();
+  const auto& d_aa = source.getDistTableAA(TableID);
+  DistanceTable::DistRow aa_dist(source.getTotalNum());
+  DistanceTable::DisplRow aa_displ(source.getTotalNum());
+  d_aa.evalRow(source, 1, aa_dist, aa_displ, 0, 1);
 
-  CHECK(aa_dists[1][0] == Approx(1.62788206));
-  CHECK(aa_displs[1][0][0] == Approx(-1.1));
-  CHECK(aa_displs[1][0][1] == Approx(0.0));
-  CHECK(aa_displs[1][0][2] == Approx(-1.2));
+  CHECK(aa_dist[0] == Approx(1.62788206));
+  CHECK(aa_displ[0][0] == Approx(-1.1));
+  CHECK(aa_displ[0][1] == Approx(0.0));
+  CHECK(aa_displ[0][2] == Approx(-1.2));
 }
 
 TEST_CASE("symmetric_distance_table PBC", "[particle]")
@@ -115,14 +116,15 @@ TEST_CASE("symmetric_distance_table PBC", "[particle]")
 
   const int TableID = source.addTable(source);
   source.update();
-  const auto& d_aa      = source.getDistTableAA(TableID);
-  const auto& aa_dists  = d_aa.getDistances();
-  const auto& aa_displs = d_aa.getDisplacements();
+  const auto& d_aa = source.getDistTableAA(TableID);
+  DistanceTable::DistRow aa_dist(source.getTotalNum());
+  DistanceTable::DisplRow aa_displ(source.getTotalNum());
+  d_aa.evalRow(source, 2, aa_dist, aa_displ, 0, 2);
 
-  CHECK(aa_dists[2][1] == Approx(2.9212432441));
-  CHECK(aa_displs[2][1][0] == Approx(-1.68658057));
-  CHECK(aa_displs[2][1][1] == Approx(-1.68658057));
-  CHECK(aa_displs[2][1][2] == Approx(1.68658057));
+  CHECK(aa_dist[1] == Approx(2.9212432441));
+  CHECK(aa_displ[1][0] == Approx(-1.68658057));
+  CHECK(aa_displ[1][1] == Approx(-1.68658057));
+  CHECK(aa_displ[1][2] == Approx(1.68658057));
 }
 
 TEST_CASE("particle set lattice with vacuum", "[particle]")

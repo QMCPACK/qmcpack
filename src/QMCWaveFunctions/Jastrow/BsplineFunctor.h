@@ -24,7 +24,7 @@
 
 #include <cstdio>
 #include <memory>
-#include "OptimizableFunctorBase.h"
+#include "RadialFunctor.h"
 #include "Utilities/ProgressReportEngine.h"
 #include "OhmmsData/AttributeSet.h"
 #include "OhmmsPETE/OhmmsVector.h"
@@ -37,13 +37,15 @@ namespace qmcplusplus
 
 /**BsplineFunctor class for the Jastrows
  * REAL is the real type used by offload target, it is the correct type for the mw data pointers
- * and is also used to coerce/implicitly convert the Real type inherited OptimizableFunctorBase into that buffer
- * if offload is off this happens too but is just an implementation quirk.
+ * @tparam REAL precision of the functor and spline coefficient buffer
  */
 template<typename REAL>
-struct BsplineFunctor : public OptimizableFunctorBase
+struct BsplineFunctor : public RadialFunctor<REAL>
 {
-  using Real = OptimizableFunctorBase::real_type;
+  using Base = RadialFunctor<REAL>;
+  using Real = typename Base::real_type;
+  using Base::cutoff_radius;
+  using Base::myVars;
 
   static constexpr Real A0 = -1.0 / 6.0, A1 = 3.0 / 6.0, A2 = -3.0 / 6.0, A3 = 1.0 / 6.0;
   static constexpr Real A4 = 3.0 / 6.0, A5 = -6.0 / 6.0, A6 = 0.0 / 6.0, A7 = 4.0 / 6.0;
@@ -84,12 +86,10 @@ struct BsplineFunctor : public OptimizableFunctorBase
 
   ///constructor
   BsplineFunctor(const std::string& my_name, Real cusp = 0.0)
-      : OptimizableFunctorBase(my_name), NumParams(0), CuspValue(cusp), notOpt(false), periodic(true)
+      : RadialFunctor<REAL>(my_name), NumParams(0), CuspValue(cusp), notOpt(false), periodic(true)
   { cutoff_radius = 0.0; }
 
-  OptimizableFunctorBase* makeClone() const override { return new BsplineFunctor(*this); }
-
-  constexpr static bool isOMPoffload() { return true; }
+  RadialFunctor<REAL>* makeClone() const override { return new BsplineFunctor(*this); }
 
   void setCusp(Real c) override { CuspValue = c; }
 
@@ -144,12 +144,12 @@ struct BsplineFunctor : public OptimizableFunctorBase
   void evaluateVGL(const int iat,
                    const int iStart,
                    const int iEnd,
-                   const REAL* _distArray,
-                   REAL* restrict _valArray,
-                   REAL* restrict _gradArray,
-                   REAL* restrict _laplArray,
-                   REAL* restrict distArrayCompressed,
-                   int* restrict distIndices) const;
+                   const Real* _distArray,
+                   Real* restrict _valArray,
+                   Real* restrict _gradArray,
+                   Real* restrict _laplArray,
+                   Real* restrict distArrayCompressed,
+                   int* restrict distIndices) const override;
 
   /** compute value, gradient and laplacian for target particles
    * This more than just a batched call of evaluateVGL
@@ -169,17 +169,17 @@ struct BsplineFunctor : public OptimizableFunctorBase
    * If mw_cur_allu is dual space, data is created on the device and there is no transfer to the host
    * because it will be consumed by mw_updateVGL on the device.
    */
-  static void mw_evaluateVGL(const int iat,
-                             const int num_groups,
-                             const BsplineFunctor* const functors[],
-                             const int n_src,
-                             const int* grp_ids,
-                             const int nw,
-                             REAL* mw_vgl, // [nw][DIM+2]
-                             const int n_padded,
-                             const REAL* mw_dist, // [nw][DIM+1][n_padded]
-                             REAL* mw_cur_allu,   // [nw][3][n_padded]
-                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
+  void mw_evaluateVGL(const int iat,
+                      const int num_groups,
+                      const RadialFunctor<REAL>* const functors[],
+                      const int n_src,
+                      const int* grp_ids,
+                      const int nw,
+                      REAL* mw_vgl, // [nw][DIM+2]
+                      const int n_padded,
+                      const REAL* mw_dist, // [nw][DIM+1][n_padded]
+                      REAL* mw_cur_allu,   // [nw][3][n_padded]
+                      Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   /** evaluate sum of the pair potentials for [iStart,iEnd)
    * @param iat dummy
@@ -189,11 +189,11 @@ struct BsplineFunctor : public OptimizableFunctorBase
    * @param distArrayCompressed temp storage to filter r_j < cutoff_radius
    * @return \f$\sum u(r_j)\f$ for r_j < cutoff_radius
    */
-  REAL evaluateV(const int iat,
+  Real evaluateV(const int iat,
                  const int iStart,
                  const int iEnd,
-                 const REAL* restrict _distArray,
-                 REAL* restrict distArrayCompressed) const;
+                 const Real* restrict _distArray,
+                 Real* restrict distArrayCompressed) const override;
 
   /** compute value for target-source particle pair potentials
    * This more than just a batched call of evaluateV
@@ -210,16 +210,16 @@ struct BsplineFunctor : public OptimizableFunctorBase
    *
    * If mw_dist is dual space, up-to-date data is assumed on device.
    */
-  static void mw_evaluateV(const int num_groups,
-                           const BsplineFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int num_pairs,
-                           const int* ref_at,
-                           const REAL* mw_dist,
-                           const int dist_stride,
-                           REAL* mw_vals,
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
+  void mw_evaluateV(const int num_groups,
+                    const RadialFunctor<REAL>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int num_pairs,
+                    const int* ref_at,
+                    const REAL* mw_dist,
+                    const int dist_stride,
+                    REAL* mw_vals,
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   inline static Real evaluate_impl(Real r, const Real* coefs, const Real DeltaRInv, const int max_index)
   {
@@ -237,7 +237,7 @@ struct BsplineFunctor : public OptimizableFunctorBase
             sCoef2 * (((A8 * t + A9) * t + A10) * t + A11) + sCoef3 * (((A12 * t + A13) * t + A14) * t + A15));
   }
 
-  inline Real evaluate(Real r) const
+  inline Real evaluate(Real r) const override
   {
     Real u(0);
     if (r < cutoff_radius)
@@ -279,7 +279,7 @@ struct BsplineFunctor : public OptimizableFunctorBase
     return u;
   }
 
-  inline Real evaluate(Real r, Real& dudr, Real& d2udr2)
+  inline Real evaluate(Real r, Real& dudr, Real& d2udr2) const override
   {
     Real u(0);
     dudr   = Real(0);
@@ -291,7 +291,7 @@ struct BsplineFunctor : public OptimizableFunctorBase
   }
 
 
-  inline Real evaluate(Real r, Real& dudr, Real& d2udr2, Real& d3udr3)
+  inline Real evaluate(Real r, Real& dudr, Real& d2udr2, Real& d3udr3) const override
   {
     if (r >= cutoff_radius)
     {
@@ -364,19 +364,19 @@ struct BsplineFunctor : public OptimizableFunctorBase
    * If mw_dist is dual space, up-to-date data is assumed on device.
    * If mw_cur_allu is dual space, data on the device is consumed and no transfer is needed.
    */
-  static void mw_updateVGL(const int iat,
-                           const std::vector<bool>& isAccepted,
-                           const int num_groups,
-                           const BsplineFunctor* const functors[],
-                           const int n_src,
-                           const int* grp_ids,
-                           const int nw,
-                           REAL* mw_vgl, // [nw][DIM+2]
-                           const int n_padded,
-                           const REAL* mw_dist, // [nw][DIM+1][n_padded]
-                           REAL* mw_allUat,     // [nw][DIM+2][n_padded]
-                           REAL* mw_cur_allu,   // [nw][3][n_padded]
-                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer);
+  void mw_updateVGL(const int iat,
+                    const std::vector<bool>& isAccepted,
+                    const int num_groups,
+                    const RadialFunctor<REAL>* const functors[],
+                    const int n_src,
+                    const int* grp_ids,
+                    const int nw,
+                    REAL* mw_vgl, // [nw][DIM+2]
+                    const int n_padded,
+                    const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
+                    REAL* mw_allUat,     // [nw][DIM+2][n_padded]
+                    REAL* mw_cur_allu,   // [nw][3][n_padded]
+                    Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   inline bool evaluateDerivatives(Real r, std::vector<TinyVector<Real, 3>>& derivs) override
   {
@@ -725,11 +725,11 @@ struct BsplineFunctor : public OptimizableFunctorBase
 };
 
 template<typename REAL>
-inline REAL BsplineFunctor<REAL>::evaluateV(const int iat,
-                                            const int iStart,
-                                            const int iEnd,
-                                            const REAL* restrict _distArray,
-                                            REAL* restrict distArrayCompressed) const
+inline typename BsplineFunctor<REAL>::Real BsplineFunctor<REAL>::evaluateV(const int iat,
+                                                                          const int iStart,
+                                                                          const int iEnd,
+                                                                          const Real* restrict _distArray,
+                                                                          Real* restrict distArrayCompressed) const
 {
   const Real* restrict distArray = _distArray + iStart;
 
@@ -770,11 +770,11 @@ template<typename REAL>
 inline void BsplineFunctor<REAL>::evaluateVGL(const int iat,
                                               const int iStart,
                                               const int iEnd,
-                                              const REAL* _distArray,
-                                              REAL* restrict _valArray,
-                                              REAL* restrict _gradArray,
-                                              REAL* restrict _laplArray,
-                                              REAL* restrict distArrayCompressed,
+                                              const Real* _distArray,
+                                              Real* restrict _valArray,
+                                              Real* restrict _gradArray,
+                                              Real* restrict _laplArray,
+                                              Real* restrict distArrayCompressed,
                                               int* restrict distIndices) const
 {
   Real dSquareDeltaRinv = DeltaRInv * DeltaRInv;
@@ -786,10 +786,10 @@ inline void BsplineFunctor<REAL>::evaluateVGL(const int iat,
   ASSUME_ALIGNED(distArrayCompressed);
   int iCount            = 0;
   int iLimit            = iEnd - iStart;
-  const REAL* distArray = _distArray + iStart;
-  REAL* valArray        = _valArray + iStart;
-  REAL* gradArray       = _gradArray + iStart;
-  REAL* laplArray       = _laplArray + iStart;
+  const Real* distArray = _distArray + iStart;
+  Real* valArray        = _valArray + iStart;
+  Real* gradArray       = _gradArray + iStart;
+  Real* laplArray       = _laplArray + iStart;
 
 #pragma vector always
   for (int jat = 0; jat < iLimit; jat++)
@@ -835,7 +835,8 @@ inline void BsplineFunctor<REAL>::evaluateVGL(const int iat,
   }
 }
 
-extern template struct BsplineFunctor<QMCTraits::RealType>;
+extern template struct BsplineFunctor<float>;
+extern template struct BsplineFunctor<double>;
 
 } // namespace qmcplusplus
 #endif

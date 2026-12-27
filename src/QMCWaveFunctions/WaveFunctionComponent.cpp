@@ -147,10 +147,19 @@ void WaveFunctionComponent::mw_calcRatio(const RefVectorWithLeader<WaveFunctionC
 }
 
 
+void WaveFunctionComponent::evaluateHessian(ParticleSet& P, HessVector& grad_grad_psi_all)
+{
+  throw std::runtime_error("WaveFunctionComponent::evaluateHessian is not implemented by " + getClassName());
+}
+
+WaveFunctionComponent::GradType WaveFunctionComponent::evalGrad(ParticleSet& P, int iat)
+{
+  throw std::runtime_error("WaveFunctionComponent::evalGrad is not implemented by " + getClassName());
+}
+
 PsiValue WaveFunctionComponent::ratioGrad(ParticleSet& P, int iat, GradType& grad_iat)
 {
-  APP_ABORT("WaveFunctionComponent::ratioGrad is not implemented in " + getClassName() + " class.");
-  return ValueType();
+  throw std::runtime_error("WaveFunctionComponent::ratioGrad is not implemented by " + getClassName());
 }
 
 template<CoordsType CT>
@@ -267,8 +276,7 @@ void WaveFunctionComponent::evaluateDerivativesWF(ParticleSet& P,
  */
 std::unique_ptr<WaveFunctionComponent> WaveFunctionComponent::makeClone(ParticleSet& tpq) const
 {
-  APP_ABORT("Implement WaveFunctionComponent::makeClone " + getClassName() + " class.");
-  return std::unique_ptr<WaveFunctionComponent>();
+  throw std::runtime_error("WaveFunctionComponent::makeClone is not implemented by " + getClassName());
 }
 
 WaveFunctionComponent::RealType WaveFunctionComponent::KECorrection() { return 0; }
@@ -282,9 +290,7 @@ void WaveFunctionComponent::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<V
 
 void WaveFunctionComponent::evaluateRatios(const VirtualParticleSet& P, std::vector<ValueType>& ratios)
 {
-  std::ostringstream o;
-  o << "WaveFunctionComponent::evaluateRatios is not implemented by " << getClassName();
-  APP_ABORT(o.str());
+  throw std::runtime_error("WaveFunctionComponent::evaluateRatios is not implemented by " + getClassName());
 }
 
 void WaveFunctionComponent::evaluateSpinorRatios(const VirtualParticleSet& P,
@@ -323,29 +329,63 @@ void WaveFunctionComponent::mw_evaluateSpinorRatios_serialized(
     wfc_list[iw].evaluateSpinorRatios(vp_list[iw], spinor_multiplier_list[iw], ratios[iw]);
 }
 
-void WaveFunctionComponent::evaluateDerivRatios(const VirtualParticleSet& VP,
-                                                const OptVariables& optvars,
-                                                std::vector<ValueType>& ratios,
-                                                Matrix<ValueType>& dratios)
+WaveFunctionComponent::ValueType WaveFunctionComponent::evalStrainGrad(const ParticleSet& P,
+                                                                       const int mu,
+                                                                       const int nu,
+                                                                       ParticleSet::ParticleGradient& G,
+                                                                       ParticleSet::ParticleLaplacian& L)
 {
-  //default is only ratios and zero derivatives
-  evaluateRatios(VP, ratios);
+  throw std::logic_error("Bug!! " + getClassName() +
+                         "::evalStrainGrad "
+                         "must be overloaded to use the strain estimator.");
 }
 
-void WaveFunctionComponent::evaluateSpinorDerivRatios(const VirtualParticleSet& VP,
-                                                      const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                                      const OptVariables& optvars,
+void WaveFunctionComponent::evaluateStrainDerivRatios(const VirtualParticleSet& VP,
+                                                      const int mu,
+                                                      const int nu,
                                                       std::vector<ValueType>& ratios,
-                                                      Matrix<ValueType>& dratios)
+                                                      std::vector<ValueType>& dratios)
 {
-  evaluateDerivRatios(VP, optvars, ratios, dratios);
+  throw std::logic_error("Bug!! " + getClassName() +
+                         "::evaluateStrainDerivRatios "
+                         "must be overloaded.");
+}
+
+void WaveFunctionComponent::evaluateStrainDerivRatiosAll(
+    const VirtualParticleSet& VP,
+    std::vector<ValueType>& ratios,
+    std::array<std::vector<ValueType>, OHMMS_DIM * OHMMS_DIM>& dratios)
+{
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+      evaluateStrainDerivRatios(VP, mu, nu, ratios, dratios[mu * OHMMS_DIM + nu]);
+}
+
+void WaveFunctionComponent::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                        const OptVariables& optvars,
+                                                        const std::vector<ValueType>& weights,
+                                                        const std::vector<ValueType>& comp_ratios,
+                                                        Vector<ValueType>& dhpsioverpsi)
+{
+  throw std::runtime_error("WaveFunctionComponent::evaluateWeightedDerivRatios is not implemented by " +
+                           getClassName());
+}
+
+void WaveFunctionComponent::evaluateWeightedSpinorDerivRatios(
+    const VirtualParticleSet& VP,
+    const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+    const OptVariables& optvars,
+    const std::vector<ValueType>& weights,
+    const std::vector<ValueType>& comp_ratios,
+    Vector<ValueType>& dhpsioverpsi)
+{
+  evaluateWeightedDerivRatios(VP, optvars, weights, comp_ratios, dhpsioverpsi);
 }
 
 void WaveFunctionComponent::registerTWFFastDerivWrapper(const ParticleSet& P, TWFFastDerivWrapper& twf) const
 {
-  std::ostringstream o;
-  o << "WaveFunctionComponent::registerTWFFastDerivWrapper is not implemented by " << getClassName();
-  APP_ABORT(o.str());
+  throw std::runtime_error("WaveFunctionComponent::registerTWFFastDerivWrapper is not implemented by " +
+                           getClassName());
 }
 
 template void WaveFunctionComponent::mw_evalGrad<CoordsType::POS>(

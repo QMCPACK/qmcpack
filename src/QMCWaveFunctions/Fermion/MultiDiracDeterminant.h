@@ -156,7 +156,7 @@ public:
   }
 
   /// create optimizable orbital rotation parameters
-  void buildOptVariables(std::vector<size_t>& C2node);
+  void buildOptVariables(const std::vector<size_t>& C2node);
   ///helper function to buildOptVariables
   int build_occ_vec(const OffloadVector<int>& data, const size_t nel, const size_t nmo, std::vector<int>& occ_vec);
 

@@ -19,33 +19,30 @@
 
 namespace qmcplusplus
 {
-TEST_CASE("SoaDistanceTableAA compute_size", "[distance_table]")
+TEST_CASE("SoaDistanceTableAA evalRow", "[distance_table]")
 {
   const SimulationCell simulation_cell;
   ParticleSet elec(simulation_cell);
 
   elec.setName("e");
   elec.create({6, 4});
-  
+  for (int i = 0; i < elec.getTotalNum(); ++i)
+    elec.R[i] = {static_cast<ParticleSet::RealType>(i), 0.0, 0.0};
+  elec.update();
+
   // using open BC
   SoaDistanceTableAA<OHMMS_PRECISION, OHMMS_DIM, SUPERCELL_OPEN + SOA_OFFSET> dt_ee(elec);
 
-  const size_t Alignment = getAlignment<OHMMS_PRECISION>();
-
-  // create reference values
-  assert(elec.getTotalNum() == 10);
-  std::vector<int> ref_results(10);
-  if (Alignment == 4)
-    ref_results = {0, 4, 8, 12, 16, 24, 32, 40, 48, 60};
-  else if (Alignment == 8)
-    ref_results = {0, 8, 16, 24, 32, 40, 48, 56, 64, 80};
-
-  // run checks
-  if (Alignment == 4 || Alignment == 8)
+  DistanceTable::DistRow dist(elec.getTotalNum());
+  DistanceTable::DisplRow displ(elec.getTotalNum());
+  for (int i = 1; i < elec.getTotalNum(); ++i)
   {
-    app_log() << "testing Alignment = " << Alignment << std::endl;
-    for (int i = 0; i < ref_results.size(); i++)
-      CHECK(dt_ee.compute_size(i) == ref_results[i]);
+    dt_ee.evalRow(elec, i, dist, displ, 0, i);
+    for (int j = 0; j < i; ++j)
+    {
+      CHECK(dist[j] == Approx(static_cast<double>(i - j)));
+      CHECK(displ[j][0] == Approx(static_cast<double>(j - i)));
+    }
   }
 }
 } // namespace qmcplusplus

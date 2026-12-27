@@ -45,14 +45,12 @@ else()
 
   set(THIS_TEST_NAME "${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc")
   qmc_run_and_check(
-    ${THIS_TEST_NAME}
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-gamma.xml
-    1
-    16
-    TRUE
-    0
-    LIH_GAMMA_SCALARS # VMC
+    BASE_NAME ${THIS_TEST_NAME}
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_GAMMA_SCALARS # VMC
   )
 
   if(${THIS_TEST_NAME})
@@ -68,14 +66,12 @@ else()
   list(APPEND LIH_X_SCALARS "samples" "1600000 0.0")
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-x.xml
-    1
-    16
-    TRUE
-    0
-    LIH_X_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-x.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_X_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -95,14 +91,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 LiH LiH-gamma.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-gamma.xml
-    1
-    16
-    TRUE
-    0
-    LIH_GAMMA_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_GAMMA_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -110,14 +104,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 LiH LiH-x.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-x.xml
-    1
-    16
-    TRUE
-    0
-    LIH_X_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-x.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_X_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -138,14 +130,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 LiH LiH-gamma.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-gamma.xml
-    1
-    16
-    TRUE
-    0
-    LIH_GAMMA_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_GAMMA_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -153,14 +143,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 LiH LiH-x.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-x.xml
-    1
-    16
-    TRUE
-    0
-    LIH_X_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-x.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_X_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -180,14 +168,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 LiH LiH-gamma.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-gamma.xml
-    1
-    16
-    TRUE
-    0
-    LIH_GAMMA_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_GAMMA_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -195,14 +181,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 LiH LiH-x.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
-    hf_vmc_LiH-x.xml
-    1
-    16
-    TRUE
-    0
-    LIH_X_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE hf_vmc_LiH-x.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_X_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -223,14 +207,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 LiH LiH-gamma.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
-    hf_vmc_LiH-gamma.xml
-    1
-    16
-    TRUE
-    0
-    LIH_GAMMA_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
+    INPUT_FILE hf_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_GAMMA_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -238,14 +220,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 LiH LiH-x.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
-    hf_vmc_LiH-x.xml
-    1
-    16
-    TRUE
-    0
-    LIH_X_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
+    INPUT_FILE hf_vmc_LiH-x.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_X_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -266,14 +246,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 LiH LiH-gamma.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
-    hf_vmc_LiH-gamma.xml
-    1
-    16
-    TRUE
-    0
-    LIH_GAMMA_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
+    INPUT_FILE hf_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_GAMMA_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -281,14 +259,12 @@ else()
   softlink_h5(${QE_TEST_NAME} LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 LiH LiH-x.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
-    hf_vmc_LiH-x.xml
-    1
-    16
-    TRUE
-    0
-    LIH_X_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp/fake_nspin2"
+    INPUT_FILE hf_vmc_LiH-x.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LIH_X_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-LiH_solid_1x1x1_pp_x-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -324,14 +300,12 @@ else()
   softlink_h5(${QE_TEST_NAME} atomO_pp-sd_jas-vmc-r1-t16 atomO atomO.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-atomO_pp-sd_jas-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/atomO_pp"
-    qmc_short.in.xml
-    1
-    16
-    TRUE
-    0
-    O_ATOM_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-atomO_pp-sd_jas-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/atomO_pp"
+    INPUT_FILE qmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES O_ATOM_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-atomO_pp-sd_jas-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})
@@ -343,14 +317,12 @@ else()
   softlink_h5(${QE_TEST_NAME} atomO_pp-sd_hf_noj-vmc-r1-t16 atomO atomO.pwscf.h5 LAST_TEST_NAME)
 
   qmc_run_and_check(
-    ${QE_TEST_NAME}-atomO_pp-sd_hf_noj-vmc
-    "${qmcpack_SOURCE_DIR}/tests/solids/atomO_pp"
-    qmc_short_noj.in.xml
-    1
-    16
-    TRUE
-    0
-    O_ATOM_NOJ_SCALARS # VMC
+    BASE_NAME ${QE_TEST_NAME}-atomO_pp-sd_hf_noj-vmc
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/atomO_pp"
+    INPUT_FILE qmc_short_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES O_ATOM_NOJ_SCALARS # VMC
   )
 
   set_tests_properties(${QE_TEST_NAME}-atomO_pp-sd_hf_noj-vmc-r1-t16 PROPERTIES DEPENDS ${LAST_TEST_NAME})

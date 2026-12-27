@@ -45,11 +45,12 @@ void ForceCeperley::evaluate_IonIon(ParticleSet::ParticlePos& forces) const
 {
   forces = 0.0;
   const auto& d_aa(ions_.getDistTableAA(d_aa_ID));
+  DistanceTable::DistRow dist(n_nuc_);
+  DistanceTable::DisplRow displ(n_nuc_);
   const ParticleScalar* restrict Zat = ions_.Z.first_address();
   for (size_t ipart = 1; ipart < n_nuc_; ipart++)
   {
-    const auto& dist  = d_aa.getDistRow(ipart);
-    const auto& displ = d_aa.getDisplRow(ipart);
+    d_aa.evalRow(ions_, ipart, dist, displ, 0, ipart);
     for (size_t jpart = 0; jpart < ipart; ++jpart)
     {
       RealType rinv = 1.0 / dist[jpart];

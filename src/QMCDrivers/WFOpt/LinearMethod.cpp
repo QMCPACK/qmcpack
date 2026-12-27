@@ -19,7 +19,7 @@
 #include "LinearMethod.h"
 #include "Eigensolver.h"
 #include <vector>
-#include "QMCCostFunctionBase.h"
+#include "CostFunction.h"
 #include <CPU/BLAS.hpp>
 #include "Numerics/MatrixOperators.h"
 #include "Numerics/DeterminantOperators.h"
@@ -205,7 +205,7 @@ LinearMethod::Real LinearMethod::getLowestEigenvector(Matrix<Real>& A, std::vect
   //     }
 }
 
-void LinearMethod::getNonLinearRange(int& first, int& last, const QMCCostFunctionBase& optTarget)
+void LinearMethod::getNonLinearRange(int& first, int& last, const CostFunction& optTarget)
 {
   std::vector<int> types;
   optTarget.getParameterTypes(types);
@@ -239,7 +239,7 @@ void LinearMethod::getNonLinearRange(int& first, int& last, const QMCCostFunctio
 
 LinearMethod::Real LinearMethod::getNonLinearRescale(std::vector<Real>& dP,
                                                      Matrix<Real>& S,
-                                                     const QMCCostFunctionBase& optTarget)
+                                                     const CostFunction& optTarget)
 {
   int first(0), last(0);
   getNonLinearRange(first, last, optTarget);

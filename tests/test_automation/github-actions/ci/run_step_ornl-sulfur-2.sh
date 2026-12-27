@@ -52,35 +52,31 @@ case "$1" in
       ;;
     esac
 
+    cmake_exit_code=0
     case "${GH_JOBNAME}" in
 
-      *"V100-Clang16-MPI-CUDA-AFQMC-Offload"*)
-        echo "Configure for building with CUDA and AFQMC using LLVM OpenMP offload"
+      # Temporarily support the old AFQMC job names without enabling AFQMC
+      *"V100-Clang16-MPI-CUDA-Offload"*|*"V100-Clang16-MPI-CUDA-AFQMC-Offload"*)
+        echo "Configure for building with CUDA using LLVM OpenMP offload"
 
         LLVM_DIR=$HOME/opt/llvm/18.1.2
 
         echo "Set PATHs to CUDA"
         export PATH=/usr/local/cuda/bin:$PATH
 
-        export OMPI_CC=$LLVM_DIR/bin/clang
-        export OMPI_CXX=$LLVM_DIR/bin/clang++
-
         # Make current environment variables available to subsequent steps
         echo "PATH=$PATH" >> $GITHUB_ENV
         echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> $GITHUB_ENV
-        echo "OMPI_CC=$OMPI_CC" >> $GITHUB_ENV
-        echo "OMPI_CXX=$OMPI_CXX" >> $GITHUB_ENV
 
         # Confirm that CUDA and GCC toolchain get picked up by the compiler as expected
-        $OMPI_CXX -v
+        $LLVM_DIR/bin/clang++ -v
 
         cmake -GNinja \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
+              -DCMAKE_CXX_COMPILER=$LLVM_DIR/bin/clang++ \
+              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
               -DBOOST_ROOT=$BOOST_DIR \
-              -DBUILD_AFQMC=ON \
               -DQMC_GPU="cuda;openmp" \
               -DQMC_GPU_ARCHS=sm_70 \
               -DQMC_COMPLEX=$IS_COMPLEX \
@@ -102,8 +98,8 @@ case "$1" in
         echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> $GITHUB_ENV
 
         cmake -GNinja \
-              -DCMAKE_C_COMPILER=/usr/lib64/openmpi/bin/mpicc \
-              -DCMAKE_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
+              -DCMAKE_CXX_COMPILER=g++ \
+              -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
               -DBOOST_ROOT=$BOOST_DIR \
@@ -115,8 +111,12 @@ case "$1" in
               -DQMC_DATA=$QMC_DATA_DIR \
               ${GITHUB_WORKSPACE} || cmake_exit_code=$?
       ;;
+      *)
+        echo "Unsupported job name: ${GH_JOBNAME}" >&2
+        exit 1
+      ;;
     esac
-    if [ $cmake_exit_code -ne 0 ]; then
+    if [ "$cmake_exit_code" -ne 0 ]; then
       # for debugging purpose
       if [ -f CMakeFiles/CMakeError.log ]; then cat CMakeFiles/CMakeError.log; fi
       if [ -f CMakeFiles/CMakeOutput.log ]; then cat CMakeFiles/CMakeOutput.log; fi

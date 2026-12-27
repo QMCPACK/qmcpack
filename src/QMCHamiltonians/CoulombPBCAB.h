@@ -156,6 +156,21 @@ public:
                          ParticleSet::ParticlePos& hf_terms,
                          ParticleSet::ParticlePos& pulay_terms) override;
 
+  /** evaluate the full Coulomb AB stress tensor contribution (all components at once) */
+  SymTensor<RealType, OHMMS_DIM> evaluateStressTensor(ParticleSet& P);
+
+  void evaluateStressDerivs(ParticleSet& P,
+                            const int mu,
+                            const int nu,
+                            TrialWaveFunction& psi,
+                            ValueType& hf_term,
+                            ValueType& pulay_term) override;
+
+  void evaluateStressDerivsTensor(ParticleSet& P,
+                                  TrialWaveFunction& psi,
+                                  Tensor<RealType, OHMMS_DIM>& hf_term,
+                                  Tensor<RealType, OHMMS_DIM>& pulay_term) override;
+
   /** Do nothing */
   bool put(xmlNodePtr cur) override { return true; }
 
@@ -200,7 +215,7 @@ public:
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */
@@ -213,7 +228,7 @@ public:
   /** Call to inform objects associated with this operator of per particle listeners.
    *  should be called before createResources
    */
-  void informOfPerParticleListener() override;
+
 
 protected:
   /** Creates the long-range handlers, then splines and stores it by particle and species for quick evaluation.

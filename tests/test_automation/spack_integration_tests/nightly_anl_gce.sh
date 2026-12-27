@@ -63,7 +63,6 @@ function test_variant {
 declare -a versions=("3.9.1")
 declare -a compilers=("gcc@7.4.0" "intel@19.0.3.199" "pgi@19.7" "clang@9.0.0")
 declare -a compilers=("pgi@19.7")
-declare -a withafqmc=("+afqmc" "~afqmc")
 declare -a withqe=("+qe" "~qe")
 declare -a withmpi=("+mpi" "~mpi")
 declare -a spotypes=("+complex" "~complex")
@@ -173,24 +172,6 @@ for version in ${versions[@]}; do
 	    then
 		echo "QMCPACK patch was not applied to QE." >> ${SPACK_FAILS}
 	    fi
-	done
-    done
-done
-
-# test AFQMC variants seperately since most variants
-# are specific to the real-space QMC code
-echo "##### Compiling AFQMC variants ######"
-echo "##### 6 variants per compiler #####"
-
-for version in ${versions[@]}; do
-    for compiler in ${compilers[@]}; do
-        for blas in ${blasproviders[@]}; do
-            variant5='qmcpack+afqmc~cuda@'${version}'%'${compiler}' ^'${blas}' '${build_with_gcc}' '${build_with_python}
-            test_variant ${variant5}
-
-	    # cuda version takes an extra arg
-            variant6='qmcpack+afqmc+cuda@'${version}'%'${compiler}' cuda_arch='${gpu_card}' ^'${blas}' '${build_with_gcc}' '${build_with_python}
-            test_variant ${variant6}
 	done
     done
 done

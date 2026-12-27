@@ -59,16 +59,16 @@
          <determinantset>
             <backflow>
               <transformation name="eHB" type="e-I" function="Bspline" source="ion0">
-                 <correlation elementType="H" cusp="0.0" size="8" rcut="1.0">
-                  <coefficients id="eHB" type="Array" optimize="yes"> -0.1607770658 -0.01312455519 -0.01096274521 -0.02064241065 -0.0163772626 -0.01206014211 -0.01003052047 -0.004077335794</coefficients>
+                 <correlation elementType="H" cusp="0.0" size="4" rcut="1.0">
+                  <coefficients id="eHB" type="Array" optimize="yes"> -0.1607770658 -0.01312455519 -0.01096274521 -0.02064241065</coefficients>
                  </correlation>
               </transformation>
               <transformation name="eeB" type="e-e" function="Bspline">
-                 <correlation speciesA="u" speciesB="u" cusp="0.0" size="8" rcut="1.0">
-                  <coefficients id="uuB" type="Array" optimize="yes"> 0.09613117178 0.0693866824 0.03958692855 0.0257978026 0.01445303622 0.007976855226 0.003592602563 0.001525251225</coefficients>
+                 <correlation speciesA="u" speciesB="u" cusp="0.0" size="4" rcut="1.0">
+                  <coefficients id="uuB" type="Array" optimize="yes"> 0.09613117178 0.0693866824 0.03958692855 0.0257978026</coefficients>
                  </correlation>
-                 <correlation speciesA="u" speciesB="d" cusp="0.0" size="8" rcut="1.0">
-                  <coefficients id="udB" type="Array" optimize="yes"> 0.1754712467 0.1132199636 0.06953867095 0.04139840285 0.02288496026 0.01144408177 0.005019197667 0.002024292924</coefficients>
+                 <correlation speciesA="u" speciesB="d" cusp="0.0" size="4" rcut="1.0">
+                  <coefficients id="udB" type="Array" optimize="yes"> 0.1754712467 0.1132199636 0.06953867095 0.04139840285</coefficients>
                  </correlation>
               </transformation>
             </backflow>
@@ -88,11 +88,11 @@
 <loop max="2">
  <qmc method="linear" move="pbyp" checkpoint="-1" gpu="yes">
    <parameter name="blocks">   5 </parameter>
-   <parameter name="warmupsteps"> 1 </parameter>
+   <parameter name="warmupsteps"> 10 </parameter>
    <parameter name="substeps"> 2     </parameter>
    <parameter name="timestep"> 1.0  </parameter>
    <parameter name="walkers_per_rank">  1 </parameter>
-   <parameter name="samples">  48  </parameter>
+   <parameter name="samples">  200  </parameter>
    <parameter name="minwalkers">  0.01 </parameter>
    <parameter name="useDrift">   no </parameter>
    <estimator name="LocalEnergy" hdf5="no"/>
