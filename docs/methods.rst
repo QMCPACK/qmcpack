@@ -695,37 +695,91 @@ and adjustment on ``minwalkers`` can be made if needed.
 
   parameters:
 
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
-  | **Name**         | **Datatype** | **Values**       | **Default** | **Description**                                   |
-  +==================+==============+==================+=============+===================================================+
-  | ``shift_i``      | real         | :math:`> 0`      | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
-  | ``shift_s``      | real         | :math:`> 0`      | 1.00        | Initial stabilizer based on the overlap matrix    |
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
-  | ``eigensolver``  | string       | inverse, general | inverse     | Eigensolver for linear method                     |
-  +------------------+--------------+------------------+-------------+---------------------------------------------------+
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
+  | **Name**             | **Datatype** | **Values**                       | **Default** | **Description**                                   |
+  +======================+==============+==================================+=============+===================================================+
+  | ``eigensolver``      | string       | inverse, general, subspace       | inverse     | Eigensolver for linear method                     |
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
+  | ``shift_i``          | real         | :math:`\ge 0` (``subspace``),    | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
+  |                      |              | :math:`> 0` (others)             |             | (Jacobi-scaled by :math:`S_{ii}` for              |
+  |                      |              |                                  |             | ``subspace``)                                     |
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
+  | ``shift_s``          | real         | :math:`> 0`                      | 1.00        | Initial stabilizer based on the overlap matrix    |
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
+  | ``svd_tol``          | real         | :math:`\ge 0`                    | 1e-8        | Relative overlap eigenvalue cutoff for            |
+  |                      |              | (typically :math:`< 1`)          |             | ``subspace``                                      |
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
+  | ``min_c0``           | real         | :math:`[0, 1]`                   | 0.1         | Minimum :math:`|\tilde{c}_0|` overlap with        |
+  |                      |              |                                  |             | :math:`|\Psi_0\rangle` for ``subspace``           |
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
+  | ``min_overlap_neff`` | real         | :math:`> 0`                      | 10.0        | Minimum overlap effective sample count to keep a  |
+  |                      |              | (:math:`< N_{\text{samples}}`)   |             | parameter active in ``subspace``                  |
+  +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
 
 Additional information:
 
--  ``shift_i`` This is the direct term added to the diagonal of the Hamiltonian
-   matrix. It provides more stable but slower optimization with a large
-   value.
+-  ``eigensolver`` Choice of eigensolver for the linear method.
+
+   - ``subspace`` Jacobi-scaled subspace eigenvalue solver that filters poorly conditioned overlap directions and freezes under-sampled parameters based on overlap effective sample count (``min_overlap_neff``).
+   - ``general`` Use solver specific to the generalized eigenvalue problem (LAPACK dggev).
+   - ``inverse`` Compute :math:`S^{-1} H` and use regular eigenvalue solver (LAPACK dgeev). This is faster than the general eigensolver option.
+
+-  ``shift_i`` Direct diagonal stabilizer added to the Hamiltonian matrix. It
+   provides more stable but slower optimization with a large value. For
+   ``eigensolver="inverse"`` and ``"general"``, it is added directly
+   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i}`). For
+   ``eigensolver="subspace"``, it is Jacobi-scaled by the overlap diagonal
+   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i} \cdot S_{ii}`), which
+   adds :math:`\text{shift\_i} / \lambda_k` to each whitened overlap eigenmode.
+   This preserves parameter scale invariance while preferentially damping
+   near-collinear small-:math:`\lambda_k` directions without permanently locking
+   them; setting ``shift_i`` to ``0`` disables it for ``subspace``.
 
 -  ``shift_s`` This is the initial value of the stabilizer based on the overlap
    matrix added to the Hamiltonian matrix. It provides more stable but
    slower optimization with a large value. The used value is
    auto-adjusted by the optimizer.
 
--  ``eigensolver`` Choice of eigensolver for the linear method.  Option only implemented for the batched optimizer driver.
+-  ``svd_tol`` Relative eigenvalue cutoff used by ``eigensolver="subspace"`` on
+   the Jacobi-scaled parameter overlap matrix :math:`\hat{S}_{pp}`. Eigenmodes
+   with :math:`\lambda_k < \text{svd\_tol} \cdot \lambda_{\max}` are projected
+   out before solving the reduced Hamiltonian eigenproblem. The solver logs the
+   number of kept and dropped modes along with the relative eigenvalue ratios
+   (``lambda_min/lambda_max``, ``max_dropped/lambda_max``, and
+   ``min_kept/lambda_max``).
 
-   - ``general`` Use solver specific to the generalized eigenvalue problem (LAPACK dggev).
-   - ``inverse`` Compute :math:`S^{-1} H` and use regular eigenvalue solver (LAPACK dgeev). This is faster than the general eigensolver option.
+-  ``min_c0`` Minimum :math:`|\tilde{c}_0|` overlap with the current
+   wavefunction :math:`|\Psi_0\rangle` required when selecting the lowest real
+   eigenmode in ``eigensolver="subspace"`` (for eigenvectors normalized to
+   :math:`c^T S c = 1`). This filters out spurious noise-induced modes with
+   unphysically low eigenvalues and nearly orthogonal direction to
+   :math:`|\Psi_0\rangle`. The solver logs the selected eigenvalue,
+   ``|c_tilde_0|``, the count of real modes meeting ``min_c0``, and any
+   lower-eigenvalue real modes skipped by the cutoff. If no real mode reaches
+   ``min_c0``, a warning is emitted and the solver falls back to the real mode
+   with the largest ``|c_tilde_0|``.
+
+-  ``min_overlap_neff`` Minimum Kish effective sample count :math:`N_{\text{eff}}`
+   for each parameter's overlap diagonal :math:`S_{ii}` required to keep that
+   parameter active in ``eigensolver="subspace"``. Parameters with
+   :math:`N_{\text{eff}} \le \text{min\_overlap\_neff}` are frozen for the
+   iteration to prevent under-sampled noise directions from destabilizing the
+   update. Must be strictly less than the total number of samples. The solver
+   logs the active/frozen counts, ``min``/``max`` overlap :math:`N_{\text{eff}}`,
+   and frozen parameter names; if all parameters are frozen, a warning is
+   emitted and the update is skipped.
 
 Recommendations:
 
-- Default ``shift_i``, ``shift_s`` should be fine.
+- Default ``shift_i``, ``shift_s``, ``svd_tol``, ``min_c0``, and ``min_overlap_neff`` should be fine for most systems.
 
-- For hard cases, increasing ``shift_i`` (by a factor of 5 or 10) can significantly stabilize the optimization by reducing the pace towards the optimal parameter set.
+- For hard cases, increasing ``shift_i`` or ``shift_s`` by a factor of 5 or 10 can significantly stabilize the optimization by reducing the pace towards the optimal parameter set (for ``eigensolver="subspace"``, increasing ``shift_i`` preferentially damps near-collinear directions).
+
+- For ``eigensolver="subspace"``, use the solver diagnostics in the standard output to tune cutoffs if needed:
+
+  - If many parameters are frozen (or all are frozen with a warning), increase ``samples`` or lower ``min_overlap_neff``. If poorly sampled parameters still cause noisy updates, increase ``samples`` or raise ``min_overlap_neff``.
+  - If ``svd_tol`` drops too many overlap modes (slow convergence or a warning that all modes were dropped), lower ``svd_tol`` (e.g., ``1e-10``). If ill-conditioned collinear directions cause large rejected steps, raise ``svd_tol`` (e.g., ``1e-6`` to ``1e-4``).
+  - If ``min_c0`` emits a fallback warning or skips a plausible low-energy mode with substantial ``|c_tilde_0|``, lower ``min_c0`` or increase ``shift_s`` / ``samples``. If an unphysically low eigenvalue with very small ``|c_tilde_0|`` is selected and rejected by correlated sampling, raise ``min_c0`` or ``shift_s``.
 
 - If the VMC energy of the last optimization iterations grows significantly, increase ``minwalkers`` closer to 1 and make the optimization stable.
 

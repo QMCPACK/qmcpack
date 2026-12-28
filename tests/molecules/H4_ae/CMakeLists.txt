@@ -129,6 +129,16 @@ if(NOT QMC_COMPLEX)
     SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_subspace
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    INPUT_FILE optm-batch-OneShiftOnly-subspace.xml
+    THREADS 16
+    SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
+    SERIES 5
+    SCALAR_VALUES H4_OPT_SCALARS # OPT step 5
+  )
+
   list(APPEND H4_OPT_SCALARS_ONLY_JAS "totenergy" "-2.066504 0.0009") # total energy
   qmc_run_and_check(
     BASE_NAME short-H4_ae-msd_lcao_jas-optbatch_OneShiftOnly_onlyjas
@@ -175,6 +185,20 @@ if(NOT QMC_COMPLEX)
   set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice PROPERTY PASS_REGULAR_EXPRESSION "Using generalized eigenvalue solver")
   if (NOT ${SUCCESS_STATUS_MP})
     set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice PROPERTY WILL_FAIL TRUE)
+  endif()
+
+  run_qmc_app(
+    deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice_subspace
+    "${qmcpack_SOURCE_DIR}/tests/molecules/H4_ae"
+    1
+    1
+    TEST_ADDED_EIGENVALUE_CHOICE_SUBSPACE
+    det-check-eigenvalue-choice-subspace.xml
+    )
+  # Check that the subspace eigenvalue solver was chosen. Overwrite the usual passing regular expression.
+  set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice_subspace PROPERTY PASS_REGULAR_EXPRESSION "Using Jacobi-scaled subspace eigenvalue solver")
+  if (NOT ${SUCCESS_STATUS_MP})
+    set_property(TEST deterministic-H4_ae-msd_lcao_jas-optbatch_eigenvalue_choice_subspace PROPERTY WILL_FAIL TRUE)
   endif()
 
 else()
