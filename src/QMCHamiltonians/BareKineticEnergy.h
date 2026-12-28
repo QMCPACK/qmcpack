@@ -179,9 +179,9 @@ private:
   Array<TraceReal, 1>* t_sample_;
   Array<TraceComp, 1>* t_sample_comp_;
   Array<TraceComp, 2>* p_sample_;
+  const std::string ps_parent_name_;
+  const int num_particles_;
 #endif
-
-  ParticleSet& ps_;
 
   struct MultiWalkerResource;
   ResourceHandle<MultiWalkerResource> mw_res_;
