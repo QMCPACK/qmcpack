@@ -121,7 +121,6 @@ an inline ``hamil.mol`` mapping in the YAML; you may need to inspect the resolve
 configuration, not just the isolated YAML. The hydra config.yaml initializes the DeepQMC ansatz that relates to the snapshot information. If the DeepQMC ansatz receives input from QMCPACK across the bridge that is not consistent with the initialized ansatz the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runtime simulation system with the system the hydra config ties to an initialized DeepQMC ansatz snapshot.
 
 For the supplied helium fixture, the following is an extract from the config.yaml covering the molecular configuration and hamiltonian which in this case is just the ansatz default plus an ecp_type.
-usable configuration:
 
 .. code-block:: yaml
 
@@ -176,12 +175,12 @@ Python environment
 ~~~~~~~~~~~~~~~~~~
 
 In addtion to a native QMCPACK build environment for your platform, as described in :ref:`installation guide
-<obtaininginstalling>`. using the DeepQMC wavefunction inference requires a complete
+<obtaininginstalling>`, using the DeepQMC wavefunction inference requires a complete
 CPython 3.13 installation providing the Python executable, development headers, the Python standard
 library (usually found in <prefix>/lib/python3.13/), and the shared libpython library (libpython3.13.so). A
 virtual environment does not supply missing Python development files. Additionally
 these instructions require the `uv` (https://github.com/astral-sh/uv) python package manager.
-One way to fufill these requirements is by adding spack spec defs of:
+One way to fulfill these requirements is by adding spack spec defs of:
 
 .. code-block:: console
 
@@ -191,7 +190,7 @@ One way to fufill these requirements is by adding spack spec defs of:
 
 to your spack environment.
 
-Once you have fulfilled these requirements an `uv` venv for DeepQMC that will work with
+Once you have fulfilled these requirements an ``uv venv`` for DeepQMC that will work with
 the QMCPACK build can be created and checked with the following shell commands, they assume you are working
 from the repo base directory:
 
@@ -209,7 +208,7 @@ from the repo base directory:
 The ``python3.13`` command must select the intended CPython installation.
 The exact package versions tested with are listed in
 ``src/QMCWaveFunctions/DeepQMC/requirements.txt``. This creates an isolated
-python environment and installs the appropriate packages.
+Python environment and installs the appropriate packages.
 
 The sole source-build exception is ``antlr4-python3-runtime`` (version 4.9.3),
 a pure-Python package; the other dependencies are installed from wheels. These
