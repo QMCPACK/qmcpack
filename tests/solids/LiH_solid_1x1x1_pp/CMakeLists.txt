@@ -140,6 +140,15 @@ qmc_run_and_check(
   SCALAR_VALUES LIH_X_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_hybridrep_pp_x-sd_hf_noj-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_LiH-x_hybridrep_batch.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LIH_X_SCALARS # VMC
+)
+
 # Arbitrary k-point requires complex build to run. Ensure fails with real/non-complex build
 list(APPEND LIH_ARB_SCALARS "kinetic" "7.4201207734399359 0.024")
 list(APPEND LIH_ARB_SCALARS "localecp" "-11.615276430529056 0.025")
@@ -229,11 +238,29 @@ if(QMC_COMPLEX)
     SCALAR_VALUES LIH_MD_GAMMA_SCALARS # VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-LiH_solid_1x1x1_pp_gamma-msd_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE md_cc_vmc_LiH-gamma_batch.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LIH_MD_GAMMA_SCALARS # VMC
+  )
+
 else()
   qmc_run_and_check(
     BASE_NAME short-LiH_solid_1x1x1_pp_gamma-msd_jas-vmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
     INPUT_FILE md_rc_vmc_LiH-gamma.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LIH_MD_GAMMA_SCALARS # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-LiH_solid_1x1x1_pp_gamma-msd_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+    INPUT_FILE md_rc_vmc_LiH-gamma_batch.xml
     THREADS 16
     SERIES 1
     SCALAR_VALUES LIH_MD_GAMMA_SCALARS # VMC
@@ -252,11 +279,29 @@ qmc_run_and_check(
   SCALAR_VALUES LIH_GAMMA_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_dmc_short_LiH-gamma_batch.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LIH_GAMMA_DMC_SCALARS # DMC
+)
+
 list(APPEND LIH_X_DMC_SCALARS "totenergy" "-8.31413 0.005")
 qmc_run_and_check(
   BASE_NAME short-LiH_solid_1x1x1_pp_x-sd_hf_noj-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
   INPUT_FILE hf_vmc_dmc_short_LiH-x.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LIH_X_DMC_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_pp_x-sd_hf_noj-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_dmc_short_LiH-x_batch.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES LIH_X_DMC_SCALARS # DMC
@@ -273,11 +318,30 @@ qmc_run_and_check(
   SCALAR_VALUES LIH_ARB_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_pp_arb-sd_hf_noj-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_dmc_short_LiH-arb_batch.xml
+  THREADS 16
+  SHOULD_SUCCEED ${LIH_ARB_SUCCEED}
+  SERIES 1
+  SCALAR_VALUES LIH_ARB_DMC_SCALARS # DMC
+)
+
 list(APPEND LIH_GAMMA_DMCNL_SCALARS "totenergy" "-8.54979 0.004")
 qmc_run_and_check(
   BASE_NAME short-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-dmcnl
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
   INPUT_FILE hf_vmc_dmcnl_short_LiH-gamma.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LIH_GAMMA_DMCNL_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_pp_gamma-sd_hf_noj-dmcbatch_nl
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_dmcnl_short_LiH-gamma_batch.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES LIH_GAMMA_DMCNL_SCALARS # DMC
@@ -293,11 +357,30 @@ qmc_run_and_check(
   SCALAR_VALUES LIH_X_DMCNL_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_pp_x-sd_hf_noj-dmcbatch_nl
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_dmcnl_short_LiH-x_batch.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LIH_X_DMCNL_SCALARS # DMC
+)
+
 list(APPEND LIH_ARB_DMCNL_SCALARS "totenergy" "-8.45174 0.004")
 qmc_run_and_check(
   BASE_NAME short-LiH_solid_1x1x1_pp_arb-sd_hf_noj-dmcnl
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
   INPUT_FILE hf_vmc_dmcnl_short_LiH-arb.xml
+  THREADS 16
+  SHOULD_SUCCEED ${LIH_ARB_SUCCEED}
+  SERIES 1
+  SCALAR_VALUES LIH_ARB_DMCNL_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-LiH_solid_1x1x1_pp_arb-sd_hf_noj-dmcbatch_nl
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/LiH_solid_1x1x1_pp"
+  INPUT_FILE hf_vmc_dmcnl_short_LiH-arb_batch.xml
   THREADS 16
   SHOULD_SUCCEED ${LIH_ARB_SUCCEED}
   SERIES 1

@@ -18,6 +18,15 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES BCC_H_SCALARS # VMC
+)
+
 # qmc_ref_vmc_dmc  series 1  -1.841352 +/- 0.000078
 # qmc_short_vmc_dmc  series 1  -1.84196 +/- 0.00073
 list(APPEND BCC_H_DMC_SCALARS "totenergy" "-1.84196 0.00073")
@@ -33,11 +42,29 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_dmc_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES BCC_H_DMC_SCALARS # DMC
+)
+
 # Check VMCUpdateAll driver using all-particle updates
 qmc_run_and_check(
   BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmc_all_nodrift
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
   INPUT_FILE qmc_short_vmc_all_nodrift.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES BCC_H_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmcbatch_all_nodrift
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_all_nodrift_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES BCC_H_SCALARS # VMC
