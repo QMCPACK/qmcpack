@@ -61,7 +61,12 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
       myConst(0.0),
       ComputeForces(computeForces),
       quasi2d(LRCoulombSingleton::this_lr_type == LRCoulombSingleton::QUASI2D),
-      Ps(ref),
+#if !defined(REMOVE_TRACEMANAGER)
+      ps_parent_name_(ref.parentName()),
+#endif
+      wigner_seitz_radius_(ref.getLattice().WignerSeitzRadius),
+      k_shell_(quasi2d ? ref.getSimulationCell().getKLists().getKShell() : std::vector<int>{}),
+      Ps(active ? nullptr : &ref),
       use_offload_(active && !computeForces && use_offload),
       offload_dist_rows_(offload_dist_rows),
       d_aa_ID(ref.addTable(ref, DTModes::ALL_OFF)),
@@ -101,34 +106,34 @@ void CoulombPBCAA::inactiveInitialization(ParticleSet& ref)
   ewaldref::PosArray p_coords;
   ewaldref::ChargeArray charges;
 
-  cell_axes = Ps.getLattice().R;
+  cell_axes = ref.getLattice().R;
 
   p_coords.resize(NumCenters);
   charges.resize(NumCenters);
   for (int i = 0; i < NumCenters; ++i)
   {
-    p_coords[i] = Ps.R[i];
+    p_coords[i] = ref.R[i];
     charges[i]  = Zat[i];
   }
 
   RealType Vii_ref        = ewaldref::ewaldEnergy(cell_axes, p_coords, charges);
   RealType Vdiff_per_atom = std::abs(value_ - Vii_ref) / NumCenters;
   app_log() << "Checking ion-ion Ewald energy against reference..." << std::endl;
-  if (Vdiff_per_atom > Ps.getLattice().LR_tol)
+  if (Vdiff_per_atom > ref.getLattice().LR_tol)
   {
     std::ostringstream msg;
     msg << std::setprecision(14);
-    msg << "in ion-ion Ewald energy exceeds " << Ps.getLattice().LR_tol << " Ha/atom tolerance." << std::endl;
+    msg << "in ion-ion Ewald energy exceeds " << ref.getLattice().LR_tol << " Ha/atom tolerance." << std::endl;
     msg << std::endl;
     msg << "  Reference ion-ion energy: " << Vii_ref << std::endl;
     msg << "  QMCPACK   ion-ion energy: " << value_ << std::endl;
     msg << "            ion-ion diff  : " << value_ - Vii_ref << std::endl;
     msg << "            diff/atom     : " << (value_ - Vii_ref) / NumCenters << std::endl;
-    msg << "            tolerance     : " << Ps.getLattice().LR_tol << std::endl;
+    msg << "            tolerance     : " << ref.getLattice().LR_tol << std::endl;
     msg << std::endl;
     msg << "Please try increasing the LR_dim_cutoff parameter in the <simulationcell/>" << std::endl;
     msg << "input.  Alternatively, the tolerance can be increased by setting the" << std::endl;
-    msg << "LR_tol parameter in <simulationcell/> to a value greater than " << Ps.getLattice().LR_tol << ". "
+    msg << "LR_tol parameter in <simulationcell/> to a value greater than " << ref.getLattice().LR_tol << ". "
         << std::endl;
     msg << "If you increase the tolerance, please perform careful checks of energy" << std::endl;
     msg << "differences to ensure this error is controlled for your application." << std::endl;
@@ -176,9 +181,12 @@ void CoulombPBCAA::checkoutParticleQuantities(TraceManager& tm)
   streaming_particles_ = request_.streaming_array(name_);
   if (streaming_particles_)
   {
-    V_sample = tm.checkout_real<1>(name_, Ps);
+    V_sample = tm.checkout_real<1>(ps_parent_name_, name_, NumCenters);
     if (!is_active)
-      evaluate_sp(Ps);
+    {
+      assert(Ps);
+      evaluate_sp(*Ps);
+    }
   }
 }
 
@@ -242,7 +250,7 @@ void CoulombPBCAA::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase
   assert(this == &o_list.getLeader());
   // This may break ion ion for listeners
 
-  auto num_centers = (o_leader.is_active ? p_leader.getTotalNum() : Ps.getTotalNum());
+  auto num_centers = (o_leader.is_active ? p_leader.getTotalNum() : NumCenters);
 
   auto name(o_leader.getName());
   Vector<RealType>& v_sample = o_leader.mw_res_handle_.getResource().v_sample;
@@ -417,7 +425,8 @@ void CoulombPBCAA::evaluateStressDerivs(ParticleSet& P,
   }
   else
   {
-    SymTensor<RealType, OHMMS_DIM> stress_tensor = evaluateStressTensor(Ps);
+    assert(Ps);
+    SymTensor<RealType, OHMMS_DIM> stress_tensor = evaluateStressTensor(*Ps);
     hf_term                                      = ValueType(stress_tensor(mu, nu));
   }
 }
@@ -444,17 +453,18 @@ void CoulombPBCAA::evaluateStressDerivsTensor(ParticleSet& P,
   }
 
   // ion-ion: constant while the ions and the lattice do not change
-  const auto& lattice_R = Ps.getLattice().R;
-  bool cache_ok         = ion_stress_cache_valid_ && ion_stress_cache_R_.size() == Ps.R.size();
+  assert(Ps);
+  const auto& lattice_R = Ps->getLattice().R;
+  bool cache_ok         = ion_stress_cache_valid_ && ion_stress_cache_R_.size() == Ps->R.size();
   for (int mu = 0; cache_ok && mu < OHMMS_DIM; ++mu)
     for (int nu = 0; nu < OHMMS_DIM; ++nu)
       cache_ok = cache_ok && ion_stress_cache_lattice_(mu, nu) == lattice_R(mu, nu);
-  for (int i = 0; cache_ok && i < Ps.R.size(); ++i)
-    cache_ok = ion_stress_cache_R_[i] == Ps.R[i];
+  for (int i = 0; cache_ok && i < Ps->R.size(); ++i)
+    cache_ok = ion_stress_cache_R_[i] == Ps->R[i];
   if (!cache_ok)
   {
-    ion_stress_cache_         = evaluateStressTensor(Ps);
-    ion_stress_cache_R_       = Ps.R;
+    ion_stress_cache_         = evaluateStressTensor(*Ps);
+    ion_stress_cache_R_       = Ps->R;
     ion_stress_cache_lattice_ = lattice_R;
     ion_stress_cache_valid_   = true;
   }
@@ -685,7 +695,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       app_log() << "   1/V vsr_k0 = " << vs_k0 << std::endl;
     }
     // make sure we can ignore the short-range Madelung sum
-    mRealType Rws           = Ps.getLattice().WignerSeitzRadius;
+    mRealType Rws           = wigner_seitz_radius_;
     mRealType rvsr_at_image = Rws * lr_aa_->evaluate(Rws, 1.0 / Rws);
     if (rvsr_at_image > 1e-6)
     {
@@ -696,7 +706,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       throw std::runtime_error(msg.str());
     }
     // perform long-range Madelung sum
-    v1 = lr_aa_->evaluate_slab_r0(Ps.getSimulationCell().getKLists().getKShell());
+    v1 = lr_aa_->evaluate_slab_r0(k_shell_);
     if (report)
       app_log() << "   LR Madelung = " << v1 << std::endl;
     madelung_constant_ = 0.5 * (v1 - vl_r0);
