@@ -19,4 +19,4 @@ set(COMMON_SRCS
 
 add_library(common EXCLUDE_FROM_ALL ${COMMON_SRCS})
 
-target_link_libraries(common PUBLIC qmc_external_multi)
+target_link_libraries(common PUBLIC Boost::headers)

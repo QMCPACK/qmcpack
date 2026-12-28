@@ -81,8 +81,6 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
 
   QMCHamiltonian& ham(hamiltonian_pool.getHamiltonian().value());
   QMCHamiltonian& shadow_ham(hamiltonian_pool.getHamiltonian().value());
-  // This must be done before clones otherwise the clone particle sets do not have the correct state.
-  ham.informOperatorsOfListener();
 
   int num_walkers   = 4;
   int num_electrons = particle_pool.getParticleSet("e")->getTotalNum();
@@ -101,7 +99,7 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
   RefVectorWithLeader<QMCHamiltonian> ham_list{ham_refs[0], ham_refs};
 
   ResourceCollection ham_res("test_ham_res");
-  ham_list.getLeader().createResource(ham_res);
+  ham_list.getLeader().createResource(ham_res, true);
   ResourceCollectionTeamLock<QMCHamiltonian> ham_lock(ham_res, ham_list);
 
 

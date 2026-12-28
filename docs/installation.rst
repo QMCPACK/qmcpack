@@ -358,10 +358,6 @@ the path to the source directory.
 
   ::
 
-    BUILD_AFQMC            ON/OFF(default). Build the Auxiliary-Field Quantum Monte Carlo (AFQMC) feature
-    BUILD_AFQMC_WITH_NCCL  ON/OFF(default). Enable the optimized code path using NVIDIA Collective Communications Library (NCCL) in AFQMC.
-                           AFQMC and CUDA features required to enable this feature.
-    BUILD_AFQMC_HIP        ON/OFF(default). Enable HIP accelerated code paths in AFQMC. AFQMC feature required to enable this feature.
     ENABLE_TIMERS          ON(default)/OFF. Enable fine-grained timers. Timers are on by default but at level coarse
                            to avoid potential slowdown in tiny systems.
                            For systems beyond tiny sizes (100+ electrons) there is no risk.
@@ -480,7 +476,7 @@ QMCPACK includes a variety of optional performance and integration tests that us
 meaningful performance and to more thoroughly test the code. The necessarily large input files are stored in the location pointed
 to by QMC\_DATA (e.g., scratch or long-lived project space on a supercomputer). These multi-gigabyte files are not included in the
 source code distribution to minimize size. The tests are activated if CMake detects the files when configured. See
-tests/performance/NiO/README, tests/solids/NiO\_afqmc/README, tests/performance/C-graphite/README, and
+tests/performance/NiO/README, tests/performance/C-graphite/README, and
 tests/performance/C-molecule/README for details of the current tests and input files and to download them.
 
 Currently the files must be downloaded via https://anl.box.com/s/yxz1ic4kxtdtgpva5hcmlom9ixfl3v3c.
@@ -508,9 +504,6 @@ The layout of current complete set of files is given below. If a file is missing
   QMC_DATA/NiO/NiO-fcc-supertwist111-supershift000-S64.h5
   QMC_DATA/NiO/NiO-fcc-supertwist111-supershift000-S128.h5
   QMC_DATA/NiO/NiO-fcc-supertwist111-supershift000-S256.h5
-  QMC_DATA/NiO/NiO_afm_fcidump.h5
-  QMC_DATA/NiO/NiO_afm_wfn.dat
-  QMC_DATA/NiO/NiO_nm_choldump.h5
 
 Configure and build using CMake and make
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1208,10 +1201,6 @@ options and different versions of the application. A full list can be displayed 
     Name [Default]          Allowed values          Description
     ====================    ====================    =============================
 
-    afqmc [off]             on, off                 Install with AFQMC support.
-                                                    NOTE that if used in
-                                                    combination with CUDA, only
-                                                    AFQMC will have CUDA.
     build_type [Release]    Debug, Release,         The build type to build
                             RelWithDebInfo
     complex [off]           on, off                 Build the complex (general

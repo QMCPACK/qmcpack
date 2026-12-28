@@ -4,12 +4,6 @@ if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.0)
   message(FATAL_ERROR "Requires Clang 7.0 or higher.")
 endif()
 
-if(CMAKE_CXX_COMPILER_VERSION VERSION_EQUAL 11.0.0
-   AND QMC_CXX_STANDARD EQUAL 17
-   AND BUILD_AFQMC)
-  message(FATAL_ERROR "Avoid Clang 11.0.0 which cannot compile AFQMC properly with C++17!")
-endif()
-
 # Enable OpenMP
 if(QMC_OMP)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")

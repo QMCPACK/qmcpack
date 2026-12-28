@@ -7,6 +7,7 @@
 
 #include "ParseCommand.h"
 #include "ParserClass.h"
+#include "common/Blitz.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -102,4 +103,32 @@ TEST_CASE("CommandLineParser rejects invalid options", "[ppconvert][command-line
   char* arguments[]     = {program, invalid_option};
 
   CHECK_FALSE(parser.Parse(2, arguments));
+}
+
+TEST_CASE("ppconvert arrays preserve their layout when resized", "[ppconvert][array]")
+{
+  Array<int, 2> values({2, 2}, 0);
+  values(0, 1) = 3;
+  values(1, 0) = 5;
+
+  values.resizeAndPreserve({2, 3});
+  CHECK(values(0, 1) == 3);
+  CHECK(values.data()[3] == 5);
+
+  values.resize(2, 1);
+  CHECK(values(1, 0) == 5);
+}
+
+TEST_CASE("ppconvert row slices write through to their array", "[ppconvert][array]")
+{
+  Array<int, 2> values({2, 3}, 0);
+  const Array<int, 1> row({2}, 7);
+  std::copy(row.begin(), row.end(), values(1, Range(1, 3)).begin());
+
+  Array<int, 2> copy;
+  copy = values;
+  CHECK(copy(0, 1) == 0);
+  CHECK(copy(1, 0) == 0);
+  CHECK(copy(1, 1) == 7);
+  CHECK(copy(1, 2) == 7);
 }

@@ -4,7 +4,7 @@ if(BUILD_UNIT_TESTS)
 
 	add_executable(${UTEST_EXE} test_parser.cpp ../src/ParserClass.cc ../src/ParseCommand.cc)
 	target_include_directories(${UTEST_EXE} PRIVATE ../src)
-	target_link_libraries(${UTEST_EXE} catch_main)
+	target_link_libraries(${UTEST_EXE} catch_main common)
 
 	add_unit_test(
 	  BASENAME ${UTEST_NAME}

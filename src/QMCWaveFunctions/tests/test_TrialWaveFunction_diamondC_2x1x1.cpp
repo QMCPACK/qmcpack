@@ -422,7 +422,7 @@ void testTrialWaveFunction_diamondC_2x1x1(const int ndelay, const OffloadSwitche
           LogComplexApprox(std::complex<RealType>(-8.013162503965223, 6.283185307179586)));
 #endif
 
-  ParticleSet::mw_accept_rejectMove(p_ref_list, moved_elec_id, isAccepted, true);
+  ParticleSet::mw_accept_rejectMove(p_ref_list, moved_elec_id, isAccepted);
 
   const int moved_elec_id_next = 1;
   TrialWaveFunction::mw_evalGrad(wf_ref_list, p_ref_list, moved_elec_id_next, grad_old);
@@ -486,7 +486,7 @@ void testTrialWaveFunction_diamondC_2x1x1(const int ndelay, const OffloadSwitche
   isAccepted[0] = true;
   isAccepted[1] = false;
   TrialWaveFunction::mw_accept_rejectMove(wf_ref_list, p_ref_list, moved_elec_id_next, isAccepted, true);
-  ParticleSet::mw_accept_rejectMove(p_ref_list, moved_elec_id_next, isAccepted, true);
+  ParticleSet::mw_accept_rejectMove(p_ref_list, moved_elec_id_next, isAccepted);
 
   TrialWaveFunction::mw_completeUpdates(wf_ref_list);
   TrialWaveFunction::mw_evaluateGL(wf_ref_list, p_ref_list, false);
@@ -518,9 +518,7 @@ void testTrialWaveFunction_diamondC_2x1x1(const int ndelay, const OffloadSwitche
   CHECK(LogComplexApprox(log_values[1]) == LogValue{-8.0131646238354, 6.2831853071796});
 #endif
 
-  // This test has 4 electrons but only 2 particle moves are attempted.
-  // Force update of all distance tables before mw_evaluateGL with recompute
-  // needed as the above ParticleSet::mw_accept_rejectMove calls are in forward mode.
+  // Force update of all distance tables and structure factors before mw_evaluateGL with recompute.
   ParticleSet::mw_update(p_ref_list);
   TrialWaveFunction::mw_evaluateGL(wf_ref_list, p_ref_list, true);
   for (int iw = 0; iw < log_values.size(); iw++)

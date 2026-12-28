@@ -58,8 +58,6 @@ class ParticleSet : public QMCTraits, public OhmmsElementBase, public PtclOnLatt
 public:
   /// walker type
   using Walker_t = Walker<QMCTraits, PtclOnLatticeTraits>;
-  /// container type to store the property
-  using PropertyContainer_t = Walker_t::PropertyContainer_t;
   /// buffer type for a serialized buffer
   using Buffer_t = PooledData<RealType>;
 
@@ -110,14 +108,7 @@ public:
    */
   PropertySetType PropertyList;
 
-  /** properties of the current walker
-   *
-   * The internal order is identical to PropertyList, which holds
-   * the matching names.
-   */
-  PropertyContainer_t Properties;
-
-  /** observables in addition to those registered in Properties/PropertyList
+  /** observables in addition to those registered in PropertyList
    *
    * Such observables as density, gofr, sk are not stored per walker but
    * collected during QMC iterations.
@@ -373,34 +364,22 @@ public:
                                      const ParticlePos& deltaR,
                                      const std::vector<RealType>& dt);
 
-  /** accept or reject a proposed move
-   *  Two operation modes:
-   *  The using and updating distance tables via `ParticleSet` operate in two modes, regular and forward modes.
+  /** accept or reject a proposed single-particle move
+   * @param iat the index of the particle whose proposed move is being resolved
+   * @param accepted if true, accept the move (updating coordinates and AB distance table row iat);
+   *        if false, reject the move and clear active_ptcl_
    *
-   *  Regular mode
-   *  The regular mode can only be used when the distance tables for particle pairs are fully up-to-date.
-   *  This is the case after calling `ParticleSet::update()` in a unit test or after p-by-p moves in a QMC driver.
-   *  In this mode, the distance tables remain up-to-date after calling `ParticleSet::acceptMove`
-   *  and calling `ParticleSet::rejectMove` is not mandatory.
-   *
-   *  Forward mode
-   *  The forward mode assumes that distance table is not fully up-to-date until every particle is accepted
-   *  or rejected to move once in order. This is the mode used in the p-by-p part of drivers.
-   *  In this mode, calling `ParticleSet::accept_rejectMove` is required to handle accept/reject rather than
-   *  calling individual `ParticleSet::acceptMove` and `ParticleSet::reject`.
-   *  `ParticleSet::accept_rejectMove(iel)` ensures the distance tables (jel < iel) part is fully up-to-date
-   *  regardless a move is accepted or rejected. For this reason, the rejecting operation inside
-   *  `ParticleSet::accept_rejectMove` involves writing the distances with respect to the old particle position.
+   * Note: DistanceTableAA computes rows on the fly from coordinates and requires no table update.
    */
-  void accept_rejectMove(Index_t iat, bool accepted, bool forward_mode = true);
+  void accept_rejectMove(Index_t iat, bool accepted);
 
-  /** accept the move and update the particle attribute by the proposed move in regular mode
-   *@param iat the index of the particle whose position and other attributes to be updated
+  /** accept the move and update the particle attributes and AB distance table row by the proposed move
+   * @param iat the index of the particle whose position and other attributes to be updated
    */
   void acceptMove(Index_t iat);
 
-  /** reject a proposed move in regular mode
-   * @param iat the electron whose proposed move gets rejected.
+  /** reject a proposed move and clear active_ptcl_
+   * @param iat the particle whose proposed move gets rejected.
    */
   void rejectMove(Index_t iat);
 
@@ -408,14 +387,12 @@ public:
   template<CoordsType CT>
   static void mw_accept_rejectMove(const RefVectorWithLeader<ParticleSet>& p_list,
                                    Index_t iat,
-                                   const std::vector<bool>& isAccepted,
-                                   bool forward_mode = true);
+                                   const std::vector<bool>& isAccepted);
 
   /// batched version of acceptMove and rejectMove fused
   static void mw_accept_rejectMove(const RefVectorWithLeader<ParticleSet>& p_list,
                                    Index_t iat,
-                                   const std::vector<bool>& isAccepted,
-                                   bool forward_mode = true);
+                                   const std::vector<bool>& isAccepted);
 
   /** batched version  of acceptMove and reject Move fused, but only for spins
    *
@@ -496,18 +473,6 @@ public:
   void donePbyP(bool skipSK = false);
   /// batched version of donePbyP
   static void mw_donePbyP(const RefVectorWithLeader<ParticleSet>& p_list, bool skipSK = false);
-
-  ///return the address of the values of Hamiltonian terms
-  inline FullPrecRealType* restrict getPropertyBase() { return Properties.data(); }
-
-  ///return the address of the values of Hamiltonian terms
-  inline const FullPrecRealType* restrict getPropertyBase() const { return Properties.data(); }
-
-  ///return the address of the i-th properties
-  inline FullPrecRealType* restrict getPropertyBase(int i) { return Properties[i]; }
-
-  ///return the address of the i-th properties
-  inline const FullPrecRealType* restrict getPropertyBase(int i) const { return Properties[i]; }
 
   inline void setTwist(const SingleParticlePos& t) { myTwist = t; }
   inline const SingleParticlePos& getTwist() const { return myTwist; }
@@ -683,17 +648,6 @@ protected:
                                          Index_t iat,
                                          const std::vector<SingleParticlePos>& new_positions,
                                          bool maybe_accept = true);
-
-  /** actual implemenation for accepting a proposed move in forward mode
-   *
-   * @param iat the index of the particle whose position and other attributes to be updated
-   */
-  void acceptMoveForwardMode(Index_t iat);
-
-  /** reject a proposed move in forward mode
-   * @param iat the electron whose proposed move gets rejected.
-   */
-  void rejectMoveForwardMode(Index_t iat);
 
   /// resize internal storage
   inline void resize(size_t numPtcl)

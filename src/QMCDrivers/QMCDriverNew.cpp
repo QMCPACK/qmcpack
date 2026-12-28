@@ -122,18 +122,11 @@ void QMCDriverNew::initPopulationAndCrowds(const AdjustedWalkerCounts& awc)
   }
   else
   {
-    // This needs to happen before walkers are made. i.e. this allows hamiltonian operators to update state
-    // the based on the presence of per particle listeners. In the case immediately encountered the operator CoulombPBCAA will
-    // call its associated particle set and turnOnPerParticleSK.
-    // The design for "initialization" of walker elements is for the golden elements to go through all pre walking state changes
-    // and then for the golden elements to be cloned for each walker.
-    if (estimator_manager_->areThereListeners())
-      population_.get_golden_hamiltonian().informOperatorsOfListener();
-
     app_debug() << "Creating multi walker shared resources" << std::endl;
     population_.get_golden_electrons().createResource(golden_resource_.pset_res);
     population_.get_golden_twf().createResource(golden_resource_.twf_res);
-    population_.get_golden_hamiltonian().createResource(golden_resource_.ham_res);
+    population_.get_golden_hamiltonian().createResource(golden_resource_.ham_res,
+                                                        estimator_manager_->areThereListeners());
     app_debug() << "Multi walker shared resources creation completed" << std::endl;
   }
 

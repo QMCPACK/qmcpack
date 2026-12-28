@@ -12,7 +12,7 @@
 
 
 #include "J1OrbitalSoA.h"
-#include "SoaDistanceTableABOMPTarget.h"
+#include "Particle/DistanceTable.h"
 #include "ResourceCollection.h"
 
 namespace qmcplusplus
@@ -27,6 +27,10 @@ struct J1OrbitalSoAMultiWalkerMem : public Resource
   Vector<T, OffloadPinnedAllocator<T>> mw_vals;
   // multi walker -1
   Vector<int, OffloadPinnedAllocator<int>> mw_minus_one;
+  // caller-owned device buffer for VP distances [nVPs][Nions_padded]
+  DistanceTable::OffloadVector mw_vp_dists;
+  // caller-owned pinned scratch buffer for mw_evalDists H2D inputs
+  DistanceTable::OffloadPinnedBuffer mw_dist_input;
 
   void resize_minus_one(size_t size)
   {
@@ -130,13 +134,17 @@ void J1OrbitalSoA<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctionCo
   mw_vals.resize(nVPs);
   mw_mem.resize_minus_one(nVPs);
 
-  const auto& dt_leader(vp_leader.getDistTableAB(wfc_leader.myTableID));
-
   if (auto it = std::find_if(GroupFunctors.begin(), GroupFunctors.end(), [](const auto* p) { return p != nullptr; });
       it != GroupFunctors.end())
+  {
+    const auto dt_list     = VirtualParticleSet::extractDTRefList(vp_list, wfc_leader.myTableID);
+    const auto coords_list = VirtualParticleSet::extractCoordsRefList(vp_list);
+    dt_list.getLeader().mw_evalDists(dt_list, coords_list, mw_mem.mw_vp_dists, mw_mem.mw_dist_input);
+
+    const size_t dist_stride = getAlignedSize<RealType>(wfc_leader.Nions);
     (*it)->mw_evaluateV(NumGroups, GroupFunctors.data(), wfc_leader.Nions, grp_ids.data(), nVPs, mw_minus_one.data(),
-                        dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
-                        mw_mem.transfer_buffer);
+                        mw_mem.mw_vp_dists.data(), dist_stride, mw_vals.data(), mw_mem.transfer_buffer);
+  }
 
   size_t ivp = 0;
   for (int iw = 0; iw < nw; ++iw)

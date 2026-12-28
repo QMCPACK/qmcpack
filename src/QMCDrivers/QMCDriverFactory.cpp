@@ -348,12 +348,11 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
       if (emi)
         app_warning() << "The batched wavefunction optimization driver ignores global estimator input.";
 
-      auto opt = std::make_unique<WFOptDriver>(project_data_, std::move(qmcdriver_input),
-                                                                       std::move(vmcdriver_input), qmc_system,
-                                                                       MCPopulation(comm.size(), comm.rank(),
-                                                                                    qmc_system, primaryPsi, primaryH),
-                                                                       RandomNumberControl::getChildrenRefs(),
-                                                                       qmc_system.getSampleStack(), comm);
+      auto opt = std::make_unique<WFOptDriver>(project_data_, std::move(qmcdriver_input), std::move(vmcdriver_input),
+                                               qmc_system,
+                                               MCPopulation(comm.size(), comm.rank(), qmc_system, primaryPsi, primaryH),
+                                               primaryPsi, RandomNumberControl::getChildrenRefs(),
+                                               qmc_system.getSampleStack(), comm);
       opt->setWaveFunctionNode(wavefunction_pool.getWaveFunctionNode("psi0"));
       new_driver = std::move(opt);
     }

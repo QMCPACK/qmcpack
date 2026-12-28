@@ -25,9 +25,6 @@
 // turn on QMCPACK printout
 bool turn_on_output = false;
 
-// AFQMC specific unit test arguments.
-std::string UTEST_HAMIL, UTEST_WFN;
-
 int main(int argc, char* argv[])
 {
   Catch::Session session;
@@ -35,10 +32,7 @@ int main(int argc, char* argv[])
   session.configData().runOrder = Catch::TestRunOrder::Declared;
   using namespace Catch::Clara;
   // Build command line parser.
-  auto cli = session.cli() |
-      Opt(UTEST_HAMIL, "UTEST_HAMIL")["--hamil"]("Hamiltonian file to be used by unit test if applicable.") |
-      Opt(UTEST_WFN, "UTEST_WFN")["--wfn"]("Wavefunction file to be used by unit test if applicable.") |
-      Opt(turn_on_output)["--turn-on-printout"]("Turn on QMCPACK output manager printout");
+  auto cli = session.cli() | Opt(turn_on_output)["--turn-on-printout"]("Turn on QMCPACK output manager printout");
   session.cli(cli);
   // Parse arguments.
   int parser_err = session.applyCommandLine(argc, argv);

@@ -40,6 +40,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_SHORT_SCALARS #VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_2x1x1_pp-msd_lcao_jas_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD"
+    INPUT_FILE vmc_short_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_SHORT_SCALARS #VMC
+  )
+
 else()
   message(VERBOSE "Skipping Complex Periodic LCAO  if Complex code not build (QMC_COMPLEX=0)")
 endif()

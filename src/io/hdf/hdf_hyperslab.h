@@ -21,7 +21,7 @@
 namespace qmcplusplus
 {
 /** class to use file space hyperslab with a serialized container
- * @tparam CT container type, std::vector, Vector, Matrix, Array, boost::multi::array
+ * @tparam CT container type, std::vector, Vector, Matrix, or Array
  * @tparam RANK hyperslab user rank. The dimensions contributed by T are excluded.
  *
  * The container may get resized for sufficient space if

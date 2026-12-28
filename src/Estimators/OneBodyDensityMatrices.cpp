@@ -549,7 +549,6 @@ void OneBodyDensityMatrices::evaluateMatrix(ParticleSet& pset_target,
                                             const MCPWalker& walker,
                                             RandomBase<FullPrecReal>& rng)
 {
-  //perform warmup sampling the first time
   warmupSampling(pset_target, rng);
   // get weight and single particle energy trace data
   Real weight = walker.Weight * metric_;
@@ -726,23 +725,22 @@ inline void OneBodyDensityMatrices::updateBasisD012WithSpin(const Position& r, c
 
 void OneBodyDensityMatrices::warmupSampling(ParticleSet& pset_target, RandomBase<FullPrecReal>& rng)
 {
-  if (sampling_ == Sampling::METROPOLIS)
+  if (sampling_ != Sampling::METROPOLIS || warmed_up_)
+    return;
+
+  rpcur_ = diffuse(std::sqrt(input_.get_timestep()), rng);
+  rpcur_ += center_;
+  if (!is_spinor_)
+    calcDensityDrift(rpcur_, rhocur_, dpcur_, pset_target);
+  else
   {
-    if (!warmed_up_)
-    {
-      rpcur_ = diffuse(std::sqrt(input_.get_timestep()), rng);
-      rpcur_ += center_;
-      if (!is_spinor_)
-        calcDensityDrift(rpcur_, rhocur_, dpcur_, pset_target);
-      else
-      {
-        spcur_ = diffuseSpin(std::sqrt(input_.get_timestep()), rng);
-        calcDensityDriftWithSpin(rpcur_, spcur_, rhocur_, dpcur_, dspcur_, pset_target);
-      }
-    }
-    generateSamples(1.0, pset_target, rng, input_.get_warmup_samples());
-    warmed_up_ = true;
+    spcur_ = diffuseSpin(std::sqrt(input_.get_timestep()), rng);
+    calcDensityDriftWithSpin(rpcur_, spcur_, rhocur_, dpcur_, dspcur_, pset_target);
   }
+
+  const int warmup_steps = input_.get_warmup_samples();
+  generateSamples(1.0, pset_target, rng, warmup_steps == 0 ? samples_ : warmup_steps);
+  warmed_up_ = true;
 }
 
 inline void OneBodyDensityMatrices::normalizeBasis(ParticleSet& pset_target)

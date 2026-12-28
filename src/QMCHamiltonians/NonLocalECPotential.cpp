@@ -330,6 +330,9 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
   psi_list.reserve(nw);
   batch_list.reserve(nw);
   tmove_xy_all_batch_list.reserve(nw);
+  // crowd walker index of each batch slot; the batch lists are compacted
+  std::vector<size_t> walker_index_list;
+  walker_index_list.reserve(nw);
 
   for (int ig = 0; ig < pset_leader.groups(); ++ig) //loop over species
   {
@@ -351,6 +354,7 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
       psi_list.clear();
       batch_list.clear();
       tmove_xy_all_batch_list.clear();
+      walker_index_list.clear();
       vp_list.reserve(nw);
       for (size_t iw = 0; iw < nw; iw++)
       {
@@ -359,6 +363,7 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
         {
           const auto& job = O.nlpp_jobs[ig][jobid];
           ecp_potential_list.push_back(O);
+          walker_index_list.push_back(iw);
           ecp_component_list.push_back(*O.PP[job.ion_id]);
           pset_list.push_back(p_list[iw]);
           if (O.vp_)
@@ -400,8 +405,7 @@ void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase
         {
           auto& ve_samples = O_leader.mw_res_handle_.getResource().ve_samples;
           auto& vi_samples = O_leader.mw_res_handle_.getResource().vi_samples;
-          // CAUTION! This may not be so simple in the future
-          int iw = j;
+          const size_t iw  = walker_index_list[j];
           ve_samples(iw, batch_list[j].get().electron_id) += 0.5 * pairpots[j];
           vi_samples(iw, batch_list[j].get().ion_id) += 0.5 * pairpots[j];
         }
@@ -841,7 +845,7 @@ void NonLocalECPotential::addComponent(int groupID, std::unique_ptr<NonLocalECPC
   PPset[groupID] = std::move(ppot);
 }
 
-void NonLocalECPotential::createResource(ResourceCollection& collection) const
+void NonLocalECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<NonLocalECPotentialMultiWalkerResource>();
   if (vp_)
@@ -863,7 +867,7 @@ void NonLocalECPotential::releaseResource(ResourceCollection& collection,
   collection.takebackResource(O_leader.mw_res_handle_);
 }
 
-std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<NonLocalECPotential>(*this, qp); }
 
 } // namespace qmcplusplus

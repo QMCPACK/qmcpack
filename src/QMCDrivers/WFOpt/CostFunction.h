@@ -77,7 +77,7 @@ public:
   ///Constructor.
   CostFunction(ParticleSet& w,
                   TrialWaveFunction& psi,
-                  QMCHamiltonian& h,
+                  const QMCHamiltonian& h,
                   SampleStack& samples,
                   const std::vector<int>& walkers_per_crowd,
                   Communicate& comm);
@@ -187,7 +187,7 @@ protected:
   TrialWaveFunction& Psi;
 
   ///Hamiltonian
-  QMCHamiltonian& H;
+  const QMCHamiltonian& H;
 
   /** |E-E_T|^PowerE is used for the cost function
    *

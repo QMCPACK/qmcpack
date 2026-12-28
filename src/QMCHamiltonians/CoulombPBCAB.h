@@ -215,7 +215,7 @@ public:
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */
@@ -228,7 +228,7 @@ public:
   /** Call to inform objects associated with this operator of per particle listeners.
    *  should be called before createResources
    */
-  void informOfPerParticleListener() override;
+
 
 protected:
   /** Creates the long-range handlers, then splines and stores it by particle and species for quick evaluation.

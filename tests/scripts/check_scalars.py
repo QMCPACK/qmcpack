@@ -241,10 +241,6 @@ def read_command_line():
             ee_A="ElecElec_0",
             ee_B="ElecElec_1",
             dee_AB="dElecElec_0_1",
-            # AFQMC quantities
-            eloc="Eloc",
-            elocest="ElocEstim",
-            el="EnergyEstim__nume_real",
         )
 
         for qshort in sorted(quantities.keys()):

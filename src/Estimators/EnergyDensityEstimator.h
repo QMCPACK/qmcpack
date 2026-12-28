@@ -161,11 +161,11 @@ private:
    *  Maintained to use more legacy code without modificaiton in the short term.
    *  In the long term its possible the entire way the grid data is structured in memory should be redesigned.
    *
-   *  Right now we put the ed_values and ed_ion_values_ into the base class data_.
+   *  The outside values and any ion point values share the base class data_.
    */
   int outside_buffer_offset{0};
   std::vector<bool> particles_outside_;
-  std::vector<bool> particles_outside_ions_;
+  ObservableHelper ion_observable_{hdf_path{"ions"}};
   /// @}
 
   /// spacegrids are used to find which cell domain contains the Energy information of particles
@@ -177,8 +177,6 @@ private:
 
   /// particle positions includes ion positions if pset_stat_ and !input_.get_ion_points()
   ParticlePos r_work_;
-  /// ion positions if pset_static_ && input.get_ion_points_ are true
-  ParticlePos r_ion_work_;
 
   /** preallocated value matrices
    *  It seems like these should be local variables in evaluate,
@@ -186,8 +184,6 @@ private:
    *  depending on these as state doesn't seem to be done now and shouldn't be.
    */
   Matrix<Real> ed_values_;
-  /// if input_.get_ion_points and pset_static_ then ion values end up here
-  Matrix<Real> ed_ion_values_;
   /// @}
 
   //number of samples accumulated
