@@ -227,9 +227,9 @@ void QMCUpdateBase::initWalkers(WalkerIter_t it, WalkerIter_t it_end)
     W.R          = walker->R;
     W.update();
     RealType logpsi(Psi.evaluateLog(W));
-    walker->G         = W.G;
-    walker->L         = W.L;
-    RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, W.G, drift);
+    walker->G         = Psi.getG();
+    walker->L         = Psi.getL();
+    RealType nodecorr = setScaledDriftPbyPandNodeCorr(Tau, MassInvP, Psi.getG(), drift);
     RealType ene      = H.evaluate(Psi, W);
     // cannot call auxHevalate() here because walkers are not initialized
     // for example, DensityEstimator needs the weights of the walkers
@@ -270,6 +270,8 @@ void QMCUpdateBase::initWalkersForPbyP(WalkerIter_t it, WalkerIter_t it_end)
     Psi.evaluateLog(W);
     RealType logpsi = Psi.updateBuffer(W, awalker.DataSet, false);
     W.saveWalker(awalker);
+    awalker.G = Psi.getG();
+    awalker.L = Psi.getL();
     RealType eloc = H.evaluate(Psi, W);
     awalker.resetProperty(logpsi, Psi.getPhase(), eloc);
     H.auxHevaluate(Psi, W, awalker);
@@ -297,9 +299,9 @@ QMCUpdateBase::RealType QMCUpdateBase::getNodeCorrection(const ParticleSet::Part
 void QMCUpdateBase::checkLogAndGL(ParticleSet& pset, TrialWaveFunction& twf, const std::string_view location)
 {
   bool success = true;
-  TrialWaveFunction::LogValue log_value{twf.getLogPsi(), twf.getPhase()};
-  ParticleSet::ParticleGradient G_saved  = twf.G;
-  ParticleSet::ParticleLaplacian L_saved = twf.L;
+  TrialWaveFunction::LogValue log_value  = twf.getLogPsiValue();
+  ParticleSet::ParticleGradient G_saved  = twf.getG();
+  ParticleSet::ParticleLaplacian L_saved = twf.getL();
 
   pset.update();
   twf.evaluateLog(pset);
@@ -312,9 +314,9 @@ void QMCUpdateBase::checkLogAndGL(ParticleSet& pset, TrialWaveFunction& twf, con
     threshold = 500 * std::numeric_limits<float>::epsilon();
 
   std::ostringstream msg;
-  auto& ref_G = twf.G;
-  auto& ref_L = twf.L;
-  TrialWaveFunction::LogValue ref_log{twf.getLogPsi(), twf.getPhase()};
+  auto& ref_G = twf.getG();
+  auto& ref_L = twf.getL();
+  TrialWaveFunction::LogValue ref_log = twf.getLogPsiValue();
   if (std::abs(std::exp(log_value) - std::exp(ref_log)) > std::abs(std::exp(ref_log)) * threshold)
   {
     success = false;

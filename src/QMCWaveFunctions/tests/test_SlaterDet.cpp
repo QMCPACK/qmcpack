@@ -28,12 +28,10 @@ public:
       : DiracDeterminantBase(getClassName(), spos, first, last)
   {}
   std::string getClassName() const override { return "DummyDiracDetWithMW"; }
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
-    G = 0.0;
-    L = 0.0;
+    log_gl.G = 0.0;
+    log_gl.L = 0.0;
     return 0.0;
   }
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override {}
@@ -130,9 +128,10 @@ public:
       spingrad = ComplexType(0.2, 0.1);
   }
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

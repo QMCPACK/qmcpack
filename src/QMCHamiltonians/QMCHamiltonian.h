@@ -98,6 +98,10 @@ public:
    */
   RefVector<const OperatorBase> getTWFDependentComponents() const;
 
+  /** return auxH components depending on TWF, filtered by property/collectable mode.
+   */
+  RefVector<OperatorBase> getAuxTWFDependentComponents(bool do_properties = true, bool do_collectables = true) const;
+
 #if !defined(REMOVE_TRACEMANAGER)
   ///initialize trace data
   void initialize_traces(TraceManager& tm, ParticleSet& P);
@@ -220,7 +224,7 @@ public:
    * @param P ParticleSet
    * @return the local energy
    *
-   * P.R, P.G and P.L are used to evaluate the LocalEnergy.
+   * P.R, psi.getG() and psi.getL() are used to evaluate the LocalEnergy.
    */
   FullPrecRealType evaluate(TrialWaveFunction& psi, ParticleSet& P);
 

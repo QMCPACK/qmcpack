@@ -67,20 +67,24 @@ TEST_CASE("Bare Kinetic Energy", "[hamiltonian]")
   BareKineticEnergy bare_ke(elec);
   bare_ke.put(h1);
 
-  elec.L[0] = 1.0;
-  elec.L[1] = 0.0;
-  double v  = bare_ke.evaluate(psi, elec);
+  psi.getG().resize(elec.getTotalNum());
+  psi.getL().resize(elec.getTotalNum());
+  psi.getG()    = 0.0;
+  psi.getL()    = 0.0;
+  psi.getL()[0] = 1.0;
+  psi.getL()[1] = 0.0;
+  double v      = bare_ke.evaluate(psi, elec);
   REQUIRE(v == -0.5);
 
-  elec.L[0]    = 0.0;
-  elec.L[1]    = 0.0;
-  elec.G[0][0] = 1.0;
-  elec.G[0][1] = 0.0;
-  elec.G[0][2] = 0.0;
-  elec.G[1][0] = 0.0;
-  elec.G[1][1] = 0.0;
-  elec.G[1][2] = 0.0;
-  v            = bare_ke.evaluate(psi, elec);
+  psi.getL()[0]    = 0.0;
+  psi.getL()[1]    = 0.0;
+  psi.getG()[0][0] = 1.0;
+  psi.getG()[0][1] = 0.0;
+  psi.getG()[0][2] = 0.0;
+  psi.getG()[1][0] = 0.0;
+  psi.getG()[1][1] = 0.0;
+  psi.getG()[1][2] = 0.0;
+  v                = bare_ke.evaluate(psi, elec);
   REQUIRE(v == -0.5);
 }
 
@@ -276,10 +280,16 @@ void testElecCase(double mass_up,
 
   RefVector<OperatorBase> bare_kes{bare_ke, bare_ke2};
   RefVectorWithLeader<OperatorBase> o_list(bare_ke, bare_kes);
-  elec.L[0]  = 1.0;
-  elec.L[1]  = 0.0;
-  elec2.L[0] = 1.0;
-  elec2.L[1] = 0.0;
+  psi.getG().resize(elec.getTotalNum());
+  psi.getL().resize(elec.getTotalNum());
+  psi_clone.getG().resize(elec2.getTotalNum());
+  psi_clone.getL().resize(elec2.getTotalNum());
+  psi.getG()          = 0.0;
+  psi_clone.getG()    = 0.0;
+  psi.getL()[0]       = 1.0;
+  psi.getL()[1]       = 0.0;
+  psi_clone.getL()[0] = 1.0;
+  psi_clone.getL()[1] = 0.0;
 
   RefVectorWithLeader<TrialWaveFunction> twf_list(psi, {psi, psi_clone});
 
@@ -317,12 +327,12 @@ auto getTestCaseForWeights(Real value1, Real value2, Real value3)
     // check a single particle
     CHECK(std::accumulate(kinetic_energies[1], kinetic_energies[1] + kinetic_energies.cols(), 0.0) == Approx(value1));
 
-    auto& elec  = p_list[0];
-    elec.L[0]   = 2.0;
-    elec.L[1]   = 1.0;
-    auto& elec2 = p_list[1];
-    elec2.L[0]  = 2.0;
-    elec2.L[1]  = 1.0;
+    auto& twf0    = twf_list[0];
+    twf0.getL()[0] = 2.0;
+    twf0.getL()[1] = 1.0;
+    auto& twf1    = twf_list[1];
+    twf1.getL()[0] = 2.0;
+    twf1.getL()[1] = 1.0;
 
     bare_ke.mw_evaluatePerParticle(o_list, twf_list, p_list, listeners, ion_listeners);
     CHECK(std::accumulate(kinetic_energies.begin(), kinetic_energies.begin() + kinetic_energies.cols(), 0.0) ==
@@ -332,10 +342,10 @@ auto getTestCaseForWeights(Real value1, Real value2, Real value3)
     // test that mw_evaluatePerParticleWithToperator decays to mw_evaluatePerParticle
     // If mw_evaluatePerParticle follows the standard behavior in OperatorBase the Listner will not receive a report
     // and tis values will remain as in the previous check.
-    elec.L[0]  = 1.0;
-    elec.L[1]  = 0.0;
-    elec2.L[0] = 1.0;
-    elec2.L[1] = 0.0;
+    twf0.getL()[0] = 1.0;
+    twf0.getL()[1] = 0.0;
+    twf1.getL()[0] = 1.0;
+    twf1.getL()[1] = 0.0;
 
     bare_ke.mw_evaluatePerParticleWithToperator(o_list, twf_list, p_list, listeners, ion_listeners);
     CHECK(std::accumulate(kinetic_energies[1], kinetic_energies[1] + kinetic_energies.cols(), 0.0) == Approx(value3));
