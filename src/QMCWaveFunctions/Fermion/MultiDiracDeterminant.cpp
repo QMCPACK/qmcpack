@@ -1202,6 +1202,8 @@ int MultiDiracDeterminant::build_occ_vec(const OffloadVector<int>& data,
 
 
 void MultiDiracDeterminant::evaluateDerivatives(ParticleSet& P,
+                                                const ParticleSet::ParticleGradient& G,
+                                                const ParticleSet::ParticleLaplacian& L,
                                                 const OptVariables& optvars,
                                                 Vector<ValueType>& dlogpsi,
                                                 Vector<ValueType>& dhpsioverpsi,
@@ -1243,7 +1245,7 @@ void MultiDiracDeterminant::evaluateDerivatives(ParticleSet& P,
   Matrix<ValueType> Minv_dn_host_view(const_cast<ValueType*>(Minv_dn.data()), Minv_dn.rows(), Minv_dn.cols());
   Matrix<GradType> B_grad_host_view(const_cast<GradType*>(B_grad.data()), B_grad.rows(), B_grad.cols());
   Matrix<ValueType> B_lapl_host_view(const_cast<ValueType*>(B_lapl.data()), B_lapl.rows(), B_lapl.cols());
-  Phi->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, psiCurrent, Coeff, C2node_up, C2node_dn,
+  Phi->evaluateDerivatives(P, G, L, optvars, dlogpsi, dhpsioverpsi, psiCurrent, Coeff, C2node_up, C2node_dn,
                            detValues_up_host_view, detValues_dn_host_view, grads_up, grads_dn, lapls_up, lapls_dn,
                            M_up_host_view, M_dn_host_view, Minv_up_host_view, Minv_dn_host_view, B_grad_host_view,
                            B_lapl_host_view, detData_local, N1, N2, NP1, NP2, lookup_tbl);

@@ -113,17 +113,14 @@ class SerialAllParticleWF : public WaveFunctionComponent
 {
 public:
   std::string getClassName() const override { return "SerialAllParticleWF"; }
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
-  {
-    return LogValue(0);
-  }
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override { return LogValue(0); }
   void acceptMove(ParticleSet&, int, bool) override {}
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }
   void registerData(ParticleSet&, WFBufferType&) override {}
-  LogValue updateBuffer(ParticleSet&, WFBufferType&, bool) override { return LogValue(0); }
+  LogValue updateBuffer(ParticleSet&, LogGL&, WFBufferType&, bool) override { return LogValue(0); }
   void copyFromBuffer(ParticleSet&, WFBufferType&) override {}
-  void evaluateDerivatives(ParticleSet&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
+  void evaluateDerivatives(ParticleSet&, const LogGL&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
 };
 } // namespace
 
@@ -358,14 +355,6 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
 
     CHECK(fixedL1[0] == ValueApprox(fixedL_list[0].get()[0]));
     CHECK(fixedL1[1] == ValueApprox(fixedL_list[0].get()[1]));
-
-    // Compare the ParticleSet gradient and laplacian storage
-    // This should be temporary until these get removed from ParticleSet
-    CHECK(elec1b.L[0] == ValueApprox(elec1.L[0]));
-    CHECK(elec1b.L[1] == ValueApprox(elec1.L[1]));
-
-    CHECK(elec1b.G[0][0] == ValueApprox(elec1.G[0][0]));
-    CHECK(elec1b.G[1][1] == ValueApprox(elec1.G[1][1]));
   }
 
   { // Prepare to compare using list with two wavefunctions and particlesets
@@ -450,23 +439,9 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
     CHECK(fixedG2[1][1] == ValueApprox(fixedG_list2[1].get()[1][1]));
     CHECK(fixedG2[1][2] == ValueApprox(fixedG_list2[1].get()[1][2]));
 
-    // Compare the ParticleSet gradient and laplacian storage
-    // This should be temporary until these get removed from ParticleSet
-    CHECK(elec1b.L[0] == ValueApprox(elec1.L[0]));
-    CHECK(elec1b.L[1] == ValueApprox(elec1.L[1]));
-    CHECK(elec2b.L[0] == ValueApprox(elec2.L[0]));
-    CHECK(elec2b.L[1] == ValueApprox(elec2.L[1]));
-
-    CHECK(elec2b.G[0][0] == ValueApprox(elec2.G[0][0]));
-    CHECK(elec2b.G[1][1] == ValueApprox(elec2.G[1][1]));
-
-
-    // these lists not used if 'recompute' is false
-    RefVector<ParticleSet::ParticleGradient> dummyG_list;
-    RefVector<ParticleSet::ParticleLaplacian> dummyL_list;
 
     std::vector<RealType> logpsi_variable_list(nentry);
-    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list, dummyG_list, dummyL_list, false);
+    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list, false);
 
     RealType logpsi1 = psi.evaluateDeltaLog(p_list[0], false);
     CHECK(logpsi1 == Approx(logpsi_variable_list[0]));
@@ -476,14 +451,9 @@ TEST_CASE("TrialWaveFunction flex_evaluateDeltaLogSetup", "[wavefunction]")
 
 
     // Now check with 'recompute = true'
-    auto dummyG_list2_ptr = create_particle_gradient(nelec, nentry);
-    auto dummyL_list2_ptr = create_particle_laplacian(nelec, nentry);
-    auto dummyG_list2     = convertUPtrToRefVector(dummyG_list2_ptr);
-    auto dummyL_list2     = convertUPtrToRefVector(dummyL_list2_ptr);
-
     std::vector<RealType> logpsi_variable_list2(nentry);
 
-    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list2, dummyG_list2, dummyL_list2, true);
+    TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, logpsi_variable_list2, true);
 
     RealType logpsi1b = psi.evaluateDeltaLog(p_list[0], true);
     CHECK(logpsi1b == Approx(logpsi_variable_list2[0]));

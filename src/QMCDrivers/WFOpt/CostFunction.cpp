@@ -744,37 +744,16 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
           ParticleSet::mw_update(p_list, true);
 
           // Evaluate difference in log psi
-
-          std::vector<std::unique_ptr<ParticleSet::ParticleGradient>> dummyG_ptr_list;
-          std::vector<std::unique_ptr<ParticleSet::ParticleLaplacian>> dummyL_ptr_list;
-          RefVector<ParticleSet::ParticleGradient> dummyG_list;
-          RefVector<ParticleSet::ParticleLaplacian> dummyL_list;
-          if (compute_all_from_scratch)
-          {
-            int nptcl = gradPsi[0]->size();
-            dummyG_ptr_list.reserve(current_batch_size);
-            dummyL_ptr_list.reserve(current_batch_size);
-            for (int i = 0; i < current_batch_size; i++)
-            {
-              dummyG_ptr_list.emplace_back(std::make_unique<ParticleGradient>(nptcl));
-              dummyL_ptr_list.emplace_back(std::make_unique<ParticleLaplacian>(nptcl));
-            }
-            dummyG_list = convertUPtrToRefVector(dummyG_ptr_list);
-            dummyL_list = convertUPtrToRefVector(dummyL_ptr_list);
-          }
           opt_data.zero_log_psi();
 
-          TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, opt_data.get_log_psi_opt(), dummyG_list, dummyL_list,
+          TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, opt_data.get_log_psi_opt(),
                                                  compute_all_from_scratch);
 
           for (int ib = 0; ib < current_batch_size; ib++)
           {
             const int is = base_sample_index + ib;
-            wf_list[ib].G += *gradPsi[is];
-            wf_list[ib].L += *lapPsi[is];
-            // This is needed to get the KE correct in QMCHamiltonian::mw_evaluate below
-            p_list[ib].G += *gradPsi[is];
-            p_list[ib].L += *lapPsi[is];
+            wf_list[ib].getG() += *gradPsi[is];
+            wf_list[ib].getL() += *lapPsi[is];
             Return_rt weight = vmc_or_dmc * (opt_data.get_log_psi_opt()[ib] - RecordsOnNode[is][LOGPSI_FREE]);
             RecordsOnNode[is][REWEIGHT] = weight;
             // move to opt_data

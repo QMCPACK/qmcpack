@@ -351,6 +351,8 @@ void SPOSetT<T>::applyRotation(const ValueMatrix& rot_mat, bool use_stored_copy)
 
 template<typename T>
 void SPOSetT<T>::evaluateDerivatives(ParticleSet& P,
+                                     const ParticleSet::ParticleGradient& G,
+                                     const ParticleSet::ParticleLaplacian& L,
                                      const OptVariables& optvars,
                                      Vector<ValueType>& dlogpsi,
                                      Vector<ValueType>& dhpsioverpsi,
@@ -415,6 +417,8 @@ void SPOSetT<T>::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
    */
 template<typename T>
 void SPOSetT<T>::evaluateDerivatives(ParticleSet& P,
+                                     const ParticleSet::ParticleGradient& G,
+                                     const ParticleSet::ParticleLaplacian& L,
                                      const OptVariables& optvars,
                                      Vector<ValueType>& dlogpsi,
                                      Vector<ValueType>& dhpsioverpsi,

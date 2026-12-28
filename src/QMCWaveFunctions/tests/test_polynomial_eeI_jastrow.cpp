@@ -244,10 +244,12 @@ void test_J3_polynomial3D(const DynamicCoordinateKind kind_selected)
   // update all distance tables
   elec_.update();
 
-  double logpsi_real = std::real(j3->evaluateLog(elec_, elec_.G, elec_.L));
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(elec_.getTotalNum());
+  double logpsi_real = std::real(j3->evaluateLog(elec_, log_gl));
   CHECK(logpsi_real == Approx(-1.193457749)); // note: number not validated
 
-  double KE = -0.5 * (Dot(elec_.G, elec_.G) + Sum(elec_.L));
+  double KE = -0.5 * (Dot(log_gl.G, log_gl.G) + Sum(log_gl.L));
   CHECK(KE == Approx(-0.058051245)); // note: number not validated
 
   // now test evaluateHessian
@@ -273,7 +275,7 @@ void test_J3_polynomial3D(const DynamicCoordinateKind kind_selected)
       }
 
   for (int n = 0; n < elec_.getTotalNum(); n++)
-    CHECK(std::real(trace(grad_grad_psi[n])) == Approx(std::real(elec_.L[n])));
+    CHECK(std::real(trace(grad_grad_psi[n])) == Approx(std::real(log_gl.L[n])));
 
   using ValueType = QMCTraits::ValueType;
   using PosType   = QMCTraits::PosType;
@@ -326,7 +328,7 @@ void test_J3_polynomial3D(const DynamicCoordinateKind kind_selected)
   j3->checkOutVariables(optvars);
   dlogpsi.resize(num_opt_vars);
   dhpsioverpsi.resize(num_opt_vars);
-  j3->evaluateDerivatives(elec_, optvars, dlogpsi, dhpsioverpsi);
+  j3->evaluateDerivatives(elec_, log_gl, optvars, dlogpsi, dhpsioverpsi);
 
   app_log() << std::endl << "reporting dlogpsi and dhpsioverpsi" << std::scientific << std::endl;
   for (int iparam = 0; iparam < num_opt_vars; iparam++)

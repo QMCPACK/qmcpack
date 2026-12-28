@@ -78,10 +78,6 @@ public:
   ParticlePos R;
   ///internal spin variables for dynamical spin calculations
   ParticleScalar spins;
-  ///gradients of the particles
-  ParticleGradient G;
-  ///laplacians of the particles
-  ParticleLaplacian L;
   ///charge of each particle
   ParticleScalar Z;
 
@@ -451,14 +447,14 @@ public:
 
   /** save this to awalker
    *
-   *  just the R, G, and L
+   *  just the R and spins
    *  More duplicate data that makes code difficult to reason about should be removed.
    */
   void saveWalker(Walker_t& awalker);
 
   /** batched version of saveWalker
    *
-   *  just the R, G, and L
+   *  just the R and spins
    */
   static void mw_saveWalker(const RefVectorWithLeader<ParticleSet>& psets, const RefVector<Walker_t>& walkers);
 
@@ -495,8 +491,6 @@ public:
     R.clear();
     spins.clear();
     GroupID.clear();
-    G.clear();
-    L.clear();
     Z.clear();
 
     coordinates_->resize(0);
@@ -657,8 +651,6 @@ protected:
     R.resize(numPtcl);
     spins.resize(numPtcl);
     GroupID.resize(numPtcl);
-    G.resize(numPtcl);
-    L.resize(numPtcl);
     Z.resize(numPtcl);
 
     coordinates_->resize(numPtcl);

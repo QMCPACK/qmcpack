@@ -18,6 +18,7 @@
 
 #include "Particle/ParticleSet.h"
 #include "QMCHamiltonians/OperatorBase.h"
+#include "QMCWaveFunctions/TrialWaveFunction.h"
 #include "CPU/VectorOps.h"
 
 namespace qmcplusplus
@@ -66,19 +67,21 @@ using WP = WalkerProperties::Indexes;
  \f[\Psi\f] in terms of \f[\ln \Psi\] should use normal complex
  multiplication.
 */
-struct ConservedEnergy : public OperatorDependsOnlyOnParticleSet
+struct ConservedEnergy : public OperatorBase
 {
   ConservedEnergy() {}
   ~ConservedEnergy() override {}
 
   std::string getClassName() const override { return "ConservedEnergy"; }
 
-  Return_t evaluate(ParticleSet& P) override
+  Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override
   {
-    RealType gradsq = Dot(P.G, P.G);
-    RealType lap    = Sum(P.L);
+    const auto& G   = psi.getG();
+    const auto& L   = psi.getL();
+    RealType gradsq = Dot(G, G);
+    RealType lap    = Sum(L);
 #ifdef QMC_COMPLEX
-    RealType gradsq_cc = Dot_CC(P.G, P.G);
+    RealType gradsq_cc = Dot_CC(G, G);
     value_             = lap + gradsq + gradsq_cc;
 #else
     value_ = lap + 2 * gradsq;
@@ -95,7 +98,7 @@ struct ConservedEnergy : public OperatorDependsOnlyOnParticleSet
     return true;
   }
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp) const final
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final
   {
     return std::make_unique<ConservedEnergy>();
   }
