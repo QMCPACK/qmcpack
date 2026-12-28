@@ -71,7 +71,7 @@ Slater or Jastrow components. The ``deepqmc`` element has no child elements.
      - Optional directory searched first for the Python bridge and packages.
 
 ``mol_idx`` is a molecular configuration index for applicable models where a reference to a molecular
-configuration is part of the model's inputs as determined by the ansatz the model uses. This is not applicable to all model ansatz and is ignored if not applicable. QMCPACK does not know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
+configuration is part of the model's inputs as determined by the ansatz the model uses. This is not applicable to all model ansatze and is ignored if not applicable. QMCPACK does not know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
 The ``model`` file is a
 full-wavefunction checkpoint, not an orbital or determinant file. The
 ``python_module_path`` attribute prepends a directory to Python's ``sys.path``;
@@ -118,13 +118,13 @@ particle count, spin, nuclear charges, positions, and ordering in the QMCPACK
 input. Hydra configurations may instead use references, interpolation, named
 molecules, or external definitions, so the relevant molecule may not appear as
 an inline ``hamil.mol`` mapping in the YAML; you may need to inspect the resolved
-configuration, not just the isolated YAML. The Hydra config.yaml
+configuration, not just the isolated YAML. The Hydra ``config.yaml``
 initializes the DeepQMC ansatz that relates to the snapshot
 information. If the DeepQMC ansatz receives input from QMCPACK across
-the bridge that is not consistent with the initialized ansatz, the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runtime simulation system with the system the Hydra config ties to an initialized DeepQMC ansatz snapshot.
+the bridge that is not consistent with the initialized ansatz, the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross-check the runtime simulation system with the system the Hydra config ties to an initialized DeepQMC ansatz snapshot.
 
 For the supplied helium fixture, the following is an extract from the
-config.yaml covering the molecular configuration and Hamiltonian, which in this case is just the ansatz default plus an ecp_type.
+``config.yaml`` covering the molecular configuration and Hamiltonian, which in this case is just the ansatz default plus an ``ecp_type``.
 
 .. code-block:: yaml
 
@@ -184,7 +184,7 @@ CPython 3.13 installation providing the Python executable, development headers, 
 library (usually found in <prefix>/lib/python3.13/), and the shared libpython library (libpython3.13.so). A
 virtual environment does not supply missing Python development files. Additionally,
 these instructions require the ``uv`` (https://github.com/astral-sh/uv) Python package manager.
-One way to fulfill these requirements is by adding Spack spec defs of:
+One way to fulfill these requirements is by adding the following specs:
 
 .. code-block:: console
 
