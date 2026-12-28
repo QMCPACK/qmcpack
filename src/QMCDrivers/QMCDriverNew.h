@@ -259,9 +259,6 @@ public:
    */
   inline void setUpdateMode(bool pbyp) override { qmc_driver_mode_[QMC_UPDATE_MODE] = pbyp; }
 
-  void putTraces(xmlNodePtr txml) override {}
-  void requestTraces(bool allow_traces) override {}
-
   void putWalkerLogs(xmlNodePtr wlxml) override;
 
   void requestWalkerLogs(bool allow_walker_logs_) override { allow_walker_logs = allow_walker_logs_; }

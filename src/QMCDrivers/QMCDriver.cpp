@@ -58,7 +58,6 @@ QMCDriver::QMCDriver(const ProjectData& project_data,
   ResetRandom       = false;
   AppendRun         = false;
   IsQMCDriver       = true;
-  allow_traces      = false;
   allow_walker_logs = false;
   walker_logs_xml   = NULL;
   MyCounter         = 0;

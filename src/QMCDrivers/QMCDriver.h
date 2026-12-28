@@ -90,14 +90,9 @@ public:
    */
   std::bitset<QMC_MODE_MAX> qmc_driver_mode;
 
-  /// whether to allow traces
-  bool allow_traces;
-  /// traces xml
-  xmlNodePtr traces_xml{nullptr};
-
-  /// whether to allow traces
+  /// whether to allow walker logs
   bool allow_walker_logs;
-  /// traces xml
+  /// walker logs xml
   xmlNodePtr walker_logs_xml;
 
   /// Constructor.
@@ -139,10 +134,6 @@ public:
   xmlNodePtr getQMCNode();
 
   void putWalkers(std::vector<xmlNodePtr>& wset) override;
-
-  inline void putTraces(xmlNodePtr txml) override { traces_xml = txml; }
-
-  inline void requestTraces(bool traces) override { allow_traces = traces; }
 
   inline void putWalkerLogs(xmlNodePtr wlxml) override { walker_logs_xml = wlxml; }
 
