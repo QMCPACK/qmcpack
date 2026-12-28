@@ -286,7 +286,7 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle, boo
 
   // With FakeRandom(0.5), walker 1's Gaussian displacements are
   // (0, -sqrt(2*log(2)*tau), 0) for both particles. Only one crosses y=0,
-  // including with the nonzero inward Gaussian-wavefunction drift enabled.
+  // including with nonzero drift toward the Gaussian center at the origin.
   population.get_elec_particle_sets()[1]->R[invalid_particle][1] = 0.05;
   std::vector<ParticleSet::ParticlePos> initial_positions;
   for (int iw = 0; iw < 2; ++iw)
@@ -352,7 +352,8 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle, boo
   FakeRandom<QMCTraits::FullPrecRealType> rng;
   QMCDriverNew::ContextForSteps context(rng);
   // For the constant wavefunction probability is one; for the Gaussian these
-  // inward proposals also accept at uniform 0.5. The other walker must reject at the boundary.
+  // proposals toward its center at the origin also accept at uniform 0.5.
+  // The other walker must reject at the boundary.
   VMCBatched::advanceWalkers<CoordsType::POS>(state, crowd, timers, context, false, false);
 
   CHECK(crowd.get_accept() == 2);
