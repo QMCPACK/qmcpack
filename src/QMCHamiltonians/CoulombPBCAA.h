@@ -78,12 +78,6 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
   /// Flag for whether to use quasi-2D Ewald
   const bool quasi2d;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  //single particle trace sample
-  Array<TraceReal, 1>* V_sample;
-  Array<TraceReal, 1> V_const;
-  const std::string ps_parent_name_;
-#endif
 
   /// setup-time geometry metadata cached for evalConsts() in quasi-2D mode
   const mRealType wigner_seitz_radius_;
@@ -184,12 +178,6 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
 
   std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp) const override;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  Return_t evaluate_sp(ParticleSet& P); //collect
-  void deleteParticleQuantities() override;
-#endif
 
   Return_t evalSR(const ParticleSet& P) const;
 

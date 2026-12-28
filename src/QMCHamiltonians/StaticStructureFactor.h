@@ -49,11 +49,6 @@ public:
   void setObservables(PropertySetType& plist) override {}
   void setParticlePropertyList(PropertySetType& plist, int offset) override {}
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void checkout_scalar_arrays(TraceManager& tm) {}
-  void collect_scalar_samples() {}
-  void delete_scalar_arrays() {}
-#endif
 
   //obsolete?
   bool get(std::ostream& os) const override { return false; }

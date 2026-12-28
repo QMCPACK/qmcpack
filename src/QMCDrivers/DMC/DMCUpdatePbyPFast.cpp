@@ -19,11 +19,6 @@
 #include "ParticleBase/ParticleUtility.h"
 #include "ParticleBase/RandomSeqGenerator.h"
 #include "QMCDrivers/DriftOperators.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 #include "WalkerLogCollector.h"
 //#define TEST_INNERBRANCH
 
@@ -168,9 +163,6 @@ void DMCUpdatePbyPWithRejectionFast::advanceWalker(Walker_t& thisWalker, bool re
     enew = eold; //copy back old energy
     thisWalker.Weight *= branchEngine->branchWeight(enew, eold);
   }
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->buffer_sample(W.current_step);
-#endif
   if (wlog_collector)
     wlog_collector->collect(thisWalker, W, Psi, H);
   {

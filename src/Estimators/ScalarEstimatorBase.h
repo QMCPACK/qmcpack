@@ -20,9 +20,6 @@
 #include "OhmmsData/RecordProperty.h"
 #include "Estimators/accumulators.h"
 #include "Particle/Walker.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#endif
 
 namespace qmcplusplus
 {

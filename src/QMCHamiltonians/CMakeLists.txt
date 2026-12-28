@@ -72,10 +72,6 @@ if(OHMMS_DIM MATCHES 3)
       ECPComponentBuilder.2.cpp
       ECPComponentBuilder_L2.cpp)
 
-  if(NOT REMOVE_TRACEMANAGER)
-    set(HAMSRCS ${HAMSRCS} ../Estimators/TraceManager.cpp)
-  endif()
-
   if(HAVE_LIBFFTW)
     set(HAMSRCS ${HAMSRCS} MPC.cpp)
   endif(HAVE_LIBFFTW)

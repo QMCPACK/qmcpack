@@ -49,7 +49,6 @@ class Communicate;
 namespace qmcplusplus
 {
 //forward declarations: Do not include headers if not needed
-class TraceManager;
 class EstimatorManagerNew;
 class TrialWaveFunction;
 class QMCHamiltonian;

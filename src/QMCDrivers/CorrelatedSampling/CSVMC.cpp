@@ -25,11 +25,6 @@
 #include "Utilities/FairDivide.h"
 #include "Utilities/qmc_common.h"
 //#define ENABLE_VMC_OMP_MASTER
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 
 namespace qmcplusplus
 {
@@ -149,9 +144,6 @@ void CSVMC::run()
   for (int ip = 0; ip < NumThreads; ++ip)
     CSMovers[ip]->startRun(nBlocks, false);
 
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->startRun(nBlocks, traceClones);
-#endif
   const bool has_collectables = W.Collectables.size();
   for (int block = 0; block < nBlocks; ++block)
   {
@@ -181,17 +173,11 @@ void CSVMC::run()
     } //end-of-parallel for
     CurrentStep += nSteps;
     Estimators->stopBlock(estimatorClones);
-#if !defined(REMOVE_TRACEMANAGER)
-    Traces->write_buffers(traceClones, block);
-#endif
     recordBlock(block);
   } //block
   Estimators->stop(estimatorClones);
   for (int ip = 0; ip < NumThreads; ++ip)
     CSMovers[ip]->stopRun2();
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->stopRun();
-#endif
   //copy back the random states
   for (int ip = 0; ip < NumThreads; ++ip)
     RandomNumberControl::Children[ip] = Rng[ip]->makeClone();
@@ -232,7 +218,6 @@ void CSVMC::resetRun()
   {
     CSMovers.resize(NumThreads);
     estimatorClones.resize(NumThreads, nullptr);
-    traceClones.resize(NumThreads, nullptr);
     Rng.resize(NumThreads);
 
     // hdf_archive::hdf_archive() is not thread-safe
@@ -244,9 +229,6 @@ void CSVMC::resetRun()
     {
       std::ostringstream os;
       estimatorClones[ip]->setCollectionMode(false);
-#if !defined(REMOVE_TRACEMANAGER)
-      traceClones[ip] = Traces->makeClone();
-#endif
       Rng[ip] = RandomNumberControl::Children[ip]->makeClone();
       if (qmc_driver_mode[QMC_UPDATE_MODE])
       {
@@ -280,19 +262,9 @@ void CSVMC::resetRun()
         app_log() << os.str() << std::endl;
 
       CSMovers[ip]->put(qmcNode);
-      CSMovers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
+      CSMovers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], DriftModifier);
     }
   }
-#if !defined(REMOVE_TRACEMANAGER)
-  else
-  {
-#pragma omp parallel for
-    for (int ip = 0; ip < NumThreads; ++ip)
-    {
-      traceClones[ip]->transfer_state_from(*Traces);
-    }
-  }
-#endif
 
   app_log() << "  Total Sample Size   =" << nTargetSamples << std::endl;
   app_log() << "  Walker distribution on root = ";
@@ -305,7 +277,7 @@ void CSVMC::resetRun()
   {
     //int ip=omp_get_thread_num();
     CSMovers[ip]->put(qmcNode);
-    CSMovers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
+    CSMovers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], DriftModifier);
     if (qmc_driver_mode[QMC_UPDATE_MODE])
       CSMovers[ip]->initCSWalkersForPbyP(W.begin() + wPerRank[ip], W.begin() + wPerRank[ip + 1], nWarmupSteps > 0);
     else

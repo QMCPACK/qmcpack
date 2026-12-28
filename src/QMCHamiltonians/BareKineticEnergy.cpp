@@ -45,9 +45,6 @@ struct BareKineticEnergy::MultiWalkerResource : public Resource
    * if SameMass, probably faster and easy to vectorize but no impact on the performance.
    */
 BareKineticEnergy::BareKineticEnergy(ParticleSet& p)
-#if !defined(REMOVE_TRACEMANAGER)
-    : ps_parent_name_(p.parentName()), num_particles_(p.getTotalNum())
-#endif
 {
   setEnergyDomain(KINETIC);
   oneBodyQuantumDomain(p);
@@ -70,48 +67,11 @@ BareKineticEnergy::~BareKineticEnergy() = default;
 
 std::string BareKineticEnergy::getClassName() const { return "BareKineticEnergy"; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void BareKineticEnergy::contributeParticleQuantities()
-{
-  request_.contribute_array(name_);
-  request_.contribute_array(name_ + "_complex");
-  request_.contribute_array("momentum");
-}
-
-void BareKineticEnergy::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_) || request_.streaming_array(name_ + "_complex") ||
-      request_.streaming_array("momentum");
-  if (streaming_particles_)
-  {
-    t_sample_      = tm.checkout_real<1>(ps_parent_name_, name_, num_particles_);
-    t_sample_comp_ = tm.checkout_complex<1>(ps_parent_name_, name_ + "_complex", num_particles_);
-    p_sample_      = tm.checkout_complex<2>(ps_parent_name_, "momentum", num_particles_, DIM);
-  }
-}
-
-void BareKineticEnergy::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-  {
-    delete t_sample_;
-    delete t_sample_comp_;
-    delete p_sample_;
-  }
-}
-#endif
 
 
 Return_t BareKineticEnergy::evaluate(TrialWaveFunction& psi, ParticleSet& P)
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-  {
-    value_ = evaluate_sp(psi, P);
-  }
-  else
-#endif
-      if (same_mass_)
+  if (same_mass_)
   {
 #ifdef QMC_COMPLEX
     value_ = std::real(CplxDot(psi.getG(), psi.getG()) + CplxSum(psi.getL()));
@@ -676,71 +636,6 @@ void BareKineticEnergy::mw_evaluatePerParticleWithToperator(
     const std::vector<ListenerVector<RealType>>& listeners,
     const std::vector<ListenerVector<RealType>>& ion_listeners) const
 { mw_evaluatePerParticle(o_list, wf_list, p_list, listeners, ion_listeners); }
-
-#if !defined(REMOVE_TRACEMANAGER)
-Return_t BareKineticEnergy::evaluate_sp(TrialWaveFunction& psi, ParticleSet& P)
-{
-  Array<RealType, 1>& T_samp                    = *t_sample_;
-  Array<std::complex<RealType>, 1>& T_samp_comp = *t_sample_comp_;
-  Array<std::complex<RealType>, 2>& p_samp      = *p_sample_;
-  const auto& G                                 = psi.getG();
-  const auto& L                                 = psi.getL();
-  std::complex<RealType> t1                     = 0.0;
-  const RealType clambda(-one_over_2m_);
-  value_ = 0.0;
-  if (same_mass_)
-  {
-    for (int i = 0; i < P.getTotalNum(); i++)
-    {
-      t1             = L[i] + dot(G[i], G[i]);
-      t1             = clambda * t1;
-      T_samp(i)      = real(t1);
-      T_samp_comp(i) = t1;
-      for (int d = 0; d < DIM; ++d)
-        p_samp(i, d) = G[i][d];
-      value_ += real(t1);
-    }
-  }
-  else
-  {
-    for (int s = 0; s < minus_over_2m_.size(); ++s)
-    {
-      FullPrecRealType mlambda = minus_over_2m_[s];
-      for (int i = P.first(s); i < P.last(s); ++i)
-      {
-        t1 = L[i] + dot(G[i], G[i]);
-        t1 *= mlambda;
-        T_samp(i)      = real(t1);
-        T_samp_comp(i) = t1;
-        for (int d = 0; d < DIM; ++d)
-          p_samp(i, d) = G[i][d];
-        value_ += real(t1);
-      }
-    }
-  }
-#if defined(TRACE_CHECK)
-  RealType Vnow = value_;
-  RealType Vsum = T_samp.sum();
-  RealType Vold = evaluate_orig(psi, P);
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: BareKineticEnergy::evaluate()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vold - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "versiontest: BareKineticEnergy::evaluate()" << std::endl;
-    app_log() << "versiontest:   orig:" << Vold << std::endl;
-    app_log() << "versiontest:    mod:" << Vnow << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-#endif
-  return value_;
-}
-
-#endif
 
 Return_t BareKineticEnergy::evaluate_orig(TrialWaveFunction& psi, ParticleSet& P)
 {

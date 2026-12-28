@@ -55,11 +55,6 @@ public:
 
   std::string getClassName() const override;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  void deleteParticleQuantities() override;
-#endif
 
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 
@@ -135,9 +130,6 @@ public:
   void evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
                                            const TWFFastDerivWrapper& psi,
                                            StrainBMatrices& Bstrain) override;
-#if !defined(REMOVE_TRACEMANAGER)
-  Return_t evaluate_sp(TrialWaveFunction& psi, ParticleSet& P);
-#endif
 
   Return_t evaluate_orig(TrialWaveFunction& psi, ParticleSet& P);
 
@@ -175,13 +167,6 @@ private:
   ///minus_over_2m_[i] = \f$ -1/2m[i]\f$ for the ith species
   std::vector<FullPrecRealType> minus_over_2m_;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  Array<TraceReal, 1>* t_sample_;
-  Array<TraceComp, 1>* t_sample_comp_;
-  Array<TraceComp, 2>* p_sample_;
-  const std::string ps_parent_name_;
-  const int num_particles_;
-#endif
 
   struct MultiWalkerResource;
   ResourceHandle<MultiWalkerResource> mw_res_;

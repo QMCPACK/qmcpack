@@ -29,7 +29,7 @@
 #include "QMCWaveFunctions/ConstantOrbital.h"
 #include "QMCHamiltonians/BareKineticEnergy.h"
 #include "Estimators/EstimatorManagerBase.h"
-#include "Estimators/TraceManager.h"
+#include "Concurrency/OpenMP.h"
 #include "QMCDrivers/DMC/DMC.h"
 #include "QMCDrivers/DMC/DMCUpdateAll.h"
 

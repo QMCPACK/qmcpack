@@ -61,7 +61,6 @@ namespace qmcplusplus
 //forward declarations: Do not include headers if not needed
 class MCWalkerConfiguration;
 class HDFWalkerOutput;
-class TraceManager;
 class WalkerLogManager;
 
 /** @ingroup QMCDrivers
@@ -179,10 +178,6 @@ public:
   ///Observables manager
   EstimatorManagerBase* Estimators;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///Traces manager
-  std::unique_ptr<TraceManager> Traces;
-#endif
 
   ///Traces manager
   std::unique_ptr<WalkerLogManager> wlog_manager_;

@@ -32,11 +32,6 @@
 #include "Concurrency/OpenMP.h"
 
 #include "QMCDrivers/GreenFunctionModifiers/DriftModifierBuilder.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 #include "WalkerLogInput.h"
 #include "WalkerLogManager.h"
 
@@ -182,12 +177,6 @@ void QMCDriver::process(xmlNodePtr cur)
   if (DriftModifier == 0)
     DriftModifier = createDriftModifier(cur, myComm);
   DriftModifier->parseXML(cur);
-#if !defined(REMOVE_TRACEMANAGER)
-  //create and initialize traces
-  if (!Traces)
-    Traces = std::make_unique<TraceManager>(&myComm);
-  Traces->put(traces_xml, allow_traces, RootName);
-#endif
   //create and initialize traces
   if (!wlog_manager_)
   {
