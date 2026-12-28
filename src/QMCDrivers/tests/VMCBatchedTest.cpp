@@ -383,11 +383,9 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle, boo
         CHECK(particles.R[ip][d] == Approx(expected[ip][d]));
         CHECK(particles.getCoordinates().getAllParticlePos()[ip][d] == Approx(expected[ip][d]));
         CHECK(walker.R[ip][d] == Approx(expected[ip][d]));
-        CHECK(twf.G[ip][d] == ValueApprox(-alpha * expected[ip][d]));
-        CHECK(particles.G[ip][d] == ValueApprox(-alpha * expected[ip][d]));
+        CHECK(twf.getG()[ip][d] == ValueApprox(-alpha * expected[ip][d]));
       }
-      CHECK(twf.L[ip] == ValueApprox(-OHMMS_DIM * alpha));
-      CHECK(particles.L[ip] == ValueApprox(-OHMMS_DIM * alpha));
+      CHECK(twf.getL()[ip] == ValueApprox(-OHMMS_DIM * alpha));
     }
     CHECK(twf.getLogPsi() == Approx(expected_log));
     // A fresh evaluation must agree with the accepted/restored accumulated state.
@@ -417,18 +415,16 @@ public:
 
   explicit GaussianAllParticleComponent(double alpha) : alpha_(alpha) {}
   std::string getClassName() const override { return "GaussianAllParticleComponent"; }
-  LogValue evaluateLog(const ParticleSet& p,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& p, LogGL& log_gl) override
   {
-    CountingWaveFunctionComponent::evaluateLog(p, G, L);
+    CountingWaveFunctionComponent::evaluateLog(p, log_gl);
     cached_positions = p.R;
     for (int i = 0; i < p.getTotalNum(); ++i)
     {
       log_value_ -= 0.5 * alpha_ * dot(p.R[i], p.R[i]);
       for (int d = 0; d < OHMMS_DIM; ++d)
-        G[i][d] -= alpha_ * p.R[i][d];
-      L[i] -= OHMMS_DIM * alpha_;
+        log_gl.G[i][d] -= alpha_ * p.R[i][d];
+      log_gl.L[i] -= OHMMS_DIM * alpha_;
     }
     return log_value_;
   }
@@ -438,29 +434,28 @@ public:
   }
   void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                   const RefVectorWithLeader<ParticleSet>& p_list,
-                                  const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                  const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                  const RefVector<LogGL>& log_gl_list,
                                   const std::vector<bool>& mask) const override
   {
-    CountingWaveFunctionComponent::mw_evaluateLogAllParticles(wfc_list, p_list, G_list, L_list, mask);
+    CountingWaveFunctionComponent::mw_evaluateLogAllParticles(wfc_list, p_list, log_gl_list, mask);
     for (std::size_t iw = 0; iw < wfc_list.size(); ++iw)
     {
       auto& component = static_cast<GaussianAllParticleComponent&>(wfc_list[iw]);
-      component.proposed.push_back({p_list[iw].R, G_list[iw], L_list[iw], component.log_value_});
+      component.proposed.push_back(
+          {p_list[iw].R, log_gl_list[iw].get().G, log_gl_list[iw].get().L, component.log_value_});
     }
   }
   void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                         const RefVectorWithLeader<ParticleSet>& p_list,
-                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                        const RefVector<LogGL>& log_gl_list,
                                         const std::vector<bool>& accepted) const override
   {
-    CountingWaveFunctionComponent::mw_accept_rejectMoveAllParticles(wfc_list, p_list, G_list, L_list, accepted);
+    CountingWaveFunctionComponent::mw_accept_rejectMoveAllParticles(wfc_list, p_list, log_gl_list, accepted);
     for (std::size_t iw = 0; iw < wfc_list.size(); ++iw)
     {
       auto& component = static_cast<GaussianAllParticleComponent&>(wfc_list[iw]);
       const auto& p   = p_list[iw];
-      component.resolved.push_back({p.R, G_list[iw], L_list[iw], component.log_value_});
+      component.resolved.push_back({p.R, log_gl_list[iw].get().G, log_gl_list[iw].get().L, component.log_value_});
       // Check caches at *every* resolution, before the next proposal can hide a stale cache.
       if (p.hasSK())
       {
@@ -721,14 +716,14 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
       CHECK(record.evaluations == (accepted[step][iw] ? 0 : 1));
       CHECK(record.mixed == (!zero_gradient && num_walkers > 1 && step != 1));
     }
-    check_snapshot({p.R, wf.G, wf.L, wf.getLogPsi()}, current[iw]);
+    check_snapshot({p.R, wf.getG(), wf.getL(), wf.getLogPsi()}, current[iw]);
     for (int i = 0; i < nparticles; ++i)
       for (int d = 0; d < OHMMS_DIM; ++d)
         CHECK(population.get_walkers()[iw]->R[i][d] == Approx(current[iw][i][d]));
     const auto saved_log = wf.getLogPsi();
     const auto fresh_log = wf.evaluateLog(p);
     CHECK(fresh_log == Approx(saved_log));
-    check_snapshot({p.R, wf.G, wf.L, wf.getLogPsi()}, current[iw]);
+    check_snapshot({p.R, wf.getG(), wf.getL(), wf.getLogPsi()}, current[iw]);
   }
 }
 } // namespace qmcplusplus::testing

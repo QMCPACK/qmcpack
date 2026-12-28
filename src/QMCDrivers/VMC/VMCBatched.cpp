@@ -134,7 +134,7 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
             // them before evaluating the proposal overwrites them, including on substep zero.
             for (int iat = first; iat < walker_leader.last(ig); ++iat)
               for (int iw = 0; iw < num_walkers; ++iw)
-                gradients[(iat - first) * num_walkers + iw] = walker_twfs[iw].G[iat];
+                gradients[(iat - first) * num_walkers + iw] = walker_twfs[iw].getG()[iat];
             sft.drift_modifier.getDrifts(taus.tauovermass, gradients, drifts);
             for (int iat = first; iat < walker_leader.last(ig); ++iat)
               for (int iw = 0; iw < num_walkers; ++iw)
@@ -165,7 +165,7 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
             drifts.resize(gradients.size());
             for (int iat = first; iat < walker_leader.last(ig); ++iat)
               for (int iw = 0; iw < num_walkers; ++iw)
-                gradients[(iat - first) * num_walkers + iw] = walker_twfs[iw].G[iat];
+                gradients[(iat - first) * num_walkers + iw] = walker_twfs[iw].getG()[iat];
             sft.drift_modifier.getDrifts(taus.tauovermass, gradients, drifts);
             for (int iat = first; iat < walker_leader.last(ig); ++iat)
               for (int iw = 0; iw < num_walkers; ++iw)
