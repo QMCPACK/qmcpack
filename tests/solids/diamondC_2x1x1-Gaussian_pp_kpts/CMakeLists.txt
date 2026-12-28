@@ -22,6 +22,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES DIAMOND_SCALARS # VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_2x1x1_pp_kpts-sd_lcao_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_short_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES DIAMOND_SCALARS # VMC
+  )
+
   #
   # Long tests
   #

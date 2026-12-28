@@ -18,6 +18,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES BCC_MO_VMC_SCALARS # VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-short_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES BCC_MO_VMC_SCALARS # VMC
+  )
+
   #
   # Long tests
   #
@@ -47,6 +56,15 @@ if(QMC_COMPLEX)
     BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-dmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
     INPUT_FILE Mo-vmc-dmc-short.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES BCC_MO_DMC_SCALARS # DMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-dmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-dmc-short_batch.in.xml
     THREADS 16
     SERIES 1
     SCALAR_VALUES BCC_MO_DMC_SCALARS # DMC
