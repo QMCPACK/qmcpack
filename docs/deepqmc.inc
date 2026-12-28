@@ -11,11 +11,11 @@ DeepQMC wavefunction inference (experimental)
 
 QMCPACK can evaluate a pretrained DeepQMC wavefunction through an embedded
 Python/JAX bridge. This is an experimental, inference-only integration: it does
-not train the model, optimize its parameters, it does not require or support
-a separate determinant or combination with other QMCPACK WFC. An ebedded Python intepreter
+not train the model or optimize its parameters. It does not require or support
+a separate determinant or combination with other QMCPACK WFC. An embedded Python interpreter
 combined with Python bridge code evaluates
 batches of walkers using a trained checkpoint and a hydra defined DeepQMC ansatz log amplitude.
-It does not currently propagate the sign/phase from deepQMC, so it does not yet
+It does not currently propagate the sign/phase from DeepQMC, so it does not yet
 have general nodal, complex-wavefunction, or DMC correctness. At this time it is
 intended only for batched VMC use with diagonal observables.
 
@@ -118,7 +118,7 @@ particle count, spin, nuclear charges, positions, and ordering in the QMCPACK
 input. Hydra configurations may instead use references, interpolation, named
 molecules, or external definitions, so the relevant molecule may not appear as
 an inline ``hamil.mol`` mapping in the YAML; you may need to inspect the resolved
-configuration, not just the insolated YAML. The hydra config.yaml initializes the deepQMC ansatz that relates to the snapshot information. If the deepqmc ansatz recieves input from QMCPACK across the bridge that is not consistent with the initialized ansatz the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runime simulation system with the system the hydra config ties to an initialized deepQMC ansatz snapshot.
+configuration, not just the isolated YAML. The hydra config.yaml initializes the DeepQMC ansatz that relates to the snapshot information. If the DeepQMC ansatz receives input from QMCPACK across the bridge that is not consistent with the initialized ansatz the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runtime simulation system with the system the hydra config ties to an initialized DeepQMC ansatz snapshot.
 
 For the supplied helium fixture, the following is an extract from the config.yaml covering the molecular configuration and hamiltonian which in this case is just the ansatz default plus an ecp_type.
 usable configuration:
@@ -191,7 +191,7 @@ One way to fufill these requirements is by adding spack spec defs of:
 
 to your spack environment.
 
-Once you have fulfilled these requirements an `uv` venv for deepQMC that will work with
+Once you have fulfilled these requirements an `uv` venv for DeepQMC that will work with
 the QMCPACK build can be created and checked with the following shell commands, they assume you are working
 from the repo base directory:
 
