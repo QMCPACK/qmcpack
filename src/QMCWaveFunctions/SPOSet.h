@@ -223,6 +223,31 @@ public:
                                  const ValueVector& psiinv,
                                  std::vector<ValueType>& ratios);
 
+  /** evaluate values, gradients and laplacians at every position of a VirtualParticleSet
+   *  (row k of the outputs is for VP.activeR(k)), in one call where the implementation supports it.
+   *  Only orbital sets whose evaluation depends on the position alone (not on distance tables) may implement it.
+   *  @return false if not supported (default); the caller must then evaluate position by position after
+   *          moving the electron with ParticleSet::makeMove.
+   */
+  virtual bool evaluateVGLAtVirtualPositions(const VirtualParticleSet& VP,
+                                             ValueMatrix& psi,
+                                             GradMatrix& dpsi,
+                                             ValueMatrix& d2psi)
+  { return false; }
+
+  /** evaluate values, gradients and laplacians at arbitrary positions (row k of the outputs for positions[k]),
+   *  in as few calls as the implementation can.  Only for orbital sets whose evaluation depends on the position alone.
+   *  An empty psi requests the full orbital set; otherwise psi.cols() selects the number of orbitals.
+   *  Supported implementations resize all outputs to the requested shape.
+   *  Unsupported implementations leave the outputs unchanged and do not allocate output storage.
+   *  @return false if not supported (default); the caller must then use another path.
+   */
+  virtual bool evaluateVGLAtPositions(const std::vector<PosType>& positions,
+                                      ValueMatrix& psi,
+                                      GradMatrix& dpsi,
+                                      ValueMatrix& d2psi)
+  { return false; }
+
   /** evaluate determinant ratios for virtual moves, specifically for Spinor SPOSets
    * @param VP virtual particle set
    * @param psi values of the SPO, used as a scratch space if needed

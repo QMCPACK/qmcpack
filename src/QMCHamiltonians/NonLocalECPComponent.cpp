@@ -811,6 +811,17 @@ void NonLocalECPComponent::evaluateOneBodyOpMatrixdRContribution(ParticleSet& W,
       dB[idim][sid][thisEIndex][iorb] += RealType(-1.0) * gpot[iorb][idim] - glpoly[iorb][idim] + gwfn[iorb][idim];
 }
 
+void NonLocalECPComponent::appendQuadraturePositions(const ParticleSet& W,
+                                                     int iel,
+                                                     RealType r,
+                                                     const PosType& dr,
+                                                     std::vector<PosType>& positions)
+{
+  buildQuadraturePointDeltaPosAndPartialPotential(r, dr, deltaV_, knot_pots_);
+  for (int j = 0; j < nknot; j++)
+    positions.push_back(W.R[iel] + deltaV_[j]); // same sum as ParticleSet::makeMove / VirtualParticleSet::makeMoves
+}
+
 void NonLocalECPComponent::evaluateOneBodyOpMatrixStrainContributions(
     ParticleSet& W,
     VirtualParticleSet& vp,
@@ -819,7 +830,10 @@ void NonLocalECPComponent::evaluateOneBodyOpMatrixStrainContributions(
     const int iel,
     const RealType r,
     const PosType& dr,
-    std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>& Bstrain)
+    std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>& Bstrain,
+    const ValueMatrix* phi_pre,
+    const GradMatrix* grad_pre,
+    int pre_row)
 {
   using ValueVector = SPOSet::ValueVector;
   using GradVector  = SPOSet::GradVector;
@@ -872,18 +886,38 @@ void NonLocalECPComponent::evaluateOneBodyOpMatrixStrainContributions(
   GradVector gradphi_row(norbs);
   ValueMatrix phi_q(nknot, norbs);
   GradMatrix gradphi_q(nknot, norbs);
+  ValueMatrix lapl_q(nknot, norbs);
   std::vector<GradType> gradJ_q(nknot);
   std::vector<PosType> q_active(nknot);
+
+  // Orbitals at the knots come from the caller (one call for all pairs of a group), from one call on the
+  // virtual-move set, or, failing both, are evaluated after moving the electron.
+  bool have_vgl = false;
+  if (phi_pre != nullptr)
+  {
+    for (int j = 0; j < nknot; j++)
+      for (int iorb = 0; iorb < norbs; iorb++)
+      {
+        phi_q(j, iorb)     = (*phi_pre)(pre_row + j, iorb);
+        gradphi_q(j, iorb) = (*grad_pre)(pre_row + j, iorb);
+      }
+    have_vgl = true;
+  }
+  else
+    have_vgl = spo.evaluateVGLAtVirtualPositions(vp, phi_q, gradphi_q, lapl_q);
 
   for (int j = 0; j < nknot; j++)
   {
     W.makeMove(iel, deltaV_[j], false);
     q_active[j] = W.activeR(iel);
-    spo.evaluateVGL(W, iel, phi_row, gradphi_row, lapl_scratch_row);
-    for (int iorb = 0; iorb < norbs; iorb++)
+    if (!have_vgl)
     {
-      phi_q(j, iorb)     = phi_row[iorb];
-      gradphi_q(j, iorb) = gradphi_row[iorb];
+      spo.evaluateVGL(W, iel, phi_row, gradphi_row, lapl_scratch_row);
+      for (int iorb = 0; iorb < norbs; iorb++)
+      {
+        phi_q(j, iorb)     = phi_row[iorb];
+        gradphi_q(j, iorb) = gradphi_row[iorb];
+      }
     }
     gradJ_q[j] = GradType(0.0);
     psi.calcJastrowRatioGrad(W, iel, gradJ_q[j]);

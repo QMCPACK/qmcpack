@@ -226,6 +226,13 @@ public:
                                     GradMatrix& dlogdet,
                                     ValueMatrix& d2logdet) override;
 
+  /** values, gradients and laplacians at arbitrary positions in blocks of multi-position offload launches;
+   *  returns false without offload (callers keep their per-particle path) */
+  bool evaluateVGLAtPositions(const std::vector<PosType>& positions,
+                              ValueMatrix& psi,
+                              GradMatrix& dpsi,
+                              ValueMatrix& d2psi) override;
+
   friend class SplineSetReader<ST>;
   friend class BsplineReader;
 };
