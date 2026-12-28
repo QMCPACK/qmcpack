@@ -73,8 +73,7 @@ if(OHMMS_DIM MATCHES 3)
       ECPComponentBuilder_L2.cpp)
 
   if(NOT REMOVE_TRACEMANAGER)
-    set(HAMSRCS ${HAMSRCS} ../Estimators/TraceManager.cpp ReferencePoints.cpp SpaceGrid.cpp EnergyDensityEstimator.cpp
-                DensityMatrices1B.cpp)
+    set(HAMSRCS ${HAMSRCS} ../Estimators/TraceManager.cpp)
   endif()
 
   if(HAVE_LIBFFTW)
