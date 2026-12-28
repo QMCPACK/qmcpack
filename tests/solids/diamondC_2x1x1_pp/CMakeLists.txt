@@ -76,6 +76,15 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_pp-sd_delayed_update_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_delayedupdate_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND2_SCALARS # VMC
+)
+
+qmc_run_and_check(
   BASE_NAME short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmcbatch
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_short_hybridrep.in.xml
@@ -177,6 +186,15 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND2_DMC_DLA_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_pp-sd_jas-dmcbatch_dla
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_dla_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND2_DMC_DLA_SCALARS # DMC
+)
+
 # Excited state
 
 list(APPEND DIAMOND2_EXCITED_SCALARS "totenergy" "-21.40982133 0.007277")
@@ -197,12 +215,30 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND2_EXCITED_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_excited_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_excited_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND2_EXCITED_SCALARS # VMC
+)
+
 list(APPEND DIAMOND2_DMC_EXCITED_SCALARS "totenergy" "-21.60824284 0.011552")
 
 qmc_run_and_check(
   BASE_NAME short-diamondC_2x1x1_excited_pp-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_short_vmc_dmc_excited.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND2_DMC_EXCITED_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_excited_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_excited_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES DIAMOND2_DMC_EXCITED_SCALARS # DMC
