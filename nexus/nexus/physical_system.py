@@ -96,6 +96,7 @@ class PhysicalSystem(DevBase):
                 structure  = structure.folded_structure,
                 net_charge = net_charge_fold,
                 net_spin   = net_spin_fold,
+                pseudos    = pseudos,
                 **valency
                 )
         #end if
