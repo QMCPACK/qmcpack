@@ -71,7 +71,7 @@ Slater or Jastrow components. The ``deepqmc`` element has no child elements.
      - Optional directory searched first for the Python bridge and packages.
 
 ``mol_idx`` is a molecular configuration index for applicable models where a reference to a molecular
-configuration is part of the model's inputs as determined by the ansatz the model uses, this is not applicable to all model ansatz and is ignored if not applicable. QMCPACK does not know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
+configuration is part of the model's inputs as determined by the ansatz the model uses. This is not applicable to all model ansatz and is ignored if not applicable. QMCPACK does not know whether this is necessary for a particular model's ansatz and so the applicability and bounds of the index are not checked.
 The ``model`` file is a
 full-wavefunction checkpoint, not an orbital or determinant file. The
 ``python_module_path`` attribute prepends a directory to Python's ``sys.path``;
@@ -118,9 +118,13 @@ particle count, spin, nuclear charges, positions, and ordering in the QMCPACK
 input. Hydra configurations may instead use references, interpolation, named
 molecules, or external definitions, so the relevant molecule may not appear as
 an inline ``hamil.mol`` mapping in the YAML; you may need to inspect the resolved
-configuration, not just the isolated YAML. The hydra config.yaml initializes the DeepQMC ansatz that relates to the snapshot information. If the DeepQMC ansatz receives input from QMCPACK across the bridge that is not consistent with the initialized ansatz the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runtime simulation system with the system the hydra config ties to an initialized DeepQMC ansatz snapshot.
+configuration, not just the isolated YAML. The Hydra config.yaml
+initializes the DeepQMC ansatz that relates to the snapshot
+information. If the DeepQMC ansatz receives input from QMCPACK across
+the bridge that is not consistent with the initialized ansatz, the result from our perspective is undefined behavior. The QMCPACK DeepQMC code does not cross check the runtime simulation system with the system the Hydra config ties to an initialized DeepQMC ansatz snapshot.
 
-For the supplied helium fixture, the following is an extract from the config.yaml covering the molecular configuration and hamiltonian which in this case is just the ansatz default plus an ecp_type.
+For the supplied helium fixture, the following is an extract from the
+config.yaml covering the molecular configuration and Hamiltonian, which in this case is just the ansatz default plus an ecp_type.
 
 .. code-block:: yaml
 
@@ -155,7 +159,7 @@ nuclear ``Z`` in the electron-count relation; the actual ECP choice, mask, and
 data must also be compatible. Nonlocal ECPs are not supported by this
 implementation, so the fixture's ``ccECP`` setting is not an ECP usage recipe:
 helium has ``Z=2`` and no active ECP mask, and the tested input is all-electron.
-When ``hamil.ecp_type`` is ``None`` the model is all-electron. If it is set,
+When ``hamil.ecp_type`` is ``None``, the model is all-electron. If it is set,
 the default ECP mask selects charges greater than 2.
 
 The corresponding QMCPACK helium particles, wavefunction, and Hamiltonian are
@@ -174,13 +178,13 @@ been validated here.
 Python environment
 ~~~~~~~~~~~~~~~~~~
 
-In addtion to a native QMCPACK build environment for your platform, as described in :ref:`installation guide
-<obtaininginstalling>`, using the DeepQMC wavefunction inference requires a complete
+In addition to a native QMCPACK build environment for your platform,
+as described in the :ref:`installation guide <obtaininginstalling>`, using the DeepQMC wavefunction inference requires a complete
 CPython 3.13 installation providing the Python executable, development headers, the Python standard
 library (usually found in <prefix>/lib/python3.13/), and the shared libpython library (libpython3.13.so). A
-virtual environment does not supply missing Python development files. Additionally
-these instructions require the `uv` (https://github.com/astral-sh/uv) python package manager.
-One way to fulfill these requirements is by adding spack spec defs of:
+virtual environment does not supply missing Python development files. Additionally,
+these instructions require the ``uv`` (https://github.com/astral-sh/uv) Python package manager.
+One way to fulfill these requirements is by adding Spack spec defs of:
 
 .. code-block:: console
 
@@ -188,10 +192,10 @@ One way to fulfill these requirements is by adding spack spec defs of:
    - py-pip ^python@3.13
    - py-uv ^python@3.13
 
-to your spack environment.
+to your Spack environment.
 
-Once you have fulfilled these requirements an ``uv venv`` for DeepQMC that will work with
-the QMCPACK build can be created and checked with the following shell commands, they assume you are working
+Once you have fulfilled these requirements, a ``uv venv`` for DeepQMC that will work with
+the QMCPACK build can be created and checked with the following shell commands, which assume you are working
 from the repo base directory:
 
 .. code-block:: console
@@ -206,7 +210,7 @@ from the repo base directory:
 
 
 The ``python3.13`` command must select the intended CPython installation.
-The exact package versions tested with are listed in
+The exact package versions used for testing are listed in
 ``src/QMCWaveFunctions/DeepQMC/requirements.txt``. This creates an isolated
 Python environment and installs the appropriate packages.
 
