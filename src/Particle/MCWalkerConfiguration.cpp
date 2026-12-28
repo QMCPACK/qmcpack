@@ -42,7 +42,6 @@ MCWalkerConfiguration::MCWalkerConfiguration(const MCWalkerConfiguration& mcw)
   samples.clearEnsemble();
   samples.setMaxSamples(mcw.getMaxSamples());
   setWalkerOffsets(mcw.getWalkerOffsets());
-  Properties = mcw.Properties;
 }
 
 MCWalkerConfiguration::~MCWalkerConfiguration() = default;
@@ -99,7 +98,13 @@ void MCWalkerConfiguration::resetWalkerProperty(int ncopy)
   app_log() << "  Resetting Properties of the walkers " << ncopy << " x " << m << std::endl;
   try
   {
-    Properties.resize(ncopy, m);
+    if (m > WalkerProperties::Indexes::MAXPROPERTIES)
+      throw std::domain_error("Walker property count exceeds MAXPROPERTIES");
+    for (auto& walker : walker_list_)
+    {
+      walker->resizeProperty(ncopy, m);
+      walker->Weight = 1.0;
+    }
   }
   catch (std::domain_error& de)
   {
@@ -108,12 +113,6 @@ void MCWalkerConfiguration::resetWalkerProperty(int ncopy)
                 << " in excess of WALKER_MAX_PROPERTIES.\n"
                 << "build with cmake ... -DWALKER_MAX_PROPERTIES=at_least_properties_required" << std::endl;
     APP_ABORT("Fatal Exception");
-  }
-
-  for (auto& walker : walker_list_)
-  {
-    walker->resizeProperty(ncopy, m);
-    walker->Weight = 1.0;
   }
 }
 

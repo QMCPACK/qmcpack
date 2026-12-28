@@ -945,6 +945,8 @@ void MultiDiracDeterminantAdjoint::buildOptVariables(const std::vector<size_t>& 
 }
 
 void MultiDiracDeterminantAdjoint::evaluateDerivatives(ParticleSet& P,
+                                                       const ParticleSet::ParticleGradient& G,
+                                                       const ParticleSet::ParticleLaplacian& L,
                                                        const OptVariables& optvars,
                                                        Vector<ValueType>& dlogpsi,
                                                        Vector<ValueType>& dhpsioverpsi,
@@ -970,7 +972,7 @@ void MultiDiracDeterminantAdjoint::evaluateDerivatives(ParticleSet& P,
     for (int e = 0; e < pseudo_dn.NumPtcls; ++e)
       Minv_dn(I, e) = pseudo_dn.psiMinv(e, I);
 
-  Phi->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, psiCurrent, Coeff, C2node_up, C2node_dn, ratios_to_ref_,
+  Phi->evaluateDerivatives(P, G, L, optvars, dlogpsi, dhpsioverpsi, psiCurrent, Coeff, C2node_up, C2node_dn, ratios_to_ref_,
                            pseudo_dn.ratios_to_ref_, grads_up, grads_dn, lapls_up, lapls_dn, psiM, pseudo_dn.psiM,
                            Minv_up, Minv_dn, dpsiM, d2psiM, *detData, FirstIndex, pseudo_dn.FirstIndex, NumPtcls,
                            pseudo_dn.NumPtcls, lookup_tbl_);

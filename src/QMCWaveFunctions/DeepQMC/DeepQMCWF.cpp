@@ -143,39 +143,33 @@ DeepQMCBridge::BatchResult DeepQMCWF::evaluateOne(const ParticleSet& electrons, 
   return evaluateBatch(wfc_list, p_list, active_iat);
 }
 
-DeepQMCWF::LogValue DeepQMCWF::evaluateLog(const ParticleSet& P,
-                                           ParticleSet::ParticleGradient& G,
-                                           ParticleSet::ParticleLaplacian& L)
+DeepQMCWF::LogValue DeepQMCWF::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   auto& mutable_p = const_cast<ParticleSet&>(P);
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(*this);
   wfc_list.push_back(*this);
   RefVectorWithLeader<ParticleSet> p_list(mutable_p);
   p_list.push_back(mutable_p);
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L);
+  RefVector<LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl);
 
-  mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+  mw_evaluateLog(wfc_list, p_list, log_gl_list);
   return log_value_;
 }
 
 void DeepQMCWF::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                const RefVectorWithLeader<ParticleSet>& p_list,
-                               const RefVector<ParticleSet::ParticleGradient>& G_list,
-                               const RefVector<ParticleSet::ParticleLaplacian>& L_list) const
+                               const RefVector<LogGL>& log_gl_list) const
 {
-  mw_evaluateLogAllParticles(wfc_list, p_list, G_list, L_list, std::vector<bool>(wfc_list.size(), true));
+  mw_evaluateLogAllParticles(wfc_list, p_list, log_gl_list, std::vector<bool>(wfc_list.size(), true));
 }
 
 void DeepQMCWF::mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                            const RefVectorWithLeader<ParticleSet>& p_list,
-                                           const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                           const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                           const RefVector<LogGL>& log_gl_list,
                                            const std::vector<bool>& evaluate_mask) const
 {
-  if (wfc_list.size() != p_list.size() || wfc_list.size() != G_list.size() || wfc_list.size() != L_list.size() ||
+  if (wfc_list.size() != p_list.size() || wfc_list.size() != log_gl_list.size() ||
       wfc_list.size() != evaluate_mask.size())
     throw std::runtime_error("DeepQMCWF::mw_evaluateLogAllParticles list size mismatch");
   if (wfc_list.empty())
@@ -190,8 +184,8 @@ void DeepQMCWF::mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctio
       auto& component      = wfc_list.getCastedElement<DeepQMCWF>(iw);
       component.log_value_ = LogValue(result.log_values[result_iw]);
 
-      auto& G = G_list[iw].get();
-      auto& L = L_list[iw].get();
+      auto& G = log_gl_list[iw].get().G;
+      auto& L = log_gl_list[iw].get().L;
       if (G.size() < n_elec)
         G.resize(n_elec);
       if (L.size() < n_elec)
@@ -212,11 +206,10 @@ void DeepQMCWF::mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctio
 
 void DeepQMCWF::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                                  const RefVectorWithLeader<ParticleSet>& p_list,
-                                                 const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                                 const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                                 const RefVector<LogGL>& log_gl_list,
                                                  const std::vector<bool>& accepted) const
 {
-  if (wfc_list.size() != p_list.size() || wfc_list.size() != G_list.size() || wfc_list.size() != L_list.size() ||
+  if (wfc_list.size() != p_list.size() || wfc_list.size() != log_gl_list.size() ||
       wfc_list.size() != accepted.size())
     throw std::runtime_error("DeepQMCWF::mw_accept_rejectMoveAllParticles list size mismatch");
 
@@ -228,7 +221,7 @@ void DeepQMCWF::mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveF
     any_rejected = any_rejected || rejected[iw];
   }
   if (any_rejected)
-    mw_evaluateLogAllParticles(wfc_list, p_list, G_list, L_list, rejected);
+    mw_evaluateLogAllParticles(wfc_list, p_list, log_gl_list, rejected);
 }
 
 void DeepQMCWF::mw_prepareGroup(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
@@ -323,11 +316,10 @@ void DeepQMCWF::mw_completeUpdates(const RefVectorWithLeader<WaveFunctionCompone
 
 void DeepQMCWF::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                               const RefVectorWithLeader<ParticleSet>& p_list,
-                              const RefVector<ParticleSet::ParticleGradient>& G_list,
-                              const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                              const RefVector<LogGL>& log_gl_list,
                               bool fromscratch) const
 {
-  mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+  mw_evaluateLog(wfc_list, p_list, log_gl_list);
 }
 
 void DeepQMCWF::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
@@ -366,12 +358,11 @@ DeepQMCWF::PsiValue DeepQMCWF::ratioGrad(ParticleSet& P, int iat, GradType& grad
   return std::exp(std::real(proposed_log_value_ - log_value_));
 }
 
-DeepQMCWF::LogValue DeepQMCWF::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
-{
-  return evaluateLog(P, P.G, P.L);
-}
+DeepQMCWF::LogValue DeepQMCWF::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
+{ return evaluateLog(P, log_gl); }
 
 void DeepQMCWF::evaluateDerivatives(ParticleSet& P,
+                                    const LogGL& log_gl,
                                     const OptVariables& optvars,
                                     Vector<ValueType>& dlogpsi,
                                     Vector<ValueType>& dhpsioverpsi)

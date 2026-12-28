@@ -397,6 +397,7 @@ public:
   }
 
   void evaluateDerivatives(ParticleSet& P,
+                           const ParticleSet::ParticleGradient& G,
                            int I,
                            Matrix<PosType>& FCgrad,
                            Matrix<RealType>& dNsum,
@@ -433,7 +434,7 @@ public:
               2 * val(J, i) * dot(dLgrad[p], grad(I, i)) - val(J, i) * dLval[p] * lap(I, i);
           // accumulate
           dLval_saved(I, p, i) = dLval[p];
-          PosType grad_i(std::real(P.G[i][0]), std::real(P.G[i][1]), std::real(P.G[i][2]));
+          PosType grad_i(std::real(G[i][0]), std::real(G[i][1]), std::real(G[i][2]));
           dNsum(J, p) += dNval;
           dNggsum(J, p) += dot(dNgrad, grad_i);
           dNlapsum(J, p) += dNlap;

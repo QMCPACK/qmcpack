@@ -110,8 +110,6 @@ TEST_CASE("EstimatorManagerCrowd PerParticleHamiltonianLogger integration", "[es
   TrialWaveFunction& twf(wavefunction_pool.getWaveFunction().value());
   QMCHamiltonian& ham(hamiltonian_pool.getHamiltonian().value());
 
-  ham.informOperatorsOfListener();
-
   PerParticleHamiltonianLoggerInput pphli;
   emi.append(std::move(pphli));
 
@@ -147,7 +145,7 @@ TEST_CASE("EstimatorManagerCrowd PerParticleHamiltonianLogger integration", "[es
   {
     walker.R          = pset.R;
     walker.spins      = pset.spins;
-    walker.Properties = pset.Properties;
+    walker.Properties.resize(1, pset.PropertyList.size());
     walker.registerData();
     walker.DataSet.allocate();
   }
@@ -172,7 +170,7 @@ TEST_CASE("EstimatorManagerCrowd PerParticleHamiltonianLogger integration", "[es
   RefVectorWithLeader<QMCHamiltonian> ham_list(ham_refs[0], ham_refs);
 
   ResourceCollection ham_res("test_ham_res");
-  ham_list.getLeader().createResource(ham_res);
+  ham_list.getLeader().createResource(ham_res, true);
   ResourceCollectionTeamLock<QMCHamiltonian> mw_ham_lock(ham_res, ham_list);
 
   emc.registerListeners(ham_list);

@@ -93,11 +93,6 @@ void CoulombPBCAB::deleteParticleQuantities()
 }
 #endif
 
-void CoulombPBCAB::informOfPerParticleListener()
-{
-  OperatorBase::informOfPerParticleListener();
-}
-
 CoulombPBCAB::Return_t CoulombPBCAB::evaluate(ParticleSet& P)
 {
   if (ComputeForces)
@@ -790,7 +785,7 @@ void CoulombPBCAB::evaluateStressDerivsTensor(ParticleSet& P,
       hf_term(mu, nu) = stress_ab(mu, nu);
 }
 
-void CoulombPBCAB::createResource(ResourceCollection& collection) const
+void CoulombPBCAB::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<CoulombPBCABMultiWalkerResource>();
   evalPerParticleConsts(new_res->pp_consts_src, new_res->pp_consts_trg);

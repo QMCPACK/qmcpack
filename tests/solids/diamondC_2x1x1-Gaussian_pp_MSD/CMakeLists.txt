@@ -36,6 +36,15 @@ qmc_run_and_check(
   SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS #VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE vmc_short_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS #VMC
+)
+
 # Deterministic test
 if(QMC_MIXED_PRECISION)
   if(QMC_COMPLEX)

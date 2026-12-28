@@ -82,6 +82,31 @@ public:
   // the value type for psi(r')/psi(r)
   using PsiValue = QTFull::ValueType;
 
+  /// gradients (\nabla ln\Psi) and laplacians (\nabla^2 ln\Psi) of log(psi)
+  struct LogGL
+  {
+    ParticleSet::ParticleGradient G;
+    ParticleSet::ParticleLaplacian L;
+
+    void resize(size_t n)
+    {
+      G.resize(n);
+      L.resize(n);
+    }
+
+    void reset()
+    {
+      G = 0.0;
+      L = 0.0;
+    }
+
+    void resizeAndReset(size_t n)
+    {
+      resize(n);
+      reset();
+    }
+  };
+
   /** current update mode */
   int UpdateMode;
   ///Bytes in WFBuffer
@@ -145,21 +170,16 @@ public:
    * Mainly for walker-by-walker move. The initial stage of particle-by-particle
    * move also uses this. causes complete state update in WFC's
    */
-  virtual LogValue evaluateLog(const ParticleSet& P,
-                               ParticleSet::ParticleGradient& G,
-                               ParticleSet::ParticleLaplacian& L) = 0;
+  virtual LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) = 0;
 
   /** evaluate from scratch the same type WaveFunctionComponent of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
    * @param p_list the list of ParticleSet pointers in a walker batch
-   * @param G_list the list of Gradients pointers in a walker batch, \f$\nabla\ln\Psi\f$
-   * @param L_list the list of Laplacians pointers in a walker batch, \f$\nabla^2\ln\Psi\f$
-   * @param values the log WF values of walkers in a batch
+   * @param log_gl_list the list of LogGL (gradients and laplacians of \f$\ln\Psi\f$) in a walker batch
    */
   virtual void mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                               const RefVectorWithLeader<ParticleSet>& p_list,
-                              const RefVector<ParticleSet::ParticleGradient>& G_list,
-                              const RefVector<ParticleSet::ParticleLaplacian>& L_list) const;
+                              const RefVector<LogGL>& log_gl_list) const;
 
   /** Evaluate selected walkers after an all-particle move.
    * All lists retain their complete crowd ordering; evaluate_mask selects the walkers to evaluate.
@@ -168,8 +188,7 @@ public:
    */
   virtual void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                           const RefVectorWithLeader<ParticleSet>& p_list,
-                                          const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                          const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                          const RefVector<LogGL>& log_gl_list,
                                           const std::vector<bool>& evaluate_mask) const;
 
   /** Resolve an all-particle move after the ParticleSet transaction is resolved.
@@ -179,8 +198,7 @@ public:
    */
   virtual void mw_accept_rejectMoveAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                                 const RefVectorWithLeader<ParticleSet>& p_list,
-                                                const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                                const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                                const RefVector<LogGL>& log_gl_list,
                                                 const std::vector<bool>& accepted) const;
 
   /** recompute the value of the WaveFunctionComponents which require critical accuracy.
@@ -412,23 +430,18 @@ public:
    *        all the internal data are recomputed from scratch.
    * @return log(psi)
    */
-  virtual LogValue evaluateGL(const ParticleSet& P,
-                              ParticleSet::ParticleGradient& G,
-                              ParticleSet::ParticleLaplacian& L,
-                              bool fromscratch);
+  virtual LogValue evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch);
 
   /** evaluate gradients and laplacian of the same type WaveFunctionComponent of multiple walkers
    * @param wfc_list the list of WaveFunctionComponent pointers of the same component in a walker batch
    * @param p_list the list of ParticleSet pointers in a walker batch
-   * @param G_list the list of Gradients pointers in a walker batch, \f$\nabla\ln\Psi\f$
-   * @param L_list the list of Laplacians pointers in a walker batch, \f$\nabla^2\ln\Psi\f$
+   * @param log_gl_list the list of LogGL (gradients and laplacians of \f$\ln\Psi\f$) in a walker batch
    * @param fromscratch if true and this WFC is sensitive to numerical error accumulation,
    *        all the internal data are recomputed from scratch.
    */
   virtual void mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                              const RefVectorWithLeader<ParticleSet>& p_list,
-                             const RefVector<ParticleSet::ParticleGradient>& G_list,
-                             const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                             const RefVector<LogGL>& log_gl_list,
                              bool fromscratch) const;
 
   /** For particle-by-particle move. Requests space in the buffer
@@ -446,12 +459,10 @@ public:
    *        pieces of wavefunction from scratch
    * @return log value of the wavefunction.
    */
-  virtual LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) = 0;
+  virtual LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) = 0;
 
   /** For particle-by-particle move. Copy data or attach memory
    *  from a walker buffer to the objects of this class.
-   *  The log value, P.G and P.L contribution from the objects
-   *  of this class are also added.
    * @param P particle set
    * @param buf Anonymous storage
    */
@@ -508,6 +519,7 @@ public:
    *         This is a bug when the particle set doesn't hold equal mass particles.
    */
   virtual void evaluateDerivatives(ParticleSet& P,
+                                   const LogGL& log_gl,
                                    const OptVariables& optvars,
                                    Vector<ValueType>& dlogpsi,
                                    Vector<ValueType>& dhpsioverpsi) = 0;

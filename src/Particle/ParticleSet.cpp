@@ -83,7 +83,6 @@ static const TimerNameList_t<PSetTimers> generatePSetTimerNames(std::string& obj
 
 ParticleSet::ParticleSet(const SimulationCell& simulation_cell, const DynamicCoordinateKind kind)
     : quantum_domain(classical),
-      Properties(0, 0, 1, WP::MAXPROPERTIES),
       simulation_cell_(simulation_cell),
       same_mass_(true),
       is_spinor_(false),
@@ -98,8 +97,7 @@ ParticleSet::ParticleSet(const SimulationCell& simulation_cell, const DynamicCoo
 { initPropertyList(); }
 
 ParticleSet::ParticleSet(const ParticleSet& p)
-    : Properties(p.Properties),
-      current_step(p.current_step),
+    : current_step(p.current_step),
       simulation_cell_(p.simulation_cell_),
       same_mass_(true),
       is_spinor_(false),
@@ -139,9 +137,6 @@ ParticleSet::ParticleSet(const ParticleSet& p)
   if (p.structure_factor_)
     structure_factor_ = std::make_unique<StructFact>(*p.structure_factor_);
   myTwist = p.myTwist;
-
-  G = p.G;
-  L = p.L;
 }
 
 ParticleSet::~ParticleSet() = default;
@@ -976,10 +971,6 @@ void ParticleSet::loadWalker(Walker_t& awalker, bool pbyp)
   R     = awalker.R;
   spins = awalker.spins;
   coordinates_->setAllParticlePos(R);
-#if !defined(SOA_MEMORY_OPTIMIZED)
-  G = awalker.G;
-  L = awalker.L;
-#endif
   if (pbyp)
   {
     // in certain cases, full tables must be ready
@@ -1023,10 +1014,6 @@ void ParticleSet::saveWalker(Walker_t& awalker)
 {
   awalker.R     = R;
   awalker.spins = spins;
-#if !defined(SOA_MEMORY_OPTIMIZED)
-  awalker.G = G;
-  awalker.L = L;
-#endif
 }
 
 void ParticleSet::mw_saveWalker(const RefVectorWithLeader<ParticleSet>& psets, const RefVector<Walker_t>& walkers)

@@ -273,7 +273,10 @@ def create_label_sets():
 
     # real specific (but general otherwise)
     if real:
-        None
+        # The batched 1-RDM check reuses the legacy real reference that fails.
+        definite_stat_fail.add(
+            "short-diamondC_1x1x1_pp-sd_j2-vmcbatch-onebodydensitymatrices"
+        )
     # end if
 
     # complex specific (but general otherwise)

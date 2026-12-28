@@ -51,13 +51,14 @@ class WFOptDriver : public QMCDriverNew
 public:
   ///Constructor.
   WFOptDriver(const ProjectData& project_data,
-                                      QMCDriverInput&& qmcdriver_input,
-                                      VMCDriverInput&& vmcdriver_input,
-                                      WalkerConfigurations& wc,
-                                      MCPopulation&& population,
-                                      const RefVector<RandomBase<FullPrecRealType>>& rng_refs,
-                                      SampleStack& samples,
-                                      Communicate& comm);
+              QMCDriverInput&& qmcdriver_input,
+              VMCDriverInput&& vmcdriver_input,
+              WalkerConfigurations& wc,
+              MCPopulation&& population,
+              TrialWaveFunction& trial_wf,
+              const RefVector<RandomBase<FullPrecRealType>>& rng_refs,
+              SampleStack& samples,
+              Communicate& comm);
 
   ///Destructor
   ~WFOptDriver() override;
@@ -193,6 +194,9 @@ private:
   xmlNodePtr wfNode;
 
   ParameterSet m_param;
+
+  /// mutable reference to the primary wavefunction being optimized
+  TrialWaveFunction& trial_wf_;
 
   ///target cost function to optimize
   std::unique_ptr<CostFunction> optTarget;
