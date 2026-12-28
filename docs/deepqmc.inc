@@ -12,9 +12,9 @@ DeepQMC wavefunction inference (experimental)
 QMCPACK can evaluate a pretrained DeepQMC wavefunction through an embedded
 Python/JAX bridge. This is an experimental, inference-only integration: it does
 not train the model or optimize its parameters. It does not require or support
-a separate determinant or combination with other QMCPACK WFC. An embedded Python interpreter
+a separate determinant or combination with another QMCPACK wavefunction component (WFC). An embedded Python interpreter
 combined with Python bridge code evaluates
-batches of walkers using a trained checkpoint and a hydra defined DeepQMC ansatz log amplitude.
+batches of walkers using a trained checkpoint and a Hydra defined DeepQMC ansatz log amplitude.
 It does not currently propagate the sign/phase from DeepQMC, so it does not yet
 have general nodal, complex-wavefunction, or DMC correctness. At this time it is
 intended only for batched VMC use with diagonal observables.
@@ -24,7 +24,7 @@ intended only for batched VMC use with diagonal observables.
 Input specification
 ~~~~~~~~~~~~~~~~~~~
 
-DeepQMC is specified as the wavefunction component for the electron particle
+DeepQMC is specified as the WFC for the electron particle
 set named by the enclosing ``wavefunction`` element's ``target`` attribute.
 The component represents the complete pretrained wavefunction; do not add
 Slater or Jastrow components. The ``deepqmc`` element has no child elements.
@@ -42,7 +42,7 @@ Slater or Jastrow components. The ``deepqmc`` element has no child elements.
      - Text
      - Component name
      - ``deepqmc``
-     - Name of this wavefunction component.
+     - Name of this WFC.
    * - ``source``
      - Text
      - Particle-set name
@@ -85,7 +85,7 @@ source-tree bridge. If absent, Python continues searching the remaining
 XML file's directory.
 
 .. code-block:: xml
-   :caption: DeepQMC wavefunction component
+   :caption: DeepQMC WFC
 
    <wavefunction name='psi0' target='e'>
      <deepqmc name='DNN' source='ion0' model='chkpt.pt' mol_idx='0'/>
