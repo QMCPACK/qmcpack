@@ -46,7 +46,6 @@ public:
   void registerCollectables(std::vector<ObservableHelper>& h5desc, hdf_archive& file) const override;
 
 private:
-  ParticleSet& tpset; // reference to target particle set
   int num_species;
   std::vector<std::string> species_names;
   std::vector<RealType> species_kinetic, vec_minus_over_2m;
