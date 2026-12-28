@@ -106,13 +106,13 @@ struct WFOptTestFixture
     VMCDriverInput vmcdriver_input;
     qmcdriver_input.readXML(node);
     vmcdriver_input.readXML(node);
-    auto driver = std::make_unique<WFOptDriver>(project_data, std::move(qmcdriver_input), std::move(vmcdriver_input),
-                                                walker_confs,
-                                                MCPopulation(comm.size(), comm.rank(),
-                                                             *particle_pool.getParticleSet("e"),
-                                                             wavefunction_pool.getWaveFunction().value(),
-                                                             hamiltonian_pool.getHamiltonian().value()),
-                                                rng_refs, samples, comm);
+    auto& primary_psi = wavefunction_pool.getWaveFunction().value().get();
+    auto driver       = std::make_unique<WFOptDriver>(project_data, std::move(qmcdriver_input),
+                                                      std::move(vmcdriver_input), walker_confs,
+                                                      MCPopulation(comm.size(), comm.rank(),
+                                                                   *particle_pool.getParticleSet("e"), primary_psi,
+                                                                   hamiltonian_pool.getHamiltonian().value()),
+                                                      primary_psi, rng_refs, samples, comm);
     driver->setWaveFunctionNode(wf_doc.getRoot());
     driver->setStatus(root_name, "", false);
     return driver;
