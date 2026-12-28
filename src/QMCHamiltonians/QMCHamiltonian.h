@@ -96,7 +96,7 @@ public:
 
   /** return components, auxH not included, depending on TWF.
    */
-  RefVector<OperatorBase> getTWFDependentComponents();
+  RefVector<const OperatorBase> getTWFDependentComponents() const;
 
 #if !defined(REMOVE_TRACEMANAGER)
   ///initialize trace data
@@ -144,17 +144,6 @@ public:
   static void mw_registerLocalEnergyListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
   static void mw_registerLocalPotentialListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
   static void mw_registerLocalIonPotentialListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
-
-  /** Some Hamiltonian components need to be informed that they are in a per particle reporting
-   *  situation so additional state can be added either to them or the objects they are strongly coupled with.
-   *
-   *  This includes evalation of hamiltonian components constants on a per particle basis and informing a components
-   *  attached particle set that it needs to store per particle values for StructFact. This is a reason that the
-   *  coupling between Hamiltonian components and particle sets can strong and must be correct.
-   *
-   *  This is not desirable and hopefully this state transformation message can be removed.
-   */
-  void informOperatorsOfListener();
 
   ///return true if
   inline bool hasPhysicalNLPP() const { return hasPhysicalNLPP_; }
@@ -435,7 +424,7 @@ public:
   static void updateKinetic(QMCHamiltonian& ham, ParticleSet& pset);
 
   /// initialize a shared resource and hand it to a collection
-  void createResource(ResourceCollection& collection) const;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const;
   /** acquire external resource
    * Note: use RAII ResourceCollectionLock whenever possible
    */

@@ -147,12 +147,12 @@ public:
 
   //constructor/destructor
   DensityMatrices1B(ParticleSet& P, const SPOSet::SPOMap& spomap, ParticleSet* Pcl);
-  DensityMatrices1B(const DensityMatrices1B& master, ParticleSet& P, TrialWaveFunction& psi);
+  DensityMatrices1B(const DensityMatrices1B& master, ParticleSet& P);
   ~DensityMatrices1B() override;
 
   std::string getClassName() const override { return "DensityMatrices1B"; }
   //standard interface
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
   bool put(xmlNodePtr cur) override;
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 

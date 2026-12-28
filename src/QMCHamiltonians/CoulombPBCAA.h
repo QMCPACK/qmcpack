@@ -181,11 +181,6 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
 
   std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp) const override;
 
-  /** Inform objects associated with this operator of per particle listeners.
-   *  i.e. turnOnPerParticleSK of particleset qp.
-   */
-  void informOfPerParticleListener() override;
-
 #if !defined(REMOVE_TRACEMANAGER)
   void contributeParticleQuantities() override;
   void checkoutParticleQuantities(TraceManager& tm) override;
@@ -221,7 +216,7 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */

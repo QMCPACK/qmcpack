@@ -54,7 +54,7 @@ DensityMatrices1B::DensityMatrices1B(ParticleSet& P, const SPOSet::SPOMap& spoma
       Pc(Pcl)
 { reset(); }
 
-DensityMatrices1B::DensityMatrices1B(const DensityMatrices1B& master, ParticleSet& P, TrialWaveFunction& psi)
+DensityMatrices1B::DensityMatrices1B(const DensityMatrices1B& master, ParticleSet& P)
     : OperatorBase(master),
       timers(getGlobalTimerManager(), DMTimerNames, timer_level_fine),
       basis_functions(std::make_unique<CompositeSPOSet<Value_t>>(*master.basis_functions)),
@@ -78,8 +78,8 @@ DensityMatrices1B::~DensityMatrices1B()
 }
 
 
-std::unique_ptr<OperatorBase> DensityMatrices1B::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
-{ return std::make_unique<DensityMatrices1B>(*this, qp, psi); }
+std::unique_ptr<OperatorBase> DensityMatrices1B::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
+{ return std::make_unique<DensityMatrices1B>(*this, qp); }
 
 
 void DensityMatrices1B::reset()
@@ -808,7 +808,7 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_check(TrialWaveFunction&
         update_basis(rsamp);
         PosType dr = rsamp - P.R[n];
         P.makeMove(n, dr);
-        Value_t ratio = sample_weights[m] * qmcplusplus::conj(Psi.calcRatio(P, n));
+        Value_t ratio = sample_weights[m] * qmcplusplus::conj(psi.calcRatio(P, n));
         P.rejectMove(n);
         for (int i = 0; i < basis_size; ++i)
         {
