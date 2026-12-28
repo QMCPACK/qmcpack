@@ -1,6 +1,7 @@
 #! /usr/bin/env python3
 
 import argparse
+import datetime as dt
 import difflib
 import json
 import shutil
@@ -71,12 +72,14 @@ find_nexus_modules()
 
 from nexus import nexus_version
 from nexus.developer import load, save
-from nexus.simulation import SimulationImage
+from nexus.simulation import NexusUnpickler, SimulationImage
 
 
 class SimTool:
 
     indicators = (
+        "created_directories",
+        "got_dependencies",
         "setup",
         "sent_files",
         "submitted",
@@ -84,6 +87,8 @@ class SimTool:
         "failed",
         "got_output",
         "analyzed",
+        "exited_queue",
+        "timed_out",
     )
 
     fields = frozenset(indicators)
@@ -118,17 +123,24 @@ class SimTool:
             try:
                 sim = load(path)
             except Exception as exc:
-                if self.verbose:
-                    traceback.print_exception(exc)
-                    print()
-                print(f"Failed to load image at path {path}")
-                if not self.verbose:
-                    print("Use `--verbose/-v` to print a complete traceback.")
-                sys.exit(1)
+                try:
+                    # If it's an old pickle then it should get loaded correctly here.
+                    with open(path, "rb") as pkl:
+                        sim = NexusUnpickler(pkl).load()
+                except Exception:
+                    if self.verbose:
+                        traceback.print_exception(exc)
+                        print()
+                    print(f"Failed to load image at path {path}")
+                    if not self.verbose:
+                        print("Use `--verbose/-v` to print a complete traceback.")
+                    sys.exit(1)
+
             if isinstance(sim, SimulationImage):
                 # After PR #6394, we no longer use SimulationImage to store sims,
                 # so we want to just grab the attributes inside its internal dict.
                 sim = vars(sim)
+
             if not set(sim.keys()).issuperset(SimTool.required_keys):
                 print(
                     f"File ./{path.relative_to(Path.cwd(), walk_up=True)} "
@@ -151,7 +163,7 @@ class SimTool:
             sim = self.sims[i]
             print(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             for f in fields:
-                print(f"  {f + ':':<{field_len}} {sim[f]}")
+                print(f"  {f + ':':<{field_len}} {sim.get(f)}")
             print()
     #end def write_state
 
@@ -197,28 +209,63 @@ class SimTool:
             self.vprint(f"./{path.relative_to(Path.cwd(), walk_up=True)}")
             sim = self.sims[i]
             spacing = max(map(len, inds)) + 1
+            if "timestamps" not in sim:
+                # We will retrofit old images with a timestamps dict
+                timestamps = {}
+                self.vprint("  Image is missing timestamps, adding...")
+            else:
+                timestamps = sim["timestamps"]
+
             for ind in inds:
+                has_timestamp = ind in timestamps
+                old_val = sim.get(ind)
                 if ind == "submitted" and val is False:
-                    self.vprint(
-                        f"  {ind + ':':<{spacing}} {sim[ind]} -> {val} "
-                        "(and setting sim.process_id to None)"
+                    msg = (
+                        f"  {ind + ':':<{spacing}} {old_val} -> {val} "
+                        "(also setting sim.process_id to None"
                     )
+                    if has_timestamp:
+                        msg += " and removing timestamp"
+                        del timestamps[ind]
+
+                    msg += ")"
+                    self.vprint(msg)
                     sim["process_id"] = None
                 else:
-                    self.vprint(f"  {ind + ':':<{spacing}} {sim[ind]} -> {val}")
+                    msg = f"  {ind + ':':<{spacing}} {old_val} -> {val}"
+                    if val is False and old_val is True and has_timestamp:
+                        msg += " (and removing timestamp)"
+                        del timestamps[ind]
+                    elif val is True and (not has_timestamp or old_val in {False, None}):
+                        msg += " (and adding timestamp)"
+                        timestamps[ind] = (
+                            dt.datetime.now().astimezone().isoformat()
+                        )
+                    self.vprint(msg)
 
                 sim[ind] = val
+            sim["timestamps"] = timestamps
             save(sim, path)
         self.vprint("Changes completed.")
     #end def set_indicators
 #end class SimTool
 
 
+def _wrap_lines(text: str) -> str:
+    """Convenience function to get a nice epilogue."""
+    width = shutil.get_terminal_size().columns - 2
+    return "\n".join(textwrap.wrap(text, width))
+
+
 if __name__ == "__main__":
     parser = ArgumentParser(
         prog="nxs-sim",
         usage=(
-            f"nxs-sim [command] [-h] [paths ...] [{{{', '.join(SimTool.indicators)}}} ...]"
+            "nxs-sim [-h] [--version] [--verbose] [--permissive] "
+            + textwrap.indent(
+                f"\ncommand\n[paths ...] [{{{', '.join(SimTool.indicators)}}} ...]",
+                " " * 15,
+            )
         ),
         description=textwrap.dedent("""
             Tool for controlling the status indicators of a simulation or
@@ -237,13 +284,17 @@ if __name__ == "__main__":
             `restore`:  Take a backup of the specified simulation pickle at `backup_sim.p`
                       and rename it back to `sim.p`.
         """),
-        epilog=(
+        epilog=_wrap_lines(
             "Indicators are required in `set`, `unset`, and are optional in `show`. "
-            "Other subcommands do not accept indicators.\n"
+            "Other subcommands do not accept indicators. "
             "If you are modifying a pickle created with a version of Nexus that "
             "predates PR #6394, this will convert the pickle from a pickle of "
             "an instance of `SimulationImage` to a pickle of a `dict`. "
-            "This may result in the image no longer working on legacy Nexus versions."
+            "This may result in the image no longer working on legacy Nexus versions. "
+            "Additionally, pickles predating PR #5700 (December 20, 2025) will be "
+            "retrofitted to contain the `timestamps` attribute, which will also "
+            "likely cause them to be incompatible with versions of Nexus from "
+            "before that date."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -263,7 +314,7 @@ if __name__ == "__main__":
         nargs="*",
         help=(
             "Paths pointing to `sim.p` files and/or indicators. "
-            f"Available indicators are {{{',\xa0'.join(SimTool.indicators)}}}"
+            f"Available indicators are {{`{',\xa0'.join(SimTool.indicators)}`}}"
             # \xa0 is non-breaking space
         ),
         default=[Path("./sim.p")],
@@ -350,7 +401,10 @@ if __name__ == "__main__":
         case "showall":
             st.write_state_all()
         case "complete":
-            indicators = SimTool.fields - {"failed"}
+            indicators = sorted(
+                SimTool.fields - {"failed", "timed_out"},
+                key=SimTool.indicators.index,
+            )
             st.set_indicators(indicators, val=True)
         case "reset":
             st.set_indicators(st.indicators, val=False)
