@@ -196,7 +196,6 @@ public:
                     Walker_t& ThisWalker,
                     bool do_properties,
                     bool do_collectables);
-  void rejectedMove(ParticleSet& P, Walker_t& ThisWalker);
 
   /** set PRIMARY bit of all the components
    */

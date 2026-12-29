@@ -161,11 +161,6 @@ void SODMCUpdatePbyPWithRejectionFast::advanceWalker(Walker_t& thisWalker, bool 
     //all moves are rejected: does not happen normally with reasonable wavefunctions
     thisWalker.Age++;
     thisWalker.Properties(WP::R2ACCEPTED) = 0.0;
-    //consistent w/ no evaluate/auxHevaluate
-    RealType wtmp     = thisWalker.Weight;
-    thisWalker.Weight = 0.0;
-    H.rejectedMove(W, thisWalker);
-    thisWalker.Weight = wtmp;
     ++nAllRejected;
     enew = eold; //copy back old energy
     thisWalker.Weight *= branchEngine->branchWeight(enew, eold);

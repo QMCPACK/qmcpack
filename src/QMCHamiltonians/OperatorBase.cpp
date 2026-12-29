@@ -106,8 +106,6 @@ void OperatorBase::mw_evaluateWithParameterDerivatives(const RefVectorWithLeader
   }
 }
 
-OperatorBase::Return_t OperatorBase::rejectedMove(ParticleSet& P) { return 0; }
-
 OperatorBase::Return_t OperatorBase::evaluateWithToperator(TrialWaveFunction& psi, ParticleSet& P)
 {
   return evaluate(psi, P);

@@ -258,14 +258,6 @@ public:
                                                    const RecordArray<ValueType>& dlogpsi,
                                                    RecordArray<ValueType>& dhpsioverpsi) const;
 
-  /**
-   * @brief TODO: add docs
-   * 
-   * @param P 
-   * @return Return_t 
-   */
-  virtual Return_t rejectedMove(ParticleSet& P);
-
   /** 
    * @brief Evaluate the local energy contribution of this component with Toperators updated if requested
 
