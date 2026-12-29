@@ -1844,17 +1844,11 @@ After the observable class (derived class of OperatorBase) is constructed and pr
   // Only calculate auxH elements if moves are accepted.
   void QMCHamiltonian::auxHevaluate(ParticleSet& P, Walker_t& ThisWalker)
   {
-  #if !defined(REMOVE_TRACEMANAGER)
-    collect_walker_traces(ThisWalker,P.current_step);
-  #endif
     for(int i=0; i<auxH.size(); ++i)
     {
       auxH[i]->setHistories(ThisWalker);
       RealType sink = auxH[i]->evaluate(P);
       auxH[i]->setObservables(Observables);
-  #if !defined(REMOVE_TRACEMANAGER)
-      auxH[i]->collect_scalar_traces();
-  #endif
       auxH[i]->setParticlePropertyList(P.PropertyList,myIndex);
     }
   }
@@ -2584,9 +2578,6 @@ Evaluate stage
       myTimers[i]->start();
       LocalEnergy += H[i]->evaluate(P);
       H[i]->setObservables(Observables);
-  #if !defined(REMOVE_TRACEMANAGER)
-      H[i]->collect_scalar_traces();
-  #endif
       myTimers[i]->stop();
       H[i]->setParticlePropertyList(P.PropertyList,myIndex);
     }
@@ -2602,17 +2593,11 @@ Evaluate stage
   // In QMCHamiltonian.cpp
   void QMCHamiltonian::auxHevaluate(ParticleSet& P, Walker_t& ThisWalker)
   {
-  #if !defined(REMOVE_TRACEMANAGER)
-    collect_walker_traces(ThisWalker,P.current_step);
-  #endif
     for(int i=0; i<auxH.size(); ++i)
     {
       auxH[i]->setHistories(ThisWalker);
       RealType sink = auxH[i]->evaluate(P);
       auxH[i]->setObservables(Observables);
-  #if !defined(REMOVE_TRACEMANAGER)
-      auxH[i]->collect_scalar_traces();
-  #endif
       auxH[i]->setParticlePropertyList(P.PropertyList,myIndex);
     }
   }
