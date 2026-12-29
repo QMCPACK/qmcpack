@@ -39,10 +39,15 @@ public:
   struct CoulombPotentialMultiWalkerResource;
 
 private:
-  ///source particle set
-  ParticleSet& Pa;
-  ///target particle set
-  ParticleSet& Pb;
+  ///source particle set (nullptr for active AA electron-electron instances)
+  ParticleSet* Pa;
+  ///cached source particle set name (for get())
+  const std::string pa_name_;
+#if !defined(REMOVE_TRACEMANAGER)
+  ///cached parent names for trace checkout
+  const std::string pa_parent_name_;
+  const std::string pb_parent_name_;
+#endif
   ///distance table index
   const int myTableIndex;
   ///true if the table is AA
@@ -51,6 +56,8 @@ private:
   bool is_active;
   ///number of centers
   int nCenters;
+  ///number of target particles
+  const int nTargets;
 #if !defined(REMOVE_TRACEMANAGER)
   ///single particle trace samples
   Array<TraceReal, 1>* Va_sample;

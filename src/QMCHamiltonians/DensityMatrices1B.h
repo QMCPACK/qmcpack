@@ -81,7 +81,7 @@ public:
   int eindex;
   const Lattice_t& lattice_;
   const SPOSet::SPOMap& spomap_;
-  ParticleSet& Pq;
+  const ParticleSet& Pq;
   const ParticleSet* Pc;
 #if !defined(REMOVE_TRACEMANAGER)
   TraceSample<TraceReal>* w_trace;
@@ -110,13 +110,6 @@ public:
   Matrix_t Phi_MB;
   bool check_overlap;
   bool check_derivatives;
-
-//#define DMCHECK
-#ifdef DMCHECK
-  std::vector<Vector_t*> E_Ntmp;
-  std::vector<Matrix_t*> Phi_NBtmp, Psi_NMtmp, Phi_Psi_NBtmp, N_BBtmp, E_BBtmp;
-  Matrix_t Phi_MBtmp;
-#endif
 
   integrators integrator;
   evaluators evaluator;
@@ -187,42 +180,34 @@ public:
   void set_state(const DensityMatrices1B& master);
   void initialize();
   void finalize();
-  void normalize();
+  void normalize(ParticleSet& P);
   //  printing
   void report(const std::string& pad = "");
   //  sample generation
-  void warmup_sampling();
-  void generate_samples(RealType weight, int steps = 0);
+  void warmup_sampling(ParticleSet& P);
+  void generate_samples(ParticleSet& P, RealType weight, int steps = 0);
   void generate_uniform_grid(RandomBase<FullPrecRealType>& rng);
   void generate_uniform_samples(RandomBase<FullPrecRealType>& rng);
-  void generate_density_samples(bool save, int steps, RandomBase<FullPrecRealType>& rng);
+  void generate_density_samples(ParticleSet& P, bool save, int steps, RandomBase<FullPrecRealType>& rng);
   void diffusion(RealType sqt, PosType& diff);
-  void density_only(const PosType& r, RealType& dens);
-  void density_drift(const PosType& r, RealType& dens, PosType& drift);
+  void density_only(ParticleSet& P, const PosType& r, RealType& dens);
+  void density_drift(ParticleSet& P, const PosType& r, RealType& dens, PosType& drift);
   //  basis & wavefunction ratio matrix construction
   void get_energies(std::vector<Vector_t*>& E_n);
-  void generate_sample_basis(Matrix_t& Phi_mb);
+  void generate_sample_basis(ParticleSet& P, Matrix_t& Phi_mb);
   void generate_sample_ratios(TrialWaveFunction& psi, ParticleSet& elecs, std::vector<Matrix_t*> Psi_nm);
   void generate_particle_basis(ParticleSet& P, std::vector<Matrix_t*>& Phi_nb);
   //  basis set updates
-  void update_basis(const PosType& r);
-  void update_basis_d012(const PosType& r);
+  void update_basis(ParticleSet& P, const PosType& r);
+  void update_basis_d012(ParticleSet& P, const PosType& r);
   //  testing
-  void test_overlap();
-  void test_derivatives();
+  void test_overlap(ParticleSet& P);
+  void test_derivatives(ParticleSet& P);
   //  original loop implementation
   void integrate(TrialWaveFunction& psi, ParticleSet& elecs, int n);
   Return_t evaluate_loop(TrialWaveFunction& psi, ParticleSet& P);
   //  matrix implementation
-  Return_t evaluate_check(TrialWaveFunction& psi, ParticleSet& P);
   Return_t evaluate_matrix(TrialWaveFunction& psi, ParticleSet& P);
-
-
-  bool match(Value_t e1, Value_t e2, RealType tol = 1e-12);
-  bool same(Vector_t& v1, Vector_t& v2, RealType tol = 1e-6);
-  bool same(Matrix_t& m1, Matrix_t& m2, RealType tol = 1e-6);
-  void compare(const std::string& name, Vector_t& v1, Vector_t& v2, bool write = false, bool diff_only = true);
-  void compare(const std::string& name, Matrix_t& m1, Matrix_t& m2, bool write = false, bool diff_only = true);
 
 private:
 };

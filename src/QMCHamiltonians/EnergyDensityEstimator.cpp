@@ -24,7 +24,7 @@
 namespace qmcplusplus
 {
 EnergyDensityEstimator::EnergyDensityEstimator(const PSPool& PSP, const std::string& defaultKE)
-    : psetpool(PSP), Pdynamic(0), Pstatic(0)
+    : psetpool(PSP), Pstatic(0)
 #if !defined(REMOVE_TRACEMANAGER)
 , w_trace(0), Td_trace(0), Vd_trace(0), Vs_trace(0)
 #endif
@@ -47,14 +47,19 @@ EnergyDensityEstimator::~EnergyDensityEstimator() { delete_iter(spacegrids.begin
 
 bool EnergyDensityEstimator::put(xmlNodePtr cur, ParticleSet& Pdyn)
 {
-  Pdynamic = &Pdyn;
-  return put(cur);
+  return put_impl(cur, &Pdyn);
 }
 
 
 /** check xml elements
  */
 bool EnergyDensityEstimator::put(xmlNodePtr cur)
+{
+  return put_impl(cur, nullptr);
+}
+
+
+bool EnergyDensityEstimator::put_impl(xmlNodePtr cur, ParticleSet* Pdyn_ptr)
 {
   input_xml = cur;
   //initialize simple xml attributes
@@ -68,9 +73,12 @@ bool EnergyDensityEstimator::put(xmlNodePtr cur)
   attrib.add(ion_points, "ion_points");
   attrib.put(cur);
   //collect particle sets
-  if (!Pdynamic)
-    Pdynamic = get_particleset(dyn);
-  nparticles = Pdynamic->getTotalNum();
+  if (!Pdyn_ptr)
+    Pdyn_ptr = get_particleset(dyn);
+#if !defined(REMOVE_TRACEMANAGER)
+  pdynamic_parent_name_ = Pdyn_ptr->parentName();
+#endif
+  nparticles = Pdyn_ptr->getTotalNum();
   std::vector<ParticleSet*> Pref;
   if (stat == "")
   {
@@ -80,7 +88,7 @@ bool EnergyDensityEstimator::put(xmlNodePtr cur)
   else
   {
     Pstatic = get_particleset(stat);
-    dtable_index = Pdynamic->addTable(*Pstatic);
+    dtable_index = Pdyn_ptr->addTable(*Pstatic);
     Pref.resize(1);
     Pref[0] = Pstatic;
     if (!ion_points)
@@ -119,7 +127,7 @@ bool EnergyDensityEstimator::put(xmlNodePtr cur)
       }
       else
       {
-        bool ref_succeeded = ref.put(element, *Pdynamic, Pref);
+        bool ref_succeeded = ref.put(element, *Pdyn_ptr, Pref);
         stop               = stop || !ref_succeeded;
         has_ref            = true;
       }
@@ -128,11 +136,11 @@ bool EnergyDensityEstimator::put(xmlNodePtr cur)
   }
   if (!has_ref)
   {
-    bool ref_succeeded = ref.put(*Pdynamic, Pref);
+    bool ref_succeeded = ref.put(*Pdyn_ptr, Pref);
     stop               = stop || !ref_succeeded;
   }
   //initialize grids or other cell partitions
-  bool periodic = Pdynamic->getLattice().SuperCellEnum != SUPERCELL_OPEN;
+  bool periodic = Pdyn_ptr->getLattice().SuperCellEnum != SUPERCELL_OPEN;
   bool grid_succeeded;
   element     = cur->children;
   int nvalues = (int)nEDValues;
@@ -146,7 +154,7 @@ bool EnergyDensityEstimator::put(xmlNodePtr cur)
       if (Pstatic)
       {
         set_ptcl();
-        grid_succeeded = sg->put(element, ref.points, Rptcl, Zptcl, Pdynamic->getTotalNum(), periodic, false);
+        grid_succeeded = sg->put(element, ref.points, Rptcl, Zptcl, Pdyn_ptr->getTotalNum(), periodic, false);
         unset_ptcl();
       }
       else
@@ -208,8 +216,8 @@ void EnergyDensityEstimator::getRequiredTraces(TraceManager& tm)
 {
   bool write = omp_get_thread_num() == 0;
   w_trace    = tm.get_real_trace("weight");
-  Td_trace   = tm.get_real_trace(*Pdynamic, "Kinetic");
-  Vd_trace   = tm.get_real_combined_trace(*Pdynamic, "LocalPotential");
+  Td_trace   = tm.get_real_trace(pdynamic_parent_name_, "Kinetic");
+  Vd_trace   = tm.get_real_combined_trace(pdynamic_parent_name_, "LocalPotential");
   if (Pstatic)
     Vs_trace = tm.get_real_combined_trace(*Pstatic, "LocalPotential");
   have_required_traces_ = true;
@@ -255,11 +263,10 @@ EnergyDensityEstimator::Return_t EnergyDensityEstimator::evaluate(ParticleSet& P
 #if !defined(REMOVE_TRACEMANAGER)
   if (have_required_traces_)
   {
-    Pdynamic = &P;
     //Collect positions from ParticleSets
     int p = 0;
     {
-      const ParticlePos& Rs = Pdynamic->R;
+      const ParticlePos& Rs = P.R;
       for (int i = 0; i < Rs.size(); i++)
       {
         R[p] = Rs[i];
@@ -282,10 +289,9 @@ EnergyDensityEstimator::Return_t EnergyDensityEstimator::evaluate(ParticleSet& P
     p          = 0;
     {
       Vd_trace->combine();
-      const ParticleSet& Ps = *Pdynamic;
-      const auto& Ts        = Td_trace->sample;
-      const auto& Vs        = Vd_trace->sample;
-      for (int i = 0; i < Ps.getTotalNum(); i++)
+      const auto& Ts = Td_trace->sample;
+      const auto& Vs = Vd_trace->sample;
+      for (int i = 0; i < P.getTotalNum(); i++)
       {
         EDValues(p, W) = w;
         EDValues(p, T) = w * Ts[i];

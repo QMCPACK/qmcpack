@@ -25,9 +25,8 @@ namespace qmcplusplus
 {
 SkAllEstimator::SkAllEstimator(ParticleSet& source, ParticleSet& target)
 {
-  elns          = &target;
   ions          = &source;
-  NumeSpecies   = elns->getSpeciesSet().getTotalNum();
+  NumeSpecies   = target.getSpeciesSet().getTotalNum();
   NumIonSpecies = ions->getSpeciesSet().getTotalNum();
   update_mode_.set(COLLECTABLE, 1);
 
