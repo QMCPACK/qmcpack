@@ -88,13 +88,43 @@ if(QMC_COMPLEX)
   list(APPEND DET_BCC_MO_DELAY_SCALARS "soecp" "-0.03538336 0.000001")
   list(APPEND DET_BCC_MO_DELAY_SCALARS "samples" "12 0.0")
 
+  set(delay1_test deterministic-bccMo_2x1x1_SOREP-sd_delayed_update1_jas-vmcbatch)
+  set(delay1_common det_Mo-vmcbatch-delayedupdate1.qmcsystem.xml)
   qmc_run_and_check(
-    BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_delayed_update1_jas-vmcbatch
+    BASE_NAME ${delay1_test}
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
     INPUT_FILE det_Mo-vmcbatch-delayedupdate1.in.xml
     SERIES 0
     SCALAR_VALUES DET_BCC_MO_DELAY_SCALARS
   )
+  maybe_symlink("${CMAKE_CURRENT_SOURCE_DIR}/${delay1_common}"
+                "${CMAKE_CURRENT_BINARY_DIR}/${delay1_test}-r1-t1/${delay1_common}")
+
+  check_python_reqs("numpy;h5py" vmcbatch-observable-invariance add_observable_tests)
+  if(add_observable_tests)
+    set(observables_test "${delay1_test}-observables_on")
+    qmc_run_and_check(
+      BASE_NAME ${observables_test}
+      BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+      INPUT_FILE det_Mo-vmcbatch-delayedupdate1-observables.in.xml
+      SERIES 0
+      SCALAR_VALUES DET_BCC_MO_DELAY_SCALARS
+      CHECK_SCRIPT check_observable_invariance.py
+      CHECK_ARGS
+        "../${delay1_test}-r1-t1/det_Mo-vmcbatch-delayedupdate1.s000"
+        det_Mo-vmcbatch-delayedupdate1-observables.s000
+        --dataset
+        structure_factor/sfk_e_e
+        structure_factor/rhok_e
+        magnetization/value)
+    maybe_symlink("${CMAKE_CURRENT_SOURCE_DIR}/${delay1_common}"
+                  "${CMAKE_CURRENT_BINARY_DIR}/${observables_test}-r1-t1/${delay1_common}")
+    if(TEST ${observables_test}-r1-t1-check)
+      set_tests_properties(${delay1_test}-r1-t1 ${observables_test}-r1-t1
+                           PROPERTIES FIXTURES_SETUP bccmo_vmcbatch_observable_runs)
+      set_tests_properties(${observables_test}-r1-t1-check PROPERTIES FIXTURES_REQUIRED bccmo_vmcbatch_observable_runs)
+    endif()
+  endif()
 
   qmc_run_and_check(
     BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_delayed_update3_jas-vmcbatch

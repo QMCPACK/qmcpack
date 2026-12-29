@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<simulation>
+  <project id="det_vmc_observables_off" series="0">
+    <parameter name="driver_version">batched</parameter>
+  </project>
+  <random seed="17"/>
+  <include href="LiH.structure.xml"/>
+  <include href="LiH.wfj.xml"/>
+  <include href="det_vmc_observables.qmcsystem.xml"/>
+</simulation>

@@ -259,6 +259,48 @@ if(NOT QMC_COMPLEX)
     endif()
   endif()
 
+  check_python_reqs("numpy;h5py" vmcbatch-observable-invariance add_observable_tests)
+  if(add_observable_tests)
+    set(observables_test deterministic-LiH_ae-msd_lcao_jas-vmcbatch-observables)
+    set(energy_tolerance_args)
+    if(QMC_MIXED_PRECISION)
+      # Per-particle kinetic energy uses a different summation order.
+      set(energy_tolerance_args --energy-rtol 2e-7)
+    endif()
+    qmc_run_and_check(
+      BASE_NAME ${observables_test}_off
+      BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+      INPUT_FILE det_vmc_observables_off.in.xml)
+
+    qmc_run_and_check(
+      BASE_NAME ${observables_test}_on
+      BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+      INPUT_FILE det_vmc_observables_on.in.xml
+      CHECK_SCRIPT check_observable_invariance.py
+      CHECK_ARGS
+        "../${observables_test}_off-r1-t1/det_vmc_observables_off.s000"
+        det_vmc_observables_on.s000
+        --dataset
+        sh_coeff/value
+        spin_density/u/value
+        spin_density/d/value
+        pair_correlation/gofr_e_0_1/values
+        energy_density/spacegrid1/value
+        --particle-log rank_0_particle_energy.dat
+        ${energy_tolerance_args})
+
+    set(observables_common det_vmc_observables.qmcsystem.xml)
+    foreach(run IN ITEMS ${observables_test}_off-r1-t1 ${observables_test}_on-r1-t1)
+      maybe_symlink("${CMAKE_CURRENT_SOURCE_DIR}/${observables_common}"
+                    "${CMAKE_CURRENT_BINARY_DIR}/${run}/${observables_common}")
+    endforeach()
+    if(TEST ${observables_test}_on-r1-t1-check)
+      set_tests_properties(${observables_test}_off-r1-t1 ${observables_test}_on-r1-t1
+                           PROPERTIES FIXTURES_SETUP lih_vmcbatch_observable_runs)
+      set_tests_properties(${observables_test}_on-r1-t1-check PROPERTIES FIXTURES_REQUIRED lih_vmcbatch_observable_runs)
+    endif()
+  endif()
+
 else()
   message(VERBOSE
           "Skipping LiH_ae_MSD tests because gaussian basis sets are not supported by complex build (QMC_COMPLEX=1)")
