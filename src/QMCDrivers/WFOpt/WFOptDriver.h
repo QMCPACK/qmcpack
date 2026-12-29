@@ -43,6 +43,7 @@ class GradientTest;
 namespace testing
 {
 class WFOptDriverInputTest;
+class WFOptDriverTest;
 }
 
 
@@ -89,6 +90,7 @@ public:
 
 private:
   friend class testing::WFOptDriverInputTest;
+  friend class testing::WFOptDriverTest;
 
   NRCOptimization<RealType> nrc_opt_;
 
@@ -136,6 +138,12 @@ private:
 
   /// Choice of eigenvalue solver
   std::string eigensolver_;
+  /// Relative eigenvalue cutoff for Jacobi-scaled subspace solver
+  FullPrecRealType svd_tol_;
+  /// Minimum whitened/S-norm |c_tilde_0| overlap for ground-state selection in subspace solver
+  RealType min_c0_;
+  /// Minimum overlap-diagonal effective sample count N_eff (approx SNR(S_ii)^2) for subspace solver
+  FullPrecRealType min_overlap_neff_;
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;

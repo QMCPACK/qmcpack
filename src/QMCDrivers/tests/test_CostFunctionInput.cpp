@@ -35,7 +35,12 @@ public:
   {}
 
   void resetPsi(bool final_reset = false) override {}
-  Return_rt fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left, Matrix<Return_rt>& Right) override { return 0; }
+  Return_rt fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left,
+                                           Matrix<Return_rt>& Right,
+                                           bool compute_overlap_neff = false) override
+  {
+    return 0;
+  }
   void getConfigurations(const std::string& aroot) override {}
   void checkConfigurations(EngineHandle& handle) override {}
   EffectiveWeight correlatedSampling(bool needGrad = true) override { return 0; }
@@ -80,17 +85,14 @@ public:
   void checkOutVariables(const OptVariables& active) override { myVars.getIndex(active); }
   void resetParametersExclusive(const OptVariables& active) override {}
 
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
-  {
-    return 0;
-  }
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override { return 0; }
   void acceptMove(ParticleSet&, int, bool) override {}
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }
   void registerData(ParticleSet&, WFBufferType&) override {}
-  LogValue updateBuffer(ParticleSet&, WFBufferType&, bool) override { return 0; }
+  LogValue updateBuffer(ParticleSet&, LogGL&, WFBufferType&, bool) override { return 0; }
   void copyFromBuffer(ParticleSet&, WFBufferType&) override {}
-  void evaluateDerivatives(ParticleSet&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
+  void evaluateDerivatives(ParticleSet&, const LogGL&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
 };
 
 

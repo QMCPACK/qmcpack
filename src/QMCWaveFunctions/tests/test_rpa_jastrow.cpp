@@ -97,7 +97,9 @@ TEST_CASE("RPA Jastrow", "[wavefunction]")
   // update all distance tables
   elec_.update();
 
-  double logpsi_real = std::real(jas->evaluateLog(elec_, elec_.G, elec_.L));
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(elec_.getTotalNum());
+  double logpsi_real = std::real(jas->evaluateLog(elec_, log_gl));
   CHECK(logpsi_real == Approx(-1.3327837613)); // note: number not validated
 }
 } // namespace qmcplusplus

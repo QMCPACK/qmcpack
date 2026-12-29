@@ -51,9 +51,27 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_hybridrep_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_hybridrep_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
+)
+
+qmc_run_and_check(
   BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmc_meshf
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   INPUT_FILE qmc_short-meshf.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch_meshf
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short-meshf_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES DIAMOND_SCALARS # VMC
@@ -139,6 +157,15 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND_DMC_SCALARS # DMC
+)
+
 # Excited state
 list(APPEND DIAMOND_EXCITED_SCALARS "totenergy" "-10.28757413 0.001966")
 list(APPEND DIAMOND_EXCITED_SCALARS "kinetic" "11.41769866 0.01674")
@@ -159,6 +186,15 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND_EXCITED_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_excited_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_excited_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_EXCITED_SCALARS # VMC
+)
+
 list(APPEND DIAMOND_DMC_EXCITED_SCALARS "totenergy" "-10.33047547 0.002606")
 list(APPEND DIAMOND_DMC_EXCITED_SCALARS "kinetic" "11.48348626 0.026185")
 list(APPEND DIAMOND_DMC_EXCITED_SCALARS "potential" "-21.81396173 0.02679")
@@ -171,6 +207,15 @@ qmc_run_and_check(
   BASE_NAME short-diamondC_1x1x1_excited_pp-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   INPUT_FILE qmc_short_vmc_dmc_excited.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND_DMC_EXCITED_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_excited_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_excited_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES DIAMOND_DMC_EXCITED_SCALARS # DMC
@@ -389,6 +434,15 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p qmc_spindens_short -r qmc-ref/qmc_spindens_short.s000.stat_ref_spindensity.dat)
 
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity_legacy_stats
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_spindens_short_batch${IFEXT}.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p qmc_spindens_short_batch -r qmc-ref/qmc_spindens_short.s000.stat_ref_spindensity.dat)
+
   # Still some issue with SpinDensityNew in the complete application
   qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity
@@ -418,6 +472,15 @@ if(add_estimator_tests)
     THREADS ${NOMP}
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 2 -c 8 -p qmc_spindens_dmc_short -r qmc-ref/qmc_spindens_dmc_short.s001.stat_ref_spindensity.dat)
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-spindensity
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_spindens_dmc_short_batch.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 1 -q spindensity -e 2 -c 8 -p qmc_spindens_dmc_short_batch -r qmc-ref/qmc_spindens_dmc_short.s001.stat_ref_spindensity.dat)
 
   qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-rmc-spindensity
@@ -487,6 +550,15 @@ if(add_estimator_tests)
     CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_J2_short -r qmc-ref/qmc_1rdm_J2_short${OFEXT}.s000.stat_ref_1rdm.dat)
 
   qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_j2-vmcbatch-onebodydensitymatrices
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_1rdm_J2_short_batch.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_J2_short_batch -r qmc-ref/qmc_1rdm_J2_short${OFEXT}.s000.stat_ref_1rdm.dat)
+
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_j2-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_1rdm_J2_long.in.xml
@@ -504,6 +576,15 @@ if(add_estimator_tests)
     THREADS ${NOMP}
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_short -r qmc-ref/qmc_edens_cell_short.s000.stat_ref_energydensity.dat)
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-energydensity_cell_legacy_stats
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_edens_cell_short_batch${IFEXT}.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_short_batch -r qmc-ref/qmc_edens_cell_short.s000.stat_ref_energydensity.dat)
 
   # energydensity tests
   qmc_run_and_check(
@@ -532,6 +613,15 @@ if(add_estimator_tests)
     THREADS ${NOMP}
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 'energydensity,EDcell' -e 2 -c 8 -p qmc_edens_cell_dmc_short -r qmc-ref/qmc_edens_cell_dmc_short.s001.stat_ref_energydensity.dat)
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-energydensity_cell_legacy_stats
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_edens_cell_dmc_short_batch${IFEXT}.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 1 -q 'energydensity,EDcell' -e 2 -c 8 -p qmc_edens_cell_dmc_short_batch -r qmc-ref/qmc_edens_cell_dmc_short.s001.stat_ref_energydensity.dat)
 
   qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-energydensity_cell

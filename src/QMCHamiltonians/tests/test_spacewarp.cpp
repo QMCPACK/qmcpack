@@ -82,12 +82,13 @@ TEST_CASE("SpaceWarp", "[hamiltonian]")
   dE_L[1][1] = 0.0591827022730;
   dE_L[1][2] = -0.0622852142310;
 
-  elec.G[0][0] = 0.4167938814700;
-  elec.G[0][1] = 0.2878426639600;
-  elec.G[0][2] = -0.3470187402100;
-  elec.G[1][0] = -0.2946265813200;
-  elec.G[1][1] = -0.3606166249000;
-  elec.G[1][2] = 0.3751881159300;
+  ParticleSet::ParticleGradient G(2);
+  G[0][0] = 0.4167938814700;
+  G[0][1] = 0.2878426639600;
+  G[0][2] = -0.3470187402100;
+  G[1][0] = -0.2946265813200;
+  G[1][1] = -0.3606166249000;
+  G[1][2] = 0.3751881159300;
 
   SpaceWarpTransformation swt(elec, ions);
   swt.setPow(3.0);
@@ -99,7 +100,7 @@ TEST_CASE("SpaceWarp", "[hamiltonian]")
   CHECK(swt.f(2.0) == Approx(0.0625));
   CHECK(swt.df(2.0) == Approx(-0.125));
 
-  swt.computeSWT(elec, ions, dE_L, elec.G, el_contribution, psi_contribution);
+  swt.computeSWT(elec, ions, dE_L, G, el_contribution, psi_contribution);
   app_log() << "EL_Contribution:  " << el_contribution << std::endl;
   app_log() << "PSi_Contribution: " << psi_contribution << std::endl;
   CHECK(el_contribution[0][0] == Approx(-0.0326934696861));

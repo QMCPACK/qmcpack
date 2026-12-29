@@ -48,7 +48,7 @@ L2Potential::Return_t L2Potential::evaluate(TrialWaveFunction& psi, ParticleSet&
   for (size_t n = 0; n < N; n++)
     for (size_t i = 0; i < DIM; i++)
       for (size_t j = 0; j < DIM; j++)
-        D2[n](i, j) += P.G[n][i] * P.G[n][j];
+        D2[n](i, j) += psi.getG()[n][i] * psi.getG()[n][j];
 
   // compute v_L2(r)*L^2 for all electron-ion pairs
   const auto& d_table(P.getDistTableAB(myTableIndex));
@@ -56,8 +56,8 @@ L2Potential::Return_t L2Potential::evaluate(TrialWaveFunction& psi, ParticleSet&
   const size_t Nelec = P.getTotalNum();
   for (size_t iel = 0; iel < Nelec; ++iel)
   {
-    const auto Le    = P.L[iel];
-    const auto& ge   = P.G[iel];
+    const auto Le    = psi.getL()[iel];
+    const auto& ge   = psi.getG()[iel];
     const auto& D2e  = D2[iel];
     const auto& dist = d_table.getDistRow(iel);
     const auto& disp = d_table.getDisplRow(iel);

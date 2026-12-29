@@ -49,10 +49,10 @@ LatticeGaussianProduct::~LatticeGaussianProduct() = default;
      *such that \f[ G[i]+={\bf \nabla}_i J({\bf R}) \f]
      *and \f[ L[i]+=\nabla^2_i J({\bf R}). \f]
      */
-LatticeGaussianProduct::LogValue LatticeGaussianProduct::evaluateLog(const ParticleSet& P,
-                                                                     ParticleSet::ParticleGradient& G,
-                                                                     ParticleSet::ParticleLaplacian& L)
+LatticeGaussianProduct::LogValue LatticeGaussianProduct::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
+  auto& G = log_gl.G;
+  auto& L = log_gl.L;
   const auto& d_table = P.getDistTableAB(myTableID);
   int icent           = 0;
   log_value_          = 0.0;
@@ -168,7 +168,9 @@ void LatticeGaussianProduct::evaluateLogAndStore(const ParticleSet& P,
 /** equivalent to evalaute with additional data management */
 void LatticeGaussianProduct::registerData(ParticleSet& P, WFBufferType& buf)
 {
-  evaluateLogAndStore(P, P.G, P.L);
+  LogGL temp_log_gl;
+  temp_log_gl.resizeAndReset(P.getTotalNum());
+  evaluateLogAndStore(P, temp_log_gl.G, temp_log_gl.L);
   // Add U, d2U and dU. Keep the order!!!
   buf.add(U.begin(), U.end());
   buf.add(d2U.begin(), d2U.end());
@@ -176,10 +178,11 @@ void LatticeGaussianProduct::registerData(ParticleSet& P, WFBufferType& buf)
 }
 
 LatticeGaussianProduct::LogValue LatticeGaussianProduct::updateBuffer(ParticleSet& P,
-                                                                      WFBufferType& buf,
-                                                                      bool fromscratch = false)
+                                                                       LogGL& log_gl,
+                                                                       WFBufferType& buf,
+                                                                       bool fromscratch)
 {
-  evaluateLogAndStore(P, P.G, P.L);
+  evaluateLogAndStore(P, log_gl.G, log_gl.L);
   buf.put(U.first_address(), U.last_address());
   buf.put(d2U.first_address(), d2U.last_address());
   buf.put(FirstAddressOfdU, LastAddressOfdU);

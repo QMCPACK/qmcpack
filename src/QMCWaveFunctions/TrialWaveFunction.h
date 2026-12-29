@@ -80,6 +80,7 @@ public:
   using HessVector   = WaveFunctionComponent::HessVector;
   using LogValue     = WaveFunctionComponent::LogValue;
   using PsiValue     = WaveFunctionComponent::PsiValue;
+  using LogGL        = WaveFunctionComponent::LogGL;
 
   using SPOMap = SPOSet::SPOMap;
 
@@ -91,11 +92,6 @@ public:
     NONFERMIONIC
   };
 
-  ///differential gradients
-  ParticleSet::ParticleGradient G;
-  ///differential laplacians
-  ParticleSet::ParticleLaplacian L;
-
   TrialWaveFunction(const RuntimeOptions& runtime_options, const std::string_view aname = "psi0", bool tasking = false);
 
   // delete copy constructor
@@ -106,16 +102,22 @@ public:
   ~TrialWaveFunction();
 
   inline int size() const { return Z.size(); }
-  inline RealType getPhase() const { return PhaseValue; }
+  inline RealType getPhase() const { return std::imag(log_psi_); }
 
-  inline void setPhase(RealType PhaseValue_new) { PhaseValue = PhaseValue_new; }
+  inline void setPhase(RealType PhaseValue_new) { log_psi_ = LogValue(std::real(log_psi_), PhaseValue_new); }
   void getLogs(std::vector<RealType>& lvals);
   void getPhases(std::vector<RealType>& pvals);
 
   inline RealType getPhaseDiff() const { return PhaseDiff; }
   inline void resetPhaseDiff() { PhaseDiff = 0.0; }
-  inline RealType getLogPsi() const { return log_real_; }
-  inline void setLogPsi(RealType LogPsi_new) { log_real_ = LogPsi_new; }
+  inline RealType getLogPsi() const { return std::real(log_psi_); }
+  inline void setLogPsi(RealType LogPsi_new) { log_psi_ = LogValue(LogPsi_new, std::imag(log_psi_)); }
+  inline LogValue getLogPsiValue() const { return log_psi_; }
+
+  inline ParticleSet::ParticleGradient& getG() { return log_gl_.G; }
+  inline const ParticleSet::ParticleGradient& getG() const { return log_gl_.G; }
+  inline ParticleSet::ParticleLaplacian& getL() { return log_gl_.L; }
+  inline const ParticleSet::ParticleLaplacian& getL() const { return log_gl_.L; }
 
   /** add a WaveFunctionComponent
    * @param aterm a WaveFunctionComponent pointer
@@ -285,11 +287,6 @@ public:
    * @param wf_list vector of wavefunctions
    * @param p_list vector of input particle configurations
    * @param logpsi_list vector of log(std::abs(psi)) of the variable orbitals
-   * @param dummyG_list vector of gradients of log(psi) of the fixed wave functions.
-   * @param dummyL_list vector of laplacians of log(psi) of the fixed wave functions
-   *
-   * The dummyG_list and dummyL_list are only referenced if recompute is true.
-   * If recompute is false, the storage of these lists are needed, but the values can be discarded.
    *
    * @if recompute == true
    *   all orbitals have "evaluateLog" called on them, including the non-optimized ones.
@@ -300,15 +297,13 @@ public:
    * It is assumed that the fixed components are stored elsewhere.  See mw_evaluateDeltaLogSetup defined above.
    * Nonlocal pseudopotential evaluation requires temporary information like matrix inverses, so while
    * the logpsi, G, and L don't change, evaluateLog is called anyways to compute these auxiliary quantities from scratch.
-   * logpsi, G, and L associated with these non-optimizable orbitals are discarded explicitly and with dummy variables.
+   * logpsi, G, and L associated with these non-optimizable orbitals are discarded using internal dummy buffers.
    */
 
 
   static void mw_evaluateDeltaLog(const RefVectorWithLeader<TrialWaveFunction>& wf_list,
                                   const RefVectorWithLeader<ParticleSet>& p_list,
                                   std::vector<RealType>& logpsi_list,
-                                  RefVector<ParticleSet::ParticleGradient>& dummyG_list,
-                                  RefVector<ParticleSet::ParticleLaplacian>& dummyL_list,
                                   bool recompute = false);
 
 
@@ -592,14 +587,14 @@ private:
   ///starting index of the scalar buffer
   size_t BufferCursor_scalar;
 
-  ///sign of the trial wave function
-  RealType PhaseValue;
-
   ///diff of the phase of the trial wave function during ratio calls
   RealType PhaseDiff;
 
-  ///real part of trial wave function log
-  RealType log_real_;
+  ///log psi value of the trial wave function
+  LogValue log_psi_{0.0};
+
+  ///gradient and laplacian of the trial wave function
+  LogGL log_gl_;
 
   /// if true, using internal tasking implementation
   const bool use_tasking_;
@@ -624,13 +619,8 @@ private:
       int id);
   /** }@ */
 
-  // helper function for extrating a list of gradients from a list of TrialWaveFunction
-  static RefVector<ParticleSet::ParticleGradient> extractGRefList(
-      const RefVectorWithLeader<TrialWaveFunction>& wf_list);
-
-  // helper function for extracting a list of laplacian from a list of TrialWaveFunction
-  static RefVector<ParticleSet::ParticleLaplacian> extractLRefList(
-      const RefVectorWithLeader<TrialWaveFunction>& wf_list);
+  // helper function for extracting a list of LogGL from a list of TrialWaveFunction
+  static RefVector<LogGL> extractLogGLRefList(const RefVectorWithLeader<TrialWaveFunction>& wf_list);
 
   std::unique_ptr<TWFFastDerivWrapper> twf_fastderiv_;
 };
