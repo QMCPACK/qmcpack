@@ -305,7 +305,13 @@ EOF
 
     # Add ctest concurrent parallel jobs
     # 4 for Linux and macOS GitHub Actions free runners
-    ctest --output-on-failure $TEST_LABEL -j 4
+    if [[ "${GH_JOBNAME}" =~ (-Gcov) ]]
+    then
+      # Skip all tests with more than 1 thread in coverage builds
+      ctest --output-on-failure $TEST_LABEL -E '[-_]t([2-9]|[1-9][0-9]+)(-|$)' -j 4
+    else
+      ctest --output-on-failure $TEST_LABEL -j 4
+    fi
     ;;
   
   # Generate coverage reports
