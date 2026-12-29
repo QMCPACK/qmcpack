@@ -171,8 +171,8 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
               for (int iw = 0; iw < num_walkers; ++iw)
               {
                 // Reverse displacement is -delta, so its squared residual is |delta + d(R')|^2.
-                const auto residual = walker_deltas.positions[iat * num_walkers + iw] +
-                    drifts[(iat - first) * num_walkers + iw];
+                const auto residual =
+                    walker_deltas.positions[iat * num_walkers + iw] + drifts[(iat - first) * num_walkers + iw];
                 log_gb[iw] -= dot(residual, residual) * taus.oneover2tau;
               }
           }
@@ -195,7 +195,7 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
             const RealType log_green_weight = use_drift ? log_gb[iw] - log_gf[iw] : 0;
             const RealType probability =
                 std::exp(2.0 * (walker_twfs[iw].getLogPsi() - old_logpsi[iw]) + log_green_weight);
-            is_accepted[iw]            = step_context.get_random_gen()() < probability;
+            is_accepted[iw] = step_context.get_random_gen()() < probability;
           }
           // All particles in a walker share the all-particle transaction decision.
           if (is_accepted[iw])
@@ -423,7 +423,9 @@ void VMCBatched::process(xmlNodePtr node)
 size_t VMCBatched::compute_samples_per_rank(const size_t num_blocks,
                                             const size_t samples_per_block,
                                             const size_t local_walkers)
-{ return num_blocks * samples_per_block * local_walkers; }
+{
+  return num_blocks * samples_per_block * local_walkers;
+}
 
 
 /** Runs the actual VMC section
