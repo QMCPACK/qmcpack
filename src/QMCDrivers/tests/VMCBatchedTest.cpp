@@ -39,13 +39,13 @@
 #include "Utilities/RandomGenerator.h"
 #include "Utilities/StdRandom.h"
 #include "Utilities/for_testing/Catch2Approx.h"
+#include "Utilities/for_testing/NativeInitializerPrint.hpp"
 #include "HamiltonianPool.h"
 #include "ParticleSetPool.h"
 #include "WaveFunctionPool.h"
 
 #include <array>
 #include <cmath>
-#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -562,21 +562,20 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
     // There are 27 xyz scalars, hence 28 Box-Muller uniform draws per substep.
     StdRandom<QMCTraits::FullPrecRealType> generator(911);
     std::ostringstream uniforms, gaussians;
-    uniforms << std::setprecision(17) << "inline constexpr double allp_uniforms[3][28] = {\n";
-    gaussians << std::setprecision(17) << "inline constexpr double allp_gaussians[3][9][3] = {\n";
+    uniforms << "inline constexpr double allp_uniforms[3][28] = {\n";
+    gaussians << "inline constexpr double allp_gaussians[3][9][3] = {\n";
     for (int step = 0; step < nsubsteps; ++step)
     {
       auto gaussian_generator = generator;
-      uniforms << "  {";
-      for (int j = 0; j < 28; ++j)
-        uniforms << (j ? ", " : "") << generator();
-      uniforms << "},\n";
-      // Print full-precision literals even when regenerating in a mixed build.
+      std::vector<QMCTraits::FullPrecRealType> uniform_row(28);
+      for (auto& uniform : uniform_row)
+        uniform = generator();
+      uniforms << "  " << NativePrint(uniform_row) << ",\n";
       std::vector<TinyVector<QMCTraits::FullPrecRealType, OHMMS_DIM>> noise(9);
       makeGaussRandomWithEngine(noise, gaussian_generator);
       gaussians << "  {\n";
       for (const auto& r : noise)
-        gaussians << "    {" << r[0] << ", " << r[1] << ", " << r[2] << "},\n";
+        gaussians << "    " << NativePrint(r) << ",\n";
       gaussians << "  },\n";
     }
     std::cout << uniforms.str() << "};\n" << gaussians.str() << "};\n";
