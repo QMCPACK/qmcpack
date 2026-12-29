@@ -303,9 +303,15 @@ EOF
        source /opt/intel2020/mkl/bin/mklvars.sh intel64
     fi
 
-    # Add ctest concurrent parallel jobs 
+    # Add ctest concurrent parallel jobs
     # 4 for Linux and macOS GitHub Actions free runners
-    ctest --output-on-failure $TEST_LABEL -j 4
+    if [[ "${GH_JOBNAME}" =~ (-Gcov) ]]
+    then
+      # Run only t1 and t2 tests in coverage builds (higher thread counts add little coverage)
+      ctest --output-on-failure $TEST_LABEL -E '[-_]t([3-9]|[1-9][0-9]+)(-|$)' -j 4
+    else
+      ctest --output-on-failure $TEST_LABEL -j 4
+    fi
     ;;
   
   # Generate coverage reports
@@ -315,7 +321,7 @@ EOF
     # see https://gcovr.com/en/stable/faq.html#why-does-c-code-have-so-many-uncovered-branches
     # set suspicious hits threshold=2^40
     # see https://gcovr.com/en/stable/manpage.html#gcov-options
-    gcovr --exclude-unreachable-branches --exclude-throw-branches --gcov-ignore-errors=source_not_found --gcov-ignore-parse-errors=suspicious_hits.warn_once_per_file --gcov-suspicious-hits-threshold=1099511627776 --root=${GITHUB_WORKSPACE}/.. --xml-pretty -o coverage.xml
+    gcovr -j 4 --exclude '.*/external_codes/' --exclude '.*/tests/' --exclude '.*/catch2/' --exclude-unreachable-branches --exclude-throw-branches --gcov-ignore-errors=source_not_found --gcov-ignore-parse-errors=suspicious_hits.warn_once_per_file --gcov-suspicious-hits-threshold=1099511627776 --root=${GITHUB_WORKSPACE}/.. --xml-pretty -o coverage.xml
     du -hs coverage.xml
     #cat coverage.xml
     python3-coverage combine nexus/nexus/tests/.coverage*
