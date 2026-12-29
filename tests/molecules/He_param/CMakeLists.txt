@@ -21,23 +21,6 @@ if(NOT QMC_MIXED_PRECISION)
     SCALAR_VALUES
     HE_BSPLINE_PARAM)
 
-  # Check the parameter gradient code for the legacy driver
-  qmc_run_and_check_custom_scalar(
-    BASE_NAME
-    short-He_ae-sd_lcao_jas-opt_param_grad
-    BASE_DIR
-    "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-    INPUT_FILE
-    He_param_grad_legacy_driver.xml
-    PROCS
-    1
-    THREADS
-    16
-    SERIES
-    0
-    SCALAR_VALUES
-    HE_BSPLINE_PARAM)
-
   #  Test loading from variational parameter file
   check_python_reqs(h5py he_param_h5 add_h5_tests)
   if(add_h5_tests)
@@ -81,38 +64,6 @@ if(NOT QMC_MIXED_PRECISION)
 
     list(APPEND HE_ORB_ROT_PARAM rot-spo-up_orb_rot_0000_0001_r -0.218 0.01) # scalar name, value, error
     list(APPEND HE_ORB_ROT_PARAM rot-spo-down_orb_rot_0000_0001_r -0.218 0.01) # scalar name, value, error
-
-    qmc_run_and_check_custom_scalar(
-      BASE_NAME
-      short-He_ae-sd_lcao_orb_rot_noj-opt_param_grad
-      BASE_DIR
-      "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      INPUT_FILE
-      He_orb_rot_param_grad_legacy.xml
-      PROCS
-      1
-      THREADS
-      1
-      SERIES
-      0
-      SCALAR_VALUES
-      HE_ORB_ROT_PARAM)
-
-    qmc_run_and_check_custom_scalar(
-      BASE_NAME
-      short-He_ae-sd_lcao_orb_rot_noj-opt_param_grad
-      BASE_DIR
-      "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      INPUT_FILE
-      He_orb_rot_param_grad_legacy.xml
-      PROCS
-      1
-      THREADS
-      16
-      SERIES
-      0
-      SCALAR_VALUES
-      HE_ORB_ROT_PARAM)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME
@@ -168,22 +119,6 @@ if(NOT QMC_MIXED_PRECISION)
     list(APPEND HE_ORB_ROT_JASTROW_PARAM rot-spo-up_orb_rot_0000_0001_r 0.078 0.02) # scalar name, value, error
     list(APPEND HE_ORB_ROT_JASTROW_PARAM rot-spo-down_orb_rot_0000_0001_r 0.078 0.02)
     list(APPEND HE_ORB_ROT_JASTROW_PARAM jud_b -0.106 0.013)
-
-    qmc_run_and_check_custom_scalar(
-      BASE_NAME
-      short-He_ae-sd_lcao_orb_rot_jas-opt_param_grad
-      BASE_DIR
-      "${qmcpack_SOURCE_DIR}/tests/molecules/He_param"
-      INPUT_FILE
-      He_orb_rot_jastrow_param_grad_legacy.xml
-      PROCS
-      1
-      THREADS
-      16
-      SERIES
-      0
-      SCALAR_VALUES
-      HE_ORB_ROT_JASTROW_PARAM)
 
     qmc_run_and_check_custom_scalar(
       BASE_NAME

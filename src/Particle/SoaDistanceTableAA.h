@@ -52,6 +52,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
     }
   }
 
+  /// No-op: DistanceTableAA computes rows on the fly from coordinates.
   inline void evaluate(const DynamicCoordinates& coords) override { assert(coords.size() == num_targets_); }
 
   using DistanceTableAA::evalRow;
@@ -247,18 +248,8 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
       dt_list[iw].move(p_list[iw], rnew_list[iw], iat, prepare_old);
   }
 
+  /// No-op: DistanceTableAA computes rows on the fly from coordinates.
   inline void update(IndexType iat) override {}
-
-  void updatePartial(IndexType jat, bool from_temp) override {}
-
-  void mw_updatePartial(const RefVectorWithLeader<DistanceTable>& dt_list,
-                        IndexType jat,
-                        const std::vector<bool>& from_temp) override
-  {}
-
-  void mw_finalizePbyP(const RefVectorWithLeader<DistanceTable>& dt_list,
-                       const RefVectorWithLeader<ParticleSet>& p_list) const override
-  {}
 
 private:
   /// whether the owning ParticleSet uses OpenMP target offload coordinates

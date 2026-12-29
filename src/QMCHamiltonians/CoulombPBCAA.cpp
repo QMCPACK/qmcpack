@@ -189,14 +189,6 @@ void CoulombPBCAA::deleteParticleQuantities()
 }
 #endif
 
-void CoulombPBCAA::informOfPerParticleListener()
-{
-  if (use_offload_)
-    throw UniformCommunicateError(
-        "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
-  OperatorBase::informOfPerParticleListener();
-}
-
 CoulombPBCAA::Return_t CoulombPBCAA::evaluate(ParticleSet& P)
 {
   if (is_active)
@@ -255,13 +247,12 @@ void CoulombPBCAA::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase
   auto name(o_leader.getName());
   Vector<RealType>& v_sample = o_leader.mw_res_handle_.getResource().v_sample;
   const auto& pp_consts      = o_leader.mw_res_handle_.getResource().pp_consts;
-  auto num_species           = p_leader.getSpeciesSet().getTotalNum();
   v_sample.resize(num_centers);
 
   // This lambda is mostly about getting a handle on what is being
   // touched by the per particle evaluation.
   // v_sample is updated as a side effect
-  auto evaluate_walker = [num_species, num_centers, name, &v_sample,
+  auto evaluate_walker = [num_centers, &v_sample,
                           &pp_consts](const int iw, const CoulombPBCAA& cpbcaa, const ParticleSet& pset,
                                       Matrix<RealType>& pp_sr_values) -> RealType {
     mRealType Vsr = 0.0;
@@ -705,12 +696,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       throw std::runtime_error(msg.str());
     }
     // perform long-range Madelung sum
-    // For a self-pair (r_i - r_i = 0), |e^{i k.r}|^2 = 1 for every k.
-    const auto& kshell = Ps.getSimulationCell().getKLists().getKShell();
-    const size_t nk    = kshell[lr_aa_->MaxKshell];
-    std::vector<RealType> ones(nk, 1.0);
-    std::vector<RealType> zeros(nk, 0.0);
-    v1 = lr_aa_->evaluate_slab(0, kshell, ones.data(), zeros.data(), ones.data(), zeros.data());
+    v1 = lr_aa_->evaluate_slab_r0(Ps.getSimulationCell().getKLists().getKShell());
     if (report)
       app_log() << "   LR Madelung = " << v1 << std::endl;
     madelung_constant_ = 0.5 * (v1 - vl_r0);
@@ -924,35 +910,17 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalLR(const ParticleSet& P) const
   if (quasi2d)
   {
     const auto& klists = P.getSimulationCell().getKLists();
-    const auto& kshell = klists.getKShell();
-    const auto& kpts   = klists.getKptsCart();
-    const size_t nk    = kshell[lr_aa_->MaxKshell];
-    Matrix<RealType> eikr_r(NumCenters, nk);
-    Matrix<RealType> eikr_i(NumCenters, nk);
-    std::vector<RealType> phiV(nk);
-    for (int i = 0; i < NumCenters; ++i)
-    {
-      const auto& pos = P.R[i];
-      for (size_t ki = 0; ki < nk; ++ki)
-        phiV[ki] = dot(kpts[ki], pos);
-      eval_e2iphi(nk, phiV.data(), eikr_r[i], eikr_i[i]);
-    }
+    const auto& lrbox  = P.getLRBox();
     const auto& d_aa(P.getDistTableAA(d_aa_ID));
     DistanceTable::DistRow dist(NumCenters);
     DistanceTable::DisplRow dr(NumCenters);
+    PhaseFactors1D<OHMMS_DIM, 64, RealType> phase1d(klists.getMMax());
     // need 1/2 \sum_{i,j} v_E(r_i - r_j)
     //distance table handles jat<iat
     for (int iat = 1; iat < NumCenters; ++iat)
     {
-      mRealType u        = 0;
-      const int slab_dir = OHMMS_DIM - 1;
       d_aa.evalRow(P, iat, dist, dr, 0, iat);
-      for (int jat = 0; jat < iat; ++jat)
-      {
-        const RealType z = std::abs(dr[jat][slab_dir]);
-        u += Zat[jat] * lr_aa_->evaluate_slab(z, kshell, eikr_r[iat], eikr_i[iat], eikr_r[jat], eikr_i[jat]);
-      }
-      res += Zat[iat] * u;
+      res += Zat[iat] * lr_aa_->evaluate_slab(lrbox, klists, dr, iat, Zat.data(), phase1d);
     }
   }
   else
@@ -1000,11 +968,16 @@ void CoulombPBCAA::evalPerParticleConsts(Vector<RealType>& pp_consts) const
   }
 }
 
-void CoulombPBCAA::createResource(ResourceCollection& collection) const
+void CoulombPBCAA::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<CoulombPBCAAMultiWalkerResource>();
-  if (hasListener())
+  if (has_per_particle_listener)
+  {
+    if (use_offload_)
+      throw UniformCommunicateError(
+          "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
     evalPerParticleConsts(new_res->pp_consts);
+  }
   auto resource_index = collection.addResource(std::move(new_res));
 }
 

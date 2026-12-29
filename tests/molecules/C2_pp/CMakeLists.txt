@@ -31,18 +31,18 @@ if(NOT QMC_COMPLEX)
   )
 
   qmc_run_and_check(
-    BASE_NAME short-C2_pp-msd_lcao_H5_no_precompute_jas-vmc
+    BASE_NAME short-C2_pp-msd_lcao_H5_adjoint_jas-vmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    INPUT_FILE vmc_short_pp_msd_no_precompute_jas-H5.xml
+    INPUT_FILE vmc_short_pp_msd_adjoint_jas-H5.xml
     THREADS 16
     SERIES 1
     SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC
   )
 
   qmc_run_and_check(
-    BASE_NAME short-C2_pp-msd_lcao_H5_no_precompute_jas-vmcbatch
+    BASE_NAME short-C2_pp-msd_lcao_H5_adjoint_jas-vmcbatch
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/molecules/C2_pp"
-    INPUT_FILE vmcbatch_short_pp_msd_no_precompute_jas-H5.xml
+    INPUT_FILE vmcbatch_short_pp_msd_adjoint_jas-H5.xml
     THREADS 16
     SERIES 1
     SCALAR_VALUES C2_PP_MSDJ_SHORT # VMC

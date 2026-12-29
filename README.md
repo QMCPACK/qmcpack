@@ -175,10 +175,6 @@ before doing significant production. i.e. Check the details below.
  * Additional QMCPACK options
 
 ```
-     BUILD_AFQMC            ON/OFF(default). Build the Auxiliary-Field Quantum Monte Carlo (AFQMC) feature
-     BUILD_AFQMC_WITH_NCCL  ON/OFF(default). Enable the optimized code path using NVIDIA Collective Communications Library (NCCL) in AFQMC.
-                            AFQMC and CUDA features required to enable this feature.
-     BUILD_AFQMC_HIP        ON/OFF(default). Enable HIP accelerated code paths in AFQMC. AFQMC feature required to enable this feature.
      QE_BIN                 Location of Quantum Espresso binaries including pw2qmcpack.x
      RMG_BIN                Location of RMG binary
      QMC_DATA               Specify data directory for QMCPACK performance and integration tests

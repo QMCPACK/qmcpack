@@ -7,16 +7,16 @@
          <determinantset>
             <backflow>
               <transformation name="eHB" type="e-I" function="Bspline" source="ion0">
-                 <correlation elementType="H" cusp="0.0" size="8" rcut="1.0">
-                  <coefficients id="eHB" type="Array" optimize="yes"> -0.1349616539 0.562543132 4.498150068 -2.365949206 0.1280416296 -2.505145091 -0.2105998446 0.1706986905</coefficients>
+                 <correlation elementType="H" cusp="0.0" size="4" rcut="1.0">
+                  <coefficients id="eHB" type="Array" optimize="yes"> -0.6357299012 -0.2731297642 0.05270814292 0.07194474265</coefficients>
                  </correlation>
               </transformation>
               <transformation name="eeB" type="e-e" function="Bspline">
-                 <correlation speciesA="u" speciesB="u" cusp="0.0" size="8" rcut="1.0">
-                  <coefficients id="uuB" type="Array" optimize="yes"> 0.09613117178 0.0693866824 0.03976341355 -0.1578720818 -0.1120235231 13.24533331 5.283126684 2.992642806</coefficients>
+                 <correlation speciesA="u" speciesB="u" cusp="0.0" size="4" rcut="1.0">
+                  <coefficients id="uuB" type="Array" optimize="yes"> 0.06522124928 0.1110872347 -0.01376099737 -0.01082876501</coefficients>
                  </correlation>
-                 <correlation speciesA="u" speciesB="d" cusp="0.0" size="8" rcut="1.0">
-                  <coefficients id="udB" type="Array" optimize="yes"> -0.03879904012 -0.09432225943 -2.223360634 -0.3871959219 -0.7706656042 0.1010208617 -0.7008939631 -0.2794575429</coefficients>
+                 <correlation speciesA="u" speciesB="d" cusp="0.0" size="4" rcut="1.0">
+                  <coefficients id="udB" type="Array" optimize="yes"> 0.2351424739 0.1085274133 0.01676550479 -0.001368636373</coefficients>
                  </correlation>
               </transformation>
             </backflow>

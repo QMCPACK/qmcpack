@@ -39,12 +39,13 @@ public:
   void fillFk(const KContainer& KList);
 
   // z-dependent long-range part
-  mRealType evaluate_slab(pRealType z,
-                          const std::vector<int>& kshell,
-                          const pRealType* restrict rk1_r,
-                          const pRealType* restrict rk1_i,
-                          const pRealType* restrict rk2_r,
-                          const pRealType* restrict rk2_i) const override;
+  mRealType evaluate_slab_r0(const std::vector<int>& kshell) const override;
+  mRealType evaluate_slab(const Lattice& lrbox,
+                          const KContainer& klists,
+                          const VectorSoaContainer<pRealType, OHMMS_DIM>& dr,
+                          size_t n_pairs,
+                          const pRealType* restrict charges,
+                          PhaseFactors1D<OHMMS_DIM, 64, pRealType>& phase1d) const override;
 
   // begin required overrides
   inline mRealType srDf(mRealType r, mRealType rinv) const override

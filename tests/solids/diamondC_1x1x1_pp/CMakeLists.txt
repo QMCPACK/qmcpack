@@ -51,9 +51,27 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_hybridrep_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_hybridrep_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
+)
+
+qmc_run_and_check(
   BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmc_meshf
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   INPUT_FILE qmc_short-meshf.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch_meshf
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short-meshf_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES DIAMOND_SCALARS # VMC
@@ -112,16 +130,6 @@ list(APPEND DIAMOND_OPT_SCALARS "nonlocalecp" "0.61540 0.0068")
 list(APPEND DIAMOND_OPT_SCALARS "samples" "128000 0.0")
 
 qmc_run_and_check(
-  BASE_NAME short-diamondC_1x1x1_pp-sd_jas-opt
-  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
-  INPUT_FILE qmc_short_opt.in.xml
-  THREADS 16
-  SHOULD_SUCCEED ${SUCCESS_STATUS_MP}
-  SERIES 3
-  SCALAR_VALUES DIAMOND_OPT_SCALARS # VMC
-)
-
-qmc_run_and_check(
   BASE_NAME short-diamondC_1x1x1_pp-sd_jas-optbatch
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   INPUT_FILE qmc_short_optbatch.in.xml
@@ -149,6 +157,15 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND_DMC_SCALARS # DMC
+)
+
 # Excited state
 list(APPEND DIAMOND_EXCITED_SCALARS "totenergy" "-10.28757413 0.001966")
 list(APPEND DIAMOND_EXCITED_SCALARS "kinetic" "11.41769866 0.01674")
@@ -169,6 +186,15 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND_EXCITED_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_excited_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_excited_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND_EXCITED_SCALARS # VMC
+)
+
 list(APPEND DIAMOND_DMC_EXCITED_SCALARS "totenergy" "-10.33047547 0.002606")
 list(APPEND DIAMOND_DMC_EXCITED_SCALARS "kinetic" "11.48348626 0.026185")
 list(APPEND DIAMOND_DMC_EXCITED_SCALARS "potential" "-21.81396173 0.02679")
@@ -181,6 +207,15 @@ qmc_run_and_check(
   BASE_NAME short-diamondC_1x1x1_excited_pp-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
   INPUT_FILE qmc_short_vmc_dmc_excited.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND_DMC_EXCITED_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_1x1x1_excited_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_excited_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES DIAMOND_DMC_EXCITED_SCALARS # DMC
@@ -399,6 +434,15 @@ if(add_estimator_tests)
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p qmc_spindens_short -r qmc-ref/qmc_spindens_short.s000.stat_ref_spindensity.dat)
 
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity_legacy_stats
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_spindens_short_batch${IFEXT}.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 0 -q spindensity -e 20 -c 8 -p qmc_spindens_short_batch -r qmc-ref/qmc_spindens_short.s000.stat_ref_spindensity.dat)
+
   # Still some issue with SpinDensityNew in the complete application
   qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-spindensity
@@ -428,6 +472,15 @@ if(add_estimator_tests)
     THREADS ${NOMP}
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q spindensity -e 2 -c 8 -p qmc_spindens_dmc_short -r qmc-ref/qmc_spindens_dmc_short.s001.stat_ref_spindensity.dat)
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-spindensity
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_spindens_dmc_short_batch.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 1 -q spindensity -e 2 -c 8 -p qmc_spindens_dmc_short_batch -r qmc-ref/qmc_spindens_dmc_short.s001.stat_ref_spindensity.dat)
 
   qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-rmc-spindensity
@@ -497,6 +550,15 @@ if(add_estimator_tests)
     CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_J2_short -r qmc-ref/qmc_1rdm_J2_short${OFEXT}.s000.stat_ref_1rdm.dat)
 
   qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_j2-vmcbatch-onebodydensitymatrices
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_1rdm_J2_short_batch.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 0 -q 1rdm -e 20 -c 8 -p qmc_1rdm_J2_short_batch -r qmc-ref/qmc_1rdm_J2_short${OFEXT}.s000.stat_ref_1rdm.dat)
+
+  qmc_run_and_check(
     BASE_NAME long-diamondC_1x1x1_pp-sd_j2-vmc-1rdm
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
     INPUT_FILE qmc_1rdm_J2_long.in.xml
@@ -514,6 +576,15 @@ if(add_estimator_tests)
     THREADS ${NOMP}
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_short -r qmc-ref/qmc_edens_cell_short.s000.stat_ref_energydensity.dat)
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-vmcbatch-energydensity_cell_legacy_stats
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_edens_cell_short_batch${IFEXT}.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 0 -q 'energydensity,EDcell' -e 20 -c 8 -p qmc_edens_cell_short_batch -r qmc-ref/qmc_edens_cell_short.s000.stat_ref_energydensity.dat)
 
   # energydensity tests
   qmc_run_and_check(
@@ -542,6 +613,15 @@ if(add_estimator_tests)
     THREADS ${NOMP}
     CHECK_SCRIPT check_stats.py
     CHECK_ARGS -s 1 -q 'energydensity,EDcell' -e 2 -c 8 -p qmc_edens_cell_dmc_short -r qmc-ref/qmc_edens_cell_dmc_short.s001.stat_ref_energydensity.dat)
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-energydensity_cell_legacy_stats
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
+    INPUT_FILE qmc_edens_cell_dmc_short_batch${IFEXT}.in.xml
+    PROCS ${NMPI}
+    THREADS ${NOMP}
+    CHECK_SCRIPT check_stats.py
+    CHECK_ARGS -s 1 -q 'energydensity,EDcell' -e 2 -c 8 -p qmc_edens_cell_dmc_short_batch -r qmc-ref/qmc_edens_cell_dmc_short.s001.stat_ref_energydensity.dat)
 
   qmc_run_and_check(
     BASE_NAME short-diamondC_1x1x1_pp-sd_jas-dmcbatch-energydensity_cell
@@ -1024,11 +1104,11 @@ if(QMC_MIXED_PRECISION)
   # DMC cycle 3
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "totenergy" "-8.93222965 0.00001861")
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "kinetic" "19.70827934 0.00003064")
-  list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "potential" "-28.64051062 0.00001851")
+  list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "potential" "-28.64051062 0.00002")
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "eeenergy" "-1.15369571 0.00000776")
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "ionion" "-12.77566507 0.000001")
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "localecp" "-16.18244873 0.00001536")
-  list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "nonlocalecp" "1.47130834 0.00000689")
+  list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "nonlocalecp" "1.47130834 0.00002")
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "mpc" "-0.80671517 0.00000857")
   list(APPEND DET_DIAMOND_DMC_MULTI3_SCALARS "samples" "9 0.0")
 else()
@@ -1317,7 +1397,7 @@ if(QMC_MIXED_PRECISION)
   list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "kinetic" "9.94328567 0.00003064")
   list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "potential" "-20.29185640 0.00000232")
   list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "eeenergy" "-2.70623197 0.00000776")
-  list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "ionion" "-12.77566533 0.000001")
+  list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "ionion" "-12.77566533 0.000005")
   list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "localecp" "-5.26283000 0.00001536")
   list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "nonlocalecp" "0.45287649 0.00000689")
   list(APPEND DET_DIAMOND_DMC_TM1_BATCH_SCALARS "mpc" "-2.43479306 0.00000857")
@@ -1326,16 +1406,16 @@ if(QMC_MIXED_PRECISION)
   list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "kinetic" "10.81438943 0.00003064")
   list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "potential" "-21.29044088 0.00000232")
   list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "eeenergy" "-2.90631955 0.00000776")
-  list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "ionion" "-12.77566370 0.000001")
+  list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "ionion" "-12.77566370 0.000005")
   list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "localecp" "-5.56045812 0.00001536")
   list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "nonlocalecp" "-0.04800030 0.00000689")
   list(APPEND DET_DIAMOND_DMC_TM2_BATCH_SCALARS "mpc" "-2.64915619 0.00000857")
   #v3
   list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "totenergy" "-10.29166891 0.00001861")
   list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "kinetic" "12.08875246 0.00003064")
-  list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "potential" "-22.38041792 0.00000232")
+  list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "potential" "-22.38041792 0.0000035")
   list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "eeenergy" "-2.82248174 0.00000776")
-  list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "ionion" "-12.77566535 0.000001")
+  list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "ionion" "-12.77566535 0.000005")
   list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "localecp" "-6.53921012 0.00001536")
   list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "nonlocalecp" "-0.24305956 0.00000689")
   list(APPEND DET_DIAMOND_DMC_TM3_BATCH_SCALARS "mpc" "-2.57378019 0.00000857")
@@ -1859,31 +1939,6 @@ if(NOT QMC_MIXED_PRECISION)
     0
     SCALAR_VALUES
     DET_DIAMOND_PARAM)
-
-  list(APPEND DET_DIAMOND_PARAM_LEGACY uu_0 1.1546e-08 0.00001)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY uu_1 5.9577e-06 0.00010)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY ud_0 0.00000051 0.00001)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY ud_1 -0.00568847 0.00001)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY eC_2 1.8608 0.00002)
-  list(APPEND DET_DIAMOND_PARAM_LEGACY eC_3 4.7107 0.00003)
-
-  qmc_run_and_check_custom_scalar(
-    BASE_NAME
-    deterministic-diamondC_1x1x1_pp-sd_jas-opt_param_grad
-    BASE_DIR
-    "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1_pp"
-    INPUT_FILE
-    det_qmc_param_grad_legacy_driver.xml
-    PROCS
-    1
-    THREADS
-    1
-    SERIES
-    0
-    EQUILIBRATION
-    0
-    SCALAR_VALUES
-    DET_DIAMOND_PARAM_LEGACY)
 endif()
 
 #

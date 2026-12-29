@@ -53,7 +53,7 @@ TEST_CASE("TWFFastDerivWrapper buildIntermediates without virtual orbitals", "[w
   mdd.createDetData(0, configs, c2nodes_unsorted, c2nodes_sorted);
 
   const std::vector<IndexType> mdd_spo_ids{0};
-  const std::vector<const MultiDiracDeterminant*> mdds{&mdd};
+  const std::vector<TWFFastDerivWrapper::MultiDiracDetView> mdds{TWFFastDerivWrapper::MultiDiracDetView::from(mdd)};
 
   std::vector<ValueVector> dvals_O(1, ValueVector(1));
   dvals_O[0][0] = 1.0;

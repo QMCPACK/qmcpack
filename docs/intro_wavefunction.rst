@@ -43,22 +43,22 @@ is any of the Jastrow functions (described in :ref:`jastrow`).  The antisymmetri
    :caption: wavefunction XML element skeleton.
    :name: wavefunction.skeleton.xml
 
+   <!-- Attributes and other details omitted. -->
    <wavefunction>
-     <sposet_collection ...>
-       <sposet ...>
-         ...
+     <sposet_collection>
+       <sposet>
+         <!-- ... -->
        </sposet>
      </sposet_collection>
      <determinantset>
-       <slaterdeterminant ...>
-         ...
+       <slaterdeterminant>
+         <!-- ... -->
        </slaterdeterminant>
        <backflow>
-         ...
+         <!-- ... -->
        </backflow>
      </determinantset>
-     <jastrow ...>
-     </jastrow>
+     <jastrow/>
    </wavefunction>
 
 .. _singleparticle:
@@ -82,10 +82,10 @@ sposet_collection input style
   :caption: SPO XML element framework.
   :name: spo.collection.xml
 
-  <!-- build a sposet collection of type bspline. /-->
-  <sposet_collection type="bspline" ...>
-    <sposet name="spo-up" ... /sposet>
-    ...
+  <!-- Build a B-spline SPO collection. Additional attributes omitted. -->
+  <sposet_collection type="bspline">
+    <sposet name="spo-up"/>
+    <!-- ... -->
   </sposet_collection>
 
 The ``sposet_collection`` element forms the container for ``sposet`` and a few other tags.
@@ -236,7 +236,7 @@ The input XML block for the spline SPOs is given in :ref:`spline.spo.xml`. A lis
 ``sposet_collection`` element:
 
 .. _table3:
-.. table::
+.. table:: Options for the ``sposet_collection`` XML-block associated with B-spline single particle orbital sets.
 
   +-----------------+------------------+
   | Parent elements | ``wavefunction`` |
@@ -273,8 +273,6 @@ attribute:
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
 | ``skip_checks``             | Text       | Yes/no                   | No      | skips checks for ion information in h5    |
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
-
-.. centered:: Table 3 Options for the ``sposet_collection`` XML-block associated with B-spline single particle orbital sets.
 
 Additional information:
 
@@ -432,9 +430,10 @@ A list of options for ``sposet_collection`` is given in :numref:`table4`.
    :caption: Basic input block for ``sposet_collection`` for LCAO.
    :name: spo.lcao.xml
 
-   <sposet_collection type="MolecularOrbital" ...>
-     <basisset name="LCAOBSet" ...>
-       ...
+   <!-- Additional attributes omitted. -->
+   <sposet_collection type="MolecularOrbital">
+     <basisset name="LCAOBSet">
+       <!-- ... -->
      </basisset>
      <sposet name="spo" basisset="LCAOBSet" size="1">
        <occupation mode="ground"/>
@@ -447,13 +446,13 @@ A list of options for ``sposet_collection`` is given in :numref:`table4`.
 
 The definition of the set of atom-centered basis functions is given by the ``basisset`` block and the ``sposet`` defined within ``sposet_collection``.
 The ``basisset`` input block is composed from a collection of ``atomicBasisSet`` input blocks, one for each atomic species in the simulation where basis functions are centered.
-The general structure for ``basisset`` and ``atomicBasisSet`` are given in :ref:`Listing 4 <Listing 4>`, and the corresponding lists of options are given in
+The general structure for ``basisset`` and ``atomicBasisSet`` are given in :numref:`Listing 4`, and the corresponding lists of options are given in
 :numref:`table5` and :numref:`table6`.
 
 ``sposet_collection`` element:
 
 .. _table4:
-.. table::
+.. table:: Options for the ``sposet_collection`` XML-block associated with atom-centered single particle orbital sets.
 
   +-----------------+---------------------------+
   | Parent elements | ``wavefunction``          |
@@ -478,8 +477,6 @@ Attribute:
 +--------------------+--------------+---------------+-------------+------------------------------------------------+
 | ``cuspCorrection`` | Text         | Yes/no        | No          | Apply cusp correction scheme to ``sposet``?    |
 +--------------------+--------------+---------------+-------------+------------------------------------------------+
-
-.. centered:: Table 4 Options for the ``sposet_collection`` XML-block associated with atom-centered single particle orbital sets.
 
 
 - type
@@ -516,7 +513,7 @@ Attribute:
 ``basisset`` element:
 
 .. _table5:
-.. table::
+.. table:: Options for the ``basisset`` XML-block associated with atom-centered single particle orbital sets.
 
   +-----------------+----------------------+
   | Parent elements | ``sposet_collection``|
@@ -532,12 +529,10 @@ Attribute:
 | ``name`` / ``id`` | Text         | *Any*      | " "         | Name of atom-centered basis set  |
 +-------------------+--------------+------------+-------------+----------------------------------+
 
-.. centered:: Table 5 Options for the ``basisset`` XML-block associated with atom-centered single particle orbital sets.
-
 ``AtomicBasisSet`` element:
 
 .. _table6:
-.. table::
+.. table:: Options for the ``atomicBasisSet`` XML-block.
 
   +-----------------+--------------------------+
   | Parent elements | ``basisset``             |
@@ -562,8 +557,6 @@ Attribute:
 +-------------------------+--------------+------------+-------------+---------------------------------------------+
 | ``normalized``          | Text         | Yes/no     | Yes         | Are single particle functions normalized?   |
 +-------------------------+--------------+------------+-------------+---------------------------------------------+
-
-.. centered:: Table 6 Options for the ``atomicBasisSet`` XML-block.
 
 - name/id
     Name of the basis set. Names should be unique.
@@ -591,7 +584,7 @@ Attribute:
 ``basicGroup`` element:
 
 .. _table7:
-.. table::
+.. table:: Options for the ``basisGroup`` XML-block.
 
   +-----------------+-------------------+
   | Parent elements | ``AtomicBasisSet``|
@@ -611,8 +604,6 @@ Attribute:
 | ``n/l/m/s`` | Integer      | *Any*      | 0           | Quantum numbers of basisGroup |
 +-------------+--------------+------------+-------------+-------------------------------+
 
-.. centered:: :numref:`table7` Options for the ``basisGroup`` XML-block.
-
 - type
     Type of input basis radial function. Note that this refers to the type of radial function in the input XML-block, which might not match the radial function generated internally and used in the calculation (if ``transform`` is set to "yes"). Also note that different ``basisGroup`` blocks within a given ``atomicBasisSet`` can have different ``types``.
 
@@ -627,6 +618,7 @@ Attribute:
 
 ``radfunc`` element:
   attributes for ``type`` = *"Gaussian"*:
+
 ``TBDoc``
 
 .. _spo-hybrid:
@@ -661,7 +653,7 @@ Orbitals in region C are computed as the regular B-spline basis described in :re
 
   S(r) = \frac{1}{2}-\frac{1}{2} tanh \left[\alpha\left(\frac{r-r_{\rm A/B}}{r_{\rm B/C}-r_{\rm A/B}}-\frac{1}{2}\right)\right]
 
-To enable hybrid orbital representation, the input XML needs to see the tag ``hybridrep="yes"`` shown in :ref:`Listing 6 <Listing 6>`.
+To enable hybrid orbital representation, the input XML needs to see the tag ``hybridrep="yes"`` shown in :numref:`Listing 6`.
 
 .. code-block:: xml
   :caption: Hybrid orbital representation input example.
@@ -673,7 +665,7 @@ To enable hybrid orbital representation, the input XML needs to see the tag ``hy
     ...
   </sposet_collection>
 
-Second, the information describing the atomic regions is required in the particle set, shown in :ref:`Listing 7 <Listing 7>`.
+Second, the information describing the atomic regions is required in the particle set, shown in :numref:`Listing 7`.
 
 .. code-block:: xml
   :caption: particleset elements for ions with information needed by hybrid orbital representation.
@@ -749,7 +741,7 @@ other than for spline specific settings, the inputs are intended to be compatibl
 +================+============+=====================+==========+==========================================+
 | ``type``       | Text       | pw                  | Required | Type of orbital set.                     |
 +----------------+------------+---------------------+----------+------------------------------------------+
-| ``href``       | Text       | File path           | Required | Orbital HDF5 file.       |
+| ``href``       | Text       | File path           | Required | Orbital HDF5 file.                       |
 +----------------+------------+---------------------+----------+------------------------------------------+
 | ``tilematrix`` | 9 integers | Nonsingular matrix  | Identity | Primitive-to-supercell tiling matrix.    |
 +----------------+------------+---------------------+----------+------------------------------------------+
@@ -860,14 +852,14 @@ Single determinant wavefunctions
 --------------------------------
 
 Placing a single determinant for each spin is the most used ansatz for the antisymmetric part of a trial wavefunction.
-The input XML block for ``slaterdeterminant`` is given in :ref:`Listing 1 <Listing 1>`. A list of options is given in
+The input XML block for ``slaterdeterminant`` is given in :numref:`Listing 1`. A list of options is given in
 :numref:`Table2`.
 
 ``slaterdeterminant`` element:
 
 
 .. _Table2:
-.. table::
+.. table:: Options for the ``slaterdeterminant`` XML-block.
 
      +-----------------+--------------------+
      | Parent elements | ``determinantset`` |
@@ -892,15 +884,14 @@ Attribute:
 +-----------------------+----------+----------+---------+-------------------------------------------+
 
 
-.. centered:: Table 2 Options for the ``slaterdeterminant`` XML-block.
-
 .. code-block:: xml
    :caption: Slaterdeterminant set XML element.
    :name: Listing 1
 
-   <sposet_collection ...>
+   <!-- Additional sposet_collection attributes omitted. -->
+   <sposet_collection>
      <sposet name="spo" size="8">
-       ...
+       <!-- ... -->
      </sposet>
    </sposet_collection>
    <determinantset>
@@ -950,7 +941,6 @@ Multideterminant wavefunctions
 ``multideterminant`` element:
 
 
-.. _Table_msd:
 .. table::
 
      +-----------------+--------------------+
@@ -961,19 +951,20 @@ Multideterminant wavefunctions
 
 Attribute:
 
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| Name                  | Datatype | Values   | Default                  | Description                               |
-+=======================+==========+==========+==========================+===========================================+
-| ``optimize``          | Text     | yes/no   | yes                      | Enable optimization.                      |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| ``spo_up``            | Text     |          |                          | The name of SPO for spin up electrons     |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| ``spo_down``          | Text     |          |                          | The name of SPO for spin down electrons   |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
-| ``algorithm``         | Text     |          | precomputed_table_method | Slater matrix inversion scheme.           |
-+-----------------------+----------+----------+--------------------------+-------------------------------------------+
+.. _Table_msd:
+.. table:: Options for the ``multideterminant`` XML-block.
 
-.. centered:: Table 3 Options for the ``multideterminant`` XML-block.
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | Name                  | Datatype | Values   | Default                  | Description                               |
+   +=======================+==========+==========+==========================+===========================================+
+   | ``optimize``          | Text     | yes/no   | yes                      | Enable optimization.                      |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | ``spo_up``            | Text     |          |                          | The name of SPO for spin up electrons     |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | ``spo_down``          | Text     |          |                          | The name of SPO for spin down electrons   |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
+   | ``algorithm``         | Text     |          | precomputed_table_method | Slater matrix inversion scheme.           |
+   +-----------------------+----------+----------+--------------------------+-------------------------------------------+
 
 Additional information:
 
@@ -987,14 +978,15 @@ Additional information:
    :caption: multideterminant set XML element.
    :name: multideterminant.xml
 
-   <sposet_collection ...>
+   <!-- Additional sposet_collection attributes omitted. -->
+   <sposet_collection>
      <sposet name="spo" size="85">
-       ...
+       <!-- ... -->
      </sposet>
    </sposet_collection>
    <determinantset>
      <multideterminant optimize="yes" spo_up="spo" spo_dn="spo">
-       <detlist size="1487" type="DETS" nca="0" ncb="0" nea="2" neb="2" nstates="85" cutoff="1e-20" href="LiH.orbs.h5">
+       <detlist size="1487" type="DETS" nca="0" ncb="0" nea="2" neb="2" nstates="85" cutoff="1e-20" href="LiH.orbs.h5"/>
      </multideterminant>
    </determinantset>
 
@@ -1083,10 +1075,11 @@ Attribute:
    :caption: Orbital Rotation XML element.
    :name: Listing 1R
 
-   <sposet_collection ...>
+   <!-- Additional sposet_collection attributes omitted. -->
+   <sposet_collection>
      <rotated_sposet name="rot_spo">
        <sposet name="spo" size="8">
-         ...
+         <!-- ... -->
        </sposet>
      </rotated_sposet>
    </sposet_collection>
@@ -1236,19 +1229,20 @@ Currently, backflow works only with single-Slater determinant wavefunctions.  Wh
 
 .. code-block:: xml
 
-  <determinantset ... >
-      <!--basis set declarations go here, if there are any -->
+  <!-- Additional determinantset and transformation attributes omitted. -->
+  <determinantset>
+    <!-- Basis set declarations go here, if there are any. -->
 
-      <backflow>
-          <transformation ...>
-            <!--Here is where one and two-body terms are defined -->
-           </transformation>
-       </backflow>
+    <backflow>
+      <transformation>
+        <!-- One- and two-body terms go here. -->
+      </transformation>
+    </backflow>
 
-       <slaterdeterminant>
-           <!--Usual determinant definitions -->
-       </slaterdeterminant>
-   </determinantset>
+    <slaterdeterminant>
+      <!-- Usual determinant definitions go here. -->
+    </slaterdeterminant>
+  </determinantset>
 
 Optimization Tips
 ~~~~~~~~~~~~~~~~~
@@ -1649,7 +1643,7 @@ The name of the particleset holding the ionic positions is "i."
       <var id="LiB" name="B"> 12.78 </var>
       <var id="LiC" name="C">  1.62 </var>
     </correlation>
-    <correlation elementType="H"">
+    <correlation elementType="H">
       <var id="HA" name="A">  0.14 </var>
       <var id="HB" name="B"> 6.88 </var>
       <var id="HC" name="C"> 0.237 </var>
@@ -2255,7 +2249,7 @@ For both the Yukawa and Gaskell RPA Jastrows, the default value for :math:`r_s` 
   :caption: Two body RPA Jastrow with long- and short-ranged parts.
   :name: Listing 13
 
-  <jastrow name=''Jee'' type=''Two-Body'' function=''rpa''>
+  <jastrow name="Jee" type="Two-Body" function="rpa">
   </jastrow>
 
 Three-body Jastrow functions
@@ -2405,3 +2399,5 @@ Example Use Case
         source="ion0" sgroup="H"/>
     </hamiltonian>
   </qmcsystem>
+
+.. include:: deepqmc.inc

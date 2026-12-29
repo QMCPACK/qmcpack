@@ -216,7 +216,7 @@ public:
   std::string getClassName() const override { return "OrbitalImages"; }
 
   //standard interface
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
 
   ///read xml input
   bool put(xmlNodePtr cur) override;

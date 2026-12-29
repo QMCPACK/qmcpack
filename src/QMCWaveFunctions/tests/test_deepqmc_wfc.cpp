@@ -124,17 +124,14 @@ class SerialAllParticleWF : public WaveFunctionComponent
 {
 public:
   std::string getClassName() const override { return "SerialAllParticleWF"; }
-  LogValue evaluateLog(const ParticleSet&, ParticleSet::ParticleGradient&, ParticleSet::ParticleLaplacian&) override
-  {
-    return LogValue(0);
-  }
+  LogValue evaluateLog(const ParticleSet&, LogGL&) override { return LogValue(0); }
   void acceptMove(ParticleSet&, int, bool) override {}
   void restore(int) override {}
   PsiValue ratio(ParticleSet&, int) override { return PsiValue(1); }
   void registerData(ParticleSet&, WFBufferType&) override {}
-  LogValue updateBuffer(ParticleSet&, WFBufferType&, bool) override { return LogValue(0); }
+  LogValue updateBuffer(ParticleSet&, LogGL&, WFBufferType&, bool) override { return LogValue(0); }
   void copyFromBuffer(ParticleSet&, WFBufferType&) override {}
-  void evaluateDerivatives(ParticleSet&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
+  void evaluateDerivatives(ParticleSet&, const LogGL&, const OptVariables&, Vector<ValueType>&, Vector<ValueType>&) override {}
 };
 } // namespace
 
@@ -161,20 +158,27 @@ TEST_CASE("DeepQMCWF batched evaluateLog", "[wavefunction][deepqmc]")
   L0 = 0.0;
   L1 = 0.0;
 
+  WaveFunctionComponent::LogGL log_gl0, log_gl1;
+  log_gl0.G = G0;
+  log_gl0.L = L0;
+  log_gl1.G = G1;
+  log_gl1.L = L1;
+
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(comp0);
   wfc_list.push_back(comp0);
   wfc_list.push_back(comp1);
   RefVectorWithLeader<ParticleSet> p_list(elec0);
   p_list.push_back(elec0);
   p_list.push_back(elec1);
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G0);
-  G_list.push_back(G1);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L0);
-  L_list.push_back(L1);
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl0);
+  log_gl_list.push_back(log_gl1);
 
-  comp0.mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+  comp0.mw_evaluateLog(wfc_list, p_list, log_gl_list);
+  G0 = log_gl0.G;
+  L0 = log_gl0.L;
+  G1 = log_gl1.G;
+  L1 = log_gl1.L;
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_mol_idx == 7);
@@ -232,18 +236,27 @@ TEST_CASE("DeepQMCWF all-particle masked evaluation scatters into the full crowd
   L0 = 0.0;
   L1 = 19.0;
   L2 = 0.0;
+  WaveFunctionComponent::LogGL log_gl0, log_gl1, log_gl2;
+  log_gl0.G = G0;
+  log_gl0.L = L0;
+  log_gl1.G = G1;
+  log_gl1.L = L1;
+  log_gl2.G = G2;
+  log_gl2.L = L2;
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(comp0, {comp0, comp1, comp2});
   RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1, elec2});
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G0);
-  G_list.push_back(G1);
-  G_list.push_back(G2);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L0);
-  L_list.push_back(L1);
-  L_list.push_back(L2);
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl0);
+  log_gl_list.push_back(log_gl1);
+  log_gl_list.push_back(log_gl2);
 
-  comp0.mw_evaluateLogAllParticles(wfc_list, p_list, G_list, L_list, {true, false, true});
+  comp0.mw_evaluateLogAllParticles(wfc_list, p_list, log_gl_list, {true, false, true});
+  G0 = log_gl0.G;
+  L0 = log_gl0.L;
+  G1 = log_gl1.G;
+  L1 = log_gl1.L;
+  G2 = log_gl2.G;
+  L2 = log_gl2.L;
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_batch_size == 2);
@@ -284,8 +297,8 @@ TEST_CASE("all-particle TWF dispatch recovers rejected walkers only", "[wavefunc
   TWFdispatcher dispatcher(true);
   dispatcher.flex_evaluateLogAllParticles(wf_list, p_list, {true, true});
   const auto accepted_log = twf0.getLogPsi();
-  const ParticleSet::ParticleGradient accepted_g(elec0.G);
-  const ParticleSet::ParticleLaplacian accepted_l(elec0.L);
+  const ParticleSet::ParticleGradient accepted_g(twf0.getG());
+  const ParticleSet::ParticleLaplacian accepted_l(twf0.getL());
   ParticleSet::mw_accept_rejectMoveAllParticles(p_list, {true, false});
   dispatcher.flex_accept_rejectMoveAllParticles(wf_list, p_list, {true, false});
   CHECK(bridge->call_count == 2);
@@ -293,8 +306,8 @@ TEST_CASE("all-particle TWF dispatch recovers rejected walkers only", "[wavefunc
   CHECK(twf0.getLogPsi() == Approx(accepted_log));
   CHECK(twf1.getLogPsi() == Approx(2.0));
   for (int idim = 0; idim < OHMMS_DIM; ++idim)
-    CHECK(elec0.G[0][idim] == Approx(accepted_g[0][idim]));
-  CHECK(elec0.L[0] == Approx(accepted_l[0]));
+    CHECK(twf0.getG()[0][idim] == Approx(accepted_g[0][idim]));
+  CHECK(twf0.getL()[0] == Approx(accepted_l[0]));
 
   ParticleSet::mw_makeMoveAllParticles(p_list, displacements, valid);
   dispatcher.flex_evaluateLogAllParticles(wf_list, p_list, {true, true});
@@ -338,8 +351,17 @@ TEST_CASE("DeepQMCWF batched PbyP methods", "[wavefunction][deepqmc]")
   G1 = 0.0;
   L0 = 0.0;
   L1 = 0.0;
-  comp0.evaluateLog(elec0, G0, L0);
-  comp1.evaluateLog(elec1, G1, L1);
+  WaveFunctionComponent::LogGL log_gl0, log_gl1;
+  log_gl0.G = G0;
+  log_gl0.L = L0;
+  log_gl1.G = G1;
+  log_gl1.L = L1;
+  comp0.evaluateLog(elec0, log_gl0);
+  comp1.evaluateLog(elec1, log_gl1);
+  G0 = log_gl0.G;
+  L0 = log_gl0.L;
+  G1 = log_gl1.G;
+  L1 = log_gl1.L;
   const auto old_log0 = std::real(comp0.get_log_value());
   const auto old_log1 = std::real(comp1.get_log_value());
 
@@ -452,12 +474,9 @@ TEST_CASE("DeepQMCWF batched evaluateGL delegates to one batch", "[wavefunction]
   DeepQMCWF comp0("deep", ions, std::move(bridge_owner), 7);
   DeepQMCWF comp1("deep", ions, std::make_unique<RecordingDeepQMCBridge>(), 7);
 
-  ParticleSet::ParticleGradient G0(elec0.getTotalNum()), G1(elec1.getTotalNum());
-  ParticleSet::ParticleLaplacian L0(elec0.getTotalNum()), L1(elec1.getTotalNum());
-  G0 = 0.0;
-  G1 = 0.0;
-  L0 = 0.0;
-  L1 = 0.0;
+  WaveFunctionComponent::LogGL log_gl0, log_gl1;
+  log_gl0.resizeAndReset(elec0.getTotalNum());
+  log_gl1.resizeAndReset(elec1.getTotalNum());
 
   RefVectorWithLeader<WaveFunctionComponent> wfc_list(comp0);
   wfc_list.push_back(comp0);
@@ -465,151 +484,33 @@ TEST_CASE("DeepQMCWF batched evaluateGL delegates to one batch", "[wavefunction]
   RefVectorWithLeader<ParticleSet> p_list(elec0);
   p_list.push_back(elec0);
   p_list.push_back(elec1);
-  RefVector<ParticleSet::ParticleGradient> G_list;
-  G_list.push_back(G0);
-  G_list.push_back(G1);
-  RefVector<ParticleSet::ParticleLaplacian> L_list;
-  L_list.push_back(L0);
-  L_list.push_back(L1);
+  RefVector<WaveFunctionComponent::LogGL> log_gl_list;
+  log_gl_list.push_back(log_gl0);
+  log_gl_list.push_back(log_gl1);
 
-  comp0.mw_evaluateGL(wfc_list, p_list, G_list, L_list, true);
+  comp0.mw_evaluateGL(wfc_list, p_list, log_gl_list, true);
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_batch_size == 2);
   CHECK(std::real(comp0.get_log_value()) == Approx(10.0));
   CHECK(std::real(comp1.get_log_value()) == Approx(11.0));
-  CHECK(G1[1][2] == Approx(112.0));
-  CHECK(L1[1] == Approx(1001.0));
-}
-
-TEST_CASE("PythonDeepQMCBridge calls Python batch bridge", "[wavefunction][deepqmc]")
-{
-  namespace fs              = std::filesystem;
-  const fs::path bridge_dir = fs::temp_directory_path() / "qmcpack_deepqmc_bridge_test";
-  fs::remove_all(bridge_dir);
-  fs::create_directories(bridge_dir);
-
-  std::ofstream bridge_py(bridge_dir / "deepqmc_infer_bridge.py");
-  bridge_py << R"PY(
-class DeepQMCInferBridge:
-    def __init__(self, model_path):
-        self.model_path = model_path
-
-    def compute_log_gl(self, nuclear_coords, electron_coords, mol_idx, batch_size, n_elec):
-        assert self.model_path == 'fake-model'
-        assert nuclear_coords == [1.0, 2.0, 3.0]
-        assert electron_coords == [0.0, 0.1, 0.2, 1.0, 1.1, 1.2]
-        assert batch_size == 1
-        assert n_elec == 2
-        return [20.0 + mol_idx], [0.0, 1.0, 2.0, 10.0, 11.0, 12.0], [100.0, 101.0]
-)PY";
-  bridge_py.close();
-
-  auto bridge       = makePythonDeepQMCBridge("fake-model", bridge_dir.string());
-  const auto result = bridge->evaluateLogBatch({1.0, 2.0, 3.0}, {0.0, 0.1, 0.2, 1.0, 1.1, 1.2}, 5, 1, 2);
-
-  REQUIRE(result.log_values.size() == 1);
-  REQUIRE(result.grad_log_values.size() == 6);
-  REQUIRE(result.lap_log_values.size() == 2);
-  CHECK(result.log_values[0] == Approx(25.0));
-  CHECK(result.grad_log_values[5] == Approx(12.0));
-  CHECK(result.lap_log_values[1] == Approx(101.0));
-
-  fs::remove_all(bridge_dir);
-}
-
-TEST_CASE("WaveFunctionFactory builds DeepQMC component from XML", "[wavefunction][deepqmc]")
-{
-  namespace fs              = std::filesystem;
-  const fs::path bridge_dir = fs::temp_directory_path() / "qmcpack_deepqmc_factory_test";
-  fs::remove_all(bridge_dir);
-  fs::create_directories(bridge_dir);
-
-  std::ofstream bridge_py(bridge_dir / "deepqmc_infer_bridge.py");
-  bridge_py << R"PY(
-class DeepQMCInferBridge:
-    def __init__(self, model_path):
-        self.model_path = model_path
-
-    def compute_log_gl(self, nuclear_coords, electron_coords, mol_idx, batch_size, n_elec):
-        assert self.model_path == 'factory-model'
-        assert nuclear_coords == [0.0, 0.0, 0.0]
-        assert electron_coords == [0.0, 0.1, 0.2, 1.0, 1.1, 1.2,
-                                   2.0, 2.1, 2.2, 3.0, 3.1, 3.2]
-        assert mol_idx == 9
-        assert batch_size == 2
-        assert n_elec == 2
-        return [30.0, 31.0], [0.0, 1.0, 2.0, 10.0, 11.0, 12.0,
-                              100.0, 101.0, 102.0, 110.0, 111.0, 112.0], [200.0, 201.0, 300.0, 301.0]
-)PY";
-  bridge_py.close();
-
-  const SimulationCell simulation_cell;
-  WaveFunctionFactory::PSetMap particle_set_map;
-
-  auto ions = std::make_unique<ParticleSet>(simulation_cell);
-  ions->setName("ion0");
-  ions->create({1});
-  ions->R[0] = {0.0, 0.0, 0.0};
-  ions->update();
-  particle_set_map.emplace("ion0", std::move(ions));
-
-  auto elec0 = std::make_unique<ParticleSet>(simulation_cell);
-  elec0->setName("e");
-  elec0->create({2});
-  elec0->R[0] = {0.0, 0.1, 0.2};
-  elec0->R[1] = {1.0, 1.1, 1.2};
-  elec0->update();
-  particle_set_map.emplace("e", std::move(elec0));
-
-  ParticleSet elec1 = makeElectrons(simulation_cell, {{2.0, 2.1, 2.2}, {3.0, 3.1, 3.2}});
-
-  std::string wavefunction_xml = "<wavefunction name=\"psi0\" target=\"e\">"
-                                 "<deepqmc name=\"DNN\" source=\"ion0\" model=\"factory-model\" mol_idx=\"9\" "
-                                 "python_module_path=\"" +
-      bridge_dir.string() +
-      "\"/>"
-      "</wavefunction>";
-  Libxml2Document doc;
-  REQUIRE(doc.parseFromString(wavefunction_xml.c_str()));
-
-  WaveFunctionFactory wff(*particle_set_map["e"], particle_set_map, *OHMMS::Controller);
-  RuntimeOptions runtime_options;
-  auto twf0 = wff.buildTWF(doc.getRoot(), runtime_options);
-  REQUIRE(twf0 != nullptr);
-  REQUIRE(twf0->size() == 1);
-  auto twf1 = twf0->makeClone(elec1);
-
-  RefVectorWithLeader<TrialWaveFunction> wf_list(*twf0);
-  wf_list.push_back(*twf0);
-  wf_list.push_back(*twf1);
-  RefVectorWithLeader<ParticleSet> p_list(*particle_set_map["e"]);
-  p_list.push_back(*particle_set_map["e"]);
-  p_list.push_back(elec1);
-
-  TrialWaveFunction::mw_evaluateLog(wf_list, p_list);
-
-  CHECK(twf0->getLogPsi() == Approx(30.0));
-  CHECK(twf1->getLogPsi() == Approx(31.0));
-  CHECK(twf0->G[1][2] == Approx(12.0));
-  CHECK(twf1->G[0][0] == Approx(100.0));
-  CHECK(twf0->L[1] == Approx(201.0));
-  CHECK(twf1->L[1] == Approx(301.0));
-
-  fs::remove_all(bridge_dir);
+  CHECK(log_gl1.G[1][2] == Approx(112.0));
+  CHECK(log_gl1.L[1] == Approx(1001.0));
 }
 
 TEST_CASE("PythonDeepQMCBridge can load a real DeepQMC He checkpoint", "[wavefunction][deepqmc]")
 {
-  const char* checkpoint  = std::getenv("DEEPQMC_HE_CHECKPOINT");
-  const char* python_path = std::getenv("DEEPQMC_PYTHON_SITE_PACKAGES");
-  if (checkpoint == nullptr || python_path == nullptr)
+  const char* fixture_dir = std::getenv("DEEPQMC_TEST_DATA_DIR");
+  if (fixture_dir == nullptr || fixture_dir[0] == '\0')
   {
-    SUCCEED("Set DEEPQMC_HE_CHECKPOINT and DEEPQMC_PYTHON_SITE_PACKAGES to run the optional real DeepQMC bridge test");
+    SUCCEED("Set DEEPQMC_TEST_DATA_DIR to run the optional real DeepQMC bridge test");
     return;
   }
 
-  auto bridge       = makePythonDeepQMCBridge(checkpoint, python_path);
+  const std::filesystem::path checkpoint = std::filesystem::path(fixture_dir) / "chkpt-30000.pt";
+  REQUIRE(std::filesystem::is_regular_file(checkpoint));
+  REQUIRE(std::filesystem::is_regular_file(std::filesystem::path(fixture_dir) / ".hydra" / "config.yaml"));
+  auto bridge       = makePythonDeepQMCBridge(checkpoint.string(), "");
   const auto result = bridge->evaluateLogBatch({0.0, 0.0, 0.0}, {0.1, 0.0, 0.0, -0.1, 0.0, 0.0}, 0, 1, 2);
 
   REQUIRE(result.log_values.size() == 1);
@@ -639,7 +540,12 @@ TEST_CASE("DeepQMCWF single walker delegates to batched evaluateLog", "[wavefunc
   G = 0.0;
   L = 0.0;
 
-  auto log_value = comp.evaluateLog(elec, G, L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G       = G;
+  log_gl.L       = L;
+  auto log_value = comp.evaluateLog(elec, log_gl);
+  G              = log_gl.G;
+  L              = log_gl.L;
 
   CHECK(bridge->call_count == 1);
   CHECK(bridge->last_batch_size == 1);

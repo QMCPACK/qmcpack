@@ -6,6 +6,7 @@ import numpy as np
 
 from . import numpy_extensions as npe
 from .developer import DevBase, FileFormatError, NexusError, obj
+from .physical_system import PhysicalSystem
 from .pseudoset import PseudoSet, pp_elem_label
 from .simulation import SimulationInput
 from .structure import Structure, generate_structure
@@ -4230,12 +4231,23 @@ def generate_any_rmg_input(**kwargs: object) -> RmgInput:
     ri.assign(**kw)
 
     # incorporate pseudopotentials details provided via "pseudos"
-    if pseudos is not None:
+    if isinstance(system, PhysicalSystem) and system.pseudos is not None:
+        if pseudos is not None and len(pseudos) > 0:
+            msg = "Can not pass explicit pseudos when they are bound to a PhysicalSystem!"
+            raise ValueError(msg)
+        pseudos = PseudoSet.get_pseudos(
+            pseudos = system.pseudos,
+            system = system,
+            code = "rmg",
+        )
+    elif pseudos is not None:
         pseudos = PseudoSet.get_pseudos(
             pseudos = pseudos,
             system = system,
-            code = 'rmg',
+            code = "rmg",
             )
+
+    if pseudos is not None:
         species = []
         pps     = []
         for ppname in pseudos:

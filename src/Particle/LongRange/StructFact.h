@@ -14,12 +14,10 @@
 #ifndef QMCPLUSPLUS_STRUCTFACT_H
 #define QMCPLUSPLUS_STRUCTFACT_H
 
-#include "OhmmsPETE/OhmmsVector.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Configuration.h"
-#include <Resource.h>
+#include "LongRange/PhaseFactors1D.h"
 #include <NewTimer.h>
-#include <OMPTarget/OffloadAlignedAllocators.hpp>
 #include <type_traits/template_types.hpp>
 
 namespace qmcplusplus
@@ -27,7 +25,6 @@ namespace qmcplusplus
 class ParticleSet;
 template<typename T>
 class KContainerT;
-struct SKMultiWalkerMem;
 
 /** @ingroup longrange
  *\brief Calculates the structure-factor for a particle set
@@ -38,8 +35,6 @@ struct SKMultiWalkerMem;
 class StructFact : public QMCTraits
 {
 public:
-  //Typedef for the lattice-type
-  using ParticleLayout = Lattice;
   using KContainer = KContainerT<RealType>;
 
   /** enumeration for the methods to handle mixed bconds
@@ -49,61 +44,37 @@ public:
   int SuperCellEnum;
   ///2-D container for the phase
   Matrix<RealType> rhok_r, rhok_i;
-  /** Constructor - copy ParticleSet and init. k-shells
-   * @param lattice long range box
-   * @param kc cutoff for k
+  /** Constructor - init from k-lists
+   * @param k_lists k-vector container from SimulationCell
    *
    * At least in the batched version Structure factor is _NOT_ valid
    * after construction.
    */
-  StructFact(const ParticleLayout& lattice, const KContainer& k_lists);
-  /// desructor
+  explicit StructFact(const KContainer& k_lists);
+  /// destructor
   ~StructFact();
 
-  /**  Update Rhok if all particles moved
-   */
+  /// Update Rhok if all particles moved
   void updateAllPart(const ParticleSet& P);
 
-  /** Update RhoK for all particles for multiple walkers particles.
+  /** Update RhoK for all particles for multiple walkers.
    *
    *  In batched context until this is called StructFact is invalid and will cause a crash if any Hamiltonian using StructFact
    *  indirectly through ParticleSet is evaluated.
    */
   static void mw_updateAllPart(const RefVectorWithLeader<StructFact>& sk_list,
-                               const RefVectorWithLeader<ParticleSet>& p_list,
-                               SKMultiWalkerMem& mw_mem);
-
-  /// accessor of k_lists_
-  const KContainer& getKLists() const { return k_lists_; }
+                               const RefVectorWithLeader<ParticleSet>& p_list);
 
 private:
   /// Compute all rhok elements from the start
   void computeRhok(const ParticleSet& P);
-  /** resize the internal data
-   * @param nkpts
-   * @param num_species number of species
-   */
-  void resize(int nkpts, int num_species);
 
   /// K-Vector List.
   const KContainer& k_lists_;
+  /// 1D-factorized phase tables reused across computeRhok calls
+  PhaseFactors1D<QMCTraits::DIM, 64> phase1d_;
   /// timer for updateAllPart
   NewTimer& update_all_timer_;
-};
-
-///multi walker shared memory buffer
-struct SKMultiWalkerMem : public Resource
-{
-  using RealType = StructFact::RealType;
-
-  ///dist displ for temporary and old pairs
-  Matrix<RealType, OffloadPinnedAllocator<RealType>> nw_rhok;
-
-  SKMultiWalkerMem() : Resource("SKMultiWalkerMem") {}
-
-  SKMultiWalkerMem(const SKMultiWalkerMem&) : SKMultiWalkerMem() {}
-
-  std::unique_ptr<Resource> makeClone() const override { return std::make_unique<SKMultiWalkerMem>(*this); }
 };
 
 } // namespace qmcplusplus

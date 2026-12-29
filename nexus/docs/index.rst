@@ -38,38 +38,40 @@ minimal dependencies.
     .. grid-item-card::
         :text-align: center
 
-        **Getting Started**
-        ^^^
+        .. card-header::
+
+            **Getting Started**
 
         New user guide for Nexus
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: user_guide/index
-            :ref-type: doc
-            :expand:
-            :color: secondary
-            :click-parent:
+            .. button-ref:: user_guide/index
+                :ref-type: doc
+                :expand:
+                :color: secondary
+                :click-parent:
 
-            To the User Guide
+                To the User Guide
 
     .. grid-item-card::
         :text-align: center
 
-        **API Documentation**
-        ^^^
+        .. card-header::
+
+            **API Documentation**
 
         API Documentation for Nexus
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: api_docs/index
-            :ref-type: doc
-            :expand:
-            :color: secondary
-            :click-parent:
+            .. button-ref:: api_docs/index
+                :ref-type: doc
+                :expand:
+                :color: secondary
+                :click-parent:
 
-            To the API Docs
+                To the API Docs
 
 
 .. grid:: 2
@@ -78,38 +80,40 @@ minimal dependencies.
     .. grid-item-card::
         :text-align: center
 
-        **Extra Reading**
-        ^^^
+        .. card-header::
+
+            **Extra Reading**
 
         Recommended reading for those who are new to Python or QMC practice.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: extra_reading/index
-            :ref-type: doc
-            :expand:
-            :color: secondary
-            :click-parent:
+            .. button-ref:: extra_reading/index
+                :ref-type: doc
+                :expand:
+                :color: secondary
+                :click-parent:
 
-            To the Extra Reading
+                To the Extra Reading
 
     .. grid-item-card::
         :text-align: center
 
-        **Contributing to Nexus**
-        ^^^
+        .. card-header::
+
+            **Contributing to Nexus**
 
         Guidelines for those who wish to contribute to Nexus
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: code-style
-            :ref-type: doc
-            :expand:
-            :color: secondary
-            :click-parent:
+            .. button-ref:: code-style
+                :ref-type: doc
+                :expand:
+                :color: secondary
+                :click-parent:
 
-            To the Contributor Guide
+                To the Contributor Guide
 
 
 Supported Code APIs

@@ -16,9 +16,12 @@
 #include "OhmmsData/Libxml2Doc.h"
 #include "OhmmsPETE/Tensor.h"
 #include "Particle/ParticleSet.h"
+#include "Particle/PSdispatcher.h"
 #include "ParticleIO/XMLParticleIO.h"
 #include "ParticleIO/LatticeIO.h"
 #include "Particle/DistanceTable.h"
+#include "Particle/createDistanceTable.h"
+#include "Particle/RealSpacePositions.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 #include <ResourceCollection.h>
 #include <MinimalParticlePool.h>
@@ -546,10 +549,10 @@ TEST_CASE("distance_pbc_z", "[distance_table][xml]")
   electrons.makeMove(0, -disp);
   electrons.acceptMove(0);
 
-  // test forward mode: since DistanceTableAA computes rows on the fly from coordinates,
-  // evalRow immediately reflects the accepted move of particle 0 (no forward-mode staleness)
+  // test accept_rejectMove: since DistanceTableAA computes rows on the fly from coordinates,
+  // evalRow immediately reflects the accepted move of particle 0 and stays unchanged on rejection
   electrons.makeMove(0, disp);
-  electrons.accept_rejectMove(0, true, true);
+  electrons.accept_rejectMove(0, true);
 
   ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
   CHECK(aa_r[0] == Approx(2.7239676944));
@@ -558,7 +561,7 @@ TEST_CASE("distance_pbc_z", "[distance_table][xml]")
   CHECK(aa_dr[0][2] == Approx(0.2));
 
   electrons.makeMove(1, disp);
-  electrons.accept_rejectMove(1, false, true);
+  electrons.accept_rejectMove(1, false);
   ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
   CHECK(aa_r[0] == Approx(2.7239676944));
   CHECK(aa_dr[0][0] == Approx(-2.7));
@@ -586,7 +589,7 @@ void test_distance_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
   // shift electron 0 a bit to avoid box edges.
   ParticleSet::SingleParticlePos shift(0.1, 0.2, -0.1);
   electrons.makeMove(0, shift);
-  electrons.accept_rejectMove(0, true, false);
+  electrons.accept_rejectMove(0, true);
   electrons.donePbyP();
 
   ParticleSet electrons_clone(electrons);
@@ -602,9 +605,9 @@ void test_distance_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
 
   ParticleSet::mw_update(p_list);
   ParticleSet::mw_makeMove(p_list, 0, disp);
-  ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true}, true);
+  ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true});
   ParticleSet::mw_makeMove(p_list, 1, disp);
-  ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false}, true);
+  ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false});
 
   ParticleSet::mw_donePbyP(p_list);
   DistanceTable::DistRow aa_r(electrons.getTotalNum());
@@ -636,7 +639,7 @@ void test_distance_fcc_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
   // shift electron 0 a bit to avoid box edges.
   ParticleSet::SingleParticlePos shift(0.1, 0.2, -0.1);
   electrons.makeMove(0, shift);
-  electrons.accept_rejectMove(0, true, false);
+  electrons.accept_rejectMove(0, true);
   electrons.donePbyP();
 
   ParticleSet electrons_clone(electrons);
@@ -652,9 +655,9 @@ void test_distance_fcc_pbc_z_batched_APIs(DynamicCoordinateKind test_kind)
 
   ParticleSet::mw_update(p_list);
   ParticleSet::mw_makeMove(p_list, 0, disp);
-  ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true}, true);
+  ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true});
   ParticleSet::mw_makeMove(p_list, 1, disp);
-  ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false}, true);
+  ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false});
 
   ParticleSet::mw_donePbyP(p_list);
   DistanceTable::DistRow aa_r(electrons.getTotalNum());
@@ -694,7 +697,7 @@ void test_distance_pbc_z_batched_APIs_ee_NEED_TEMP_DATA_ON_HOST(DynamicCoordinat
   // shift electron 0 a bit to avoid box edges.
   ParticleSet::SingleParticlePos shift(0.1, 0.2, -0.1);
   electrons.makeMove(0, shift);
-  electrons.accept_rejectMove(0, true, false);
+  electrons.accept_rejectMove(0, true);
   electrons.donePbyP();
 
   ParticleSet electrons_clone(electrons);
@@ -725,7 +728,7 @@ void test_distance_pbc_z_batched_APIs_ee_NEED_TEMP_DATA_ON_HOST(DynamicCoordinat
   CHECK(aa_dr[0][0] == Approx(-2.9));
   CHECK(aa_dr[0][1] == Approx(0.2));
   CHECK(aa_dr[0][2] == Approx(-0.1));
-  ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true}, true);
+  ParticleSet::mw_accept_rejectMove(p_list, 0, {true, true});
 
   ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
   CHECK(aa_r[0] == Approx(2.7239676944));
@@ -734,7 +737,7 @@ void test_distance_pbc_z_batched_APIs_ee_NEED_TEMP_DATA_ON_HOST(DynamicCoordinat
   CHECK(aa_dr[0][2] == Approx(0.2));
 
   ParticleSet::mw_makeMove(p_list, 1, disp);
-  ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false}, true);
+  ParticleSet::mw_accept_rejectMove(p_list, 1, {false, false});
   ee_dtable.evalRow(electrons, 1, aa_r, aa_dr, 0, 1);
   CHECK(aa_r[0] == Approx(2.7239676944));
   CHECK(aa_dr[0][0] == Approx(-2.7));
@@ -850,10 +853,10 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
   // Shift electron 0 to avoid box edges and give distinct walker configs
   ParticleSet electrons_clone(electrons);
   electrons.makeMove(0, {0.1, 0.2, -0.1});
-  electrons.accept_rejectMove(0, true, false);
+  electrons.accept_rejectMove(0, true);
   electrons.donePbyP();
   electrons_clone.makeMove(0, {-0.15, 0.05, 0.25});
-  electrons_clone.accept_rejectMove(0, true, false);
+  electrons_clone.accept_rejectMove(0, true);
   electrons_clone.donePbyP();
 
   RefVectorWithLeader<ParticleSet> p_list(electrons);
@@ -927,6 +930,233 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
         CHECK(dev_row[jcol] == Approx(host_r[j]));
       }
     }
+  }
+}
+
+TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
+{
+  auto check_mw_evalDists = [](const std::vector<const DistanceTableAB*>& dts,
+                               const std::vector<const DynamicCoordinates*>& coords_ptrs,
+                               DistanceTable::OffloadVector& mw_dist,
+                               DistanceTable::OffloadPinnedBuffer& offload_input) {
+    RefVectorWithLeader<const DistanceTableAB> dt_list(*dts[0]);
+    RefVectorWithLeader<const DynamicCoordinates> coords_list(*coords_ptrs[0]);
+    for (size_t iw = 0; iw < dts.size(); ++iw)
+    {
+      dt_list.push_back(*dts[iw]);
+      coords_list.push_back(*coords_ptrs[iw]);
+    }
+
+    dts[0]->mw_evalDists(dt_list, coords_list, mw_dist, offload_input);
+    mw_dist.updateFrom();
+
+    const size_t n_src      = dts[0]->sources();
+    const size_t num_padded = getAlignedSize<DistanceTable::RealType>(n_src);
+    size_t flat_target      = 0;
+    for (size_t iw = 0; iw < dts.size(); ++iw)
+    {
+      std::ostream null_out(nullptr);
+      auto ref_dt = createDistanceTableAB(dts[iw]->get_origin(), "ref_target", null_out);
+      ref_dt->evaluate(*coords_ptrs[iw]);
+      for (size_t iat = 0; iat < coords_ptrs[iw]->size(); ++iat, ++flat_target)
+      {
+        const auto* dev_row = mw_dist.data() + flat_target * num_padded;
+        for (size_t j = 0; j < n_src; ++j)
+          CHECK(dev_row[j] == Approx(ref_dt->getDistRow(iat)[j]));
+      }
+    }
+  };
+
+  DistanceTable::OffloadVector mw_dist;
+  DistanceTable::OffloadPinnedBuffer offload_input;
+  std::ostream null_out(nullptr);
+
+  // 1. FCC PBC: single shared source (ions -> ragged virtual targets) and distinct per-walker sources (elecs -> targets)
+  {
+    const SimulationCell simulation_cell(parse_pbc_fcc_lattice());
+    ParticleSet ions(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    ParticleSet elecs0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    parse_electron_ion_pbc_z(ions, elecs0);
+    ions.update();
+    elecs0.update();
+
+    ParticleSet elecs1(elecs0);
+    elecs1.R[0] += ParticleSet::SingleParticlePos(0.15, -0.2, 0.35);
+    elecs1.R[1] += ParticleSet::SingleParticlePos(-0.1, 0.25, -0.15);
+    elecs1.update();
+
+    RealSpacePositions vp_coords0, vp_coords1, empty_coords;
+    ParticleSet::ParticlePos pos0(3);
+    pos0[0] = {0.1, 0.2, 0.3};
+    pos0[1] = {1.4, -0.5, 2.2};
+    pos0[2] = {-0.7, 1.1, 0.8};
+    vp_coords0.setAllParticlePos(pos0);
+
+    ParticleSet::ParticlePos pos1(2);
+    pos1[0] = {0.6, 0.9, -0.4};
+    pos1[1] = {2.1, 1.3, 1.7};
+    vp_coords1.setAllParticlePos(pos1);
+
+    auto dt_ion0 = createDistanceTableAB(ions, "virtual", null_out);
+    auto dt_ion1 = createDistanceTableAB(ions, "virtual", null_out);
+    check_mw_evalDists({dt_ion0.get(), dt_ion1.get()}, {&vp_coords0, &vp_coords1}, mw_dist, offload_input);
+
+    // Zero total targets should be a safe no-op
+    RefVectorWithLeader<const DistanceTableAB> empty_dt_list(*dt_ion0, {*dt_ion0, *dt_ion1});
+    RefVectorWithLeader<const DynamicCoordinates> empty_coords_list(empty_coords, {empty_coords, empty_coords});
+    dt_ion0->mw_evalDists(empty_dt_list, empty_coords_list, mw_dist, offload_input);
+
+    // Distinct per-walker sources (elecs0, elecs1) reusing/growing caller buffers
+    auto dt_elec0 = createDistanceTableAB(elecs0, "virtual", null_out);
+    auto dt_elec1 = createDistanceTableAB(elecs1, "virtual", null_out);
+    check_mw_evalDists({dt_elec0.get(), dt_elec1.get()}, {&vp_coords0, &vp_coords1}, mw_dist, offload_input);
+  }
+
+  // 2. Open BC with per-walker offload sources
+  {
+    const SimulationCell simulation_cell;
+    ParticleSet src0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    src0.setName("e");
+    src0.create({4});
+    src0.R[0] = {0.0, 0.0, 0.0};
+    src0.R[1] = {1.0, 0.5, -0.5};
+    src0.R[2] = {-0.3, 2.0, 0.7};
+    src0.R[3] = {0.2, -1.2, 1.5};
+    src0.update();
+
+    ParticleSet src1(src0);
+    src1.R[2] = {0.4, 1.8, -0.9};
+    src1.update();
+
+    RealSpacePositions tgt0, tgt1;
+    ParticleSet::ParticlePos p0(2);
+    p0[0] = {0.5, -0.5, 0.2};
+    p0[1] = {-1.1, 0.3, 1.4};
+    tgt0.setAllParticlePos(p0);
+
+    ParticleSet::ParticlePos p1(3);
+    p1[0] = {0.2, 0.4, 0.6};
+    p1[1] = {-0.8, -0.2, 0.9};
+    p1[2] = {1.5, 1.2, -0.3};
+    tgt1.setAllParticlePos(p1);
+
+    auto dt0 = createDistanceTableAB(src0, "virtual", null_out);
+    auto dt1 = createDistanceTableAB(src1, "virtual", null_out);
+    check_mw_evalDists({dt0.get(), dt1.get()}, {&tgt0, &tgt1}, mw_dist, offload_input);
+  }
+}
+
+TEST_CASE("distance_table_mw_evaluate_and_recompute", "[distance_table]")
+{
+  const SimulationCell simulation_cell;
+  ParticleSet ions(simulation_cell);
+  ions.setName("i");
+  ions.create({2});
+  ions.R[0] = {0.0, 0.0, 0.0};
+  ions.R[1] = {2.0, 0.0, 0.0};
+  ions.update();
+
+  ParticleSet elec0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+  elec0.setName("e");
+  elec0.create({2});
+  elec0.R[0]       = {0.0, 1.0, 0.0};
+  elec0.R[1]       = {2.0, 1.0, 0.0};
+  const int ei_tid = elec0.addTable(ions);
+  elec0.addTable(elec0);
+  elec0.update();
+
+  ParticleSet elec1(elec0);
+  elec1.R[0] = {0.0, 3.0, 0.0};
+  elec1.update();
+
+  RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1});
+  ResourceCollection pset_res("test_dt_no_resource");
+  elec0.createResource(pset_res);
+  // Only ParticleSetMultiWalkerMem and DynamicCoordinates MultiWalkerMem (no DistanceTable resources)
+  CHECK(pset_res.size() == 2);
+  ResourceCollectionTeamLock<ParticleSet> pset_lock(pset_res, p_list);
+
+  // Move both walkers' coordinates and test mw_evaluate
+  elec0.R[0] = {0.0, 4.0, 0.0};
+  elec1.R[0] = {0.0, 5.0, 0.0};
+  ParticleSet::mw_update(p_list);
+  CHECK(elec0.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(4.0));
+  CHECK(elec1.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(5.0));
+
+  // Change both positions, selectively mw_recompute only walker 1
+  elec0.R[0] = {0.0, 6.0, 0.0};
+  elec1.R[0] = {0.0, 7.0, 0.0};
+  auto coords_list = ParticleSet::extractCoordsRefList(p_list);
+  for (size_t iw = 0; iw < p_list.size(); ++iw)
+    coords_list[iw].setAllParticlePos(p_list[iw].R);
+  auto dt_list = ParticleSet::extractDTRefList(p_list, ei_tid);
+  dt_list.getLeader().mw_recompute(dt_list, p_list, {false, true});
+  CHECK(elec0.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(4.0));
+  CHECK(elec1.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(7.0));
+}
+
+TEST_CASE("distance_table_mw_update_and_accept_reject", "[distance_table]")
+{
+  const SimulationCell simulation_cell;
+  ParticleSet ions(simulation_cell);
+  ions.setName("i");
+  ions.create({2});
+  ions.R[0] = {0.0, 0.0, 0.0};
+  ions.R[1] = {2.0, 0.0, 0.0};
+  ions.update();
+
+  for (bool use_batch : {false, true})
+  {
+    ParticleSet elec0(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+    elec0.setName("e");
+    elec0.create({2});
+    elec0.R[0]       = {0.0, 1.0, 0.0};
+    elec0.R[1]       = {2.0, 1.0, 0.0};
+    const int ei_tid = elec0.addTable(ions);
+    const int ee_tid = elec0.addTable(elec0);
+    elec0.update();
+
+    ParticleSet elec1(elec0);
+    elec1.R[0] = {0.0, 3.0, 0.0};
+    elec1.update();
+
+    RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1});
+    ResourceCollection pset_res("test_dt_mw_update");
+    elec0.createResource(pset_res);
+    ResourceCollectionTeamLock<ParticleSet> pset_lock(pset_res, p_list);
+
+    PSdispatcher dispatcher(use_batch);
+    MCCoords<CoordsType::POS> displs(2);
+    displs.positions = {{0.0, 2.0, 0.0}, {0.0, 2.0, 0.0}};
+    std::vector<bool> are_valid(2, false);
+
+    // Move particle 0 on both walkers: accept walker 0, reject walker 1
+    dispatcher.flex_makeMove(p_list, 0, displs, are_valid);
+    CHECK(are_valid[0]);
+    CHECK(are_valid[1]);
+    dispatcher.flex_accept_rejectMove<CoordsType::POS>(p_list, 0, {true, false});
+    dispatcher.flex_donePbyP(p_list);
+
+    CHECK(elec0.getActivePtcl() == -1);
+    CHECK(elec1.getActivePtcl() == -1);
+    CHECK(elec0.R[0][1] == Approx(3.0));
+    CHECK(elec1.R[0][1] == Approx(3.0));
+    CHECK(elec0.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(3.0));
+    CHECK(elec1.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(3.0));
+
+    DistanceTable::DistRow aa_r(2);
+    DistanceTable::DisplRow aa_dr(2);
+    elec0.getDistTableAA(ee_tid).evalRow(elec0, 0, aa_r, aa_dr, 0, 2);
+    CHECK(aa_r[1] == Approx(std::sqrt(8.0)));
+    elec1.getDistTableAA(ee_tid).evalRow(elec1, 0, aa_r, aa_dr, 0, 2);
+    CHECK(aa_r[1] == Approx(std::sqrt(8.0)));
+
+    // Direct DistanceTable::mw_update check on AB table with reversed mask {false, true}
+    ParticleSet::mw_makeMove(p_list, 0, std::vector<ParticleSet::SingleParticlePos>{{0.0, 1.0, 0.0}, {0.0, 1.0, 0.0}});
+    auto dt_ab_list = ParticleSet::extractDTRefList(p_list, ei_tid);
+    dt_ab_list.getLeader().mw_update(dt_ab_list, 0, {false, true});
+    CHECK(elec0.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(3.0));
+    CHECK(elec1.getDistTableAB(ei_tid).getDistRow(0)[0] == Approx(4.0));
   }
 }
 } // namespace qmcplusplus

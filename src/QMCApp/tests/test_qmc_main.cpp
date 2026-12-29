@@ -33,6 +33,15 @@ public:
   }
 };
 
+TEST_CASE("QMCMain rejects AFQMC inputs", "[qmcapp]")
+{
+  TestQMCMain qmc(*OHMMS::Controller);
+  qmc.pushDocString(R"(<simulation method="afqmc"/>)");
+  CHECK_THROWS_MATCHES(
+      qmc.execute(), UniformCommunicateError,
+      Catch::Matchers::Message("The AFQMC implementation has been removed. Use QMCPACK v4.4 if AFQMC is needed."));
+}
+
 TEST_CASE("QMCMain validateXML exceptions", "[qmcapp]")
 {
   Communicate& c(*OHMMS::Controller);

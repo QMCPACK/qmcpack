@@ -104,17 +104,17 @@ Return_t BareKineticEnergy::evaluate(TrialWaveFunction& psi, ParticleSet& P)
 #if !defined(REMOVE_TRACEMANAGER)
   if (streaming_particles_)
   {
-    value_ = evaluate_sp(P);
+    value_ = evaluate_sp(psi, P);
   }
   else
 #endif
       if (same_mass_)
   {
 #ifdef QMC_COMPLEX
-    value_ = std::real(CplxDot(P.G, P.G) + CplxSum(P.L));
+    value_ = std::real(CplxDot(psi.getG(), psi.getG()) + CplxSum(psi.getL()));
     value_ *= -one_over_2m_;
 #else
-    value_ = Dot(P.G, P.G) + Sum(P.L);
+    value_ = Dot(psi.getG(), psi.getG()) + Sum(psi.getL());
     value_ *= -one_over_2m_;
 #endif
   }
@@ -125,7 +125,7 @@ Return_t BareKineticEnergy::evaluate(TrialWaveFunction& psi, ParticleSet& P)
     {
       Return_t x = 0.0;
       for (int j = P.first(i); j < P.last(i); ++j)
-        x += laplacian(P.G[j], P.L[j]);
+        x += laplacian(psi.getG()[j], psi.getL()[j]);
       value_ += x * minus_over_2m_[i];
     }
   }
@@ -251,10 +251,11 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
       {
         //These term[24]_ variables exist because I want to do complex math first, and then take the real part at the
         //end.  Sum() and Dot() perform the needed functions and spit out the real part at the end.
-        term2_                 = P.L * iongradpsi_[iat][iondim];
-        term4_                 = P.G * iongradpsi_[iat][iondim];
+        term2_                 = psi.getL() * iongradpsi_[iat][iondim];
+        term4_                 = psi.getG() * iongradpsi_[iat][iondim];
         pulaytmp_[iat][iondim] = -one_over_2m_ *
-            (Sum(iongrad_lapl_[iondim]) + Sum(term2_) + 2.0 * Dot(iongrad_grad_[iondim], P.G) + Dot(P.G, term4_));
+            (Sum(iongrad_lapl_[iondim]) + Sum(term2_) + 2.0 * Dot(iongrad_grad_[iondim], psi.getG()) +
+             Dot(psi.getG(), term4_));
       }
     }
     else
@@ -266,7 +267,7 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
           for (int iel = P.first(g); iel < P.last(g); iel++)
           {
             pulaytmp_[iat][iondim] += minus_over_2m_[g] *
-                (dlaplacian(P.G[iel], P.L[iel], iongrad_grad_[iondim][iel], iongrad_lapl_[iondim][iel],
+                (dlaplacian(psi.getG()[iel], psi.getL()[iel], iongrad_grad_[iondim][iel], iongrad_lapl_[iondim][iel],
                             iongradpsi_[iat][iondim]));
           }
         }
@@ -277,7 +278,7 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
 
   if (same_mass_)
   {
-    value_ = Dot(P.G, P.G) + Sum(P.L);
+    value_ = Dot(psi.getG(), psi.getG()) + Sum(psi.getL());
     value_ *= -one_over_2m_;
   }
   else
@@ -287,7 +288,7 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
     {
       Return_t x = 0.0;
       for (int j = P.first(i); j < P.last(i); ++j)
-        x += laplacian(P.G[j], P.L[j]);
+        x += laplacian(psi.getG()[j], psi.getL()[j]);
       value_ += x * minus_over_2m_[i];
     }
   }
@@ -451,7 +452,131 @@ void BareKineticEnergy::evaluateOneBodyOpMatrixForceDeriv(ParticleSet& P,
     }
 }
 
-void BareKineticEnergy::createResource(ResourceCollection& collection) const
+void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                            const TWFFastDerivWrapper& psi,
+                                                            StrainBMatrices& Bstrain)
+{
+  const IndexType ngroups = P.groups();
+  const IndexType nelec   = P.getTotalNum();
+
+  // Jastrow gradient/laplacian
+  ParticleSet::ParticleGradient G;
+  ParticleSet::ParticleLaplacian L;
+  G.resize(nelec);
+  L.resize(nelec);
+
+  // Strain derivatives of Jastrow gradient and laplacian
+  ParticleSet::ParticleGradient dG;
+  ParticleSet::ParticleLaplacian dL;
+  dG.resize(nelec);
+  dL.resize(nelec);
+
+  // Orbital quantities and their strain derivatives
+  std::vector<ValueMatrix> M, lapl_M;
+  std::vector<GradMatrix> grad_M;
+
+  for (int ig = 0; ig < ngroups; ig++)
+  {
+    const IndexType sid    = psi.getTWFGroupIndex(ig);
+    const IndexType norbs  = psi.numOrbitals(sid);
+    const IndexType nptcls = P.last(ig) - P.first(ig);
+
+    ValueMatrix zeromat;
+    GradMatrix zerogradmat;
+
+    zeromat.resize(nptcls, norbs);
+    zerogradmat.resize(nptcls, norbs);
+
+    M.push_back(zeromat);
+    grad_M.push_back(zerogradmat);
+    lapl_M.push_back(zeromat);
+  }
+
+  // Orbital strain derivatives for every component, [group][mu * OHMMS_DIM + nu]
+  std::vector<SPOSet::StrainValueMatrices> dM(ngroups), dlapl_M(ngroups);
+  std::vector<SPOSet::StrainGradMatrices> dgrad_M(ngroups);
+  for (int ig = 0; ig < ngroups; ig++)
+  {
+    const IndexType sid    = psi.getTWFGroupIndex(ig);
+    const IndexType norbs  = psi.numOrbitals(sid);
+    const IndexType nptcls = P.last(ig) - P.first(ig);
+    for (int c = 0; c < OHMMS_DIM * OHMMS_DIM; ++c)
+    {
+      dM[sid][c].resize(nptcls, norbs);
+      dlapl_M[sid][c].resize(nptcls, norbs);
+      dgrad_M[sid][c].resize(nptcls, norbs);
+    }
+  }
+
+  // The ordinary orbital matrices and Jastrow VGL do not depend on (mu,nu): build them once.
+  psi.getEGradELaplM(P, M, grad_M, lapl_M);
+  psi.evaluateJastrowVGL(P, G, L);
+
+  // Orbital strain derivatives for all components from one orbital evaluation per electron.
+  psi.getStrainGradMAll(P, dM, dgrad_M, dlapl_M);
+
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+    {
+      const int c = mu * OHMMS_DIM + nu;
+      auto& Bcomp = Bstrain[c];
+
+      // Strain derivatives of Jastrow gradient/laplacian (accumulated into zeroed dG, dL)
+      dG = 0.0;
+      dL = 0.0;
+      ValueType dJ(0.0);
+      psi.getStrainGradJ(P, mu, nu, dJ, dG, dL);
+
+      for (int ig = 0; ig < ngroups; ig++)
+      {
+        const IndexType sid   = psi.getTWFGroupIndex(ig);
+        const IndexType norbs = psi.numOrbitals(sid);
+        const IndexType first = P.first(ig);
+        const IndexType last  = P.last(ig);
+
+        for (int iel = first; iel < last; iel++)
+        {
+          const int ip = iel - first;
+
+          const ValueType jlap_term = ValueType(dL[iel] + 2.0 * dot(dG[iel], G[iel]));
+          const ValueType jval_term = ValueType(L[iel] + dot(G[iel], G[iel]));
+
+          for (int iorb = 0; iorb < norbs; iorb++)
+          {
+            Bcomp[sid][ip][iorb] = RealType(minus_over_2m_[ig]) *
+                (dlapl_M[sid][c][ip][iorb] +
+                 RealType(2.0) *
+                     (dot(GradType(dG[iel]), grad_M[sid][ip][iorb]) +
+                      dot(GradType(G[iel]), dgrad_M[sid][c][ip][iorb])) +
+                 jlap_term * M[sid][ip][iorb] + jval_term * dM[sid][c][ip][iorb]);
+          }
+        }
+      }
+    }
+}
+
+void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
+                                                           const TWFFastDerivWrapper& psi,
+                                                           const int mu,
+                                                           const int nu,
+                                                           std::vector<ValueMatrix>& Bstrain)
+{
+  // Single-component entry point: evaluate every component into scratch matrices shaped like Bstrain,
+  // then copy the requested one (this operator defines, not accumulates, the matrix).
+  StrainBMatrices scratch;
+  for (auto& comp : scratch)
+  {
+    comp.resize(Bstrain.size());
+    for (size_t ig = 0; ig < Bstrain.size(); ++ig)
+      comp[ig].resize(Bstrain[ig].rows(), Bstrain[ig].cols());
+  }
+  evaluateOneBodyOpMatrixStrainDerivs(P, psi, scratch);
+  const auto& mine = scratch[mu * OHMMS_DIM + nu];
+  for (size_t ig = 0; ig < Bstrain.size(); ++ig)
+    Bstrain[ig] = mine[ig];
+}
+
+void BareKineticEnergy::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res        = std::make_unique<MultiWalkerResource>();
   auto resource_index = collection.addResource(std::move(new_res));
@@ -492,17 +617,20 @@ void BareKineticEnergy::mw_evaluatePerParticle(const RefVectorWithLeader<Operato
   const RealType clambda(-one_over_2m_);
   auto evaluate_walker_per_particle = [num_particles, name, &t_samp, &tcmp_samp,
                                        clambda](const int walker_index, const BareKineticEnergy& bke,
+                                                const TrialWaveFunction& twf,
                                                 const ParticleSet& pset,
                                                 const std::vector<ListenerVector<RealType>>& listeners) {
     RealType value = 0;
     std::fill(t_samp.begin(), t_samp.end(), 0.0);
     std::fill(tcmp_samp.begin(), tcmp_samp.end(), 0.0);
 
+    const auto& G = twf.getG();
+    const auto& L = twf.getL();
     std::complex<RealType> t1 = 0.0;
     if (bke.same_mass_)
       for (int i = 0; i < num_particles; i++)
       {
-        t1           = pset.L[i] + dot(pset.G[i], pset.G[i]);
+        t1           = L[i] + dot(G[i], G[i]);
         t1           = clambda * t1;
         t_samp[i]    = real(t1);
         tcmp_samp[i] = t1;
@@ -515,7 +643,7 @@ void BareKineticEnergy::mw_evaluatePerParticle(const RefVectorWithLeader<Operato
         FullPrecRealType mlambda = bke.minus_over_2m_[s];
         for (int i = pset.first(s); i < pset.last(s); ++i)
         {
-          t1 = pset.L[i] + dot(pset.G[i], pset.G[i]);
+          t1 = L[i] + dot(G[i], G[i]);
           t1 *= mlambda;
           t_samp[i]    = real(t1);
           tcmp_samp[i] = t1;
@@ -532,8 +660,9 @@ void BareKineticEnergy::mw_evaluatePerParticle(const RefVectorWithLeader<Operato
 
   for (int iw = 0; iw < o_list.size(); iw++)
   {
-    auto& bare_kinetic_energy  = o_list.getCastedElement<BareKineticEnergy>(iw);
-    bare_kinetic_energy.value_ = evaluate_walker_per_particle(iw, bare_kinetic_energy, p_list[iw], listeners);
+    auto& bare_kinetic_energy = o_list.getCastedElement<BareKineticEnergy>(iw);
+    bare_kinetic_energy.value_ =
+        evaluate_walker_per_particle(iw, bare_kinetic_energy, wf_list[iw], p_list[iw], listeners);
   }
 }
 
@@ -546,11 +675,13 @@ void BareKineticEnergy::mw_evaluatePerParticleWithToperator(
 { mw_evaluatePerParticle(o_list, wf_list, p_list, listeners, ion_listeners); }
 
 #if !defined(REMOVE_TRACEMANAGER)
-Return_t BareKineticEnergy::evaluate_sp(ParticleSet& P)
+Return_t BareKineticEnergy::evaluate_sp(TrialWaveFunction& psi, ParticleSet& P)
 {
   Array<RealType, 1>& T_samp                    = *t_sample_;
   Array<std::complex<RealType>, 1>& T_samp_comp = *t_sample_comp_;
   Array<std::complex<RealType>, 2>& p_samp      = *p_sample_;
+  const auto& G                                 = psi.getG();
+  const auto& L                                 = psi.getL();
   std::complex<RealType> t1                     = 0.0;
   const RealType clambda(-one_over_2m_);
   value_ = 0.0;
@@ -558,12 +689,12 @@ Return_t BareKineticEnergy::evaluate_sp(ParticleSet& P)
   {
     for (int i = 0; i < P.getTotalNum(); i++)
     {
-      t1             = P.L[i] + dot(P.G[i], P.G[i]);
+      t1             = L[i] + dot(G[i], G[i]);
       t1             = clambda * t1;
       T_samp(i)      = real(t1);
       T_samp_comp(i) = t1;
       for (int d = 0; d < DIM; ++d)
-        p_samp(i, d) = P.G[i][d];
+        p_samp(i, d) = G[i][d];
       value_ += real(t1);
     }
   }
@@ -574,12 +705,12 @@ Return_t BareKineticEnergy::evaluate_sp(ParticleSet& P)
       FullPrecRealType mlambda = minus_over_2m_[s];
       for (int i = P.first(s); i < P.last(s); ++i)
       {
-        t1 = P.L[i] + dot(P.G[i], P.G[i]);
+        t1 = L[i] + dot(G[i], G[i]);
         t1 *= mlambda;
         T_samp(i)      = real(t1);
         T_samp_comp(i) = t1;
         for (int d = 0; d < DIM; ++d)
-          p_samp(i, d) = P.G[i][d];
+          p_samp(i, d) = G[i][d];
         value_ += real(t1);
       }
     }
@@ -587,7 +718,7 @@ Return_t BareKineticEnergy::evaluate_sp(ParticleSet& P)
 #if defined(TRACE_CHECK)
   RealType Vnow = value_;
   RealType Vsum = T_samp.sum();
-  RealType Vold = evaluate_orig(P);
+  RealType Vold = evaluate_orig(psi, P);
   if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
   {
     app_log() << "accumtest: BareKineticEnergy::evaluate()" << std::endl;
@@ -608,11 +739,11 @@ Return_t BareKineticEnergy::evaluate_sp(ParticleSet& P)
 
 #endif
 
-Return_t BareKineticEnergy::evaluate_orig(ParticleSet& P)
+Return_t BareKineticEnergy::evaluate_orig(TrialWaveFunction& psi, ParticleSet& P)
 {
   if (same_mass_)
   {
-    value_ = Dot(P.G, P.G) + Sum(P.L);
+    value_ = Dot(psi.getG(), psi.getG()) + Sum(psi.getL());
     value_ *= -one_over_2m_;
   }
   else
@@ -622,7 +753,7 @@ Return_t BareKineticEnergy::evaluate_orig(ParticleSet& P)
     {
       Return_t x = 0.0;
       for (int j = P.first(i); j < P.last(i); ++j)
-        x += laplacian(P.G[j], P.L[j]);
+        x += laplacian(psi.getG()[j], psi.getL()[j]);
       value_ += x * minus_over_2m_[i];
     }
   }
@@ -641,7 +772,7 @@ bool BareKineticEnergy::get(std::ostream& os) const
   return true;
 }
 
-std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<BareKineticEnergy>(qp); }
 
 } // namespace qmcplusplus

@@ -122,18 +122,11 @@ void QMCDriverNew::initPopulationAndCrowds(const AdjustedWalkerCounts& awc)
   }
   else
   {
-    // This needs to happen before walkers are made. i.e. this allows hamiltonian operators to update state
-    // the based on the presence of per particle listeners. In the case immediately encountered the operator CoulombPBCAA will
-    // call its associated particle set and turnOnPerParticleSK.
-    // The design for "initialization" of walker elements is for the golden elements to go through all pre walking state changes
-    // and then for the golden elements to be cloned for each walker.
-    if (estimator_manager_->areThereListeners())
-      population_.get_golden_hamiltonian().informOperatorsOfListener();
-
     app_debug() << "Creating multi walker shared resources" << std::endl;
     population_.get_golden_electrons().createResource(golden_resource_.pset_res);
     population_.get_golden_twf().createResource(golden_resource_.twf_res);
-    population_.get_golden_hamiltonian().createResource(golden_resource_.ham_res);
+    population_.get_golden_hamiltonian().createResource(golden_resource_.ham_res,
+                                                        estimator_manager_->areThereListeners());
     app_debug() << "Multi walker shared resources creation completed" << std::endl;
   }
 
@@ -501,9 +494,9 @@ void QMCDriverNew::checkLogAndGL(Crowd& crowd, const std::string_view location, 
 
   for (int iw = 0; iw < log_values.size(); iw++)
   {
-    log_values[iw] = {walker_twfs[iw].getLogPsi(), walker_twfs[iw].getPhase()};
-    Gs.push_back(walker_twfs[iw].G);
-    Ls.push_back(walker_twfs[iw].L);
+    log_values[iw] = walker_twfs[iw].getLogPsiValue();
+    Gs.push_back(walker_twfs[iw].getG());
+    Ls.push_back(walker_twfs[iw].getL());
   }
 
   ps_dispatcher.flex_update(walker_elecs);
@@ -519,9 +512,9 @@ void QMCDriverNew::checkLogAndGL(Crowd& crowd, const std::string_view location, 
   std::ostringstream msg;
   for (int iw = 0; iw < log_values.size(); iw++)
   {
-    auto& ref_G = walker_twfs[iw].G;
-    auto& ref_L = walker_twfs[iw].L;
-    TrialWaveFunction::LogValue ref_log{walker_twfs[iw].getLogPsi(), walker_twfs[iw].getPhase()};
+    auto& ref_G = walker_twfs[iw].getG();
+    auto& ref_L = walker_twfs[iw].getL();
+    TrialWaveFunction::LogValue ref_log = walker_twfs[iw].getLogPsiValue();
     if (std::abs(std::exp(log_values[iw]) - std::exp(ref_log)) > std::abs(std::exp(ref_log)) * threshold)
     {
       success = false;

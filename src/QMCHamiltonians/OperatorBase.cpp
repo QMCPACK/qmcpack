@@ -196,11 +196,20 @@ void OperatorBase::evaluateStressDerivsTensor(ParticleSet& P,
     }
 }
 
+void OperatorBase::evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                       const TWFFastDerivWrapper& psi,
+                                                       StrainBMatrices& Bstrain)
+{
+  for (int mu = 0; mu < OHMMS_DIM; ++mu)
+    for (int nu = 0; nu < OHMMS_DIM; ++nu)
+      evaluateOneBodyOpMatrixStrainDeriv(P, psi, mu, nu, Bstrain[mu * OHMMS_DIM + nu]);
+}
+
 void OperatorBase::updateSource(ParticleSet& s) {}
 
 OperatorBase::Return_t OperatorBase::getEnsembleAverage() { return 0.0; }
 
-void OperatorBase::createResource(ResourceCollection& collection) const {}
+void OperatorBase::createResource(ResourceCollection& collection, bool has_per_particle_listener) const {}
 
 void OperatorBase::acquireResource(ResourceCollection& collection,
                                    const RefVectorWithLeader<OperatorBase>& o_list) const
@@ -240,8 +249,6 @@ bool OperatorBase::isQuantumQuantum() const noexcept { return quantum_domain_ ==
 bool OperatorBase::getMode(const int i) const noexcept { return update_mode_[i]; }
 
 bool OperatorBase::isNonLocal() const noexcept { return update_mode_[NONLOCAL]; }
-
-bool OperatorBase::hasListener() const noexcept { return has_listener_; }
 
 #if !defined(REMOVE_TRACEMANAGER)
 

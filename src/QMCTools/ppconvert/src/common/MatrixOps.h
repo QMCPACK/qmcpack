@@ -35,23 +35,23 @@ struct lup{ // LU method for decomposition and solution
 template<class Matrix, class Permutation>
 static auto decompose(Matrix&& A, Permutation&& P, double tol = std::numeric_limits<double>::epsilon()){
 	throw;
-	std::iota(begin(P), end(P), typename std::decay_t<Permutation>::value_type{0});
-	auto const N = std::min(size(A), size(~A));
+	std::iota(P.begin(), P.end(), 0);
+	auto const N = std::min(A.rows(), A.cols());
 	assert( P.size() >= N );
 
-	auto&& ret = A({0, N}, {0, N});
-	for(auto i : ret.extent()){
-		if(lup::permute_max_diagonal(A, P, i) < tol) return A({0, i}, {0, i});
+	for(std::ptrdiff_t i = 0; i < N; ++i){
+		if(lup::permute_max_diagonal(A, P, i) < tol) return A(Range(0, i), Range(0, i));
 
-		for(auto&& row : A({i + 1, N})){
-			auto&& urow = row({i + 1, N});
+		const auto pivot = A(i, Range(i + 1, N));
+		for(auto j = i + 1; j < N; ++j){
+			auto row = A(j, Range(i + 1, N));
 			std::transform(
-				cbegin(urow), cend(urow), cbegin(A[i]({i + 1, N})), begin(urow), 
-				[f = row[i] /= A[i][i]](auto const& a, auto const& b){return a - f*b;}
+				row.begin(), row.end(), pivot.begin(), row.begin(),
+				[f = A(j, i) /= A(i, i)](auto const& a, auto const& b){return a - f*b;}
 			);
 		}
 	}
-	return A({0, N}, {0, N});
+	return A(Range(0, N), Range(0, N));
 }
 
 template<class Matrix, class Permutation, class VectorSol>
@@ -63,20 +63,30 @@ private:
 
 template<class Matrix, class Permutation, class Index>
 static auto permute_max_diagonal(Matrix&& LU, Permutation&& P, Index i){
-	auto mi = std::max_element(begin(LU) + i, end(LU), [i](auto const& a, auto const& b){return std::abs(a[i]) < std::abs(b[i]);}) - begin(LU);
-	     swap(LU[i], LU[mi]); 
-	std::swap(P [i], P [mi]);
-	return std::abs(LU[i][i]);
+	// Boost.MultiArray row iterators do not meet std::max_element's ForwardIterator requirement.
+	auto mi = i;
+	auto max_abs = std::abs(LU[i][i]);
+	for (auto j = i + 1; j < LU.rows(); ++j){
+		auto const abs_value = std::abs(LU[j][i]);
+		if (max_abs < abs_value){
+			mi = j;
+			max_abs = abs_value;
+		}
+	}
+	if (mi != i){
+		std::swap_ranges(LU[i].begin(), LU[i].end(), LU[mi].begin());
+		std::swap(P[i], P[mi]);
+	}
+	return max_abs;
 }
 
 template<class Permutation, class Vector>
 static auto permute(Permutation const& p, Vector&& data) -> Vector&&{
-	assert(size(p) <= size(data));
-	using index = typename Permutation::size_type;
-	for(index i = 0; i != size(p); ++i){
-		index k = p[i];
+	assert(p.size() <= data.size());
+	for(std::ptrdiff_t i = 0; i != p.size(); ++i){
+		std::ptrdiff_t k = p[i];
 		for( ; k > i; k = p[k]){}
-		index pk = p[k];
+		std::ptrdiff_t pk = p[k];
 		if(k >=i and pk != i){
 			auto const t = data[i];
 			for( ; pk != i; k = pk, pk = p[k]){
@@ -90,22 +100,21 @@ static auto permute(Permutation const& p, Vector&& data) -> Vector&&{
 
 template<class LUMatrix, class Vector>
 static auto lower_solve(LUMatrix const& LU, Vector&& x) -> Vector&&{
-	assert(size(LU) <= size(x));
-	auto const N = size(LU);
-	for(typename LUMatrix::size_type i = 0; i != N; ++i){
-		auto const& Lrowi = LU[i]({0, i});
-		x[i] -= std::inner_product(begin(Lrowi), end(Lrowi), cbegin(x), 0.);
+	assert(LU.size() <= static_cast<std::size_t>(x.size()));
+	for(std::size_t i = 0; i != LU.size(); ++i){
+		const auto row = LU[i];
+		x[i] -= std::inner_product(row.begin(), row.begin() + i, x.begin(), 0.);
 	}
 	return std::forward<Vector>(x);
 }
 
 template<class LUMatrix, class Vector>
 static auto upper_solve(LUMatrix const& LU, Vector&& x) -> Vector&&{
-	assert(size(LU) <= size(x));
-	auto const N = size(LU);
-	for(typename LUMatrix::size_type i = N - 1; i >= 0; --i){
-		auto const& Urowi = LU[i]({i + 1, N});
-		(x[i] -= std::inner_product(begin(Urowi), end(Urowi), cbegin(x) + i + 1, 0.)) /= LU[i][i];
+	assert(LU.size() <= static_cast<std::size_t>(x.size()));
+	for(auto i = LU.size(); i != 0;){
+		--i;
+		const auto row = LU[i];
+		(x[i] -= std::inner_product(row.begin() + i + 1, row.end(), x.begin() + i + 1, 0.)) /= row[i];
 	}
 	return std::forward<Vector>(x);
 }

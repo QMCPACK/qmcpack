@@ -47,7 +47,7 @@ case "$1" in
     esac
 
     case "${GH_JOBNAME}" in
-      *"GCC11-MPI-MKL-AFQMC"*)
+      *"GCC11-MPI-MKL"*)
         echo 'Configure for building with GCC and Intel MKL'
 
         source /opt/intel/oneapi/setvars.sh
@@ -58,7 +58,6 @@ case "$1" in
               -DMPI_CXX_COMPILER=/usr/lib64/openmpi/bin/mpicxx \
               -DPython3_EXECUTABLE=python3.14 \
               -DMPIEXEC_EXECUTABLE=/usr/lib64/openmpi/bin/mpirun \
-              -DBUILD_AFQMC=ON \
               -DQMC_COMPLEX=$IS_COMPLEX \
               -DQMC_MIXED_PRECISION=$IS_MIXED_PRECISION \
               -DCMAKE_BUILD_TYPE=RelWithDebInfo \

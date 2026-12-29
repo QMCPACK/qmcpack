@@ -52,23 +52,64 @@ void EwaldHandlerQuasi2D::fillFk(const KContainer& KList)
   }
 }
 
-EwaldHandlerQuasi2D::mRealType EwaldHandlerQuasi2D::evaluate_slab(
-  pRealType z, const std::vector<int>& kshell,
-  const pRealType* restrict rk1_r,
-  const pRealType* restrict rk1_i,
-  const pRealType* restrict rk2_r,
-  const pRealType* restrict rk2_i) const
+EwaldHandlerQuasi2D::mRealType EwaldHandlerQuasi2D::evaluate_slab_r0(const std::vector<int>& kshell) const
 {
-  mRealType zmag = std::abs(z);
-  mRealType vk = -slab_vsr_k0(zmag)/area;
-  for (int ks = 0, ki = 0; ks < MaxKshell; ks++)
+  mRealType vk = -slab_vsr_k0(0.0) / area;
+  for (int ks = 0; ks < MaxKshell; ++ks)
   {
-    mRealType u = 0;
-    for (; ki < kshell[ks + 1]; ki++)
-      u += (*rk1_r++) * (*rk2_r++) + (*rk1_i++) * (*rk2_i++);
-    vk += u * Fk_symm[ks] * slabFunc(zmag, kmags[ks]);
+    const mRealType u = static_cast<mRealType>(kshell[ks + 1] - kshell[ks]);
+    vk += u * Fk_symm[ks] * slabFunc(0.0, kmags[ks]);
   }
   return vk;
+}
+
+EwaldHandlerQuasi2D::mRealType EwaldHandlerQuasi2D::evaluate_slab(
+    const Lattice& lrbox,
+    const KContainer& klists,
+    const VectorSoaContainer<pRealType, OHMMS_DIM>& dr,
+    size_t n_pairs,
+    const pRealType* restrict charges,
+    PhaseFactors1D<OHMMS_DIM, 64, pRealType>& phase1d) const
+{
+  for (int d = 0; d < OHMMS_DIM; ++d)
+    assert(klists.getTwist()[d] == 0 && "evaluate_slab requires zero twist for minimum-image displacements");
+
+  const auto& kshell          = klists.getKShell();
+  const auto& kpts            = klists.getKpts();
+  constexpr size_t block_size = 64;
+  alignas(QMC_SIMD_ALIGNMENT) pRealType cr[block_size];
+  alignas(QMC_SIMD_ALIGNMENT) pRealType ci[block_size];
+  alignas(QMC_SIMD_ALIGNMENT) mRealType vk[block_size];
+  alignas(QMC_SIMD_ALIGNMENT) mRealType u_shell[block_size];
+  const pRealType* restrict z_ptr = dr.data(OHMMS_DIM - 1);
+  mRealType total                 = 0.0;
+
+  for (size_t jb = 0; jb < n_pairs; jb += block_size)
+  {
+    const size_t nb = std::min(block_size, n_pairs - jb);
+    phase1d.compute(lrbox, dr, jb, nb);
+    for (size_t p = 0; p < nb; ++p)
+      vk[p] = -slab_vsr_k0(std::abs(z_ptr[jb + p])) / area;
+    for (int ks = 0, ki = 0; ks < MaxKshell; ++ks)
+    {
+      for (size_t p = 0; p < nb; ++p)
+        u_shell[p] = 0.0;
+      for (; ki < kshell[ks + 1]; ++ki)
+      {
+        phase1d.evalBatch(kpts[ki], nb, cr, ci);
+#pragma omp simd
+        for (size_t p = 0; p < nb; ++p)
+          u_shell[p] += cr[p];
+      }
+      const mRealType fk = Fk_symm[ks];
+      const mRealType km = kmags[ks];
+      for (size_t p = 0; p < nb; ++p)
+        vk[p] += u_shell[p] * fk * slabFunc(std::abs(z_ptr[jb + p]), km);
+    }
+    for (size_t p = 0; p < nb; ++p)
+      total += charges[jb + p] * vk[p];
+  }
+  return total;
 }
 
 EwaldHandlerQuasi2D::mRealType EwaldHandlerQuasi2D::slabFunc(mRealType z, mRealType k) const

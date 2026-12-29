@@ -77,9 +77,6 @@ void DeviceManager::printInfo() const
 #if defined(ENABLE_SYCL)
   sycl_dm_.printInfo();
 #endif
-#if defined(BUILD_AFQMC_HIP)
-  app_summary() << "  HIP acceleration with direct HIP source code in AFQMC build option is enabled" << std::endl;
-#endif
 #endif // GPU case end
 }
 } // namespace qmcplusplus

@@ -200,7 +200,7 @@ Delegation to InputClasses
 
 .. literalinclude:: delegating.cpp
    :caption: Delgating to another ``InputSection`` subtype
-   :name: _delegating_lst
+   :name: delegating_lst
 
 Custom stream handlers
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -210,5 +210,5 @@ In the case that we just have a input parameter that is unique to a particular i
 
 .. literalinclude:: custom_stream_handler.cpp
    :caption: Implementing a custom type handler for an Input class.
-   :name: _custom_stream_handler_lst
+   :name: custom_stream_handler_lst
 

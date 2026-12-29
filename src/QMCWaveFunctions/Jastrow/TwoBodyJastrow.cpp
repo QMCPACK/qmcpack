@@ -15,8 +15,8 @@
 
 #include "TwoBodyJastrow.h"
 #include "Particle/VirtualParticleSet.h"
+#include "Particle/DistanceTable.h"
 #include "CPU/SIMD/algorithm.hpp"
-#include "SoaDistanceTableABOMPTarget.h"
 #include "ResourceCollection.h"
 #include "CPU/VectorOps.h"
 
@@ -42,6 +42,10 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
   Vector<T, OffloadPinnedAllocator<T>> mw_cur_allu;
   /// device buffer for multi-walker new and old distances & displacements [2][Nw][DIM+1][N_padded]
   Vector<T, OffloadAllocator<T>> mw_new_old_dist_displ;
+  /// device buffer for multi-walker VP distances [nVPs][N_padded]
+  DistanceTable::OffloadVector mw_vp_dists;
+  /// pinned scratch buffer for mw_evalDists H2D inputs
+  DistanceTable::OffloadPinnedBuffer mw_dist_input;
 
   TwoBodyJastrowMultiWalkerMem() : Resource("TwoBodyJastrowMultiWalkerMem") {}
 
@@ -192,7 +196,8 @@ void TwoBodyJastrow<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunction
   auto& wfc_leader        = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
   auto& vp_leader         = vp_list.getLeader();
   const auto& mw_refPctls = vp_leader.getMultiWalkerRefPctls();
-  auto& mw_vals           = wfc_leader.mw_mem_handle_.getResource().mw_vals;
+  auto& mw_res            = wfc_leader.mw_mem_handle_.getResource();
+  auto& mw_vals           = mw_res.mw_vals;
   const int nw            = wfc_list.size();
 
   const size_t nVPs = mw_refPctls.size();
@@ -201,14 +206,18 @@ void TwoBodyJastrow<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunction
   // need to access the spin group of refPtcl. vp_leader doesn't necessary be a member of the list.
   // for this reason, refPtcl must be access from [0].
   const int igt = vp_leader.getRefPS().getGroupID(vp_list[0].refPtcl);
-  const auto& dt_leader(vp_leader.getDistTableAB(wfc_leader.my_table_ID_));
 
   const auto* func_row = F.data() + igt * NumGroups;
   if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
       it != func_row + NumGroups)
+  {
+    const auto dt_list     = VirtualParticleSet::extractDTRefList(vp_list, wfc_leader.my_table_ID_);
+    const auto coords_list = VirtualParticleSet::extractCoordsRefList(vp_list);
+    dt_list.getLeader().mw_evalDists(dt_list, coords_list, mw_res.mw_vp_dists, mw_res.mw_dist_input);
+
     (*it)->mw_evaluateV(NumGroups, func_row, wfc_leader.N, grp_ids.data(), nVPs, mw_refPctls.data(),
-                        dt_leader.getMultiWalkerDataPtr(), dt_leader.getPerTargetPctlStrideSize(), mw_vals.data(),
-                        wfc_leader.mw_mem_handle_.getResource().transfer_buffer);
+                        mw_res.mw_vp_dists.data(), N_padded, mw_vals.data(), mw_res.transfer_buffer);
+  }
 
   size_t ivp = 0;
   for (int iw = 0; iw < nw; ++iw)
@@ -252,10 +261,11 @@ void TwoBodyJastrow<T>::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
 
 template<typename T>
 typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::updateBuffer(ParticleSet& P,
+                                                                       LogGL& log_gl,
                                                                        WFBufferType& buf,
                                                                        bool fromscratch)
 {
-  log_value_ = computeGL(P.G, P.L);
+  log_value_ = computeGL(log_gl.G, log_gl.L);
   buf.forward(Bytes_in_WFBuffer);
   return log_value_;
 }
@@ -302,8 +312,8 @@ TwoBodyJastrow<T>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, b
       lapfac(ndim - RealType(1)),
       use_offload_(use_offload),
       N_padded(getAlignedSize<valT>(N)),
-      my_table_ID_(
-          p.addTable(p, use_offload ? DTModes::ALL_OFF : DTModes::NEED_TEMP_DATA_ON_HOST)),
+      my_table_ID_(p.addTable(
+          p, use_offload ? DTModes::ALL_OFF : (DTModes::NEED_TEMP_DATA_ON_HOST | DTModes::NEED_VP_FULL_TABLE_ON_HOST))),
       j2_ke_corr_helper(p, F)
 {
   if (my_name_.empty())
@@ -754,24 +764,21 @@ void TwoBodyJastrow<T>::mw_recompute(const RefVectorWithLeader<WaveFunctionCompo
 }
 
 template<typename T>
-typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::evaluateLog(const ParticleSet& P,
-                                                                      ParticleSet::ParticleGradient& G,
-                                                                      ParticleSet::ParticleLaplacian& L)
+typename TwoBodyJastrow<T>::LogValue TwoBodyJastrow<T>::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   recompute(P);
-  return log_value_ = computeGL(G, L);
+  return log_value_ = computeGL(log_gl.G, log_gl.L);
 }
 
 template<typename T>
 void TwoBodyJastrow<T>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                         const RefVectorWithLeader<ParticleSet>& p_list,
-                                        const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                        const RefVector<ParticleSet::ParticleLaplacian>& L_list) const
+                                        const RefVector<LogGL>& log_gl_list) const
 
 {
   if (!use_offload_)
   {
-    WaveFunctionComponent::mw_evaluateLog(wfc_list, p_list, G_list, L_list);
+    WaveFunctionComponent::mw_evaluateLog(wfc_list, p_list, log_gl_list);
     return;
   }
 
@@ -782,7 +789,7 @@ void TwoBodyJastrow<T>::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionCom
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
     auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
-    wfc.log_value_ = wfc.computeGL(G_list[iw], L_list[iw]);
+    wfc.log_value_ = wfc.computeGL(log_gl_list[iw].get().G, log_gl_list[iw].get().L);
   }
 }
 
@@ -800,22 +807,20 @@ typename TwoBodyJastrow<T>::QTFull::RealType TwoBodyJastrow<T>::computeGL(Partic
 }
 
 template<typename T>
-WaveFunctionComponent::LogValue TwoBodyJastrow<T>::evaluateGL(const ParticleSet& P,
-                                                               ParticleSet::ParticleGradient& G,
-                                                               ParticleSet::ParticleLaplacian& L,
-                                                               bool fromscratch)
-{ return log_value_ = computeGL(G, L); }
+WaveFunctionComponent::LogValue TwoBodyJastrow<T>::evaluateGL(const ParticleSet& P, LogGL& log_gl, bool fromscratch)
+{
+  return log_value_ = computeGL(log_gl.G, log_gl.L);
+}
 
 template<typename T>
 void TwoBodyJastrow<T>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                        const RefVectorWithLeader<ParticleSet>& p_list,
-                                       const RefVector<ParticleSet::ParticleGradient>& G_list,
-                                       const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                                       const RefVector<LogGL>& log_gl_list,
                                        bool fromscratch) const
 {
   if (!use_offload_)
   {
-    WaveFunctionComponent::mw_evaluateGL(wfc_list, p_list, G_list, L_list, fromscratch);
+    WaveFunctionComponent::mw_evaluateGL(wfc_list, p_list, log_gl_list, fromscratch);
     return;
   }
 
@@ -823,7 +828,7 @@ void TwoBodyJastrow<T>::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComp
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
     auto& wfc      = wfc_list.getCastedElement<TwoBodyJastrow<T>>(iw);
-    wfc.log_value_ = wfc.computeGL(G_list[iw], L_list[iw]);
+    wfc.log_value_ = wfc.computeGL(log_gl_list[iw].get().G, log_gl_list[iw].get().L);
   }
 }
 
@@ -864,6 +869,7 @@ void TwoBodyJastrow<T>::evaluateHessian(ParticleSet& P, HessVector& grad_grad_ps
 
 template<typename T>
 void TwoBodyJastrow<T>::evaluateDerivatives(ParticleSet& P,
+                                             const LogGL& log_gl,
                                              const OptVariables& active,
                                              Vector<ValueType>& dlogpsi,
                                              Vector<ValueType>& dhpsioverpsi)
@@ -891,7 +897,7 @@ void TwoBodyJastrow<T>::evaluateDerivatives(ParticleSet& P,
         continue;
       if (rcsingles[k])
       {
-        dhpsioverpsi[kk] = -RealType(0.5) * ValueType(Sum(lapLogPsi[k])) - ValueType(Dot(P.G, gradLogPsi[k]));
+        dhpsioverpsi[kk] = -RealType(0.5) * ValueType(Sum(lapLogPsi[k])) - ValueType(Dot(log_gl.G, gradLogPsi[k]));
       }
     }
   }

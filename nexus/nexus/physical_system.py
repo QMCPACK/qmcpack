@@ -16,12 +16,14 @@
 #      User function to create arbitrary physical systems.           #
 #                                                                    #
 #====================================================================#
+from __future__ import annotations
 
 from __future__ import annotations
 
 import os
 from copy import deepcopy
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -29,17 +31,26 @@ from .developer import DevBase, NexusError, obj, warn
 from .periodic_table import Elements
 from .structure import Structure, generate_structure, read_structure
 
+if TYPE_CHECKING:
+    from .pseudoset import PseudoSet, PseudoSetCollection
+
+
 class PhysicalSystem(DevBase):
 
     ghost_aliases = ("Xx",)
 
     def __init__(
         self,
-        structure  : Structure | None  = None,
-        net_charge : float             = 0,
-        net_spin   : int | float | str = 0,
+        structure  : Structure | None                      = None,
+        net_charge : float                                 = 0,
+        net_spin   : int | float | str                     = 0,
+        pseudos    : PseudoSetCollection | PseudoSet | None = None,
         **valency  : int,
         ) -> None:
+        if not (pseudos is None or len(valency) == 0):
+            msg = "Can not pass both `pseudos` and `valency` to PhysicalSystem!"
+            raise ValueError(msg)
+
         self.pseudized = False
         if structure is None:
             self.structure = Structure()
@@ -87,13 +98,19 @@ class PhysicalSystem(DevBase):
                 structure  = structure.folded_structure,
                 net_charge = net_charge_fold,
                 net_spin   = net_spin_fold,
+                pseudos    = pseudos,
                 **valency
                 )
         #end if
-        if valency is not None and len(valency) > 0:
+
+        if len(valency) > 0:
             self.pseudize(**valency)
+            self.pseudos = pseudos
+        elif pseudos is not None:
+            self.update_pseudos(pseudos)
         else:
             self.valency = None
+            self.pseudos = pseudos
         self.net_charge = net_charge
         self.net_spin   = net_spin
 
@@ -102,9 +119,9 @@ class PhysicalSystem(DevBase):
 
 
     def pseudize(self, **valency: int) -> None:
-        for ion in valency.keys():
+        for ion in valency:
             if ion not in self.ion_labels:
-                msg = ion+' is not in the physical system'
+                msg = f"'{ion}' is not in the physical system"
                 raise ValueError(msg)
 
         self.valency = obj(**valency)
@@ -229,9 +246,12 @@ class PhysicalSystem(DevBase):
 
     def load(self, filepath: Path) -> None:
         DevBase.load(self,filepath)
+        if not hasattr(self, "pseudos"):
+            self.pseudos = None
         if self.folded_system is not None and self.structure.folded_structure is not None:
             del self.folded_system.structure
             self.folded_system.structure = self.structure.folded_structure
+            self.folded_system.pseudos = self.pseudos
         #end if
     #end def load
 
@@ -263,12 +283,20 @@ class PhysicalSystem(DevBase):
             #end if
         #end if
         system = deepcopy(self)
-        supersystem = PhysicalSystem(
-            structure  = supercell,
-            net_charge = net_charge,
-            net_spin   = net_spin,
-            **self.valency
-            )
+        if self.pseudos is None:
+            supersystem = PhysicalSystem(
+                structure  = supercell,
+                net_charge = net_charge,
+                net_spin   = net_spin,
+                **self.valency
+                )
+        else:
+            supersystem = PhysicalSystem(
+                structure  = supercell,
+                net_charge = net_charge,
+                net_spin   = net_spin,
+                pseudos    = self.pseudos,
+                )
         supersystem.folded_system = system
         supersystem.structure.set_folded(system.structure)
         return supersystem
@@ -343,6 +371,43 @@ class PhysicalSystem(DevBase):
       kfs = [(3*nelec*kvol1/(4*np.pi))**(1./3) for nelec in nelecs]
       return np.array(kfs)
     #end def kf_rpa
+
+
+    def update_pseudos(self, pseudos: PseudoSet | PseudoSetCollection):
+        from .pseudoset import PseudoSet, PseudoSetCollection  # Here to avoid circular imports
+        if isinstance(pseudos, PseudoSet):
+            self.pseudos = PseudoSetCollection(
+                **{code: pseudos for code in pseudos.codes}
+            )
+        elif isinstance(pseudos, PseudoSetCollection):
+            self.pseudos = pseudos
+        else:
+            msg = (
+                "Argument `pseudos` must be either a PseudoSet or a PseudoSetCollection\n"
+                f"but has type {type(pseudos).__name__}!"
+            )
+            raise TypeError(msg)
+
+        all_same, msg = self.pseudos.check_same_Zeff(elements=self.structure)
+        if not all_same:
+            raise RuntimeError(msg)
+
+        pseudo_valency = self.pseudos.get_Zeff(self.structure)
+        if self.pseudized:
+            msg = ""
+            for elem, current_valency in self.valency.items():
+                if (new_valency := pseudo_valency[elem]) != current_valency:
+                    msg += (
+                        f"The Z-valence for '{elem}' does not match the value in the provided pseudos!\n"
+                        f"    Existing: {current_valency}\n"
+                        f"    Provided: {new_valency}\n"
+                    )
+            if len(msg) > 0:
+                msg = f"\n{msg}"
+                raise RuntimeError(msg)
+        else:
+            self.pseudize(**pseudo_valency)
+    #end def update_pseudos
 
 
     @property
@@ -464,6 +529,7 @@ def generate_physical_system(**kwargs: object) -> PhysicalSystem:
     net_spin   = kwargs['net_spin']
     tiled_spin = kwargs['tiled_spin']
     extensive  = kwargs['extensive']
+    pseudos    = kwargs.pop('pseudos', None)
     del kwargs['net_spin']
     del kwargs['net_charge']
     del kwargs['tiled_spin']
@@ -520,6 +586,7 @@ def generate_physical_system(**kwargs: object) -> PhysicalSystem:
             structure  = structure.folded_structure,
             net_charge = net_charge,
             net_spin   = net_spin,
+            pseudos    = pseudos,
             **valency
             )
         structure.remove_folded()
@@ -538,6 +605,7 @@ def generate_physical_system(**kwargs: object) -> PhysicalSystem:
             structure  = structure,
             net_charge = net_charge,
             net_spin   = net_spin,
+            pseudos    = pseudos,
             **valency
             )
         structure.set_folded(folded_structure)
@@ -548,6 +616,7 @@ def generate_physical_system(**kwargs: object) -> PhysicalSystem:
             structure  = structure,
             net_charge = net_charge,
             net_spin   = net_spin,
+            pseudos    = pseudos,
             **valency
             )
     #end if

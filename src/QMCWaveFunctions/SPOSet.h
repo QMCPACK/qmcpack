@@ -142,6 +142,8 @@ public:
 
   /// Parameter derivatives of the wavefunction and the Laplacian of the wavefunction
   virtual void evaluateDerivatives(ParticleSet& P,
+                                   const ParticleSet::ParticleGradient& G,
+                                   const ParticleSet::ParticleLaplacian& L,
                                    const OptVariables& optvars,
                                    Vector<ValueType>& dlogpsi,
                                    Vector<ValueType>& dhpsioverpsi,
@@ -159,6 +161,8 @@ public:
    *  this is used only for MSD, to be refined for better serving both single and multi SD
    */
   virtual void evaluateDerivatives(ParticleSet& P,
+                                   const ParticleSet::ParticleGradient& G,
+                                   const ParticleSet::ParticleLaplacian& L,
                                    const OptVariables& optvars,
                                    Vector<ValueType>& dlogpsi,
                                    Vector<ValueType>& dhpsioverpsi,

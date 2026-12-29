@@ -6,7 +6,7 @@ Introduction
 QMCPACK is an open-source, high-performance electronic structure code that implements numerous Quantum Monte Carlo (QMC)
 algorithms. Its main applications are electronic structure calculations of molecular, periodic 2D, and periodic 3D solid-state
 systems. Real-space variational Monte Carlo (VMC), diffusion Monte Carlo (DMC), and a number of other advanced QMC algorithms are
-implemented. A full set of orbital-space auxiliary-field QMC (AFQMC) methods is also implemented. By directly solving the
+implemented. By directly solving the
 Schrodinger equation, QMC methods offer greater accuracy than methods such as density functional theory but at a trade-off of much
 greater computational expense. Distinct from many other correlated many-body methods, QMC methods are readily applicable to both
 isolated molecular systems and to bulk (periodic) systems including metals and insulators. The few systematic errors in these
@@ -300,7 +300,7 @@ Documentation and examples
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This manual describes the core features of QMCPACK that are required for routine research calculations and standard QMC workflows,
-i.e., the VMC and DMC methods, auxiliary field QMC, how to obtain and optimize trial wavefunctions, and simple observables. This
+i.e., the VMC and DMC methods, how to obtain and optimize trial wavefunctions, and simple observables. This
 covers at least 95% of use cases, and nearly all production research calculations.
 
 Because of its history as an academically developed research code, QMCPACK also contains a variety of additional QMC methods,

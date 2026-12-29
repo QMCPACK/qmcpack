@@ -124,17 +124,19 @@ private:
 
     for (int i = startPoint; i < endPoint; i++)
     {
-      x                           = grid(i);
-      h                           = grid(i + 1) - x;
-      y                           = result(i, Range::all());
-      k1                          = h * Integrand(x, y);
-      yplus                       = y + 0.5 * k1;
-      k2                          = h * Integrand(x + 0.5 * h, yplus);
-      yplus                       = y + 0.5 * k2;
-      k3                          = h * Integrand(x + 0.5 * h, yplus);
-      yplus                       = y + k3;
-      k4                          = h * Integrand(x + h, yplus);
-      result(i + 1, Range::all()) = y + (OneSixth * (k1 + k4) + OneThird * (k2 + k3));
+      x = grid(i);
+      h = grid(i + 1) - x;
+      const auto row = result(i, Range::all());
+      std::copy(row.begin(), row.end(), y.begin());
+      k1 = h * Integrand(x, y);
+      yplus = y + 0.5 * k1;
+      k2 = h * Integrand(x + 0.5 * h, yplus);
+      yplus = y + 0.5 * k2;
+      k3 = h * Integrand(x + 0.5 * h, yplus);
+      yplus = y + k3;
+      k4 = h * Integrand(x + h, yplus);
+      const auto next_y = y + (OneSixth * (k1 + k4) + OneThird * (k2 + k3));
+      std::copy(next_y.begin(), next_y.end(), result(i + 1, Range::all()).begin());
     }
   }
 
@@ -150,17 +152,19 @@ private:
 
     for (int i = startPoint; i > endPoint; i--)
     {
-      x                           = grid(i);
-      h                           = grid(i - 1) - x;
-      y                           = result(i, Range::all());
-      k1                          = h * Integrand(x, y);
-      yplus                       = y + 0.5 * k1;
-      k2                          = h * Integrand(x + 0.5 * h, yplus);
-      yplus                       = y + 0.5 * k2;
-      k3                          = h * Integrand(x + 0.5 * h, yplus);
-      yplus                       = y + k3;
-      k4                          = h * Integrand(x + h, yplus);
-      result(i - 1)/*, Range::all())*/ = y + (OneSixth * (k1 + k4) + OneThird * (k2 + k3));
+      x = grid(i);
+      h = grid(i - 1) - x;
+      const auto row = result(i, Range::all());
+      std::copy(row.begin(), row.end(), y.begin());
+      k1 = h * Integrand(x, y);
+      yplus = y + 0.5 * k1;
+      k2 = h * Integrand(x + 0.5 * h, yplus);
+      yplus = y + 0.5 * k2;
+      k3 = h * Integrand(x + 0.5 * h, yplus);
+      yplus = y + k3;
+      k4 = h * Integrand(x + h, yplus);
+      const auto next_y = y + (OneSixth * (k1 + k4) + OneThird * (k2 + k3));
+      std::copy(next_y.begin(), next_y.end(), result(i - 1, Range::all()).begin());
     }
   }
 

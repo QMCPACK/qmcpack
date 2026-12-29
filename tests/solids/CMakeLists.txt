@@ -28,8 +28,3 @@ if(QMC_COMPLEX)
   add_subdirectory("diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD")
   add_subdirectory("Al-1x1x1-Gaussian_pp_ShiftedTwist")
 endif()
-if(BUILD_AFQMC
-   AND QMC_COMPLEX
-   AND NOT ENABLE_CUDA)
-  add_subdirectory("diamondC_afqmc_1x1x1_complex")
-endif()

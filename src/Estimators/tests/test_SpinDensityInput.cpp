@@ -93,4 +93,19 @@ TEST_CASE("SpinDensityInput invalid input", "[estimators]")
   }
 }
 
+TEST_CASE("SpinDensityInput rejects invalid grid counts", "[estimators]")
+{
+  const char* invalid_grids[] = {"0 2 2", "-1 2 2", "2.9 2 2", "1e20 2 2"};
+  for (const char* grid : invalid_grids)
+  {
+    CAPTURE(grid);
+    std::ostringstream xml;
+    xml << R"(<estimator type="spindensity"><parameter name="grid">)" << grid
+        << "</parameter></estimator>";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml.str()));
+    CHECK_THROWS_AS(SpinDensityInput(doc.getRoot()), UniformCommunicateError);
+  }
+}
+
 } // namespace qmcplusplus

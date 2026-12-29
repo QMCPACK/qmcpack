@@ -81,8 +81,6 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
 
   QMCHamiltonian& ham(hamiltonian_pool.getHamiltonian().value());
   QMCHamiltonian& shadow_ham(hamiltonian_pool.getHamiltonian().value());
-  // This must be done before clones otherwise the clone particle sets do not have the correct state.
-  ham.informOperatorsOfListener();
 
   int num_walkers   = 4;
   int num_electrons = particle_pool.getParticleSet("e")->getTotalNum();
@@ -101,7 +99,7 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
   RefVectorWithLeader<QMCHamiltonian> ham_list{ham_refs[0], ham_refs};
 
   ResourceCollection ham_res("test_ham_res");
-  ham_list.getLeader().createResource(ham_res);
+  ham_list.getLeader().createResource(ham_res, true);
   ResourceCollectionTeamLock<QMCHamiltonian> ham_lock(ham_res, ham_list);
 
 
@@ -145,10 +143,17 @@ TEST_CASE("integrateListeners", "[hamiltonian]")
   ResourceCollectionTeamLock<TrialWaveFunction> mw_wfc_lock(wfc_res, twf_list);
 
   // Otherwise we'll get no kinetic energy values
-  p_refs[0].get().L[0] = 1.0;
-  p_refs[1].get().L[1] = 1.0;
-  p_refs[2].get().L[2] = 1.0;
-  p_refs[3].get().L[3] = 1.0;
+  for (int iw = 0; iw < num_walkers; ++iw)
+  {
+    twf_list[iw].getG().resize(p_refs[iw].get().getTotalNum());
+    twf_list[iw].getL().resize(p_refs[iw].get().getTotalNum());
+    twf_list[iw].getG() = 0.0;
+    twf_list[iw].getL() = 0.0;
+  }
+  twf_list[0].getL()[0] = 1.0;
+  twf_list[1].getL()[1] = 1.0;
+  twf_list[2].getL()[2] = 1.0;
+  twf_list[3].getL()[3] = 1.0;
 
   if constexpr (generate_test_data)
   {

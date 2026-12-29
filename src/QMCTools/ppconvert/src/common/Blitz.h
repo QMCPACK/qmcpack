@@ -15,14 +15,17 @@
 #ifndef MYBLITZ_H
 #define MYBLITZ_H
 
-#include <algorithm> // transform
+#include <algorithm>
 #include <array>
+#include <cassert>
 #include <complex>
-#include <numeric> // inner_product
+#include <functional>
+#include <numeric>
+#include <type_traits>
 
 #include <string.h>
 
-#include <multi/array.hpp>
+#include <boost/multi_array.hpp>
 
 template<class T, std::size_t N, class base_type = std::array<T, N>>
 struct TinyVector : base_type
@@ -62,120 +65,110 @@ struct TinyMatrix : base_type
   }
 };
 
-template<class T,
-         int D,
-         class base_type = boost::multi::array<T, D>> // needs to be *int* for matching template parameters in functions
-struct Array : base_type
+using Range = boost::multi_array_types::index_range;
+
+template<class T, int D>
+class Array : private boost::multi_array<T, D>
 {
-  using base_type::base_type;
-  Array& operator=(const T t)
+  using Storage = boost::multi_array<T, D>;
+  using Index   = typename Storage::index;
+
+public:
+  using sizes_type = std::array<Index, D>;
+  using Storage::begin;
+  using Storage::data;
+  using Storage::end;
+  using Storage::operator[];
+
+  Array() = default;
+  explicit Array(const sizes_type& sizes) : Storage(sizes) {}
+  Array(const sizes_type& sizes, const T& value) : Array(sizes) { *this = value; }
+
+  template<class... Ints, std::enable_if_t<sizeof...(Ints) == D && (std::is_integral_v<Ints> && ...), int> = 0>
+  explicit Array(Ints... sizes) : Array(sizes_type{static_cast<Index>(sizes)...})
+  {}
+
+  Array(const Array&) = default;
+  Array& operator=(const Array& other)
   {
-    base_type::operator=(t);
+    // Boost.MultiArray assignment requires matching shapes.
+    resize(other.shape());
+    Storage::operator=(static_cast<const Storage&>(other));
     return *this;
   }
-  Array(int rs, int cs) : base_type({rs, cs}) {}
-  std::ptrdiff_t extent(int d) const
+  Array& operator=(const T& value)
   {
-    using std::get;  // prevents the need for C++20 extensions in C++17
-    switch (d)
-    {
-    case 0:
-      return get<0>(base_type::sizes());
-    case 1:
-      return get<1>(base_type::sizes());
-    }
-    assert(false);
-    return 0;
-  }
-  auto rows() const { using std::get; return get<0>(base_type::sizes()); }  // using std::get prevents the need for C++20 extensions in C++17
-  auto cols() const { using std::get; return get<1>(base_type::sizes()); }  // using std::get prevents the need for C++20 extensions in C++17
-  void resize(int rs, int cs) { base_type::reextent({rs, cs}); }
-  using sizes_type = decltype(std::declval<base_type const&>().sizes());
-  sizes_type shape() const { return base_type::sizes(); }
-  void resize(sizes_type sizes) { resizeAndPreserve(sizes); }
-
-  template<class... Ints>
-  void resizeAndPreserve(Ints... sizes)
-  {
-    base_type::reextent(sizes...);
-  }
-
-  void resizeAndPreserve(sizes_type sizes)
-  {
-    // explicit conversion due to failure with libc++ type automatic conversion
-    base_type::reextent(std::apply(
-        [](auto... ss) {
-          return typename base_type::extents_type{static_cast<typename base_type::size_type>(ss)...};
-        },
-        sizes));
-  }
-  template<class... Ints>
-  void resize(Ints... ns)
-  {
-    base_type::reextent({ns...});
-  }
-  typename base_type::element_ptr data() { return base_type::data_elements(); }
-  typename base_type::element_const_ptr data() const { return base_type::data_elements(); }
-};
-
-template<class T, class base_type>
-struct Array<T, 1, base_type> : base_type
-{
-  using base_type::base_type;
-  Array& operator=(const T t)
-  {
-    std::fill(base_type::begin(), base_type::end(), t);
+    std::fill_n(data(), Storage::num_elements(), value);
     return *this;
   }
-  friend Array operator-(Array const& a, Array const& b)
-  {
-    assert(a.size() == b.size());
-    Array ret(a.size());
-    std::transform(a.begin(), a.end(), b.begin(), ret.begin(), [](auto a, auto b) { return a - b; });
-    return ret;
-  }
-  friend Array operator+(Array const& a, Array const& b)
-  {
-    assert(a.extents() == b.extents());
-    Array ret(a.extents());
-    std::transform(a.begin(), a.end(), b.begin(), ret.begin(), [](auto a, auto b) { return a + b; });
-    return ret;
-  }
-  auto rows() const { return base_type::size(); }
-  using sizes_type = decltype(std::declval<base_type const&>().sizes());
-  sizes_type shape() const { return base_type::sizes(); }
-  void resize(sizes_type sizes) { resizeAndPreserve(sizes); }
-  void resizeAndPreserve(sizes_type sizes) { using std::get; base_type::reextent({get<0>(sizes)}); }
-  std::ptrdiff_t extent(int d) const
-  {
-    switch (d)
-    {
-      using std::get;  // prevents the need for C++20 extensions in C++17
-    case 0:
-      return get<0>(base_type::sizes());
-    }
-    assert(false);
-    return 0;
-  }
-  template<class... Ints>
-  void resize(Ints... ns)
-  {
-    base_type::reextent(typename base_type::extents_type({static_cast<typename base_type::size_type>(ns)...}));  // std::make_tuple(ns...));
-  }
-  friend Array operator*(T const& t, Array const& a)
-  {
-    Array ret(a.extents());
-    std::transform(a.begin(), a.end(), ret.begin(), [&](auto const& e) { return t * e; });
-    return ret;
-  }
-  typename base_type::element_ptr data() { return base_type::data_elements(); }
-  typename base_type::element_const_ptr data() const { return base_type::data_elements(); }
-};
 
-struct Range : boost::multi::index_range
-{
-  using boost::multi::index_range::index_range;
-  static auto all() { return boost::multi::ALL; }
+  Index extent(int d) const
+  {
+    assert(d >= 0 && d < D);
+    return Storage::shape()[d];
+  }
+  Index size() const { return extent(0); }
+  Index rows() const { return extent(0); }
+  Index cols() const { return extent(1); }
+  sizes_type shape() const
+  {
+    sizes_type sizes;
+    std::copy_n(Storage::shape(), D, sizes.begin());
+    return sizes;
+  }
+  void resize(const sizes_type& sizes)
+  {
+    if (sizes != shape())
+      Storage::resize(sizes);
+  }
+  void resizeAndPreserve(const sizes_type& sizes) { resize(sizes); }
+  template<class... Ints>
+  void resize(Ints... sizes)
+  {
+    static_assert(sizeof...(Ints) == D);
+    resize(sizes_type{static_cast<Index>(sizes)...});
+  }
+
+  template<class... Ints, std::enable_if_t<(std::is_integral_v<Ints> && ...), int> = 0>
+  T& operator()(Ints... indices)
+  {
+    static_assert(sizeof...(Ints) == D);
+    return Storage::operator()(sizes_type{static_cast<Index>(indices)...});
+  }
+  template<class... Ints, std::enable_if_t<(std::is_integral_v<Ints> && ...), int> = 0>
+  const T& operator()(Ints... indices) const
+  {
+    static_assert(sizeof...(Ints) == D);
+    return Storage::operator()(sizes_type{static_cast<Index>(indices)...});
+  }
+
+  auto operator()(Index row, Range range) { return Storage::operator[](boost::indices[row][range]); }
+  auto operator()(Index row, Range range) const { return Storage::operator[](boost::indices[row][range]); }
+  auto operator()(Range rows, Range cols) { return Storage::operator[](boost::indices[rows][cols]); }
+
+  friend Array operator-(const Array& a, const Array& b)
+  {
+    static_assert(D == 1);
+    assert(a.shape() == b.shape());
+    Array result(a.shape());
+    std::transform(a.begin(), a.end(), b.begin(), result.begin(), std::minus<>{});
+    return result;
+  }
+  friend Array operator+(const Array& a, const Array& b)
+  {
+    static_assert(D == 1);
+    assert(a.shape() == b.shape());
+    Array result(a.shape());
+    std::transform(a.begin(), a.end(), b.begin(), result.begin(), std::plus<>{});
+    return result;
+  }
+  friend Array operator*(const T& value, const Array& a)
+  {
+    static_assert(D == 1);
+    Array result(a.shape());
+    std::transform(a.begin(), a.end(), result.begin(), [&](const auto& element) { return value * element; });
+    return result;
+  }
 };
 
 class nilArraySection

@@ -19,6 +19,7 @@
 
 #include "type_traits/OptionalRef.hpp"
 #include "QMCHamiltonians/RandomRotationMatrix.h"
+#include <array>
 #include <ResourceCollection.h>
 #include <TrialWaveFunction.h>
 #include "Numerics/OneDimGridBase.h"
@@ -317,6 +318,30 @@ public:
                                              const PosType& dr,
                                              std::vector<std::vector<ValueMatrix>>& dB);
 
+  /**
+   * @brief Evaluate the strain derivative contribution to B of electron iel and ion iat, all (mu,nu) at once.
+   *
+   * Everything that does not depend on (mu,nu) (moving the electron to each quadrature point, orbital
+   * values and gradients, the Jastrow gradient and the virtual-move set-up) is done once.
+   *
+   * @param[in] P target particle set (electrons)
+   * @param[in] vp virtual particle set used for the Jastrow strain ratios
+   * @param[in] iat ion ID
+   * @param[in] psi TrialWaveFunction wrapper for fast derivatives
+   * @param[in] iel electron ID
+   * @param[in] r distance between ion iat and electron iel
+   * @param[in] dr displacement vector from ion iat to electron iel
+   * @param[in,out] Bstrain adds the contribution of iel and iat to the strain derivative of the B matrix,
+   *                indexed [mu * OHMMS_DIM + nu][group]
+   */
+  void evaluateOneBodyOpMatrixStrainContributions(ParticleSet& P,
+                                                  VirtualParticleSet& vp,
+                                                  const int iat,
+                                                  const TWFFastDerivWrapper& psi,
+                                                  const int iel,
+                                                  const RealType r,
+                                                  const PosType& dr,
+                                                  std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>& Bstrain);
   void print(std::ostream& os);
 
   inline void setRmax(int rmax) { Rmax = rmax; }

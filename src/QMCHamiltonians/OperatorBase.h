@@ -34,6 +34,7 @@
 #endif
 #include "QMCHamiltonians/Listener.hpp"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
+#include <array>
 #include <bitset>
 #include <memory> // std::unique_ptr
 
@@ -183,7 +184,7 @@ public:
   virtual bool get(std::ostream& os) const = 0;
 
   // TODO: add docs
-  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const = 0;
+  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const = 0;
 
   //////// VIRTUAL FUNCTIONS ////////////////
 
@@ -422,6 +423,30 @@ public:
                                                         std::vector<std::vector<ValueMatrix>>& Bforce)
   {}
 
+  inline virtual void evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
+                                                         const TWFFastDerivWrapper& psi,
+                                                         const int mu,
+                                                         const int nu,
+                                                         std::vector<ValueMatrix>& Bstrain)
+  {}
+
+  /// strain derivatives of the B matrix for all components: [mu * OHMMS_DIM + nu][group]
+  using StrainBMatrices = std::array<std::vector<ValueMatrix>, OHMMS_DIM * OHMMS_DIM>;
+
+  /** evaluate the strain derivative of the B matrix for all (mu,nu) components at once
+   *
+   *  Orbital and Jastrow quantities that do not depend on (mu,nu) need only be evaluated once, so
+   *  operators with a nontrivial cost should override this.  The default loops over
+   *  evaluateOneBodyOpMatrixStrainDeriv.
+   *
+   *  @param P target particle set
+   *  @param psi fast derivative wrapper
+   *  @param Bstrain per component, per group matrices; the operator adds (or, for operators that
+   *         define the matrix, sets) its contribution, exactly as evaluateOneBodyOpMatrixStrainDeriv does
+   */
+  virtual void evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
+                                                   const TWFFastDerivWrapper& psi,
+                                                   StrainBMatrices& Bstrain);
   /** make non local moves with particle-by-particle moves
    * @param psi trial wavefunction
    * @param P particle set
@@ -447,7 +472,7 @@ public:
 
    * @param collection 
    */
-  virtual void createResource(ResourceCollection& collection) const;
+  virtual void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const;
 
   /**
    * @brief Acquire a shared resource from a collection
@@ -490,10 +515,6 @@ public:
   virtual void getRequiredTraces(TraceManager& tm);
 #endif
 
-  // TODO: add docs
-
-  virtual void informOfPerParticleListener() { has_listener_ = true; }
-
   bool isClassical() const noexcept;
   bool isQuantum() const noexcept;
   bool isClassicalClassical() const noexcept;
@@ -513,8 +534,6 @@ public:
    * @return false 
    */
   bool isNonLocal() const noexcept;
-
-  bool hasListener() const noexcept;
 #if !defined(REMOVE_TRACEMANAGER)
 
   /**
@@ -628,11 +647,6 @@ private:
   Array<RealType, 1>* value_sample_;
 #endif
 
-  /** Is there a per particle listener
-   *  sadly this is necessary due to state machines
-   */
-  bool has_listener_ = false;
-
   ///quantum_domain_ of the (particle) operator, default = no_quantum_domain
   QuantumDomains quantum_domain_;
   ///energy domain of the operator (kinetic/potential), default = no_energy_domain
@@ -674,7 +688,7 @@ public:
 
 private:
   inline Return_t evaluate(TrialWaveFunction& psi, ParticleSet& pset) final { return evaluate(pset); }
-  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, TrialWaveFunction& psi) const final
+  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, const TrialWaveFunction& psi) const final
   {
     return makeClone(pset);
   }

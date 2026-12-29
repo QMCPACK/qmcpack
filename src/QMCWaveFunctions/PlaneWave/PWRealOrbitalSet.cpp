@@ -120,6 +120,31 @@ void PWRealOrbitalSet::evaluateVGL(const ParticleSet& P,
   }
 }
 
+void PWRealOrbitalSet::evaluateVGH(const ParticleSet& P,
+                                   int iat,
+                                   ValueVector& psi,
+                                   GradVector& dpsi,
+                                   HessVector& grad_grad_psi)
+{
+  myBasisSet->evaluateAll(P, iat);
+  myBasisSet->evaluateHessian();
+  MatrixOperators::product(CC, myBasisSet->Z, Temp);
+  MatrixOperators::product(CC, myBasisSet->Zh, TempHess);
+  const ComplexType* restrict value_ptr   = Temp.data();
+  const ComplexType* restrict hessian_ptr = TempHess.data();
+  for (int orbital_index = 0; orbital_index < OrbitalSetSize;
+       ++orbital_index, value_ptr += PW_MAXINDEX, hessian_ptr += OHMMS_DIM * OHMMS_DIM)
+  {
+    psi[orbital_index] = project(value_ptr[PW_VALUE], orbital_index);
+    dpsi[orbital_index] =
+        GradType(project(value_ptr[PW_GRADX], orbital_index), project(value_ptr[PW_GRADY], orbital_index),
+                 project(value_ptr[PW_GRADZ], orbital_index));
+    for (int row = 0; row < OHMMS_DIM; ++row)
+      for (int column = 0; column < OHMMS_DIM; ++column)
+        grad_grad_psi[orbital_index](row, column) = project(hessian_ptr[row * OHMMS_DIM + column], orbital_index);
+  }
+}
+
 void PWRealOrbitalSet::evaluate_notranspose(const ParticleSet& P,
                                             int first,
                                             int last,
