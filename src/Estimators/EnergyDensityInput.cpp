@@ -6,7 +6,7 @@
 //
 // File developed by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.cpp
+// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.cpp (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "EnergyDensityInput.h"
