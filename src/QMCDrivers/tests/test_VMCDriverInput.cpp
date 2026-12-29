@@ -19,16 +19,16 @@ namespace qmcplusplus
 {
 TEST_CASE("VMCDriverInput explicit PbyP drift selection", "[drivers]")
 {
-  for (const char* usedrift : {"no", "yes"})
-  {
-    const std::string xml = std::string("<qmc method=\"vmc_batch\" move=\"pbyp\"><parameter name=\"usedrift\">") +
-        usedrift + "</parameter></qmc>";
+  const auto check_usedrift = [](const char* driver_xml, bool expected_use_drift) {
     Libxml2Document doc;
-    REQUIRE(doc.parseFromString(xml));
+    REQUIRE(doc.parseFromString(driver_xml));
     VMCDriverInput input;
     input.readXML(doc.getRoot());
-    CHECK(input.get_use_drift() == (std::string(usedrift) == "yes"));
-  }
+    CHECK(input.get_use_drift() == expected_use_drift);
+  };
+
+  check_usedrift(testing::vmc_pbyp_usedrift_no_input, false);
+  check_usedrift(testing::vmc_pbyp_usedrift_yes_input, true);
 }
 
 TEST_CASE("VMCDriverInput readXML", "[drivers]")
