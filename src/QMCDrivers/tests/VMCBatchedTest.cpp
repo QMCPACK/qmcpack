@@ -305,9 +305,9 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle, boo
     crowd.addWalker(walker, particles, twf, *population.get_hamiltonians()[iw]);
   }
 
-  // Box-Muller at uniforms (0.5, 0.5) produces (-sqrt(2 log 2), 0).
-  // MCCoords stores contiguous xyz triples, not separate coordinate planes.
-  // Round the sin(pi) components (~1.4e-16) to zero in this analytical oracle.
+  // Expected Gaussian vectors from FakeRandom(0.5), before timestep scaling.
+  // Use literals so expected proposals do not depend on another call to the production generator.
+  // Entries are particle-major; g = -sqrt(2 log 2), with roundoff-sized components set to zero.
   constexpr ParticleSet::RealType g = static_cast<ParticleSet::RealType>(-1.1774100225154744);
   MCCoords<CoordsType::POS> deltas{{g, 0, g}, {0, g, 0}, {g, 0, g}, {0, g, 0}};
   for (int ip = 0; ip < 2; ++ip)
