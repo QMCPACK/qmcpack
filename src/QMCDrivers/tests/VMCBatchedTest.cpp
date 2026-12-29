@@ -562,7 +562,9 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
   elecs.addTable(elecs);
   elecs.createSK();
   for (int i = 0; i < nparticles; ++i)
-    elecs.R[i] = {-0.02 * (i + 1), -0.03 * (i + 1), -0.04 * (i + 1)};
+    elecs.R[i] = {static_cast<ParticleSet::RealType>(-0.02 * (i + 1)),
+                  static_cast<ParticleSet::RealType>(-0.03 * (i + 1)),
+                  static_cast<ParticleSet::RealType>(-0.04 * (i + 1))};
   elecs.update();
   RuntimeOptions runtime_options;
   TrialWaveFunction psi(runtime_options);
