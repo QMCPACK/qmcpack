@@ -44,7 +44,10 @@ struct BareKineticEnergy::MultiWalkerResource : public Resource
    * Store mass per species and use SameMass to choose the methods.
    * if SameMass, probably faster and easy to vectorize but no impact on the performance.
    */
-BareKineticEnergy::BareKineticEnergy(ParticleSet& p) : ps_(p)
+BareKineticEnergy::BareKineticEnergy(ParticleSet& p)
+#if !defined(REMOVE_TRACEMANAGER)
+    : ps_parent_name_(p.parentName()), num_particles_(p.getTotalNum())
+#endif
 {
   setEnergyDomain(KINETIC);
   oneBodyQuantumDomain(p);
@@ -81,9 +84,9 @@ void BareKineticEnergy::checkoutParticleQuantities(TraceManager& tm)
       request_.streaming_array("momentum");
   if (streaming_particles_)
   {
-    t_sample_      = tm.checkout_real<1>(name_, ps_);
-    t_sample_comp_ = tm.checkout_complex<1>(name_ + "_complex", ps_);
-    p_sample_      = tm.checkout_complex<2>("momentum", ps_, DIM);
+    t_sample_      = tm.checkout_real<1>(ps_parent_name_, name_, num_particles_);
+    t_sample_comp_ = tm.checkout_complex<1>(ps_parent_name_, name_ + "_complex", num_particles_);
+    p_sample_      = tm.checkout_complex<2>(ps_parent_name_, "momentum", num_particles_, DIM);
   }
 }
 

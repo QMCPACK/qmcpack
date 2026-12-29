@@ -55,9 +55,12 @@ private:
   //system information
   std::string defKE;
   const PSPool& psetpool;
-  ParticleSet* Pdynamic;
+#if !defined(REMOVE_TRACEMANAGER)
+  std::string pdynamic_parent_name_;
+#endif
   ParticleSet* Pstatic;
   ParticleSet* get_particleset(std::string& psname);
+  bool put_impl(xmlNodePtr cur, ParticleSet* Pdyn_ptr);
   int dtable_index;
   int nparticles;
   bool ion_points;

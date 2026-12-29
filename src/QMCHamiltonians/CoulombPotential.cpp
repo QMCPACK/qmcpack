@@ -51,11 +51,16 @@ struct CoulombPotential::CoulombPotentialMultiWalkerResource : public Resource
  */
 CoulombPotential::CoulombPotential(ParticleSet& s, bool active, bool computeForces, bool copy)
     : ForceBase(s, s),
-      Pa(s),
-      Pb(s),
+      Pa(active ? nullptr : &s),
+      pa_name_(s.getName()),
+#if !defined(REMOVE_TRACEMANAGER)
+      pa_parent_name_(s.parentName()),
+      pb_parent_name_(s.parentName()),
+#endif
       myTableIndex(s.addTable(s, DTModes::ALL_OFF)),
       is_AA(true),
       is_active(active),
+      nTargets(s.getTotalNum()),
       ComputeForces(computeForces)
 {
   setEnergyDomain(POTENTIAL);
@@ -80,7 +85,18 @@ CoulombPotential::CoulombPotential(ParticleSet& s, bool active, bool computeForc
    * @param ComputeForces is not implemented for AB
    */
 CoulombPotential::CoulombPotential(ParticleSet& s, ParticleSet& t, bool active, bool copy)
-    : ForceBase(s, t), Pa(s), Pb(t), myTableIndex(t.addTable(s)), is_AA(false), is_active(active), ComputeForces(false)
+    : ForceBase(s, t),
+      Pa(&s),
+      pa_name_(s.getName()),
+#if !defined(REMOVE_TRACEMANAGER)
+      pa_parent_name_(s.parentName()),
+      pb_parent_name_(t.parentName()),
+#endif
+      myTableIndex(t.addTable(s)),
+      is_AA(false),
+      is_active(active),
+      nTargets(t.getTotalNum()),
+      ComputeForces(false)
 {
   setEnergyDomain(POTENTIAL);
   twoBodyQuantumDomain(s, t);
@@ -97,13 +113,16 @@ void CoulombPotential::checkoutParticleQuantities(TraceManager& tm)
   streaming_particles_ = request_.streaming_array(name_);
   if (streaming_particles_)
   {
-    Va_sample = tm.checkout_real<1>(name_, Pa);
+    Va_sample = tm.checkout_real<1>(pa_parent_name_, name_, nCenters);
     if (!is_AA)
     {
-      Vb_sample = tm.checkout_real<1>(name_, Pb);
+      Vb_sample = tm.checkout_real<1>(pb_parent_name_, name_, nTargets);
     }
     else if (!is_active)
-      evaluate_spAA(Pa.getDistTableAA(myTableIndex), Pa.Z.first_address());
+    {
+      assert(Pa);
+      evaluate_spAA(Pa->getDistTableAA(myTableIndex), Pa->Z.first_address());
+    }
   }
 }
 
@@ -373,7 +392,10 @@ Return_t CoulombPotential::evaluate(ParticleSet& P)
     if (is_AA)
       value_ = evaluateAA(P.getDistTableAA(myTableIndex), P.Z.first_address());
     else
-      value_ = evaluateAB(P.getDistTableAB(myTableIndex), Pa.Z.first_address(), P.Z.first_address());
+    {
+      assert(Pa);
+      value_ = evaluateAB(P.getDistTableAB(myTableIndex), Pa->Z.first_address(), P.Z.first_address());
+    }
   }
   return value_;
 }
@@ -388,8 +410,10 @@ void CoulombPotential::mw_evaluatePerParticle(const RefVectorWithLeader<Operator
   auto& mw_res                = o_leader.mw_res_handle_.getResource();
   Vector<RealType>& va_sample = mw_res.va_samples;
   Vector<RealType>& vb_sample = mw_res.vb_samples;
+  if (is_AA && !is_active)
+    assert(Pa);
   const Return_t static_energy =
-      is_AA && !is_active ? evaluate_spAA(Pa.getDistTableAA(myTableIndex), Pa.Z.first_address(), va_sample) : 0;
+      is_AA && !is_active ? evaluate_spAA(Pa->getDistTableAA(myTableIndex), Pa->Z.first_address(), va_sample) : 0;
   for (int iw = 0; iw < o_list.size(); ++iw)
   {
     auto& coulomb_pot = o_list.getCastedElement<CoulombPotential>(iw);
@@ -404,7 +428,8 @@ void CoulombPotential::mw_evaluatePerParticle(const RefVectorWithLeader<Operator
     }
     else if (coulomb_pot.is_active)
     {
-      coulomb_pot.value_ = evaluate_spAB(pset.getDistTableAB(myTableIndex), coulomb_pot.Pa.Z.first_address(),
+      assert(coulomb_pot.Pa);
+      coulomb_pot.value_ = evaluate_spAB(pset.getDistTableAB(myTableIndex), coulomb_pot.Pa->Z.first_address(),
                                          pset.Z.first_address(), va_sample, vb_sample);
       for (const auto& listener : listeners)
         listener.report(iw, name_, vb_sample);
@@ -419,7 +444,7 @@ void CoulombPotential::createResource(ResourceCollection& collection, bool has_p
   auto resource = std::make_unique<CoulombPotentialMultiWalkerResource>();
   resource->va_samples.resize(nCenters);
   if (!is_AA)
-    resource->vb_samples.resize(Pb.getTotalNum());
+    resource->vb_samples.resize(nTargets);
   collection.addResource(std::move(resource));
 }
 
@@ -452,9 +477,9 @@ bool CoulombPotential::put(xmlNodePtr cur) { return true; }
 bool CoulombPotential::get(std::ostream& os) const
 {
   if (myTableIndex)
-    os << "CoulombAB source=" << Pa.getName() << std::endl;
+    os << "CoulombAB source=" << pa_name_ << std::endl;
   else
-    os << "CoulombAA source/target " << Pa.getName() << std::endl;
+    os << "CoulombAA source/target " << pa_name_ << std::endl;
   return true;
 }
 
@@ -480,12 +505,18 @@ std::unique_ptr<OperatorBase> CoulombPotential::makeClone(ParticleSet& qp) const
     if (is_active)
       return std::make_unique<CoulombPotential>(qp, true, ComputeForces);
     else
+    {
       // Ye Luo April 16th, 2015
       // avoid recomputing ion-ion DistanceTable when reusing ParticleSet
-      return std::make_unique<CoulombPotential>(Pa, false, ComputeForces, true);
+      assert(Pa);
+      return std::make_unique<CoulombPotential>(*Pa, false, ComputeForces, true);
+    }
   }
   else
-    return std::make_unique<CoulombPotential>(Pa, qp, is_active);
+  {
+    assert(Pa);
+    return std::make_unique<CoulombPotential>(*Pa, qp, is_active);
+  }
 }
 
 } // namespace qmcplusplus

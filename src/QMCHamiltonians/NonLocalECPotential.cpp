@@ -54,7 +54,10 @@ NonLocalECPotential::NonLocalECPotential(ParticleSet& ions, ParticleSet& els, bo
       IonConfig(ions),
       use_DLA(enable_DLA),
       vp_(use_VP ? std::make_unique<VirtualParticleSet>(els) : nullptr),
-      Peln(els),
+#if !defined(REMOVE_TRACEMANAGER)
+      peln_parent_name_(els.parentName()),
+      num_elns_(els.getTotalNum()),
+#endif
       neighbor_lists(els.getTotalNum(), ions.getTotalNum(), PP)
 {
   setEnergyDomain(POTENTIAL);
@@ -80,7 +83,10 @@ NonLocalECPotential::NonLocalECPotential(const NonLocalECPotential& nlpp, Partic
       IonConfig(nlpp.IonConfig),
       use_DLA(nlpp.use_DLA),
       vp_(nlpp.vp_ ? std::make_unique<VirtualParticleSet>(els, nlpp.vp_->getNumDistTables()) : nullptr),
-      Peln(els),
+#if !defined(REMOVE_TRACEMANAGER)
+      peln_parent_name_(els.parentName()),
+      num_elns_(els.getTotalNum()),
+#endif
       neighbor_lists(nlpp.neighbor_lists)
 {
   setEnergyDomain(POTENTIAL);
@@ -113,7 +119,7 @@ void NonLocalECPotential::checkoutParticleQuantities(TraceManager& tm)
   streaming_particles_ = request_.streaming_array(name_);
   if (streaming_particles_)
   {
-    Ve_sample = tm.checkout_real<1>(name_, Peln);
+    Ve_sample = tm.checkout_real<1>(peln_parent_name_, name_, num_elns_);
     Vi_sample = tm.checkout_real<1>(name_, IonConfig);
   }
 }

@@ -147,7 +147,11 @@ bool DensityMatrices1B::put(xmlNodePtr cur)
   report();
 
   if (check_overlap)
-    test_overlap();
+  {
+    ParticleSet P_tmp(Pq);
+    P_tmp.update();
+    test_overlap(P_tmp);
+  }
 
   return true;
 }
@@ -322,7 +326,7 @@ void DensityMatrices1B::set_state(const DensityMatrices1B& master)
 void DensityMatrices1B::initialize()
 {
   // get particle information
-  SpeciesSet& species = Pq.getSpeciesSet();
+  const SpeciesSet& species = Pq.getSpeciesSet();
   nparticles          = Pq.getTotalNum();
   nspecies            = species.size();
   int natt            = species.numAttributes();
@@ -361,23 +365,6 @@ void DensityMatrices1B::initialize()
         E_BB.push_back(new Matrix_t(basis_size, basis_size));
       }
     }
-
-#ifdef DMCHECK
-    Phi_MBtmp.resize(samples, basis_size);
-    for (int s = 0; s < nspecies; ++s)
-    {
-      int specs_size = species_size[s];
-      Phi_NBtmp.push_back(new Matrix_t(specs_size, basis_size));
-      Psi_NMtmp.push_back(new Matrix_t(specs_size, samples));
-      Phi_Psi_NBtmp.push_back(new Matrix_t(specs_size, basis_size));
-      N_BBtmp.push_back(new Matrix_t(basis_size, basis_size));
-      if (energy_mat)
-      {
-        E_Ntmp.push_back(new Vector_t(specs_size));
-        E_BBtmp.push_back(new Matrix_t(basis_size, basis_size));
-      }
-    }
-#endif
   }
 
   if (sampling == metropolis)
@@ -388,7 +375,9 @@ void DensityMatrices1B::initialize()
 
   if (!normalized)
   {
-    normalize();
+    ParticleSet P_tmp(Pq);
+    P_tmp.update();
+    normalize(P_tmp);
   }
 
   initialized = true;
@@ -406,18 +395,6 @@ void DensityMatrices1B::finalize()
     delete_iter(E_N.begin(), E_N.end());
     delete_iter(E_BB.begin(), E_BB.end());
   }
-
-#ifdef DMCHECK
-  delete_iter(Phi_NBtmp.begin(), Phi_NBtmp.end());
-  delete_iter(Psi_NMtmp.begin(), Psi_NMtmp.end());
-  delete_iter(Phi_Psi_NBtmp.begin(), Phi_Psi_NBtmp.end());
-  delete_iter(N_BBtmp.begin(), N_BBtmp.end());
-  if (energy_mat)
-  {
-    delete_iter(E_Ntmp.begin(), E_Ntmp.end());
-    delete_iter(E_BBtmp.begin(), E_BBtmp.end());
-  }
-#endif
 }
 
 
@@ -580,7 +557,7 @@ void DensityMatrices1B::registerCollectables(std::vector<ObservableHelper>& h5de
 }
 
 
-void DensityMatrices1B::warmup_sampling()
+void DensityMatrices1B::warmup_sampling(ParticleSet& P)
 {
   if (sampling == metropolis)
   {
@@ -589,11 +566,11 @@ void DensityMatrices1B::warmup_sampling()
       diffusion(std::sqrt(timestep), rpcur);
       rpcur += center;
       if (integrator == density)
-        density_drift(rpcur, rhocur, dpcur);
+        density_drift(P, rpcur, rhocur, dpcur);
       else
         APP_ABORT("DensityMatrices1B::warmup_sampling  invalid integrator");
     }
-    generate_samples(1.0, warmup);
+    generate_samples(P, 1.0, warmup);
     warmed_up = true;
   }
 }
@@ -609,7 +586,7 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate(TrialWaveFunction& psi, 
 #endif
   {
     if (check_derivatives)
-      test_derivatives();
+      test_derivatives(P);
     if (evaluator == loop)
       evaluate_loop(psi, P);
     else if (evaluator == matrix)
@@ -625,7 +602,7 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_matrix(TrialWaveFunction
 {
   //perform warmup sampling the first time
   if (!warmed_up)
-    warmup_sampling();
+    warmup_sampling(P);
   // get weight and single particle energy trace data
   RealType weight;
 #if !defined(REMOVE_TRACEMANAGER)
@@ -640,9 +617,9 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_matrix(TrialWaveFunction
   if (energy_mat)
     get_energies(E_N); // energies        : particles x 1
   // compute sample positions (monte carlo or deterministic)
-  generate_samples(weight);
+  generate_samples(P, weight);
   // compute basis and wavefunction ratio values in matrix form
-  generate_sample_basis(Phi_MB);          // basis           : samples   x basis_size
+  generate_sample_basis(P, Phi_MB);       // basis           : samples   x basis_size
   generate_sample_ratios(psi, P, Psi_NM); // conj(Psi ratio) : particles x samples
   generate_particle_basis(P, Phi_NB);     // conj(basis)     : particles x basis_size
   // perform integration via matrix products
@@ -753,102 +730,6 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_matrix(TrialWaveFunction
   ////}
 
 
-#ifdef DMCHECK
-  report();
-  app_log() << "DM Check" << std::endl;
-  evaluate_check(P);
-  compare("  Phi_MB", Phi_MB, Phi_MBtmp);
-  for (int s = 0; s < nspecies; ++s)
-  {
-    app_log() << "  species " << s << std::endl;
-    compare("    E_N       ", *E_N[s], *E_Ntmp[s]);
-    compare("    Phi_NB    ", *Phi_NB[s], *Phi_NBtmp[s]);
-    compare("    Psi_NM    ", *Psi_NM[s], *Psi_NMtmp[s]);
-    compare("    Phi_Psi_NB", *Phi_Psi_NB[s], *Phi_Psi_NBtmp[s], true);
-    compare("    N_BB      ", *N_BB[s], *N_BBtmp[s], true);
-    if (energy_mat)
-      compare("    E_BB      ", *E_BB[s], *E_BBtmp[s], true);
-  }
-  app_log() << "end DM Check" << std::endl;
-  APP_ABORT("DM Check");
-#endif
-
-
-  return 0.0;
-}
-
-
-DensityMatrices1B::Return_t DensityMatrices1B::evaluate_check(TrialWaveFunction& psi, ParticleSet& P)
-{
-#ifdef DMCHECK
-  APP_ABORT("DensityMatrices1B::evaluate_check  use of E_trace in this function needs to be replaces with "
-            "get_energies() and E_samp");
-  int n = 0;
-  for (int s = 0; s < nspecies; ++s)
-  {
-    Matrix_t& Phi_mb     = Phi_MBtmp;
-    Matrix_t& Psi_nm     = *Psi_NMtmp[s];
-    Matrix_t& Phi_Psi_nb = *Phi_Psi_NBtmp[s];
-    Matrix_t& Phi_nb     = *Phi_NBtmp[s];
-    Vector_t& E_n        = *E_Ntmp[s];
-    Matrix_t& N_bb       = *N_BBtmp[s];
-    Matrix_t& E_bb       = *E_BBtmp[s];
-
-    for (int ij = 0; ij < basis_size * basis_size; ++ij)
-      N_bb(ij) = 0.0;
-    for (int ij = 0; ij < basis_size * basis_size; ++ij)
-      E_bb(ij) = 0.0;
-
-    for (int ns = 0; ns < species_size[s]; ++ns, ++n)
-    {
-      std::fill(integrated_values.begin(), integrated_values.end(), 0.0);
-      for (int m = 0; m < samples; ++m)
-      {
-        PosType& rsamp = rsamples[m];
-        update_basis(rsamp);
-        PosType dr = rsamp - P.R[n];
-        P.makeMove(n, dr);
-        Value_t ratio = sample_weights[m] * qmcplusplus::conj(psi.calcRatio(P, n));
-        P.rejectMove(n);
-        for (int i = 0; i < basis_size; ++i)
-        {
-          integrated_values[i] += ratio * basis_values[i];
-          Phi_mb(m, i) = basis_values[i];
-        }
-        Psi_nm(ns, m) = ratio;
-      }
-      update_basis(P.R[n]);
-      for (int i = 0; i < basis_size; ++i)
-        Phi_Psi_nb(ns, i) = integrated_values[i];
-      for (int i = 0; i < basis_size; ++i)
-        Phi_nb(ns, i) = qmcplusplus::conj(basis_values[i]);
-      for (int i = 0; i < basis_size; ++i)
-      {
-        Value_t phi_i = qmcplusplus::conj(basis_values[i]);
-        for (int j = 0; j < basis_size; ++j)
-        {
-          Value_t val = phi_i * integrated_values[j];
-          N_bb(i, j) += val;
-        }
-      }
-      if (energy_mat)
-      {
-        RealType e_n = E_trace->sample[n]; //replace this with traces access later
-        E_n[ns]      = e_n;
-        for (int i = 0; i < basis_size; ++i)
-        {
-          Value_t ephi_i = e_n * qmcplusplus::conj(basis_values[i]);
-          Phi_nb(ns, i)  = ephi_i;
-          for (int j = 0; j < basis_size; ++j)
-          {
-            Value_t val = ephi_i * integrated_values[j];
-            E_bb(i, j) += val;
-          }
-        }
-      }
-    }
-  }
-#endif
   return 0.0;
 }
 
@@ -857,7 +738,7 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_loop(TrialWaveFunction& 
 {
   const int basis_size2 = basis_size * basis_size;
   if (!warmed_up)
-    warmup_sampling();
+    warmup_sampling(P);
   RealType weight;
 #if !defined(REMOVE_TRACEMANAGER)
   if (energy_mat)
@@ -868,14 +749,14 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_loop(TrialWaveFunction& 
    throw std::runtime_error("Hit code path that is only intended for REMOVE_TRACEMANAGER to compile! Not necessarily correct!");
 #endif
   int nparticles = P.getTotalNum();
-  generate_samples(weight);
+  generate_samples(P, weight);
   int n = 0;
   for (int s = 0; s < nspecies; ++s)
   {
     for (int ns = 0; ns < species_size[s]; ++ns, ++n)
     {
       integrate(psi, P, n);
-      update_basis(P.R[n]);
+      update_basis(P, P.R[n]);
       int ij = nindex + s * basis_size2;
       for (int i = 0; i < basis_size; ++i)
       {
@@ -921,7 +802,7 @@ DensityMatrices1B::Return_t DensityMatrices1B::evaluate_loop(TrialWaveFunction& 
 }
 
 
-inline void DensityMatrices1B::generate_samples(RealType weight, int steps)
+inline void DensityMatrices1B::generate_samples(ParticleSet& P, RealType weight, int steps)
 {
   ScopedTimer t(timers[DM_gen_samples]);
   auto& rng = *uniform_random;
@@ -936,7 +817,7 @@ inline void DensityMatrices1B::generate_samples(RealType weight, int steps)
   else if (integrator == uniform)
     generate_uniform_samples(rng);
   else if (integrator == density)
-    generate_density_samples(save, steps, rng);
+    generate_density_samples(P, save, steps, rng);
 
   if (save)
   {
@@ -1019,7 +900,10 @@ inline void DensityMatrices1B::generate_uniform_samples(RandomBase<FullPrecRealT
 }
 
 
-inline void DensityMatrices1B::generate_density_samples(bool save, int steps, RandomBase<FullPrecRealType>& rng)
+inline void DensityMatrices1B::generate_density_samples(ParticleSet& P,
+                                                        bool save,
+                                                        int steps,
+                                                        RandomBase<FullPrecRealType>& rng)
 {
   RealType sqt = std::sqrt(timestep);
   RealType ot  = 1.0 / timestep;
@@ -1035,15 +919,15 @@ inline void DensityMatrices1B::generate_density_samples(bool save, int steps, Ra
     if (use_drift)
     {
       rp = r + n + d;                                                  //update trial position
-      density_drift(rp, rhop, dp);                                     //get trial drift and density
+      density_drift(P, rp, rhop, dp);                                  //get trial drift and density
       ratio = rhop / rho;                                              //density ratio
       ds    = dp + d;                                                  //drift sum
       Pacc  = ratio * std::exp(-ot * (dot(n, ds) + .5 * dot(ds, ds))); //acceptance probability
     }
     else
     {
-      rp = r + n;             //update trial position
-      density_only(rp, rhop); //get trial density
+      rp = r + n;                //update trial position
+      density_only(P, rp, rhop); //get trial density
       ratio = rhop / rho;     //density ratio
       Pacc  = ratio;          //acceptance probability
     }
@@ -1083,9 +967,9 @@ inline void DensityMatrices1B::diffusion(RealType sqt, PosType& diff)
 }
 
 
-inline void DensityMatrices1B::density_only(const PosType& r, RealType& dens)
+inline void DensityMatrices1B::density_only(ParticleSet& P, const PosType& r, RealType& dens)
 {
-  update_basis(r);
+  update_basis(P, r);
   dens = 0.0;
   for (int i = 0; i < basis_size; ++i)
   {
@@ -1096,9 +980,9 @@ inline void DensityMatrices1B::density_only(const PosType& r, RealType& dens)
 }
 
 
-inline void DensityMatrices1B::density_drift(const PosType& r, RealType& dens, PosType& drift)
+inline void DensityMatrices1B::density_drift(ParticleSet& P, const PosType& r, RealType& dens, PosType& drift)
 {
-  update_basis_d012(r);
+  update_basis_d012(P, r);
   dens  = 0.0;
   drift = 0.0;
   for (int i = 0; i < basis_size; ++i)
@@ -1189,13 +1073,13 @@ void DensityMatrices1B::get_energies(std::vector<Vector_t*>& E_n)
 }
 
 
-void DensityMatrices1B::generate_sample_basis(Matrix_t& Phi_mb)
+void DensityMatrices1B::generate_sample_basis(ParticleSet& P, Matrix_t& Phi_mb)
 {
   ScopedTimer t(timers[DM_gen_sample_basis]);
   int mb = 0;
   for (int m = 0; m < samples; ++m)
   {
-    update_basis(rsamples[m]);
+    update_basis(P, rsamples[m]);
     for (int b = 0; b < basis_size; ++b, ++mb)
       Phi_mb(mb) = basis_values[b];
   }
@@ -1211,7 +1095,7 @@ void DensityMatrices1B::generate_sample_ratios(TrialWaveFunction& psi,
   {
     // get N ratios for the current sample point
     elecs.makeVirtualMoves(rsamples[m]);
-    psi.evaluateRatiosAlltoOne(Pq, psi_ratios);
+    psi.evaluateRatiosAlltoOne(elecs, psi_ratios);
 
     // collect ratios into per-species matrices
     int p = 0;
@@ -1237,7 +1121,7 @@ void DensityMatrices1B::generate_particle_basis(ParticleSet& P, std::vector<Matr
     Matrix_t& P_nb = *Phi_nb[s];
     for (int n = 0; n < species_size[s]; ++n, ++p)
     {
-      update_basis(P.R[p]);
+      update_basis(P, P.R[p]);
       for (int b = 0; b < basis_size; ++b, ++nb)
         P_nb(nb) = qmcplusplus::conj(basis_values[b]);
     }
@@ -1251,7 +1135,7 @@ inline void DensityMatrices1B::integrate(TrialWaveFunction& psi, ParticleSet& el
   for (int s = 0; s < samples; ++s)
   {
     PosType& rsamp = rsamples[s];
-    update_basis(rsamp);
+    update_basis(elecs, rsamp);
     elecs.makeMove(n, rsamp - elecs.R[n]);
     Value_t ratio = sample_weights[s] * qmcplusplus::conj(psi.calcRatio(elecs, n));
     elecs.rejectMove(n);
@@ -1261,21 +1145,21 @@ inline void DensityMatrices1B::integrate(TrialWaveFunction& psi, ParticleSet& el
 }
 
 
-inline void DensityMatrices1B::update_basis(const PosType& r)
+inline void DensityMatrices1B::update_basis(ParticleSet& P, const PosType& r)
 {
-  Pq.makeMove(0, r - Pq.R[0]);
-  basis_functions->evaluateValue(Pq, 0, basis_values);
-  Pq.rejectMove(0);
+  P.makeMove(0, r - P.R[0]);
+  basis_functions->evaluateValue(P, 0, basis_values);
+  P.rejectMove(0);
   for (int i = 0; i < basis_size; ++i)
     basis_values[i] *= basis_norms[i];
 }
 
 
-inline void DensityMatrices1B::update_basis_d012(const PosType& r)
+inline void DensityMatrices1B::update_basis_d012(ParticleSet& P, const PosType& r)
 {
-  Pq.makeMove(0, r - Pq.R[0]);
-  basis_functions->evaluateVGL(Pq, 0, basis_values, basis_gradients, basis_laplacians);
-  Pq.rejectMove(0);
+  P.makeMove(0, r - P.R[0]);
+  basis_functions->evaluateVGL(P, 0, basis_values, basis_gradients, basis_laplacians);
+  P.rejectMove(0);
   for (int i = 0; i < basis_size; ++i)
     basis_values[i] *= basis_norms[i];
   for (int i = 0; i < basis_size; ++i)
@@ -1285,7 +1169,7 @@ inline void DensityMatrices1B::update_basis_d012(const PosType& r)
 }
 
 
-inline void DensityMatrices1B::normalize()
+inline void DensityMatrices1B::normalize(ParticleSet& P)
 {
   int ngrid   = std::max(200, points);
   int ngtot   = pow(ngrid, DIM);
@@ -1312,7 +1196,7 @@ inline void DensityMatrices1B::normalize()
     }
     rp[DIM - 1] = nrem * du + du / 2;
     rp          = lattice_.toCart(rp) + rcorner;
-    update_basis(rp);
+    update_basis(P, rp);
     for (int i = 0; i < basis_size; ++i)
       bnorms[i] += qmcplusplus::conj(basis_values[i]) * basis_values[i] * dV;
   }
@@ -1322,7 +1206,7 @@ inline void DensityMatrices1B::normalize()
 }
 
 
-inline void DensityMatrices1B::test_overlap()
+inline void DensityMatrices1B::test_overlap(ParticleSet& P)
 {
   //int ngrid = std::max(200,points);
   int ngrid = std::max(50, points);
@@ -1356,7 +1240,7 @@ inline void DensityMatrices1B::test_overlap()
     }
     rp[DIM - 1] = nrem * du + du / 2;
     rp          = lattice_.toCart(rp) + rcorner;
-    update_basis(rp);
+    update_basis(P, rp);
     for (int i = 0; i < basis_size; ++i)
       for (int j = 0; j < basis_size; ++j)
         omat(i, j) += qmcplusplus::conj(basis_values[i]) * basis_values[j] * dV;
@@ -1383,7 +1267,7 @@ inline void DensityMatrices1B::test_overlap()
 }
 
 
-void DensityMatrices1B::test_derivatives()
+void DensityMatrices1B::test_derivatives(ParticleSet& P)
 {
   app_log() << "DensityMatrices1B::test_derivatives  checking drift" << std::endl;
 
@@ -1395,26 +1279,26 @@ void DensityMatrices1B::test_derivatives()
   PosType drift, driftn, drifttmp;
 
   app_log() << "  warming up" << std::endl;
-  warmup_sampling();
+  warmup_sampling(P);
   app_log() << "  generating samples" << std::endl;
-  generate_samples(1.0);
+  generate_samples(P, 1.0);
 
   app_log() << "  testing derivatives at sample points" << std::endl;
   for (int s = 0; s < rsamples.size(); ++s)
   {
     r = rsamples[s];
 
-    density_drift(r, dens, drift);
+    density_drift(P, r, dens, drift);
 
     for (int d = 0; d < DIM; ++d)
     {
       rtmp = r;
 
       rtmp[d] = r[d] + delta;
-      density_drift(rtmp, densp, drifttmp);
+      density_drift(P, rtmp, densp, drifttmp);
 
       rtmp[d] = r[d] - delta;
-      density_drift(rtmp, densm, drifttmp);
+      density_drift(P, rtmp, densm, drifttmp);
 
       driftn[d] = (densp - densm) / (2 * delta);
     }
@@ -1427,63 +1311,5 @@ void DensityMatrices1B::test_derivatives()
 
   APP_ABORT("DensityMatrices1B::test_derivatives");
 }
-
-
-bool DensityMatrices1B::match(Value_t e1, Value_t e2, RealType tol)
-{
-  return std::abs(e1 - e2) < tol;
-  //return std::abs(2*(e1-e2)/(e1+e2)) < tol;
-}
-
-
-bool DensityMatrices1B::same(Vector_t& v1, Vector_t& v2, RealType tol)
-{
-  if (v1.size() != v2.size())
-    APP_ABORT("DensityMatrices1B::same(vector)  vectors differ in size");
-  bool sm = true;
-  for (int i = 0; i < v1.size(); ++i)
-    sm &= match(v1[i], v2[i]);
-  return sm;
-}
-
-bool DensityMatrices1B::same(Matrix_t& m1, Matrix_t& m2, RealType tol)
-{
-  if (m1.rows() != m2.rows() || m1.cols() != m2.cols())
-    APP_ABORT("DensityMatrices1B::same(matrix)  matrices differ in size");
-  bool sm = true;
-  int n   = m1.rows() * m1.cols();
-  for (int i = 0; i < n; ++i)
-    sm &= match(m1(i), m2(i));
-  return sm;
-}
-
-void DensityMatrices1B::compare(const std::string& name, Vector_t& v1, Vector_t& v2, bool write, bool diff_only)
-{
-  bool sm            = same(v1, v2);
-  std::string result = "differ";
-  if (sm)
-    result = "agree";
-  app_log() << name << " " << result << std::endl;
-  if (write && !sm)
-    for (int i = 0; i < v1.size(); ++i)
-      app_log() << "      " << i << " " << std::real(v1[i]) << " " << std::real(v2[i]) << " "
-                << std::real(v1[i] / v2[i]) << " " << std::real(v2[i] / v1[i]) << std::endl;
-}
-
-void DensityMatrices1B::compare(const std::string& name, Matrix_t& m1, Matrix_t& m2, bool write, bool diff_only)
-{
-  bool sm            = same(m1, m2);
-  std::string result = "differ";
-  if (sm)
-    result = "agree";
-  app_log() << name << " " << result << std::endl;
-  if (write && !sm)
-    for (int i = 0; i < m1.rows(); ++i)
-      for (int j = 0; j < m1.cols(); ++j)
-        if (!diff_only || !match(m1(i, j), m2(i, j)))
-          app_log() << "      " << i << " " << j << " " << std::real(m1(i, j)) << " " << std::real(m2(i, j)) << " "
-                    << std::real(m1(i, j) / m2(i, j)) << std::endl;
-}
-
 
 } // namespace qmcplusplus
