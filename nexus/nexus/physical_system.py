@@ -41,9 +41,9 @@ class PhysicalSystem(DevBase):
 
     def __init__(
         self,
-        structure  : Structure | None                      = None,
-        net_charge : float                                 = 0,
-        net_spin   : int | float | str                     = 0,
+        structure  : Structure | None                       = None,
+        net_charge : float                                  = 0,
+        net_spin   : int | float | str                      = 0,
         pseudos    : PseudoSetCollection | PseudoSet | None = None,
         **valency  : int,
         ) -> None:
@@ -373,7 +373,10 @@ class PhysicalSystem(DevBase):
     #end def kf_rpa
 
 
-    def update_pseudos(self, pseudos: PseudoSet | PseudoSetCollection):
+    def update_pseudos(
+        self,
+        pseudos : PseudoSet | PseudoSetCollection,
+        ) -> None:
         from .pseudoset import PseudoSet, PseudoSetCollection  # Here to avoid circular imports
         if isinstance(pseudos, PseudoSet):
             self.pseudos = PseudoSetCollection(

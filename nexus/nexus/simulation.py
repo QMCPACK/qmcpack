@@ -588,7 +588,7 @@ class Simulation(NexusCore):
     #end def __init__
 
 
-    def __setattr__(self, name, value) -> None:
+    def __setattr__(self, name: str, value: object) -> None:
         if name in self.status_flags and value and not getattr(self, name):
             # Only when flipping from False to True, not the other way around.
             self.record_timestamp(name)
@@ -1070,7 +1070,7 @@ class Simulation(NexusCore):
     #end def save_image
 
 
-    def load_image(self, imagepath: str | None = None) -> None:
+    def load_image(self, imagepath: str | Path | None = None) -> None:
         if imagepath is None:
             imagepath = os.path.join(self.imlocdir, self.sim_image)
 

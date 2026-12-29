@@ -106,11 +106,11 @@ class SimTool:
 
     def __init__(
         self,
-        paths: list[Path],
+        paths        : list[Path],
         *,
-        verbose: bool,
-        disable_load: bool = False,
-    ) -> None:
+        verbose      : bool,
+        disable_load : bool = False,
+        ) -> None:
         self.paths = paths
         self.verbose = verbose
         self.sims = []

@@ -1665,7 +1665,7 @@ class Supercomputer(Machine):
     #end def __init__
 
 
-    def initialize_job_states(self):
+    def initialize_job_states(self) -> None:
         if self.queue_querier=='qstat':
             self.job_states=dict(E = 'exiting',
                                  H = 'held',
@@ -2131,7 +2131,7 @@ class Supercomputer(Machine):
     #end def query_queue
 
 
-    def update_processes(self):
+    def update_processes(self) -> obj:
         done = []
         for pid,process in self.processes.items():
             if pid not in self.system_queue or self.system_queue[pid]=='complete' or nexus_config.generate_only:
@@ -2215,7 +2215,7 @@ class Supercomputer(Machine):
     #end def submit_job
 
 
-    def execute_submission(self,command):
+    def execute_submission(self, command: str) -> str:
         out,err,rc = execute(command)
         return out+'\n'+err
     #end def execute_submission
@@ -2249,7 +2249,7 @@ class Supercomputer(Machine):
     #end def setup_environment
 
 
-    def submission_file(self,job):
+    def submission_file(self, job: Job) -> str:
         return job.name+'.'+self.sub_launcher+'.in'
     #end def submission_file
 
@@ -2571,8 +2571,15 @@ class FluxMachine(Supercomputer):
     name = 'flux'
     batch_capable = True
 
-    def __init__(self,nodes,procs_per_node,cores_per_proc,ram_per_node,
-                 queue_size=1000,**kwargs):
+    def __init__(
+        self,
+        nodes          : int,
+        procs_per_node : int,
+        cores_per_proc : int,
+        ram_per_node   : float,
+        queue_size     : int = 1000,
+        **kwargs       : str | None,
+        ) -> None:
         launchers = dict(
             app_launcher = 'flux run',
             sub_launcher = 'flux batch',
@@ -2585,7 +2592,7 @@ class FluxMachine(Supercomputer):
     #end def __init__
 
 
-    def initialize_job_states(self):
+    def initialize_job_states(self) -> None:
         self.job_states = {
             1: 'waiting', 2: 'waiting', 4: 'waiting', 8: 'queued',
             16: 'running', 32: 'exiting', 64: 'complete',
@@ -2596,7 +2603,7 @@ class FluxMachine(Supercomputer):
     #end def initialize_job_states
 
 
-    def process_job_options(self,job):
+    def process_job_options(self, job: Job) -> None:
         job.run_options.add(
             N = '-N '+str(job.nodes),
             n = '-n '+str(job.processes),
@@ -2606,17 +2613,17 @@ class FluxMachine(Supercomputer):
     #end def process_job_options
 
 
-    def submission_file(self,job):
+    def submission_file(self, job: Job) -> str:
         return job.name+'.flux'
     #end def submission_file
 
 
-    def sub_command(self,job):
+    def sub_command(self, job: Job) -> str:
         return self.sub_launcher+job.sub_options.write()+' '+quote(job.subfile)
     #end def sub_command
 
 
-    def execute_submission(self,command):
+    def execute_submission(self, command: str) -> str:
         out,err,rc = execute(command)
         output = out+'\n'+err
         if rc!=0:
@@ -2626,7 +2633,7 @@ class FluxMachine(Supercomputer):
     #end def execute_submission
 
 
-    def submit_job(self,job):
+    def submit_job(self, job: Job) -> None:
         directory = os.getcwd()
         status = job.status
         try:
@@ -2641,7 +2648,7 @@ class FluxMachine(Supercomputer):
     #end def submit_job
 
 
-    def read_process_id(self,output):
+    def read_process_id(self, output: str) -> int | None:
         for line in output.splitlines():
             token = line.strip()
             if token.isdigit():
@@ -2657,7 +2664,7 @@ class FluxMachine(Supercomputer):
     #end def read_process_id
 
 
-    def query_queue(self,out=None):
+    def query_queue(self, out: str | None = None) -> obj:
         if self.query_with_username and self.user is None:
             msg = (
                 f'querying queue on machine "{self.name}" requires user name\n'
@@ -2696,7 +2703,7 @@ class FluxMachine(Supercomputer):
     #end def query_queue
 
 
-    def remove_job(self,job):
+    def remove_job(self, job: Job) -> None:
         command = self.job_remover+' '+quote(str(job.system_id))
         out,err,rc = execute(command)
         if rc!=0:
@@ -2705,7 +2712,7 @@ class FluxMachine(Supercomputer):
     #end def remove_job
 
 
-    def write_job_header(self,job):
+    def write_job_header(self, job: Job) -> str:
         header = '#!/bin/bash\n'
         header += '#FLUX: --job-name='+quote(job.name)+'\n'
         header += '#FLUX: -N '+str(job.nodes)+'\n'
@@ -2808,14 +2815,14 @@ class Eldorado(FluxMachine):
     outfile_extension = '.output'
     errfile_extension = '.error'
 
-    def pre_process_job(self,job):
+    def pre_process_job(self, job: Job) -> None:
         if job.processes_per_node is None:
             job.processes_per_node = 1 if job.serial else self.gpus_per_node
         #end if
     #end def pre_process_job
 
 
-    def process_job_options(self,job):
+    def process_job_options(self, job: Job) -> None:
         job.run_options.add(
             N = '-N '+str(job.nodes),
             n = '-n '+str(job.processes),
@@ -4864,7 +4871,7 @@ class Riker(Supercomputer):
     outfile_extension = '.output'
     errfile_extension = '.error'
 
-    def post_process_job(self,job):
+    def post_process_job(self, job: Job) -> None:
         job.run_options.add(
             N = f'-N {job.nodes}',
             n = f'-n {job.processes}',
@@ -4875,7 +4882,7 @@ class Riker(Supercomputer):
         #end if
     #end def post_process_job
 
-    def write_job_header(self,job):
+    def write_job_header(self, job: Job) -> str:
         if job.queue is None:
             job.queue = 'batch'
         #end if

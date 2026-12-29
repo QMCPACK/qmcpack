@@ -140,7 +140,7 @@ def test_sim(tmp_path):
 
 
 @isolate_nexus_core
-def test_sim_clears_timestamps(tmp_path):
+def test_sim_clears_timestamps(tmp_path: Path) -> None:
     nexus_config.local_directory  = str(tmp_path)
     nexus_config.remote_directory = str(tmp_path)
     nexus_config.file_locations = [*nexus_config.file_locations, str(tmp_path)]
@@ -251,7 +251,7 @@ Changes completed.
 #end def test_sim_clears_timestamps
 
 
-def test_sim_handles_old_pickles(tmp_path):
+def test_sim_handles_old_pickles(tmp_path: Path) -> None:
     simp_path = Path(shutil.copy(TEST_FILES["old_sim_image"], tmp_path / "sim.p"))
 
     with open(simp_path, "rb") as pkl:

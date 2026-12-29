@@ -2819,7 +2819,7 @@ def test_graph_sims():
 
 
 @isolate_nexus_core
-def test_load_old_image():
+def test_load_old_image() -> None:
     """Test that old simulation images can still be loaded (retain backwards-compatibility)."""
 
     sim = Simulation(job=Job(machine='ws1',app_command='test.x'))

@@ -132,11 +132,11 @@ class EshdfData:
 
 
 def read_eshdf_n_of_k_data(
-    filename: Path,
-    E_fermi: float,
-    ncore: int = 0,
-    nval: int = -1,
-) -> EshdfData:
+    filename : Path,
+    E_fermi  : float,
+    ncore    : int = 0,
+    nval     : int = -1,
+    ) -> EshdfData:
     """Read data from an ESHDF archive and calculate some critical information.
 
     Notes
@@ -218,14 +218,14 @@ def read_eshdf_n_of_k_data(
 
 
 def kinetic(
-    eshdf_filepath: Path,
+    eshdf_filepath : Path,
     *,
-    E_fermi: float,
-    ncore: int,
-    nval: int,
-    norm_tol: float,
-    orb_info: bool,
-) -> None:
+    E_fermi        : float,
+    ncore          : int,
+    nval           : int,
+    norm_tol       : float,
+    orb_info       : bool,
+    ) -> None:
 
     eshdf_data = read_eshdf_n_of_k_data(
         filename=eshdf_filepath,
@@ -325,14 +325,14 @@ def kinetic(
 
 
 def write_nk(
-    eshdf_filepath: Path,
+    eshdf_filepath : Path,
     *,
-    E_fermi: float,
-    ncore: int,
-    nval: int,
-    ispin0: int,
-    outfile: Path,
-) -> None:
+    E_fermi        : float,
+    ncore          : int,
+    nval           : int,
+    ispin0         : int,
+    outfile        : Path,
+    ) -> None:
     eshdf_data = read_eshdf_n_of_k_data(
         filename=eshdf_filepath,
         E_fermi=E_fermi,
