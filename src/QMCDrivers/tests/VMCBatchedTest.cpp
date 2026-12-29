@@ -10,6 +10,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "VMCBatchedTest.h"
+#include "VMCBatchedGaussianData.h"
 #include "SetupPools.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -42,7 +43,10 @@
 #include "ParticleSetPool.h"
 #include "WaveFunctionPool.h"
 
+#include <array>
 #include <cmath>
+#include <iomanip>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -301,9 +305,11 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle, boo
     crowd.addWalker(walker, particles, twf, *population.get_hamiltonians()[iw]);
   }
 
-  FakeRandom<QMCTraits::FullPrecRealType> preview_rng;
-  MCCoords<CoordsType::POS> deltas(4);
-  makeGaussRandomWithEngine(deltas, preview_rng);
+  // Box-Muller at uniforms (0.5, 0.5) produces (-sqrt(2 log 2), 0).
+  // MCCoords stores contiguous xyz triples, not separate coordinate planes.
+  // Round the sin(pi) components (~1.4e-16) to zero in this analytical oracle.
+  constexpr ParticleSet::RealType g = static_cast<ParticleSet::RealType>(-1.1774100225154744);
+  MCCoords<CoordsType::POS> deltas{{g, 0, g}, {0, g, 0}, {g, 0, g}, {0, g, 0}};
   for (int ip = 0; ip < 2; ++ip)
     for (int iw = 0; iw < 2; ++iw)
     {
@@ -414,7 +420,9 @@ public:
     LogValue log;
   };
 
-  explicit GaussianAllParticleComponent(double alpha) : alpha_(alpha) {}
+  explicit GaussianAllParticleComponent(double alpha, std::array<double, OHMMS_DIM> phase = {})
+      : alpha_(alpha), phase_(phase)
+  {}
   std::string getClassName() const override { return "GaussianAllParticleComponent"; }
   LogValue evaluateLog(const ParticleSet& p, LogGL& log_gl) override
   {
@@ -424,14 +432,21 @@ public:
     {
       log_value_ -= 0.5 * alpha_ * dot(p.R[i], p.R[i]);
       for (int d = 0; d < OHMMS_DIM; ++d)
+      {
         log_gl.G[i][d] -= alpha_ * p.R[i][d];
+#if defined(QMC_COMPLEX)
+        log_gl.G[i][d] += ValueType(0, static_cast<RealType>(phase_[d]));
+        log_value_ += LogValue(0, phase_[d] * p.R[i][d]);
+#endif
+      }
+      // The linear phase has zero Laplacian.
       log_gl.L[i] -= OHMMS_DIM * alpha_;
     }
     return log_value_;
   }
   std::unique_ptr<WaveFunctionComponent> makeClone(ParticleSet&) const override
   {
-    return std::make_unique<GaussianAllParticleComponent>(alpha_);
+    return std::make_unique<GaussianAllParticleComponent>(alpha_, phase_);
   }
   void mw_evaluateLogAllParticles(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                   const RefVectorWithLeader<ParticleSet>& p_list,
@@ -503,6 +518,7 @@ public:
 
 private:
   double alpha_;
+  std::array<double, OHMMS_DIM> phase_;
 };
 
 std::unique_ptr<WaveFunctionComponent> makeGaussianAllParticleComponent(double alpha)
@@ -510,8 +526,8 @@ std::unique_ptr<WaveFunctionComponent> makeGaussianAllParticleComponent(double a
   return std::make_unique<GaussianAllParticleComponent>(alpha);
 }
 
-// Both preview and production use the established Gaussian transform. Only the
-// proposal/Green-function mathematics below is the independent oracle.
+// A strictly local driver RNG: underflow fails immediately, and the caller checks
+// complete consumption. The analytical oracle reads canned Gaussian literals.
 class AllParticleSequenceRandom : public FakeRandom<QMCTraits::FullPrecRealType>
 {
 public:
@@ -530,7 +546,42 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
   constexpr int nsubsteps  = 3;
   constexpr int nparticles = 3;
   constexpr double tau     = 0.4;
-  const double alpha       = zero_gradient ? 0.0 : 0.7;
+  REQUIRE(num_walkers >= 1);
+  REQUIRE(num_walkers <= 3);
+  const double alpha = zero_gradient ? 0.0 : 0.7;
+  std::array<double, OHMMS_DIM> phase{};
+#if defined(QMC_COMPLEX)
+  // Even with zero real gradient, a nonzero imaginary gradient must not cause drift.
+  phase = {0.31, -0.47, 0.23};
+#endif
+
+  constexpr bool regenerate_fixture = false;
+  if constexpr (regenerate_fixture)
+  {
+    // Generate only the paired fixture, never run the driver in this mode.
+    // There are 27 xyz scalars, hence 28 Box-Muller uniform draws per substep.
+    StdRandom<QMCTraits::FullPrecRealType> generator(911);
+    std::ostringstream uniforms, gaussians;
+    uniforms << std::setprecision(17) << "inline constexpr double allp_uniforms[3][28] = {\n";
+    gaussians << std::setprecision(17) << "inline constexpr double allp_gaussians[3][9][3] = {\n";
+    for (int step = 0; step < nsubsteps; ++step)
+    {
+      auto gaussian_generator = generator;
+      uniforms << "  {";
+      for (int j = 0; j < 28; ++j)
+        uniforms << (j ? ", " : "") << generator();
+      uniforms << "},\n";
+      // Print full-precision literals even when regenerating in a mixed build.
+      std::vector<TinyVector<QMCTraits::FullPrecRealType, OHMMS_DIM>> noise(9);
+      makeGaussRandomWithEngine(noise, gaussian_generator);
+      gaussians << "  {\n";
+      for (const auto& r : noise)
+        gaussians << "    {" << r[0] << ", " << r[1] << ", " << r[2] << "},\n";
+      gaussians << "  },\n";
+    }
+    std::cout << uniforms.str() << "};\n" << gaussians.str() << "};\n";
+    FAIL("Fixture regeneration enabled: copy paired literals and disable regeneration.");
+  }
   Libxml2Document doc;
   REQUIRE(doc.parseFromString(R"(<qmc method="vmc_batch" move="allp">
     <parameter name="substeps">3</parameter>
@@ -568,7 +619,7 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
   elecs.update();
   RuntimeOptions runtime_options;
   TrialWaveFunction psi(runtime_options);
-  psi.addComponent(std::make_unique<GaussianAllParticleComponent>(alpha));
+  psi.addComponent(std::make_unique<GaussianAllParticleComponent>(alpha, phase));
   QMCHamiltonian ham;
   ham.addOperator(std::make_unique<BareKineticEnergy>(elecs), "Kinetic");
   ham.addObservables(elecs);
@@ -588,6 +639,10 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
     auto& p      = *population.get_elec_particle_sets()[iw];
     auto& wf     = *population.get_twfs()[iw];
     auto& walker = *population.get_walkers()[iw];
+    // Distinct configurations expose accidental reuse of another walker's GL.
+    for (int i = 0; i < nparticles; ++i)
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        p.R[i][d] += static_cast<ParticleSet::RealType>(0.025 * iw * (i + 1) * (d + 1));
     p.update();
     wf.evaluateLog(p);
     p.saveWalker(walker);
@@ -600,6 +655,13 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
     for (const auto& r : positions)
       log -= 0.5 * alpha * dot(r, r);
     return log;
+  };
+  const auto logphase = [&phase](const ParticleSet::ParticlePos& positions) {
+    double value = 0;
+    for (const auto& r : positions)
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        value += phase[d] * r[d];
+    return value;
   };
   // UNR with its default a=1, written independently of DriftModifier and TauParams.
   const auto drift_at = [alpha](const ParticleSet::PosType& r, double t) {
@@ -614,13 +676,11 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
   int green_changed_decisions = 0;
   for (int step = 0; step < nsubsteps; ++step)
   {
-    // Leave enough entries for any pairing/padding performed by the Gaussian generator,
-    // then retain exactly the entries it consumed for the production call.
-    AllParticleSequenceRandom preview;
-    preview.values.assign(16 * nparticles * num_walkers, 0.5);
-    MCCoords<CoordsType::POS> noise(nparticles * num_walkers);
-    makeGaussRandomWithEngine(noise, preview);
-    rng.values.insert(rng.values.end(), preview.cursor, 0.5);
+    // Contiguous xyz triples, in particle-major/walker-minor order. For crowds
+    // of 1, 2, 3 use 9, 18, 27 Gaussian scalars and 10, 18, 28 uniform draws.
+    const int nscalar = nparticles * num_walkers * OHMMS_DIM;
+    const int ndraws  = 2 * ((nscalar + 1) / 2);
+    rng.values.insert(rng.values.end(), allp_uniforms[step], allp_uniforms[step] + ndraws);
     proposals[step] = current;
     for (int iw = 0; iw < num_walkers; ++iw)
     {
@@ -629,7 +689,11 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
       for (int i = 0; i < nparticles; ++i)
       {
         const double t      = tau / (i == 2 ? 3.0 : 1.0);
-        const auto gaussian = std::sqrt(t) * noise.positions[i * num_walkers + iw];
+        const auto& literal = allp_gaussians[step][i * num_walkers + iw];
+        const ParticleSet::PosType noise{static_cast<ParticleSet::RealType>(literal[0]),
+                                         static_cast<ParticleSet::RealType>(literal[1]),
+                                         static_cast<ParticleSet::RealType>(literal[2])};
+        const auto gaussian = std::sqrt(t) * noise;
         const auto delta    = gaussian + drift_at(current[iw][i], t);
         proposals[step][iw][i] += delta;
         const auto reverse = delta + drift_at(proposals[step][iw][i], t);
@@ -650,7 +714,7 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
       double uniform;
       if (reject)
       {
-        REQUIRE(probability < 1.0);
+        REQUIRE(probability < 0.99);
         uniform = (1 + probability) / 2;
       }
       else if (!zero_gradient && symmetric < std::min(1.0, probability))
@@ -660,7 +724,13 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
       rng.values.push_back(uniform);
       accepted[step][iw] = uniform < probability;
       CHECK(accepted[step][iw] == !reject);
-      green_changed_decisions += (uniform < symmetric) != accepted[step][iw];
+      if ((uniform < symmetric) != accepted[step][iw])
+      {
+        // A changed decision must not depend on working-precision roundoff.
+        CHECK(std::abs(uniform - symmetric) > 0.01);
+        CHECK(std::abs(uniform - probability) > 0.01);
+        ++green_changed_decisions;
+      }
       if (accepted[step][iw])
       {
         current[iw] = proposals[step][iw];
@@ -684,14 +754,14 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
   const auto check_snapshot = [&](const GaussianAllParticleComponent::Snapshot& snapshot,
                                   const ParticleSet::ParticlePos& expected) {
     CHECK(std::real(snapshot.log) == Approx(logpsi(expected)));
-    CHECK(std::imag(snapshot.log) == Approx(0.0));
+    CHECK(std::imag(snapshot.log) == Approx(logphase(expected)));
     for (int i = 0; i < nparticles; ++i)
     {
       for (int d = 0; d < OHMMS_DIM; ++d)
       {
         CHECK(snapshot.positions[i][d] == Approx(expected[i][d]));
         CHECK(std::real(snapshot.gradients[i][d]) == Approx(-alpha * expected[i][d]));
-        CHECK(std::imag(snapshot.gradients[i][d]) == Approx(0.0));
+        CHECK(std::imag(snapshot.gradients[i][d]) == Approx(phase[d]));
       }
       CHECK(std::real(snapshot.laplacians[i]) == Approx(-OHMMS_DIM * alpha));
       CHECK(std::imag(snapshot.laplacians[i]) == Approx(0.0));
@@ -719,14 +789,15 @@ void VMCBatchedTest::checkAllParticleGaussianDrift(int num_walkers, bool zero_gr
       CHECK(record.evaluations == (accepted[step][iw] ? 0 : 1));
       CHECK(record.mixed == (!zero_gradient && num_walkers > 1 && step != 1));
     }
-    check_snapshot({p.R, wf.getG(), wf.getL(), wf.getLogPsi()}, current[iw]);
+    check_snapshot({p.R, wf.getG(), wf.getL(), wf.getLogPsiValue()}, current[iw]);
     for (int i = 0; i < nparticles; ++i)
       for (int d = 0; d < OHMMS_DIM; ++d)
         CHECK(population.get_walkers()[iw]->R[i][d] == Approx(current[iw][i][d]));
-    const auto saved_log = wf.getLogPsi();
-    const auto fresh_log = wf.evaluateLog(p);
-    CHECK(fresh_log == Approx(saved_log));
-    check_snapshot({p.R, wf.getG(), wf.getL(), wf.getLogPsi()}, current[iw]);
+    const auto saved_log = wf.getLogPsiValue();
+    wf.evaluateLog(p);
+    CHECK(std::real(wf.getLogPsiValue()) == Approx(std::real(saved_log)));
+    CHECK(std::imag(wf.getLogPsiValue()) == Approx(std::imag(saved_log)));
+    check_snapshot({p.R, wf.getG(), wf.getL(), wf.getLogPsiValue()}, current[iw]);
   }
 }
 } // namespace qmcplusplus::testing
