@@ -220,8 +220,7 @@ void RMCUpdatePbyPWithDrift::advanceWalkersVMC()
     //all moves are rejected: does not happen normally with reasonable wavefunctions
     curhead.Age++;
     curhead.Properties(WP::R2ACCEPTED) = 0.0;
-    //weight is set to 0 for traces
-    // consistent w/ no evaluate/auxHevaluate
+    //consistent w/ no evaluate/auxHevaluate
     RealType wtmp  = prophead.Weight;
     curhead.Weight = 0.0;
     H.rejectedMove(W, curhead);
@@ -235,7 +234,6 @@ void RMCUpdatePbyPWithDrift::advanceWalkersVMC()
   if (!H.getAuxTWFDependentComponents(true, true).empty())
     Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead); //evaluate collectables but not properties.
-  // Traces->buffer_sample();
 }
 
 

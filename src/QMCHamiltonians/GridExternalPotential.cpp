@@ -18,7 +18,7 @@
 
 namespace qmcplusplus
 {
-GridExternalPotential::GridExternalPotential(ParticleSet& P) : ps_(P)
+GridExternalPotential::GridExternalPotential(ParticleSet& P)
 {
   setEnergyDomain(POTENTIAL);
   oneBodyQuantumDomain(P);

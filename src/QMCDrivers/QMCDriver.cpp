@@ -176,7 +176,7 @@ void QMCDriver::process(xmlNodePtr cur)
   if (DriftModifier == 0)
     DriftModifier = createDriftModifier(cur, myComm);
   DriftModifier->parseXML(cur);
-  //create and initialize traces
+  //create and initialize walker logs
   if (!wlog_manager_)
   {
     WalkerLogInput walker_logs_input(walker_logs_xml);

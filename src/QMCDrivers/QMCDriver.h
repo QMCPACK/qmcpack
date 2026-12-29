@@ -170,7 +170,7 @@ public:
   EstimatorManagerBase* Estimators;
 
 
-  ///Traces manager
+  ///Walker log manager
   std::unique_ptr<WalkerLogManager> wlog_manager_;
 
   unsigned long getDriverMode() override { return qmc_driver_mode.to_ulong(); }

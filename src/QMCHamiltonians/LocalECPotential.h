@@ -54,10 +54,6 @@ struct LocalECPotential : public OperatorDependsOnlyOnParticleSet
   std::vector<RealType> Zeff;
   ///effective charge per species
   std::vector<RealType> gZeff;
-  ///energy per particle
-  Vector<RealType> PPart;
-  const ParticleSet& Peln;
-  const ParticleSet& Pion;
 
   LocalECPotential(const ParticleSet& ions, ParticleSet& els);
 

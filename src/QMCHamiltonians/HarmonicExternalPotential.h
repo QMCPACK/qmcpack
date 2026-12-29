@@ -26,11 +26,10 @@ struct HarmonicExternalPotential : public OperatorDependsOnlyOnParticleSet
   RealType energy;
   RealType length;
   PosType center;
-  const ParticleSet& Ps;
 
 
   //construction/destruction
-  HarmonicExternalPotential(ParticleSet& P) : Ps(P)
+  HarmonicExternalPotential(ParticleSet& P)
   {
     setEnergyDomain(POTENTIAL);
     oneBodyQuantumDomain(P);

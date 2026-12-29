@@ -38,7 +38,7 @@ struct LocalECPotential::LocalECPotentialMultiWalkerResource : public Resource
   Vector<RealType> vi_samples;
 };
 
-LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : IonConfig(ions), Peln(els), Pion(ions)
+LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : IonConfig(ions)
 {
   setEnergyDomain(POTENTIAL);
   twoBodyQuantumDomain(ions, els);

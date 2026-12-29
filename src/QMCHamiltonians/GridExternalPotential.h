@@ -41,8 +41,6 @@ public:
 
 
 private:
-  const ParticleSet& ps_;
-
   std::shared_ptr<UBspline_3d_d> spline_data_;
 
 };
