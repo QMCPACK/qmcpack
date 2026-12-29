@@ -48,8 +48,6 @@ CoulombPBCAB::CoulombPBCAB(ParticleSet& ions, ParticleSet& elns, bool computeFor
       pset_ions_(ions)
 {
   ReportEngine PRE("CoulombPBCAB", "CoulombPBCAB");
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ions, elns);
   initBreakup(elns);
   prefix_ = "Flocal";
   app_log() << "  Rcut                " << myRcut << std::endl;
