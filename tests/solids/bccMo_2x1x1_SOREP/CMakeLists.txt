@@ -43,6 +43,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES LONG_BCC_MO_VMC_SCALARS # VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-long_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LONG_BCC_MO_VMC_SCALARS # VMC
+  )
+
   list(APPEND BCC_MO_DMC_SCALARS "totenergy" "-136.77956168 0.063003")
   list(APPEND BCC_MO_DMC_SCALARS "kinetic" "48.07180161 0.451909")
   list(APPEND BCC_MO_DMC_SCALARS "potential" "-184.85136330 0.454768")
@@ -76,6 +85,15 @@ if(QMC_COMPLEX)
     BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-dmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
     INPUT_FILE Mo-vmc-dmc-long.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LONG_BCC_MO_DMC_SCALARS # DMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-dmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-dmc-long_batch.in.xml
     THREADS 16
     SERIES 1
     SCALAR_VALUES LONG_BCC_MO_DMC_SCALARS # DMC

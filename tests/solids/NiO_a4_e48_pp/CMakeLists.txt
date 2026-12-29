@@ -284,6 +284,15 @@ else()
       SCALAR_VALUES LONG_NIO_A4_E48_SCALARS # VMC
     )
 
+    qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-vmc-long_batch.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_SCALARS # VMC
+    )
+
     list(APPEND LONG_NIO_A4_E48_J3_SCALARS "totenergy" "-370.88498 0.0066")
     list(APPEND LONG_NIO_A4_E48_J3_SCALARS "samples" "320000 0.0")
 
@@ -291,6 +300,15 @@ else()
       BASE_NAME long-NiO_a4_e48_pp-sd_j3-vmc
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-j3-vmc-long.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_J3_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_j3-vmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-j3-vmc-long_batch.in.xml
       THREADS 16
       SERIES 1
       SCALAR_VALUES LONG_NIO_A4_E48_J3_SCALARS # VMC
@@ -309,9 +327,28 @@ else()
     )
 
     qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmcbatch_L2
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-L2-long_batch.in.xml
+      PROCS 16
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_L2_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
       BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmc_L2
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-L2-long.in.xml
+      PROCS 4
+      THREADS 4
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_L2_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmcbatch_L2
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-L2-long_batch.in.xml
       PROCS 4
       THREADS 4
       SERIES 1

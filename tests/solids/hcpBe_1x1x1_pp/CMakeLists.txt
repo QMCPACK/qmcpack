@@ -37,5 +37,14 @@ qmc_run_and_check(
   SCALAR_VALUES LONG_HCP_BE_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-hcpBe_1x1x1_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/hcpBe_1x1x1_pp"
+  INPUT_FILE qmc_long_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_HCP_BE_SCALARS # VMC
+)
+
 get_property(CURRENT_TESTS DIRECTORY PROPERTY TESTS)
 add_labels_for_tests("${CURRENT_TESTS}")
