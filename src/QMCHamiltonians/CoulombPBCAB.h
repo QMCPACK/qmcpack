@@ -117,10 +117,9 @@ public:
   Array<TraceReal, 1> Ve_const;
   Array<TraceReal, 1> Vi_const;
 #endif
-  // \todo Coulomb class is walker agnositic, it should not record a particular electron particle set.
-  // kept for the trace manager. Delete this particle set reference when support for TraceManager is permanently
-  // removed which should coincide with the removal of the legacy drivers.
-  ParticleSet& Peln;
+#if !defined(REMOVE_TRACEMANAGER)
+  const std::string peln_parent_name_;
+#endif
 
   CoulombPBCAB(ParticleSet& ions, ParticleSet& elns, bool computeForces = false);
 

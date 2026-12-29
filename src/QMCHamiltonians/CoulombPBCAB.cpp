@@ -45,7 +45,9 @@ CoulombPBCAB::CoulombPBCAB(ParticleSet& ions, ParticleSet& elns, bool computeFor
       myTableIndex(elns.addTable(ions)),
       myConst(0.0),
       ComputeForces(computeForces),
-      Peln(elns),
+#if !defined(REMOVE_TRACEMANAGER)
+      peln_parent_name_(elns.parentName()),
+#endif
       pset_ions_(ions)
 {
   ReportEngine PRE("CoulombPBCAB", "CoulombPBCAB");
@@ -78,7 +80,7 @@ void CoulombPBCAB::checkoutParticleQuantities(TraceManager& tm)
   streaming_particles_ = request_.streaming_array(name_);
   if (streaming_particles_)
   {
-    Ve_sample = tm.checkout_real<1>(name_, Peln);
+    Ve_sample = tm.checkout_real<1>(peln_parent_name_, name_, NptclB);
     Vi_sample = tm.checkout_real<1>(name_, pset_ions_);
   }
 }
@@ -626,7 +628,7 @@ CoulombPBCAB::Return_t CoulombPBCAB::evalSRwithForces(ParticleSet& P)
 
 void CoulombPBCAB::evalPerParticleConsts(Vector<RealType>& pp_consts_src, Vector<RealType>& pp_consts_trg) const
 {
-  int nelns = Peln.getTotalNum();
+  int nelns = NptclB;
   int nions = pset_ions_.getTotalNum();
   pp_consts_trg.resize(nelns, 0.0);
   pp_consts_src.resize(nions, 0.0);

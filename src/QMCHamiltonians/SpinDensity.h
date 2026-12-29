@@ -26,8 +26,6 @@ public:
   using dens_t    = std::vector<RealType>;
   using pts_t     = std::vector<PosType>;
 
-  ParticleSet* Ptmp;
-
   //data members
   int nspecies;
   std::vector<int> species_size;
@@ -67,8 +65,6 @@ public:
   //local functions
   void reset();
   void report(const std::string& pad);
-  void test(int moves, ParticleSet& P);
-  Return_t test_evaluate(ParticleSet& P, int& pmin, int& pmax);
 };
 
 } // namespace qmcplusplus

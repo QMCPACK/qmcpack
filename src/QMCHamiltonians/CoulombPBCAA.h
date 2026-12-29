@@ -82,14 +82,17 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
   //single particle trace sample
   Array<TraceReal, 1>* V_sample;
   Array<TraceReal, 1> V_const;
+  const std::string ps_parent_name_;
 #endif
 
-  /** Needs to be a mutable reference and not a copy since ParticleSet
-   *  copy misses important state which causes later access
-   *  violations.
-   *  This is a bad bad smell.
+  /// setup-time geometry metadata cached for evalConsts() in quasi-2D mode
+  const mRealType wigner_seitz_radius_;
+  const std::vector<int> k_shell_;
+
+  /** Pointer to the source (ion) ParticleSet when !is_active; nullptr for active (electron-electron) instances.
+   *  Kept as a live pointer so ion-ion stress/trace evaluation sees any ion or lattice updates.
    */
-  ParticleSet& Ps;
+  ParticleSet* Ps;
 
   /// cached ion-ion stress tensor (only used when !is_active) and the state it was computed for
   SymTensor<RealType, OHMMS_DIM> ion_stress_cache_;
