@@ -6,7 +6,7 @@
 //
 // File developed by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// Based on code from: QMCHamiltonians/DensityMatrices1B.h
+// Based on code from: QMCHamiltonians/DensityMatrices1B.h (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #ifndef QMCPLUSPLUS_ONE_BODY_DENSITY_MATRICES_H

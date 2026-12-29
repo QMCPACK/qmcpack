@@ -13,11 +13,6 @@
 #include "SOVMCUpdatePbyP.h"
 #include "QMCDrivers/DriftOperators.h"
 #include "Concurrency/OpenMP.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 
 
 namespace qmcplusplus
@@ -142,9 +137,6 @@ void SOVMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
   H.auxHevaluate(Psi, W, thisWalker);
   H.saveProperty(thisWalker.getPropertyBase());
   collectables_timer_.stop();
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->buffer_sample(W.current_step);
-#endif
   if (!moved)
     ++nAllRejected;
 }

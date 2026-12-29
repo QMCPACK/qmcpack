@@ -29,11 +29,6 @@ OperatorBase::OperatorBase()
     : value_(0.0),
       my_index_(-1),
       t_walker_(0),
-#if !defined(REMOVE_TRACEMANAGER)
-      streaming_particles_(false),
-      have_required_traces_(false),
-      streaming_scalars_(false),
-#endif
       quantum_domain_(NO_QUANTUM_DOMAIN),
       energy_domain_(NO_ENERGY_DOMAIN)
 {
@@ -48,9 +43,6 @@ std::string OperatorBase::getName() const noexcept { return name_; }
 
 void OperatorBase::setName(const std::string name) noexcept { name_ = name; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-TraceRequest& OperatorBase::getRequest() noexcept { return request_; }
-#endif
 
 ////////  FUNCTIONS ////////////////
 void OperatorBase::addObservables(PropertySetType& plist, BufferType& collectables) { addValue(plist); }
@@ -230,9 +222,6 @@ void OperatorBase::add2Hamiltonian(ParticleSet& qp, TrialWaveFunction& psi, QMCH
   }
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void OperatorBase::getRequiredTraces(TraceManager& tm) {};
-#endif
 
 // END  FUNCTIONS //
 
@@ -250,60 +239,8 @@ bool OperatorBase::getMode(const int i) const noexcept { return update_mode_[i];
 
 bool OperatorBase::isNonLocal() const noexcept { return update_mode_[NONLOCAL]; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-
-void OperatorBase::contributeTraceQuantities()
-{
-  contributeScalarQuantities();
-  contributeParticleQuantities();
-}
-
-void OperatorBase::checkoutTraceQuantities(TraceManager& tm)
-{
-  checkoutScalarQuantities(tm);
-  checkoutParticleQuantities(tm);
-}
-
-void OperatorBase::collectScalarTraces() { collectScalarQuantities(); }
-
-void OperatorBase::deleteTraceQuantities()
-{
-  deleteScalarQuantities();
-  deleteParticleQuantities();
-  streaming_scalars_    = false;
-  streaming_particles_  = false;
-  have_required_traces_ = false;
-  request_.reset();
-}
-#endif
 
 ////// PROTECTED FUNCTIONS
-#if !defined(REMOVE_TRACEMANAGER)
-void OperatorBase::contributeScalarQuantities() { request_.contribute_scalar(name_); }
-
-void OperatorBase::checkoutScalarQuantities(TraceManager& tm)
-{
-  streaming_scalars_ = request_.streaming_scalar(name_);
-  if (streaming_scalars_)
-    value_sample_ = tm.checkout_real<1>(name_);
-}
-
-void OperatorBase::collectScalarQuantities()
-{
-  if (streaming_scalars_)
-    (*value_sample_)(0) = value_;
-}
-
-void OperatorBase::deleteScalarQuantities()
-{
-  if (streaming_scalars_)
-    delete value_sample_;
-}
-
-void OperatorBase::contributeParticleQuantities() {};
-void OperatorBase::checkoutParticleQuantities(TraceManager& tm) {};
-void OperatorBase::deleteParticleQuantities() {};
-#endif
 
 void OperatorBase::setEnergyDomain(EnergyDomains edomain)
 {

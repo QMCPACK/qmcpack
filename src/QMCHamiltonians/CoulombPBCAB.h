@@ -110,16 +110,6 @@ public:
   bool kcdifferent;
   RealType minkc;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  //particle trace samples
-  Array<TraceReal, 1>* Ve_sample;
-  Array<TraceReal, 1>* Vi_sample;
-  Array<TraceReal, 1> Ve_const;
-  Array<TraceReal, 1> Vi_const;
-#endif
-#if !defined(REMOVE_TRACEMANAGER)
-  const std::string peln_parent_name_;
-#endif
 
   CoulombPBCAB(ParticleSet& ions, ParticleSet& elns, bool computeForces = false);
 
@@ -130,12 +120,6 @@ public:
 
   std::string getClassName() const override { return "CoulombPBCAB"; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  Return_t evaluate_sp(ParticleSet& P); //collect
-  void deleteParticleQuantities() override;
-#endif
 
 
   Return_t evaluate(ParticleSet& P) override;

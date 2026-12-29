@@ -23,7 +23,6 @@
 #include "QMCWaveFunctions/LinearOrbital.h"
 #include "QMCHamiltonians/BareKineticEnergy.h"
 #include "Estimators/EstimatorManagerBase.h"
-#include "Estimators/TraceManager.h"
 #include "QMCDrivers/DMC/DMCUpdatePbyP.h"
 #include "QMCDrivers/GreenFunctionModifiers/DriftModifierUNR.h"
 #include "Utilities/RuntimeOptions.h"
@@ -84,9 +83,8 @@ TEST_CASE("DMC Particle-by-Particle advanceWalkers ConstantOrbital", "[drivers][
   EstimatorManagerBase EM;
   double tau = 0.1;
   SimpleFixedNodeBranch branch(tau, 1);
-  TraceManager TM;
   DriftModifierUNR DM;
-  dmc.resetRun(&branch, &EM, &TM, &DM);
+  dmc.resetRun(&branch, &EM, &DM);
   dmc.startBlock(1);
 
   DMCUpdatePbyPWithRejectionFast::WalkerIter_t begin = elec.begin();
@@ -169,9 +167,8 @@ TEST_CASE("DMC Particle-by-Particle advanceWalkers LinearOrbital", "[drivers][dm
   EstimatorManagerBase EM;
   double tau = 0.1;
   SimpleFixedNodeBranch branch(tau, 1);
-  TraceManager TM;
   DriftModifierUNR DM;
-  dmc.resetRun(&branch, &EM, &TM, &DM);
+  dmc.resetRun(&branch, &EM, &DM);
   dmc.startBlock(1);
 
   DMCUpdatePbyPWithRejectionFast::WalkerIter_t begin = elec.begin();

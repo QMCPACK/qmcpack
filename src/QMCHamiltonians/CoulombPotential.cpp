@@ -53,10 +53,6 @@ CoulombPotential::CoulombPotential(ParticleSet& s, bool active, bool computeForc
     : ForceBase(s, s),
       Pa(active ? nullptr : &s),
       pa_name_(s.getName()),
-#if !defined(REMOVE_TRACEMANAGER)
-      pa_parent_name_(s.parentName()),
-      pb_parent_name_(s.parentName()),
-#endif
       myTableIndex(s.addTable(s, DTModes::ALL_OFF)),
       is_AA(true),
       is_active(active),
@@ -88,10 +84,6 @@ CoulombPotential::CoulombPotential(ParticleSet& s, ParticleSet& t, bool active, 
     : ForceBase(s, t),
       Pa(&s),
       pa_name_(s.getName()),
-#if !defined(REMOVE_TRACEMANAGER)
-      pa_parent_name_(s.parentName()),
-      pb_parent_name_(t.parentName()),
-#endif
       myTableIndex(t.addTable(s)),
       is_AA(false),
       is_active(active),
@@ -105,37 +97,6 @@ CoulombPotential::CoulombPotential(ParticleSet& s, ParticleSet& t, bool active, 
 
 std::string CoulombPotential::getClassName() const { return "CoulombPotential"; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void CoulombPotential::contributeParticleQuantities() { request_.contribute_array(name_); }
-
-void CoulombPotential::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_);
-  if (streaming_particles_)
-  {
-    Va_sample = tm.checkout_real<1>(pa_parent_name_, name_, nCenters);
-    if (!is_AA)
-    {
-      Vb_sample = tm.checkout_real<1>(pb_parent_name_, name_, nTargets);
-    }
-    else if (!is_active)
-    {
-      assert(Pa);
-      evaluate_spAA(Pa->getDistTableAA(myTableIndex), Pa->Z.first_address());
-    }
-  }
-}
-
-void CoulombPotential::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-  {
-    delete Va_sample;
-    if (!is_AA)
-      delete Vb_sample;
-  }
-}
-#endif
 
 void CoulombPotential::addObservables(PropertySetType& plist, BufferType& collectables)
 {
@@ -148,11 +109,6 @@ void CoulombPotential::addObservables(PropertySetType& plist, BufferType& collec
 Return_t CoulombPotential::evaluateAA(const DistanceTableAA& d, const ParticleScalar* restrict Z)
 {
   Return_t res = 0.0;
-#if !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-    res = evaluate_spAA(d, Z);
-  else
-#endif
   {
     DistanceTable::DistRow dist(nCenters);
     DistanceTable::DisplRow displ(nCenters);
@@ -194,11 +150,6 @@ Return_t CoulombPotential::evaluateAB(const DistanceTableAB& d,
 {
   constexpr Return_t czero(0);
   Return_t res = czero;
-#if !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-    res = evaluate_spAB(d, Za, Zb);
-  else
-#endif
   {
     const size_t nTargets = d.targets();
     for (size_t b = 0; b < nTargets; ++b)
@@ -268,114 +219,6 @@ Return_t CoulombPotential::evaluate_spAB(const DistanceTableAB& d,
   return res;
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-/** evaluate AA-type interactions */
-Return_t CoulombPotential::evaluate_spAA(const DistanceTableAA& d, const ParticleScalar* restrict Z)
-{
-  Return_t res = 0.0;
-  Return_t pairpot;
-  Array<RealType, 1>& Va_samp = *Va_sample;
-  Va_samp                     = 0.0;
-  DistanceTable::DistRow dist(nCenters);
-  DistanceTable::DisplRow displ(nCenters);
-  for (size_t iat = 1; iat < nCenters; ++iat)
-  {
-    d.evalRow(d.get_origin(), iat, dist, displ, 0, iat);
-    Return_t q = Z[iat];
-    for (size_t j = 0; j < iat; ++j)
-    {
-      pairpot = 0.5 * q * Z[j] / dist[j];
-      Va_samp(iat) += pairpot;
-      Va_samp(j) += pairpot;
-      res += pairpot;
-    }
-  }
-  res *= 2.0;
-#if defined(TRACE_CHECK)
-  auto sptmp           = streaming_particles_;
-  streaming_particles_ = false;
-  Return_t Vnow        = res;
-  Return_t Vsum        = Va_samp.sum();
-  Return_t Vorig       = evaluateAA(d, Z);
-  if (std::abs(Vorig - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "versiontest: CoulombPotential::evaluateAA()" << std::endl;
-    app_log() << "versiontest:   orig:" << Vorig << std::endl;
-    app_log() << "versiontest:    mod:" << Vnow << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: CoulombPotential::evaluateAA()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  streaming_particles_ = sptmp;
-#endif
-  return res;
-}
-
-
-Return_t CoulombPotential::evaluate_spAB(const DistanceTableAB& d,
-                                         const ParticleScalar* restrict Za,
-                                         const ParticleScalar* restrict Zb)
-{
-  Return_t res = 0.0;
-  Return_t pairpot;
-  Array<RealType, 1>& Va_samp = *Va_sample;
-  Array<RealType, 1>& Vb_samp = *Vb_sample;
-  Va_samp                     = 0.0;
-  Vb_samp                     = 0.0;
-  const size_t nTargets       = d.targets();
-  for (size_t b = 0; b < nTargets; ++b)
-  {
-    const auto& dist = d.getDistRow(b);
-    Return_t z       = 0.5 * Zb[b];
-    for (size_t a = 0; a < nCenters; ++a)
-    {
-      pairpot = z * Za[a] / dist[a];
-      Va_samp(a) += pairpot;
-      Vb_samp(b) += pairpot;
-      res += pairpot;
-    }
-  }
-  res *= 2.0;
-
-#if defined(TRACE_CHECK)
-  auto sptmp           = streaming_particles_;
-  streaming_particles_ = false;
-  Return_t Vnow        = res;
-  Return_t Vasum       = Va_samp.sum();
-  Return_t Vbsum       = Vb_samp.sum();
-  Return_t Vsum        = Vasum + Vbsum;
-  Return_t Vorig       = evaluateAB(d, Za, Zb);
-  if (std::abs(Vorig - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "versiontest: CoulombPotential::evaluateAB()" << std::endl;
-    app_log() << "versiontest:   orig:" << Vorig << std::endl;
-    app_log() << "versiontest:    mod:" << Vnow << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: CoulombPotential::evaluateAB()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vasum - Vbsum) > TraceManager::trace_tol)
-  {
-    app_log() << "sharetest: CoulombPotential::evaluateAB()" << std::endl;
-    app_log() << "sharetest:   a share:" << Vasum << std::endl;
-    app_log() << "sharetest:   b share:" << Vbsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  streaming_particles_ = sptmp;
-#endif
-  return res;
-}
-#endif
 
 void CoulombPotential::updateSource(ParticleSet& s)
 {

@@ -46,7 +46,6 @@ set(SRCS
     EstimatorManagerBaseTest.cpp
     test_manager.cpp
     test_EstimatorManagerNew.cpp
-    test_trace_manager.cpp
     test_SpinDensityInput.cpp
     test_SpinDensityNew.cpp
     test_InputSection.cpp

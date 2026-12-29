@@ -73,8 +73,6 @@ protected:
   std::vector<QMCUpdateBase*> Movers;
   ///estimator managers
   std::vector<EstimatorManagerBase*> estimatorClones;
-  ///trace managers
-  std::vector<TraceManager*> traceClones;
   ///trace collectors
   UPtrVector<WalkerLogCollector> wlog_collectors;
 

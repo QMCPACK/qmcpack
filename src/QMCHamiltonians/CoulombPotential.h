@@ -43,11 +43,6 @@ private:
   ParticleSet* Pa;
   ///cached source particle set name (for get())
   const std::string pa_name_;
-#if !defined(REMOVE_TRACEMANAGER)
-  ///cached parent names for trace checkout
-  const std::string pa_parent_name_;
-  const std::string pb_parent_name_;
-#endif
   ///distance table index
   const int myTableIndex;
   ///true if the table is AA
@@ -58,11 +53,6 @@ private:
   int nCenters;
   ///number of target particles
   const int nTargets;
-#if !defined(REMOVE_TRACEMANAGER)
-  ///single particle trace samples
-  Array<TraceReal, 1>* Va_sample;
-  Array<TraceReal, 1>* Vb_sample;
-#endif
 
   /// Flag for whether to compute forces or not
   bool ComputeForces;
@@ -89,11 +79,6 @@ public:
 
   std::string getClassName() const override;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  void deleteParticleQuantities() override;
-#endif
 
   void addObservables(PropertySetType& plist, BufferType& collectables) override;
 
@@ -115,13 +100,6 @@ public:
                                 Vector<RealType>& ve_samples,
                                 Vector<RealType>& vi_samples);
 
-#if !defined(REMOVE_TRACEMANAGER)
-  /** evaluate AA-type interactions */
-  Return_t evaluate_spAA(const DistanceTableAA& d, const ParticleScalar* restrict Z);
-  Return_t evaluate_spAB(const DistanceTableAB& d,
-                         const ParticleScalar* restrict Za,
-                         const ParticleScalar* restrict Zb);
-#endif
   ~CoulombPotential() override {};
 
   void updateSource(ParticleSet& s) override;

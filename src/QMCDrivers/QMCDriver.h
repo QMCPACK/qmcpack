@@ -61,7 +61,6 @@ namespace qmcplusplus
 //forward declarations: Do not include headers if not needed
 class MCWalkerConfiguration;
 class HDFWalkerOutput;
-class TraceManager;
 class WalkerLogManager;
 
 /** @ingroup QMCDrivers
@@ -91,14 +90,9 @@ public:
    */
   std::bitset<QMC_MODE_MAX> qmc_driver_mode;
 
-  /// whether to allow traces
-  bool allow_traces;
-  /// traces xml
-  xmlNodePtr traces_xml{nullptr};
-
-  /// whether to allow traces
+  /// whether to allow walker logs
   bool allow_walker_logs;
-  /// traces xml
+  /// walker logs xml
   xmlNodePtr walker_logs_xml;
 
   /// Constructor.
@@ -141,10 +135,6 @@ public:
 
   void putWalkers(std::vector<xmlNodePtr>& wset) override;
 
-  inline void putTraces(xmlNodePtr txml) override { traces_xml = txml; }
-
-  inline void requestTraces(bool traces) override { allow_traces = traces; }
-
   inline void putWalkerLogs(xmlNodePtr wlxml) override { walker_logs_xml = wlxml; }
 
   inline void requestWalkerLogs(bool allow_walker_logs_) override { allow_walker_logs = allow_walker_logs_; }
@@ -179,12 +169,8 @@ public:
   ///Observables manager
   EstimatorManagerBase* Estimators;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///Traces manager
-  std::unique_ptr<TraceManager> Traces;
-#endif
 
-  ///Traces manager
+  ///Walker log manager
   std::unique_ptr<WalkerLogManager> wlog_manager_;
 
   unsigned long getDriverMode() override { return qmc_driver_mode.to_ulong(); }

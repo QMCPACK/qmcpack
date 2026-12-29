@@ -371,12 +371,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
 
   infoSummary.flush();
   infoLog.flush();
-  //add trace information
-  bool allow_traces = das.traces_tag == "yes" ||
-      (das.traces_tag == "none" && (das.new_run_type == QMCRunType::VMC || das.new_run_type == QMCRunType::DMC));
-  new_driver->requestTraces(allow_traces);
-
-  //add trace information
+  //add walker log information
   bool allow_walker_logs = das.walkerlogs_tag == "yes" ||
       (das.walkerlogs_tag == "none" &&
        (das.new_run_type == QMCRunType::VMC || das.new_run_type == QMCRunType::DMC ||
