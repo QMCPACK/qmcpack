@@ -195,8 +195,11 @@ private:
   const std::unique_ptr<VirtualParticleSet> vp_;
   ///index of distance table for the ion-el pair
   int myTableIndex;
-  ///reference to the electrons
-  ParticleSet& Peln;
+#if !defined(REMOVE_TRACEMANAGER)
+  ///target particle set metadata for trace checkout
+  const std::string peln_parent_name_;
+  const int num_elns_;
+#endif
   ///neighbor lists for marking electrons touched by T-moves
   NeighborListsForPseudo neighbor_lists;
   ///ture if an electron is affected by other electrons moved by T-moves

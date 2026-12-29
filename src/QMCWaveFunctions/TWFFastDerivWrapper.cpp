@@ -112,14 +112,13 @@ TWFFastDerivWrapper::RealType TWFFastDerivWrapper::evaluateJastrowVGL(const Part
                                                                       ParticleSet::ParticleLaplacian& L) const
 {
   WaveFunctionComponent::LogValue logpsi = 0.0;
-  G                                      = 0.0;
-  L                                      = 0.0;
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(P.getTotalNum());
   for (int i = 0; i < jastrow_list_.size(); ++i)
-  {
-    logpsi += jastrow_list_[i]->evaluateLog(P, G, L);
-  }
-  RealType rval = std::real(logpsi);
-  return rval;
+    logpsi += jastrow_list_[i]->evaluateLog(P, log_gl);
+  G = log_gl.G;
+  L = log_gl.L;
+  return std::real(logpsi);
 }
 
 TWFFastDerivWrapper::RealType TWFFastDerivWrapper::evaluateJastrowRatio(ParticleSet& P, const int iel) const

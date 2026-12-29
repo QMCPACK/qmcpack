@@ -129,9 +129,7 @@ WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::evaluate_vgl_impl(con
   return log_psi;
 }
 
-WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::evaluateLog(const ParticleSet& P,
-                                                                       ParticleSet::ParticleGradient& G,
-                                                                       ParticleSet::ParticleLaplacian& L)
+WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   ScopedTimer local_timer(EvaluateTimer);
   for (size_t id = 0; id < Dets.size(); id++)
@@ -143,10 +141,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::evaluateLog(const Par
   }
   log_value_ = evaluate_vgl_impl(P, myG, myL);
 
-  G += myG;
-  for (size_t i = 0; i < L.size(); i++)
-    L[i] += myL[i] - dot(myG[i], myG[i]);
-
+  log_gl.G += myG;
+  for (size_t i = 0; i < log_gl.L.size(); i++)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
   return log_value_;
 }
 /*
@@ -696,6 +693,7 @@ void MultiSlaterDetTableMethod::registerData(ParticleSet& P, WFBufferType& buf)
 }
 
 WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::updateBuffer(ParticleSet& P,
+                                                                        LogGL& log_gl,
                                                                         WFBufferType& buf,
                                                                         bool fromscratch)
 {
@@ -706,9 +704,9 @@ WaveFunctionComponent::LogValue MultiSlaterDetTableMethod::updateBuffer(Particle
 
   log_value_ = evaluate_vgl_impl(P, myG, myL);
 
-  P.G += myG;
-  for (int i = 0; i < P.L.size(); i++)
-    P.L[i] += myL[i] - dot(myG[i], myG[i]);
+  log_gl.G += myG;
+  for (int i = 0; i < log_gl.L.size(); i++)
+    log_gl.L[i] += myL[i] - dot(myG[i], myG[i]);
 
   buf.put(log_value_);
   buf.put(psi_ratio_to_ref_det_);
@@ -742,6 +740,7 @@ void MultiSlaterDetTableMethod::checkOutVariables(const OptVariables& active)
 }
 
 void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
+                                                    const LogGL& log_gl,
                                                     const OptVariables& optvars,
                                                     Vector<ValueType>& dlogpsi,
                                                     Vector<ValueType>& dhpsioverpsi)
@@ -780,7 +779,7 @@ void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
 
       ValueType gg = 0.0;
       for (size_t i = 0; i < P.getTotalNum(); i++)
-        gg += dot(myG_temp[i], myG_temp[i]) - dot(P.G[i], myG_temp[i]);
+        gg += dot(myG_temp[i], myG_temp[i]) - dot(log_gl.G[i], myG_temp[i]);
 
       if (csf_data_)
       {
@@ -818,7 +817,7 @@ void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
               q0 += tmp * laplSum[id][spinC];
               for (size_t l = 0, j = Dets[id]->getFirstIndex(); l < Dets[id]->getNumPtcls(); l++, j++)
                 v[id] += tmp *
-                    static_cast<ValueType>(dot(P.G[j], grads_spin(spinC, l)) - dot(myG_temp[j], grads_spin(spinC, l)));
+                    static_cast<ValueType>(dot(log_gl.G[j], grads_spin(spinC, l)) - dot(myG_temp[j], grads_spin(spinC, l)));
             }
             cnt++;
           }
@@ -853,7 +852,7 @@ void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
             q0 += tmp * laplSum[id][spinC];
             for (size_t l = 0, j = Dets[id]->getFirstIndex(); l < Dets[id]->getNumPtcls(); l++, j++)
               v[id] += tmp *
-                  static_cast<ValueType>(dot(P.G[j], grads_spin(spinC, l)) - dot(myG_temp[j], grads_spin(spinC, l)));
+                  static_cast<ValueType>(dot(log_gl.G[j], grads_spin(spinC, l)) - dot(myG_temp[j], grads_spin(spinC, l)));
           }
           ValueType dhpsi = (RealType)-0.5 * (q0 - dlogpsi[kk] * lapl_sum) - dlogpsi[kk] * gg;
           for (size_t id = 0; id < Dets.size(); id++)
@@ -864,10 +863,11 @@ void MultiSlaterDetTableMethod::evaluateDerivatives(ParticleSet& P,
     }
   }
 
-  evaluateMultiDiracDeterminantDerivatives(P, optvars, dlogpsi, dhpsioverpsi);
+  evaluateMultiDiracDeterminantDerivatives(P, log_gl, optvars, dlogpsi, dhpsioverpsi);
 }
 
 void MultiSlaterDetTableMethod::evaluateMultiDiracDeterminantDerivatives(ParticleSet& P,
+                                                                         const LogGL& log_gl,
                                                                          const OptVariables& optvars,
                                                                          Vector<ValueType>& dlogpsi,
                                                                          Vector<ValueType>& dhpsioverpsi)
@@ -886,9 +886,9 @@ void MultiSlaterDetTableMethod::evaluateMultiDiracDeterminantDerivatives(Particl
   }
   else
   {
-    Dets[0]->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, *Dets[1],
+    Dets[0]->evaluateDerivatives(P, log_gl.G, log_gl.L, optvars, dlogpsi, dhpsioverpsi, *Dets[1],
                                  static_cast<ValueType>(psi_ratio_to_ref_det_), *C, (*C2node)[0], (*C2node)[1]);
-    Dets[1]->evaluateDerivatives(P, optvars, dlogpsi, dhpsioverpsi, *Dets[0],
+    Dets[1]->evaluateDerivatives(P, log_gl.G, log_gl.L, optvars, dlogpsi, dhpsioverpsi, *Dets[0],
                                  static_cast<ValueType>(psi_ratio_to_ref_det_), *C, (*C2node)[1], (*C2node)[0]);
   }
 

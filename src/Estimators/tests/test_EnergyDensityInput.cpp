@@ -58,6 +58,10 @@ TEST_CASE("EnergyDensityInput::parseXML::axes", "[estimators]")
   auto sgis = edi.get_space_grid_inputs();
   auto rpts = edi.get_ref_points_input();
   CHECK(sgis.size() == 2);
+  const ReferencePointsInput::Points expected_points{{"r1", {1.0, 0.0, 0.0}},
+                                                     {"r2", {0.0, 1.0, 0.0}},
+                                                     {"r3", {0.0, 0.0, 1.0}}};
+  CHECK(rpts.get_points() == expected_points);
 }
 
 TEST_CASE("EnergyDensityInput::default_reference_points", "[estimators]")

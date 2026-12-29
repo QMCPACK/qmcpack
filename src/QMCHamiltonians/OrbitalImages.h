@@ -143,8 +143,8 @@ public:
   ///at put() ion particleset is obtained from ParticleSetPool
   const PSPool& psetpool;
 
-  ///electron particleset
-  ParticleSet* Peln;
+  ///electron simulation cell lattice (used if no cell is specified in XML)
+  const Lattice_t peln_lattice_;
 
   ///ion particleset
   ParticleSet* Pion;

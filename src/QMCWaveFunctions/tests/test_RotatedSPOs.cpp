@@ -647,7 +647,11 @@ TEST_CASE("RotatedSPOs hcpBe", "[wavefunction]")
   size_t dim      = IsComplex_t<ValueType>::value ? 2 : 1;
   Vector<ValueType> dlogpsi(dim);
   Vector<ValueType> dhpsioverpsi(dim);
-  rot_spo->evaluateDerivatives(elec, opt_vars, dlogpsi, dhpsioverpsi, 0, 1);
+  ParticleSet::ParticleGradient G(elec.getTotalNum());
+  ParticleSet::ParticleLaplacian L(elec.getTotalNum());
+  G = 0;
+  L = 0;
+  rot_spo->evaluateDerivatives(elec, G, L, opt_vars, dlogpsi, dhpsioverpsi, 0, 1);
 
   CHECK(std::real(dlogpsi[0]) == Approx(-1.41961753e-05));
 #ifndef QMC_COMPLEX
@@ -669,7 +673,7 @@ TEST_CASE("RotatedSPOs hcpBe", "[wavefunction]")
   dlogpsi[0]      = 0.0;
   dhpsioverpsi[0] = 0.0;
 
-  rot_spo->evaluateDerivatives(elec, opt_vars, dlogpsi, dhpsioverpsi, 0, 1);
+  rot_spo->evaluateDerivatives(elec, G, L, opt_vars, dlogpsi, dhpsioverpsi, 0, 1);
   CHECK(std::real(dlogpsi[0]) == Approx(-0.10034901119468914));
   CHECK(std::real(dhpsioverpsi[0]) == Approx(32.96939041498753));
 }

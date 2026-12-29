@@ -30,7 +30,8 @@ class CostFunction;
 
 class LinearMethod
 {
-  using Real = QMCTraits::RealType;
+  using Real         = QMCTraits::RealType;
+  using FullPrecReal = QMCTraits::FullPrecRealType;
 
   // obtain the range of non-linear parameters
   static void getNonLinearRange(int& first, int& last, const CostFunction& optTarget);
@@ -47,6 +48,27 @@ public:
                                Matrix<Real>& eigenvectors,
                                Real zerozero,
                                std::vector<Real>& ev);
+
+  /** Scale-free ground-state eigenvalue selection using whitened/S-norm overlaps |c_tilde_0|.
+   *
+   *  Considers only real eigenpairs (is_real[k] == true). Among modes with
+   *  c0_overlaps[k] >= min_c0, selects the one with the lowest real eigenvalue.
+   *  If no real mode reaches min_c0, falls back to the real mode with the largest c0_overlaps[k].
+   *
+   *  @param[in] eigenvals Real parts of eigenvalues (size M)
+   *  @param[in] is_real True if eigenvalue k is real (size M)
+   *  @param[in] c0_overlaps Whitened/S-norm overlap |c_tilde_0| for each mode (size M)
+   *  @param[in] eigenvectors Eigenvectors stored in rows (M x N)
+   *  @param[out] ev Selected eigenvector scaled by 1 / c_0 (size N)
+   *  @param[in] min_c0 Minimum required |c_tilde_0| overlap (default 0.1)
+   *  @return The selected eigenvalue
+   */
+  static Real selectGroundStateEigenvector(const std::vector<Real>& eigenvals,
+                                           const std::vector<bool>& is_real,
+                                           const std::vector<Real>& c0_overlaps,
+                                           const Matrix<Real>& eigenvectors,
+                                           std::vector<Real>& ev,
+                                           Real min_c0 = Real(0.1));
 
   /** Solve the generalized eigenvalue problem and return a scaled eigenvector corresponding to the selected eigenvalue
    * @param[in] A Hamiltonian matrix
@@ -67,6 +89,22 @@ public:
    * This uses a generalized eigenvalue solver (LAPACK ggev).
    */
   static Real getLowestEigenvector_Gen(Matrix<Real>& A, Matrix<Real>& B, std::vector<Real>& ev);
+
+  /** Solve the generalized eigenvalue problem in the Jacobi-scaled well-conditioned
+   *  subspace of B and select the ground-state eigenvector using S-norm overlap |c_tilde_0|.
+   * @param[in] A Hamiltonian matrix
+   * @param[in] B Overlap matrix
+   * @param[in] active_params Per-parameter mask (size N - 1); false entries are frozen
+   * @param[out] ev Scaled eigenvector (size N)
+   * @param[in] tol Relative eigenvalue cutoff for scaled overlap block (default 1e-8)
+   * @param[in] min_c0 Minimum required |c_tilde_0| overlap (default 0.1)
+   */
+  static Real getLowestEigenvector_Subspace(const Matrix<Real>& A,
+                                            const Matrix<Real>& B,
+                                            const std::vector<bool>& active_params,
+                                            std::vector<Real>& ev,
+                                            FullPrecReal tol = FullPrecReal(1e-8),
+                                            Real min_c0      = Real(0.1));
 
   //asymmetric EV
   static Real getLowestEigenvector(Matrix<Real>& A, std::vector<Real>& ev);

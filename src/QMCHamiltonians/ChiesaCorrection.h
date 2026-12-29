@@ -36,7 +36,7 @@ public:
 
 private:
   const TrialWaveFunction& psi_ref_;
-  ParticleSet& ptcl_ref_;
+  const std::string ptcl_name_;
 };
 
 } // namespace qmcplusplus

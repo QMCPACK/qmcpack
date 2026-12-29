@@ -1335,7 +1335,7 @@ std::vector<double> expected_acstress_columns(QMCHamiltonian& ham,
 {
   using StrainTensor  = Tensor<QMCTraits::RealType, OHMMS_DIM>;
   const double energy = ham.getLocalEnergy();
-  const double f      = ACStress::compute_regularizer_f(psi.G, epsilon);
+  const double f      = ACStress::compute_regularizer_f(psi.getG(), epsilon);
   StrainTensor dE, dwf;
   dE  = 0.0;
   dwf = 0.0;
@@ -1503,7 +1503,7 @@ TEST_CASE("ACStress estimator columns", "[hamiltonian]")
       CHECK(P.PropertyList[it - names.begin()] == Approx(observed[i]).epsilon(acstress_store_eps).margin(0.0));
     }
 
-    const double f = ACStress::compute_regularizer_f(psi.G, epsilon);
+    const double f = ACStress::compute_regularizer_f(psi.getG(), epsilon);
     if (epsilon > 0)
     {
       CHECK(f > 0.0);

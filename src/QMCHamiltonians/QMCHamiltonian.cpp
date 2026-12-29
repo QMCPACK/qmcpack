@@ -937,6 +937,19 @@ RefVector<const OperatorBase> QMCHamiltonian::getTWFDependentComponents() const
   return components;
 }
 
+RefVector<OperatorBase> QMCHamiltonian::getAuxTWFDependentComponents(bool do_properties, bool do_collectables) const
+{
+  RefVector<OperatorBase> components;
+  for (const auto& op : auxH)
+  {
+    const bool is_collectable = op->getMode(OperatorBase::COLLECTABLE);
+    const bool is_property    = !is_collectable;
+    if (((do_properties && is_property) || (do_collectables && is_collectable)) && op->dependsOnWaveFunction())
+      components.push_back(*op);
+  }
+  return components;
+}
+
 void QMCHamiltonian::setRandomGenerator(RandomBase<FullPrecRealType>* rng)
 {
   for (int i = 0; i < H.size(); i++)

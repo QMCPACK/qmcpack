@@ -136,10 +136,10 @@ public:
                                            const TWFFastDerivWrapper& psi,
                                            StrainBMatrices& Bstrain) override;
 #if !defined(REMOVE_TRACEMANAGER)
-  Return_t evaluate_sp(ParticleSet& P);
+  Return_t evaluate_sp(TrialWaveFunction& psi, ParticleSet& P);
 #endif
 
-  Return_t evaluate_orig(ParticleSet& P);
+  Return_t evaluate_orig(TrialWaveFunction& psi, ParticleSet& P);
 
   /** implements the virtual function.
    *
@@ -179,9 +179,9 @@ private:
   Array<TraceReal, 1>* t_sample_;
   Array<TraceComp, 1>* t_sample_comp_;
   Array<TraceComp, 2>* p_sample_;
+  const std::string ps_parent_name_;
+  const int num_particles_;
 #endif
-
-  ParticleSet& ps_;
 
   struct MultiWalkerResource;
   ResourceHandle<MultiWalkerResource> mw_res_;
