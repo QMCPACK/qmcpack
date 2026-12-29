@@ -70,6 +70,19 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_SCALARS # VMC
 )
 
+# Drift and no drift sample the same physical observables. Also check the
+# drift-on acceptance (~0.727, versus ~0.762 without drift at this timestep).
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmcbatch_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_all_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES BCC_H_SCALARS # VMC
+  CHECK_SCRIPT check_scalars.py
+  CHECK_ARGS --ns 3 --series 0 --input-xml qmc_short_vmc_all_batch.in.xml -e 2 --ar "0.727 0.002"
+)
+
 # Check VMCUpdateAllWithDrift driver using all-particle updates
 qmc_run_and_check(
   BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmc_all
