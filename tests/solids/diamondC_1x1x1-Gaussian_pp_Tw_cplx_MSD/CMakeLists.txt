@@ -20,6 +20,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_LONG_SCALARS #VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME long-diamondC_1x1x1_pp_twist-msd_lcao_jas_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD"
+    INPUT_FILE vmc_long_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_LONG_SCALARS #VMC
+  )
+
   # VMC short run with no Jastrows
   # Compare directly to sCI Energy of: E=-11.65519310
   #Data generated using utils/make_ref_data.sh  diamondC_1x1x1-Gaussian_pp_Tw_cplx_MSD_SHORT qmc_ref/qmc_short.s000.scalar.dat  qmc_ref/qmc_ref_long.s000.scalar.dat
