@@ -87,24 +87,6 @@ public:
   ///typedef for SPOMap
   using SPOMap = SPOSet::SPOMap;
 
-  ///enum to denote energy domain of operators
-  enum EnergyDomains
-  {
-    KINETIC = 0,
-    POTENTIAL,
-    NO_ENERGY_DOMAIN
-  };
-
-  enum QuantumDomains
-  {
-    NO_QUANTUM_DOMAIN = 0,
-    CLASSICAL,
-    QUANTUM,
-    CLASSICAL_CLASSICAL,
-    QUANTUM_CLASSICAL,
-    QUANTUM_QUANTUM
-  };
-
   ///enum for update_mode
   enum
   {
@@ -275,14 +257,6 @@ public:
                                                    const OptVariables& optvars,
                                                    const RecordArray<ValueType>& dlogpsi,
                                                    RecordArray<ValueType>& dhpsioverpsi) const;
-
-  /**
-   * @brief TODO: add docs
-   * 
-   * @param P 
-   * @return Return_t 
-   */
-  virtual Return_t rejectedMove(ParticleSet& P);
 
   /** 
    * @brief Evaluate the local energy contribution of this component with Toperators updated if requested
@@ -495,13 +469,6 @@ public:
    */
   virtual void add2Hamiltonian(ParticleSet& qp, TrialWaveFunction& psi, QMCHamiltonian& targetH) const;
 
-
-  bool isClassical() const noexcept;
-  bool isQuantum() const noexcept;
-  bool isClassicalClassical() const noexcept;
-  bool isQuantumClassical() const noexcept;
-  bool isQuantumQuantum() const noexcept;
-
   /** 
    * @brief Return the mode i
    * @param i index among PRIMARY, OPTIMIZABLE, RATIOUPDATE, PHYSICAL
@@ -549,44 +516,12 @@ protected:
 
 
   /**
-   * @brief Set the Energy Domain
-   * 
-   * @param edomain 
-   */
-  void setEnergyDomain(EnergyDomains edomain);
-
-  ///set quantum domain
-  void setQuantumDomain(QuantumDomains qdomain);
-
-  ///set quantum domain for one-body operator
-  void oneBodyQuantumDomain(const ParticleSet& P);
-
-  ///set quantum domain for two-body operator
-  void twoBodyQuantumDomain(const ParticleSet& P);
-
-  ///set quantum domain for two-body operator
-  void twoBodyQuantumDomain(const ParticleSet& P1, const ParticleSet& P2);
-
-  /**
    * @brief named values to  the property list
    * @param plist RecordNameProperty
    *
    * Previously addObservables but it is renamed and a non-virtial function.
    */
   void addValue(PropertySetType& plist);
-
-private:
-
-  ///quantum_domain_ of the (particle) operator, default = no_quantum_domain
-  QuantumDomains quantum_domain_;
-  ///energy domain of the operator (kinetic/potential), default = no_energy_domain
-  EnergyDomains energy_domain_;
-
-  ///return whether the energy domain is valid
-  bool energyDomainValid(EnergyDomains edomain) const noexcept;
-
-  ///return whether the quantum domain is valid
-  bool quantumDomainValid(QuantumDomains qdomain) const noexcept;
 };
 
 /** @ingroup hamiltonian

@@ -25,12 +25,7 @@ namespace qmcplusplus
 {
 // PUBLIC
 
-OperatorBase::OperatorBase()
-    : value_(0.0),
-      my_index_(-1),
-      t_walker_(0),
-      quantum_domain_(NO_QUANTUM_DOMAIN),
-      energy_domain_(NO_ENERGY_DOMAIN)
+OperatorBase::OperatorBase() : value_(0.0), my_index_(-1), t_walker_(0)
 {
   update_mode_.set(PRIMARY, 1);
 }
@@ -110,8 +105,6 @@ void OperatorBase::mw_evaluateWithParameterDerivatives(const RefVectorWithLeader
                                            dhpsioverpsi_record_view);
   }
 }
-
-OperatorBase::Return_t OperatorBase::rejectedMove(ParticleSet& P) { return 0; }
 
 OperatorBase::Return_t OperatorBase::evaluateWithToperator(TrialWaveFunction& psi, ParticleSet& P)
 {
@@ -225,16 +218,6 @@ void OperatorBase::add2Hamiltonian(ParticleSet& qp, TrialWaveFunction& psi, QMCH
 
 // END  FUNCTIONS //
 
-bool OperatorBase::isClassical() const noexcept { return quantum_domain_ == CLASSICAL; }
-
-bool OperatorBase::isQuantum() const noexcept { return quantum_domain_ == QUANTUM; }
-
-bool OperatorBase::isClassicalClassical() const noexcept { return quantum_domain_ == CLASSICAL_CLASSICAL; }
-
-bool OperatorBase::isQuantumClassical() const noexcept { return quantum_domain_ == QUANTUM_CLASSICAL; }
-
-bool OperatorBase::isQuantumQuantum() const noexcept { return quantum_domain_ == QUANTUM_QUANTUM; }
-
 bool OperatorBase::getMode(const int i) const noexcept { return update_mode_[i]; }
 
 bool OperatorBase::isNonLocal() const noexcept { return update_mode_[NONLOCAL]; }
@@ -242,67 +225,10 @@ bool OperatorBase::isNonLocal() const noexcept { return update_mode_[NONLOCAL]; 
 
 ////// PROTECTED FUNCTIONS
 
-void OperatorBase::setEnergyDomain(EnergyDomains edomain)
-{
-  if (energyDomainValid(edomain))
-    energy_domain_ = edomain;
-  else
-    APP_ABORT("QMCHamiltonainBase::setEnergyDomain\n  input energy domain is invalid");
-}
-
-void OperatorBase::setQuantumDomain(QuantumDomains qdomain)
-{
-  if (quantumDomainValid(qdomain))
-    quantum_domain_ = qdomain;
-  else
-    APP_ABORT("QMCHamiltonainBase::setQuantumDomain\n  input quantum domain is invalid");
-}
-
-void OperatorBase::oneBodyQuantumDomain(const ParticleSet& P)
-{
-  if (P.is_classical())
-    quantum_domain_ = CLASSICAL;
-  else if (P.is_quantum())
-    quantum_domain_ = QUANTUM;
-  else
-    APP_ABORT("OperatorBase::oneBodyQuantumDomain\n  quantum domain of input particles is invalid");
-}
-
-void OperatorBase::twoBodyQuantumDomain(const ParticleSet& P)
-{
-  if (P.is_classical())
-    quantum_domain_ = CLASSICAL_CLASSICAL;
-  else if (P.is_quantum())
-    quantum_domain_ = QUANTUM_QUANTUM;
-  else
-    APP_ABORT("OperatorBase::twoBodyQuantumDomain(P)\n  quantum domain of input particles is invalid");
-}
-
-void OperatorBase::twoBodyQuantumDomain(const ParticleSet& P1, const ParticleSet& P2)
-{
-  const bool c1 = P1.is_classical();
-  const bool c2 = P2.is_classical();
-  const bool q1 = P1.is_quantum();
-  const bool q2 = P2.is_quantum();
-  if (c1 && c2)
-    quantum_domain_ = CLASSICAL_CLASSICAL;
-  else if ((q1 && c2) || (c1 && q2))
-    quantum_domain_ = QUANTUM_CLASSICAL;
-  else if (q1 && q2)
-    quantum_domain_ = QUANTUM_QUANTUM;
-  else
-    APP_ABORT("OperatorBase::twoBodyQuantumDomain(P1,P2)\n  quantum domain of input particles is invalid");
-}
-
 void OperatorBase::addValue(PropertySetType& plist)
 {
   if (!update_mode_[COLLECTABLE])
     my_index_ = plist.add(name_.c_str());
 }
-
-////// PRIVATE FUNCTIONS
-bool OperatorBase::energyDomainValid(EnergyDomains edomain) const noexcept { return edomain != NO_ENERGY_DOMAIN; }
-
-bool OperatorBase::quantumDomainValid(QuantumDomains qdomain) const noexcept { return qdomain != NO_QUANTUM_DOMAIN; }
 
 } // namespace qmcplusplus

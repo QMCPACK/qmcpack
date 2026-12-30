@@ -46,8 +46,6 @@ struct BareKineticEnergy::MultiWalkerResource : public Resource
    */
 BareKineticEnergy::BareKineticEnergy(ParticleSet& p)
 {
-  setEnergyDomain(KINETIC);
-  oneBodyQuantumDomain(p);
   update_mode_.set(OPTIMIZABLE, 1);
   SpeciesSet& tspecies(p.getSpeciesSet());
   minus_over_2m_.resize(tspecies.size());

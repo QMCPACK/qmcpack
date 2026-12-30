@@ -76,8 +76,6 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
     assert(ref.getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
   ReportEngine PRE("CoulombPBCAA", "CoulombPBCAA");
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ref);
   PtclRefName = ref.getDistTable(d_aa_ID).getName();
 
   initBreakup(ref);
