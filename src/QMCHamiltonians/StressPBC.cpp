@@ -27,7 +27,6 @@ namespace qmcplusplus
 {
 StressPBC::StressPBC(ParticleSet& ions, ParticleSet& elns)
     : ForceBase(ions, elns),
-      PtclTarg(elns),
       PtclA(ions),
       ei_table_index(elns.addTable(ions)),
       ee_table_index(elns.addTable(elns)),
@@ -38,16 +37,16 @@ StressPBC::StressPBC(ParticleSet& ions, ParticleSet& elns)
   name_   = "StressPBC";
   prefix_ = "StressPBC";
   //This sets up the long range breakups.
-  initBreakup(PtclTarg);
+  initBreakup(elns);
   stress_eI_const = 0.0;
   stress_ee_const = 0.0;
   if (firstTimeStress)
   { // calculate constants
     ions.update();
-    CalculateIonIonStress();
+    CalculateIonIonStress(elns);
     firstTimeStress = false;
   }
-  RealType vinv = -1. / PtclTarg.getLattice().Volume;
+  RealType vinv = -1. / elns.getLattice().Volume;
   app_log() << "\n====ion-ion stress ====\n" << stress_ion_ion_ * vinv << std::endl;
   app_log() << "\n e-e const = " << stress_ee_const * vinv << std::endl;
   app_log() << "\n e-I const = " << stress_eI_const * vinv << std::endl;
@@ -90,7 +89,7 @@ void StressPBC::initBreakup(ParticleSet& P)
   AA = LRCoulombSingleton::getDerivHandler(P);
 }
 
-SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateLR_AB(ParticleSet& P)
+SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateLR_AB(const ParticleSet& P)
 {
   SymTensor<RealType, OHMMS_DIM> res = 0.0;
   const StructFact& RhoKA(PtclA.getSK());
@@ -110,7 +109,7 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateLR_AB(ParticleSet& 
   return res;
 }
 
-SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AB(ParticleSet& P)
+SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AB(const ParticleSet& P)
 {
   const auto& d_ab                   = P.getDistTableAB(ei_table_index);
   SymTensor<RealType, OHMMS_DIM> res = 0.0;
@@ -128,7 +127,7 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AB(ParticleSet& 
   return res;
 }
 
-SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AA(ParticleSet& P, int itabSelf)
+SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AA(const ParticleSet& P, int itabSelf)
 {
   const auto& d_aa = P.getDistTableAA(itabSelf);
   DistanceTable::DistRow rijs(P.getTotalNum());
@@ -149,7 +148,7 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateSR_AA(ParticleSet& 
   return stress_aa;
 }
 
-SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateLR_AA(ParticleSet& P)
+SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateLR_AA(const ParticleSet& P)
 {
   int NumSpecies = P.getSpeciesSet().TotalNum;
   SymTensor<RealType, OHMMS_DIM> stress_aa;
@@ -185,9 +184,9 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateLR_AA(ParticleSet& 
   return stress_aa;
 }
 
-SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evalConsts_AB()
+SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evalConsts_AB(const ParticleSet& P)
 {
-  int nelns = PtclTarg.getTotalNum();
+  int nelns = P.getTotalNum();
   int nions = PtclA.getTotalNum();
 
   using mRealType = LRHandlerType::mRealType;
@@ -213,7 +212,7 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evalConsts_AB()
   return SymTensor<RealType, OHMMS_DIM>(Consts);
 }
 
-SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evalConsts_AA(ParticleSet& P)
+SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evalConsts_AA(const ParticleSet& P)
 {
   SymTensor<RealType, OHMMS_DIM> tmpconsts = 0.0; // constant term
 
@@ -268,12 +267,12 @@ StressPBC::Return_t StressPBC::evaluate(TrialWaveFunction& psi, ParticleSet& P)
   stress_ei_  = 0.0;
   stress_kin_ = 0.0;
 
-  stress_ei_ += vinv * evaluateLR_AB(PtclTarg);
-  stress_ei_ += vinv * evaluateSR_AB(PtclTarg);
+  stress_ei_ += vinv * evaluateLR_AB(P);
+  stress_ei_ += vinv * evaluateSR_AB(P);
   stress_ei_ += vinv * stress_eI_const;
 
-  stress_ee_ += vinv * evaluateLR_AA(PtclTarg);
-  stress_ee_ += vinv * evaluateSR_AA(PtclTarg, ee_table_index);
+  stress_ee_ += vinv * evaluateLR_AA(P);
+  stress_ee_ += vinv * evaluateSR_AA(P, ee_table_index);
   stress_ee_ += vinv * stress_ee_const;
 
 
@@ -299,7 +298,7 @@ SymTensor<StressPBC::RealType, OHMMS_DIM> StressPBC::evaluateKineticSymTensor(Tr
     const RealType minv = 1.0 / mass[ig];
     for (int iat = P.first(ig); iat < P.last(ig); ++iat)
     {
-      complex_ktensor += outerProduct(P.G[iat], P.G[iat]) * static_cast<ParticleSet::SingleParticleValue>(minv);
+      complex_ktensor += outerProduct(psi.getG()[iat], psi.getG()[iat]) * static_cast<ParticleSet::SingleParticleValue>(minv);
       complex_ktensor += grad_grad_psi[iat] * minv;
     }
   }
@@ -324,7 +323,7 @@ bool StressPBC::put(xmlNodePtr cur)
   return true;
 }
 
-std::unique_ptr<OperatorBase> StressPBC::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> StressPBC::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   std::unique_ptr<StressPBC> tmp = std::make_unique<StressPBC>(PtclA, qp);
   tmp->firstTimeStress           = firstTimeStress;

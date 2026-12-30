@@ -22,6 +22,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES DIAMOND_SCALARS # VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_2x1x1_pp_kpts-sd_lcao_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_short_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES DIAMOND_SCALARS # VMC
+  )
+
   #
   # Long tests
   #
@@ -45,6 +54,15 @@ if(QMC_COMPLEX)
     SERIES 0
     SCALAR_VALUES LONG_DIAMOND_SCALARS # VMC
   )
+
+  qmc_run_and_check(
+    BASE_NAME long-diamondC_2x1x1_pp_kpts-sd_lcao_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_long_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LONG_DIAMOND_SCALARS # VMC
+  )
   #
   #  DMC Result with 1, 2 and 3Body Jastrow
   #
@@ -60,6 +78,15 @@ if(QMC_COMPLEX)
     BASE_NAME long-diamondC_2x1x1_pp_kpts-sd_lcao_jas-dmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
     INPUT_FILE qmc_long_vmc_dmc.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LONG_DIAMOND_DMC_SCALARS # DMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-diamondC_2x1x1_pp_kpts-sd_lcao_jas-dmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_kpts"
+    INPUT_FILE qmc_long_vmc_dmc_batch.in.xml
     THREADS 16
     SERIES 1
     SCALAR_VALUES LONG_DIAMOND_DMC_SCALARS # DMC

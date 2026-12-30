@@ -78,18 +78,15 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
   /// Flag for whether to use quasi-2D Ewald
   const bool quasi2d;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  //single particle trace sample
-  Array<TraceReal, 1>* V_sample;
-  Array<TraceReal, 1> V_const;
-#endif
 
-  /** Needs to be a mutable reference and not a copy since ParticleSet
-   *  copy misses important state which causes later access
-   *  violations.
-   *  This is a bad bad smell.
+  /// setup-time geometry metadata cached for evalConsts() in quasi-2D mode
+  const mRealType wigner_seitz_radius_;
+  const std::vector<int> k_shell_;
+
+  /** Pointer to the source (ion) ParticleSet when !is_active; nullptr for active (electron-electron) instances.
+   *  Kept as a live pointer so ion-ion stress/trace evaluation sees any ion or lattice updates.
    */
-  ParticleSet& Ps;
+  ParticleSet* Ps;
 
   /// cached ion-ion stress tensor (only used when !is_active) and the state it was computed for
   SymTensor<RealType, OHMMS_DIM> ion_stress_cache_;
@@ -181,17 +178,6 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
 
   std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp) const override;
 
-  /** Inform objects associated with this operator of per particle listeners.
-   *  i.e. turnOnPerParticleSK of particleset qp.
-   */
-  void informOfPerParticleListener() override;
-
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  Return_t evaluate_sp(ParticleSet& P); //collect
-  void deleteParticleQuantities() override;
-#endif
 
   Return_t evalSR(const ParticleSet& P) const;
 
@@ -221,7 +207,7 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */

@@ -18,6 +18,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES BCC_MO_VMC_SCALARS # VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-short_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES BCC_MO_VMC_SCALARS # VMC
+  )
+
   #
   # Long tests
   #
@@ -29,6 +38,15 @@ if(QMC_COMPLEX)
     BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-vmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
     INPUT_FILE Mo-vmc-long.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES LONG_BCC_MO_VMC_SCALARS # VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-long_batch.in.xml
     THREADS 16
     SERIES 0
     SCALAR_VALUES LONG_BCC_MO_VMC_SCALARS # VMC
@@ -52,6 +70,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES BCC_MO_DMC_SCALARS # DMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-bccMo_2x1x1_SOREP-sd_jas-dmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-dmc-short_batch.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES BCC_MO_DMC_SCALARS # DMC
+  )
+
   list(APPEND LONG_BCC_MO_DMC_SCALARS "totenergy" "-136.77956168 0.009961")
   list(APPEND LONG_BCC_MO_DMC_SCALARS "soecp" "-0.02551113 0.000476")
   qmc_run_and_check(
@@ -61,6 +88,38 @@ if(QMC_COMPLEX)
     THREADS 16
     SERIES 1
     SCALAR_VALUES LONG_BCC_MO_DMC_SCALARS # DMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-bccMo_2x1x1_SOREP-sd_jas-dmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE Mo-vmc-dmc-long_batch.in.xml
+    THREADS 16
+    SERIES 1
+    SCALAR_VALUES LONG_BCC_MO_DMC_SCALARS # DMC
+  )
+
+  # Rank 3 exercises full updates and a partial flush in each 28-electron sweep.
+  # Both ranks share the rank-1 references in both precisions.
+  list(APPEND DET_BCC_MO_DELAY_SCALARS "totenergy" "-135.05872503 0.00003")
+  list(APPEND DET_BCC_MO_DELAY_SCALARS "kinetic" "32.38553635 0.00002")
+  list(APPEND DET_BCC_MO_DELAY_SCALARS "soecp" "-0.03538336 0.000001")
+  list(APPEND DET_BCC_MO_DELAY_SCALARS "samples" "12 0.0")
+
+  qmc_run_and_check(
+    BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_delayed_update1_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE det_Mo-vmcbatch-delayedupdate1.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_BCC_MO_DELAY_SCALARS
+  )
+
+  qmc_run_and_check(
+    BASE_NAME deterministic-bccMo_2x1x1_SOREP-sd_delayed_update3_jas-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccMo_2x1x1_SOREP"
+    INPUT_FILE det_Mo-vmcbatch-delayedupdate3.in.xml
+    SERIES 0
+    SCALAR_VALUES DET_BCC_MO_DELAY_SCALARS
   )
 
   #Deterministic test

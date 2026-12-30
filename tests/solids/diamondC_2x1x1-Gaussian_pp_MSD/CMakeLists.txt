@@ -17,6 +17,15 @@ qmc_run_and_check(
   SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS #VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE vmc_long_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_LONG_SCALARS #VMC
+)
+
 # VMC short run with no Jastrows
 # Compare directly to sCI Energy of: E=-21.34158422, T=19.99861447, and V=-41.34019869
 # The other references are from VMC reference runs.
@@ -31,6 +40,15 @@ qmc_run_and_check(
   BASE_NAME short-diamondC_2x1x1_pp-msd_lcao_jas-vmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
   INPUT_FILE vmc_short.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS #VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_pp-msd_lcao_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_MSD"
+  INPUT_FILE vmc_short_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_MSD_SHORT_SCALARS #VMC

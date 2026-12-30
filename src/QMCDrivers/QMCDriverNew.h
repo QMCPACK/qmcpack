@@ -49,7 +49,6 @@ class Communicate;
 namespace qmcplusplus
 {
 //forward declarations: Do not include headers if not needed
-class TraceManager;
 class EstimatorManagerNew;
 class TrialWaveFunction;
 class QMCHamiltonian;
@@ -259,9 +258,6 @@ public:
    * @param pbyp if true, use particle-by-particle update
    */
   inline void setUpdateMode(bool pbyp) override { qmc_driver_mode_[QMC_UPDATE_MODE] = pbyp; }
-
-  void putTraces(xmlNodePtr txml) override {}
-  void requestTraces(bool allow_traces) override {}
 
   void putWalkerLogs(xmlNodePtr wlxml) override;
 

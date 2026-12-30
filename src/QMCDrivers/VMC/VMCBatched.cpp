@@ -34,7 +34,7 @@ namespace qmcplusplus
 VMCBatched::VMCBatched(const ProjectData& project_data,
                        QMCDriverInput&& qmcdriver_input,
                        UPtr<EstimatorManagerNew>&& estimator_manager,
-                       VMCDriverInput&& input,
+                       VMCInput&& input,
                        WalkerConfigurations& wc,
                        MCPopulation&& pop,
                        const RefVector<RandomBase<FullPrecRealType>>& rng_refs,

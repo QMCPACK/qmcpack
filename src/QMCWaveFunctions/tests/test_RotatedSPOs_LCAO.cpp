@@ -258,9 +258,9 @@ TEST_CASE("Rotated LCAO WF0 zero angle", "[qmcapp]")
   double logval = psi.evaluateLog(*elec);
   CHECK(logval == Approx(-11.467952668216984));
 
-  CHECK(elec->G[0][0] == ValueApprox(-0.5345224838248487));
-  CHECK(elec->L[0] == ValueApprox(-1.0690449676496974));
-  CHECK(elec->L[1] == ValueApprox(-1.626231256363484));
+  CHECK(psi.getG()[0][0] == ValueApprox(-0.5345224838248487));
+  CHECK(psi.getL()[0] == ValueApprox(-1.0690449676496974));
+  CHECK(psi.getL()[1] == ValueApprox(-1.626231256363484));
 
   using ValueType = QMCTraits::ValueType;
   Vector<ValueType> dlogpsi(2);
@@ -328,9 +328,9 @@ TEST_CASE("Rotated LCAO WF1", "[qmcapp]")
   double logval = psi.evaluateLog(*elec);
   CHECK(logval == Approx(-9.26625670653773));
 
-  CHECK(elec->G[0][0] == ValueApprox(-0.2758747113720909));
-  CHECK(elec->L[0] == ValueApprox(-0.316459652026054));
-  CHECK(elec->L[1] == ValueApprox(-0.6035591598540904));
+  CHECK(psi.getG()[0][0] == ValueApprox(-0.2758747113720909));
+  CHECK(psi.getL()[0] == ValueApprox(-0.316459652026054));
+  CHECK(psi.getL()[1] == ValueApprox(-0.6035591598540904));
 
   using ValueType = QMCTraits::ValueType;
   Vector<ValueType> dlogpsi(2);
@@ -425,9 +425,9 @@ TEST_CASE("Rotated LCAO WF2 with jastrow", "[qmcapp]")
   double logval = psi.evaluateLog(*elec);
   CHECK(logval == Approx(-15.791249652199634));
 
-  CHECK(elec->G[0][0] == ValueApprox(-0.2956989647881321));
-  CHECK(elec->L[0] == ValueApprox(-0.6560429678274734));
-  CHECK(elec->L[1] == ValueApprox(-1.2132292565412577));
+  CHECK(psi.getG()[0][0] == ValueApprox(-0.2956989647881321));
+  CHECK(psi.getL()[0] == ValueApprox(-0.6560429678274734));
+  CHECK(psi.getL()[1] == ValueApprox(-1.2132292565412577));
 
   using ValueType = QMCTraits::ValueType;
   Vector<ValueType> dlogpsi(3);
@@ -498,9 +498,9 @@ TEST_CASE("Rotated LCAO WF1, MO coeff rotated, zero angle", "[qmcapp]")
   double logval = psi.evaluateLog(*elec);
   CHECK(logval == Approx(-9.26625670653773));
 
-  CHECK(elec->G[0][0] == ValueApprox(-0.2758747113720909));
-  CHECK(elec->L[0] == ValueApprox(-0.316459652026054));
-  CHECK(elec->L[1] == ValueApprox(-0.6035591598540904));
+  CHECK(psi.getG()[0][0] == ValueApprox(-0.2758747113720909));
+  CHECK(psi.getL()[0] == ValueApprox(-0.316459652026054));
+  CHECK(psi.getL()[1] == ValueApprox(-0.6035591598540904));
 
   using ValueType = QMCTraits::ValueType;
   Vector<ValueType> dlogpsi(2);
@@ -559,9 +559,9 @@ TEST_CASE("Rotated LCAO WF1 MO coeff rotated, half angle", "[qmcapp]")
   double logval = psi.evaluateLog(*elec);
   CHECK(logval == Approx(-9.26625670653773));
 
-  CHECK(elec->G[0][0] == ValueApprox(-0.2758747113720909));
-  CHECK(elec->L[0] == ValueApprox(-0.316459652026054));
-  CHECK(elec->L[1] == ValueApprox(-0.6035591598540904));
+  CHECK(psi.getG()[0][0] == ValueApprox(-0.2758747113720909));
+  CHECK(psi.getL()[0] == ValueApprox(-0.316459652026054));
+  CHECK(psi.getL()[1] == ValueApprox(-0.6035591598540904));
 
   using ValueType = QMCTraits::ValueType;
   Vector<ValueType> dlogpsi(2);

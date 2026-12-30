@@ -6,7 +6,7 @@
 //
 // File developed by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.h
+// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.h (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #ifndef QMCPLUSPLUS_ENERGY_DENSITY_INPUT_H

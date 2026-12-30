@@ -25,17 +25,7 @@ namespace qmcplusplus
 {
 // PUBLIC
 
-OperatorBase::OperatorBase()
-    : value_(0.0),
-      my_index_(-1),
-      t_walker_(0),
-#if !defined(REMOVE_TRACEMANAGER)
-      streaming_particles_(false),
-      have_required_traces_(false),
-      streaming_scalars_(false),
-#endif
-      quantum_domain_(NO_QUANTUM_DOMAIN),
-      energy_domain_(NO_ENERGY_DOMAIN)
+OperatorBase::OperatorBase() : value_(0.0), my_index_(-1), t_walker_(0)
 {
   update_mode_.set(PRIMARY, 1);
 }
@@ -48,9 +38,6 @@ std::string OperatorBase::getName() const noexcept { return name_; }
 
 void OperatorBase::setName(const std::string name) noexcept { name_ = name; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-TraceRequest& OperatorBase::getRequest() noexcept { return request_; }
-#endif
 
 ////////  FUNCTIONS ////////////////
 void OperatorBase::addObservables(PropertySetType& plist, BufferType& collectables) { addValue(plist); }
@@ -118,8 +105,6 @@ void OperatorBase::mw_evaluateWithParameterDerivatives(const RefVectorWithLeader
                                            dhpsioverpsi_record_view);
   }
 }
-
-OperatorBase::Return_t OperatorBase::rejectedMove(ParticleSet& P) { return 0; }
 
 OperatorBase::Return_t OperatorBase::evaluateWithToperator(TrialWaveFunction& psi, ParticleSet& P)
 {
@@ -209,7 +194,7 @@ void OperatorBase::updateSource(ParticleSet& s) {}
 
 OperatorBase::Return_t OperatorBase::getEnsembleAverage() { return 0.0; }
 
-void OperatorBase::createResource(ResourceCollection& collection) const {}
+void OperatorBase::createResource(ResourceCollection& collection, bool has_per_particle_listener) const {}
 
 void OperatorBase::acquireResource(ResourceCollection& collection,
                                    const RefVectorWithLeader<OperatorBase>& o_list) const
@@ -230,144 +215,20 @@ void OperatorBase::add2Hamiltonian(ParticleSet& qp, TrialWaveFunction& psi, QMCH
   }
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void OperatorBase::getRequiredTraces(TraceManager& tm) {};
-#endif
 
 // END  FUNCTIONS //
-
-bool OperatorBase::isClassical() const noexcept { return quantum_domain_ == CLASSICAL; }
-
-bool OperatorBase::isQuantum() const noexcept { return quantum_domain_ == QUANTUM; }
-
-bool OperatorBase::isClassicalClassical() const noexcept { return quantum_domain_ == CLASSICAL_CLASSICAL; }
-
-bool OperatorBase::isQuantumClassical() const noexcept { return quantum_domain_ == QUANTUM_CLASSICAL; }
-
-bool OperatorBase::isQuantumQuantum() const noexcept { return quantum_domain_ == QUANTUM_QUANTUM; }
 
 bool OperatorBase::getMode(const int i) const noexcept { return update_mode_[i]; }
 
 bool OperatorBase::isNonLocal() const noexcept { return update_mode_[NONLOCAL]; }
 
-bool OperatorBase::hasListener() const noexcept { return has_listener_; }
-
-#if !defined(REMOVE_TRACEMANAGER)
-
-void OperatorBase::contributeTraceQuantities()
-{
-  contributeScalarQuantities();
-  contributeParticleQuantities();
-}
-
-void OperatorBase::checkoutTraceQuantities(TraceManager& tm)
-{
-  checkoutScalarQuantities(tm);
-  checkoutParticleQuantities(tm);
-}
-
-void OperatorBase::collectScalarTraces() { collectScalarQuantities(); }
-
-void OperatorBase::deleteTraceQuantities()
-{
-  deleteScalarQuantities();
-  deleteParticleQuantities();
-  streaming_scalars_    = false;
-  streaming_particles_  = false;
-  have_required_traces_ = false;
-  request_.reset();
-}
-#endif
 
 ////// PROTECTED FUNCTIONS
-#if !defined(REMOVE_TRACEMANAGER)
-void OperatorBase::contributeScalarQuantities() { request_.contribute_scalar(name_); }
-
-void OperatorBase::checkoutScalarQuantities(TraceManager& tm)
-{
-  streaming_scalars_ = request_.streaming_scalar(name_);
-  if (streaming_scalars_)
-    value_sample_ = tm.checkout_real<1>(name_);
-}
-
-void OperatorBase::collectScalarQuantities()
-{
-  if (streaming_scalars_)
-    (*value_sample_)(0) = value_;
-}
-
-void OperatorBase::deleteScalarQuantities()
-{
-  if (streaming_scalars_)
-    delete value_sample_;
-}
-
-void OperatorBase::contributeParticleQuantities() {};
-void OperatorBase::checkoutParticleQuantities(TraceManager& tm) {};
-void OperatorBase::deleteParticleQuantities() {};
-#endif
-
-void OperatorBase::setEnergyDomain(EnergyDomains edomain)
-{
-  if (energyDomainValid(edomain))
-    energy_domain_ = edomain;
-  else
-    APP_ABORT("QMCHamiltonainBase::setEnergyDomain\n  input energy domain is invalid");
-}
-
-void OperatorBase::setQuantumDomain(QuantumDomains qdomain)
-{
-  if (quantumDomainValid(qdomain))
-    quantum_domain_ = qdomain;
-  else
-    APP_ABORT("QMCHamiltonainBase::setQuantumDomain\n  input quantum domain is invalid");
-}
-
-void OperatorBase::oneBodyQuantumDomain(const ParticleSet& P)
-{
-  if (P.is_classical())
-    quantum_domain_ = CLASSICAL;
-  else if (P.is_quantum())
-    quantum_domain_ = QUANTUM;
-  else
-    APP_ABORT("OperatorBase::oneBodyQuantumDomain\n  quantum domain of input particles is invalid");
-}
-
-void OperatorBase::twoBodyQuantumDomain(const ParticleSet& P)
-{
-  if (P.is_classical())
-    quantum_domain_ = CLASSICAL_CLASSICAL;
-  else if (P.is_quantum())
-    quantum_domain_ = QUANTUM_QUANTUM;
-  else
-    APP_ABORT("OperatorBase::twoBodyQuantumDomain(P)\n  quantum domain of input particles is invalid");
-}
-
-void OperatorBase::twoBodyQuantumDomain(const ParticleSet& P1, const ParticleSet& P2)
-{
-  const bool c1 = P1.is_classical();
-  const bool c2 = P2.is_classical();
-  const bool q1 = P1.is_quantum();
-  const bool q2 = P2.is_quantum();
-  if (c1 && c2)
-    quantum_domain_ = CLASSICAL_CLASSICAL;
-  else if ((q1 && c2) || (c1 && q2))
-    quantum_domain_ = QUANTUM_CLASSICAL;
-  else if (q1 && q2)
-    quantum_domain_ = QUANTUM_QUANTUM;
-  else
-    APP_ABORT("OperatorBase::twoBodyQuantumDomain(P1,P2)\n  quantum domain of input particles is invalid");
-}
 
 void OperatorBase::addValue(PropertySetType& plist)
 {
   if (!update_mode_[COLLECTABLE])
     my_index_ = plist.add(name_.c_str());
 }
-
-////// PRIVATE FUNCTIONS
-bool OperatorBase::energyDomainValid(EnergyDomains edomain) const noexcept { return edomain != NO_ENERGY_DOMAIN; }
-
-bool OperatorBase::quantumDomainValid(QuantumDomains qdomain) const noexcept { return qdomain != NO_QUANTUM_DOMAIN; }
 
 } // namespace qmcplusplus

@@ -31,9 +31,6 @@
 #include "QMCHamiltonians/OperatorBase.h"
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 #include "Utilities/Resource.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#endif
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 
 namespace qmcplusplus
@@ -96,18 +93,11 @@ public:
 
   /** return components, auxH not included, depending on TWF.
    */
-  RefVector<OperatorBase> getTWFDependentComponents();
+  RefVector<const OperatorBase> getTWFDependentComponents() const;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///initialize trace data
-  void initialize_traces(TraceManager& tm, ParticleSet& P);
-
-  ///collect walker trace data
-  void collect_walker_traces(Walker_t& walker, int step);
-
-  ///finalize trace data
-  void finalize_traces();
-#endif
+  /** return auxH components depending on TWF, filtered by property/collectable mode.
+   */
+  RefVector<OperatorBase> getAuxTWFDependentComponents(bool do_properties = true, bool do_collectables = true) const;
 
   /**
    * \defgroup Functions to get/put observables
@@ -144,17 +134,6 @@ public:
   static void mw_registerLocalEnergyListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
   static void mw_registerLocalPotentialListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
   static void mw_registerLocalIonPotentialListener(QMCHamiltonian& ham_leader, ListenerVector<RealType> listener);
-
-  /** Some Hamiltonian components need to be informed that they are in a per particle reporting
-   *  situation so additional state can be added either to them or the objects they are strongly coupled with.
-   *
-   *  This includes evalation of hamiltonian components constants on a per particle basis and informing a components
-   *  attached particle set that it needs to store per particle values for StructFact. This is a reason that the
-   *  coupling between Hamiltonian components and particle sets can strong and must be correct.
-   *
-   *  This is not desirable and hopefully this state transformation message can be removed.
-   */
-  void informOperatorsOfListener();
 
   ///return true if
   inline bool hasPhysicalNLPP() const { return hasPhysicalNLPP_; }
@@ -217,7 +196,6 @@ public:
                     Walker_t& ThisWalker,
                     bool do_properties,
                     bool do_collectables);
-  void rejectedMove(ParticleSet& P, Walker_t& ThisWalker);
 
   /** set PRIMARY bit of all the components
    */
@@ -231,7 +209,7 @@ public:
    * @param P ParticleSet
    * @return the local energy
    *
-   * P.R, P.G and P.L are used to evaluate the LocalEnergy.
+   * P.R, psi.getG() and psi.getL() are used to evaluate the LocalEnergy.
    */
   FullPrecRealType evaluate(TrialWaveFunction& psi, ParticleSet& P);
 
@@ -435,7 +413,7 @@ public:
   static void updateKinetic(QMCHamiltonian& ham, ParticleSet& pset);
 
   /// initialize a shared resource and hand it to a collection
-  void createResource(ResourceCollection& collection) const;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const;
   /** acquire external resource
    * Note: use RAII ResourceCollectionLock whenever possible
    */
@@ -502,19 +480,6 @@ private:
   // helper function for extracting a list of Hamiltonian components from a list of QMCHamiltonian::H.
   static RefVectorWithLeader<OperatorBase> extract_HC_list(const RefVectorWithLeader<QMCHamiltonian>& ham_list, int id);
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///traces variables
-  TraceRequest request;
-  bool streaming_position;
-  Array<TraceInt, 1>* id_sample;
-  Array<TraceInt, 1>* pid_sample;
-  Array<TraceInt, 1>* step_sample;
-  Array<TraceInt, 1>* gen_sample;
-  Array<TraceInt, 1>* age_sample;
-  Array<TraceInt, 1>* mult_sample;
-  Array<TraceReal, 1>* weight_sample;
-  Array<TraceReal, 2>* position_sample;
-#endif
 
   /// multiwalker shared resource
   struct QMCHamiltonianMultiWalkerResource;

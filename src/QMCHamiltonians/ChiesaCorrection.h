@@ -32,11 +32,11 @@ public:
 
   bool get(std::ostream& os) const override;
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
 
 private:
   const TrialWaveFunction& psi_ref_;
-  ParticleSet& ptcl_ref_;
+  const std::string ptcl_name_;
 };
 
 } // namespace qmcplusplus

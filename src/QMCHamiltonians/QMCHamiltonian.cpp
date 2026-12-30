@@ -67,18 +67,6 @@ QMCHamiltonian::QMCHamiltonian(const std::string& aname)
           createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::orbitals", timer_level_medium)),
       strain_opB_timer_(createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::opB", timer_level_medium)),
       strain_direct_timer_(createGlobalTimer("Hamiltonian:" + aname + "::StrainDerivsFast::direct", timer_level_medium))
-#if !defined(REMOVE_TRACEMANAGER)
-      ,
-      streaming_position(false),
-      id_sample(nullptr),
-      pid_sample(nullptr),
-      step_sample(nullptr),
-      gen_sample(nullptr),
-      age_sample(nullptr),
-      mult_sample(nullptr),
-      weight_sample(nullptr),
-      position_sample(nullptr)
-#endif
 {}
 
 ///// copy constructor is distable by declaring it as private
@@ -300,238 +288,6 @@ void QMCHamiltonian::mw_registerLocalIonPotentialListener(QMCHamiltonian& ham_le
   ham_leader.mw_res_handle_.getResource().ion_potential_listeners_.push_back(listener);
 }
 
-void QMCHamiltonian::informOperatorsOfListener()
-{
-  for (int i = 0; i < H.size(); ++i)
-    H[i]->informOfPerParticleListener();
-}
-
-#if !defined(REMOVE_TRACEMANAGER)
-void QMCHamiltonian::initialize_traces(TraceManager& tm, ParticleSet& P)
-{
-  static bool first_init = true;
-  bool trace_log         = first_init && tm.verbose && omp_get_thread_num() == 0;
-  if (trace_log)
-    app_log() << "\n  Hamiltonian is initializing traces" << std::endl;
-
-  //fill std::string vectors for combined trace quantities
-  std::vector<std::string> Eloc;
-  std::vector<std::string> Vloc;
-  std::vector<std::string> Vq, Vc, Vqq, Vqc, Vcc;
-  for (int i = 0; i < H.size(); ++i)
-    Eloc.push_back(H[i]->getName());
-  for (int i = 1; i < H.size(); ++i)
-    Vloc.push_back(H[i]->getName());
-
-  // These contributions are based on the potential energy components.
-  // Loop starts at one to skip the kinetic energy component.
-  for (int i = 1; i < H.size(); ++i)
-  {
-    OperatorBase& h = *H[i];
-    if (h.isQuantum())
-      Vq.push_back(h.getName());
-    else if (h.isClassical())
-      Vc.push_back(h.getName());
-    else if (h.isQuantumQuantum())
-      Vqq.push_back(h.getName());
-    else if (h.isQuantumClassical())
-      Vqc.push_back(h.getName());
-    else if (h.isClassicalClassical())
-      Vcc.push_back(h.getName());
-    else if (omp_get_thread_num() == 0)
-      app_log() << "  warning: potential named " << h.getName()
-                << " has not been classified according to its quantum domain (q,c,qq,qc,cc)\n    estimators depending "
-                   "on this classification may not function properly"
-                << std::endl;
-  }
-
-
-  //make trace quantities available
-  request.contribute_scalar("id", true);           //default trace quantity
-  request.contribute_scalar("parent_id", true);    //default trace quantity
-  request.contribute_scalar("step", true);         //default trace quantity
-  request.contribute_scalar("generation", true);   //default trace quantity
-  request.contribute_scalar("age", true);          //default trace quantity
-  request.contribute_scalar("multiplicity", true); //default trace quantity
-  request.contribute_scalar("weight", true);       //default trace quantity
-  request.contribute_array("position");
-  for (int i = 0; i < H.size(); ++i)
-    H[i]->contributeTraceQuantities();
-  for (int i = 0; i < auxH.size(); ++i)
-    auxH[i]->contributeTraceQuantities();
-
-
-  //note availability of combined quantities
-  request.contribute_combined("LocalEnergy", Eloc, true);
-  request.contribute_combined("LocalPotential", Vloc, true, true);
-  if (Vq.size() > 0)
-    request.contribute_combined("Vq", Vq, true, true);
-  if (Vc.size() > 0)
-    request.contribute_combined("Vc", Vc, true, true);
-  if (Vqq.size() > 0)
-    request.contribute_combined("Vqq", Vqq, true, true);
-  if (Vqc.size() > 0)
-    request.contribute_combined("Vqc", Vqc, true, true);
-  if (Vcc.size() > 0)
-    request.contribute_combined("Vcc", Vcc, true, true);
-
-
-  //collect trace requests
-  std::vector<TraceRequest*> requests;
-  //  Hamiltonian request (id, step, weight, positions)
-  requests.push_back(&request);
-  //  requests from Hamiltonian components
-  for (int i = 0; i < H.size(); ++i)
-    requests.push_back(&H[i]->getRequest());
-  //  requests from other observables
-  for (int i = 0; i < auxH.size(); ++i)
-    requests.push_back(&auxH[i]->getRequest());
-
-  //collect trace quantity availability/requests from contributors/requestors
-  for (int i = 0; i < requests.size(); ++i)
-    tm.request.incorporate(*requests[i]);
-
-  //balance requests with availability, mark quantities as streaming/writing
-  tm.request.determine_stream_write();
-
-  //relay updated streaming information to all contributors/requestors
-  for (int i = 0; i < requests.size(); ++i)
-    tm.request.relay_stream_info(*requests[i]);
-
-  //set streaming/writing traces in general
-  tm.update_status();
-
-  // setup traces, if any quantities should be streaming
-
-  // tracing
-  bool tracing = request.streaming();
-  if (tracing != tm.streaming_traces)
-    APP_ABORT("QMCHamiltonian::initialize_traces  trace request failed to initialize properly");
-  if (!tracing)
-  {
-    // Empty. Do not log if nothing will be done
-
-    if (trace_log)
-      app_log() << "    no traces streaming" << std::endl;
-  }
-  else
-  {
-    if (trace_log)
-      app_log() << "    traces streaming" << std::endl;
-    //checkout trace quantities
-    //(requested sources checkout arrays to place samples in for streaming)
-    //  checkout walker trace quantities
-    streaming_position = request.streaming_array("position");
-    if (request.streaming_default_scalars)
-    {
-      id_sample     = tm.checkout_int<1>("id");
-      pid_sample    = tm.checkout_int<1>("parent_id");
-      step_sample   = tm.checkout_int<1>("step");
-      gen_sample    = tm.checkout_int<1>("generation");
-      age_sample    = tm.checkout_int<1>("age");
-      mult_sample   = tm.checkout_int<1>("multiplicity");
-      weight_sample = tm.checkout_real<1>("weight");
-    }
-    if (streaming_position)
-      position_sample = tm.checkout_real<2>("position", P, DIM);
-    //  checkout observable trace quantities
-    for (int i = 0; i < H.size(); ++i)
-    {
-      if (trace_log)
-        app_log() << "    OperatorBase::checkoutTraceQuantities  " << H[i]->getName() << std::endl;
-      H[i]->checkoutTraceQuantities(tm);
-    }
-    for (int i = 0; i < auxH.size(); ++i)
-    {
-      if (trace_log)
-        app_log() << "    OperatorBase::checkoutTraceQuantities  " << auxH[i]->getName() << std::endl;
-      auxH[i]->checkoutTraceQuantities(tm);
-    }
-    //setup combined traces that depend on H information
-    //  LocalEnergy, LocalPotential, Vq, Vc, Vqq, Vqc, Vcc
-    if (Vloc.size() > 0 && request.streaming("LocalPotential"))
-      tm.make_combined_trace("LocalPotential", Vloc);
-    if (Eloc.size() > 0 && request.streaming("LocalEnergy"))
-      tm.make_combined_trace("LocalEnergy", Eloc);
-    if (Vq.size() > 0 && request.streaming("Vq"))
-      tm.make_combined_trace("Vq", Eloc);
-    if (Vc.size() > 0 && request.streaming("Vc"))
-      tm.make_combined_trace("Vc", Eloc);
-    if (Vqq.size() > 0 && request.streaming("Vqq"))
-      tm.make_combined_trace("Vqq", Eloc);
-    if (Vqc.size() > 0 && request.streaming("Vqc"))
-      tm.make_combined_trace("Vqc", Eloc);
-    if (Vcc.size() > 0 && request.streaming("Vcc"))
-      tm.make_combined_trace("Vcc", Eloc);
-
-    //all trace samples have been created ( streaming instances)
-    //  mark the ones that will be writing also
-    tm.screen_writes();
-
-    //observables that depend on traces check them out
-    if (trace_log)
-      app_log() << "\n  Hamiltonian is fulfilling trace requests from observables" << std::endl;
-    for (int i = 0; i < auxH.size(); ++i)
-    {
-      if (trace_log)
-        app_log() << "    OperatorBase::getRequiredTraces  " << auxH[i]->getName() << std::endl;
-      auxH[i]->getRequiredTraces(tm);
-    }
-    //report
-
-    //write traces status to the log
-    if (trace_log)
-      tm.user_report();
-
-    first_init = false;
-  }
-}
-
-
-void QMCHamiltonian::collect_walker_traces(Walker_t& walker, int step)
-{
-  if (request.streaming_default_scalars)
-  {
-    (*id_sample)(0)     = walker.getWalkerID();
-    (*pid_sample)(0)    = walker.getParentID();
-    (*step_sample)(0)   = step;
-    (*gen_sample)(0)    = walker.Generation;
-    (*age_sample)(0)    = walker.Age;
-    (*mult_sample)(0)   = walker.Multiplicity;
-    (*weight_sample)(0) = walker.Weight;
-  }
-  if (streaming_position)
-    for (int i = 0; i < walker.R.size(); ++i)
-      for (int d = 0; d < DIM; ++d)
-        (*position_sample)(i, d) = walker.R[i][d];
-}
-
-
-void QMCHamiltonian::finalize_traces()
-{
-  if (request.streaming_default_scalars)
-  {
-    delete id_sample;
-    delete pid_sample;
-    delete step_sample;
-    delete gen_sample;
-    delete age_sample;
-    delete mult_sample;
-    delete weight_sample;
-  }
-  if (streaming_position)
-    delete position_sample;
-  if (request.streaming())
-  {
-    for (int i = 0; i < H.size(); ++i)
-      H[i]->deleteTraceQuantities();
-    for (int i = 0; i < auxH.size(); ++i)
-      auxH[i]->deleteTraceQuantities();
-  }
-  streaming_position = false;
-  request.reset();
-}
-#endif
 
 /** Evaluate all the Hamiltonians for the N-particle  configuration
  *@param P input configuration containing N particles
@@ -546,9 +302,6 @@ QMCHamiltonian::FullPrecRealType QMCHamiltonian::evaluate(TrialWaveFunction& psi
     ScopedTimer h_timer(my_timers_[i]);
     H[i]->evaluate(psi, P);
     updateComponent(*H[i], *this, P);
-#if !defined(REMOVE_TRACEMANAGER)
-    H[i]->collectScalarTraces();
-#endif
   }
   updateKinetic(*this, P);
   return LocalEnergy;
@@ -563,9 +316,6 @@ QMCHamiltonian::FullPrecRealType QMCHamiltonian::evaluateDeterministic(TrialWave
     ScopedTimer h_timer(my_timers_[i]);
     H[i]->evaluateDeterministic(psi, P);
     updateComponent(*H[i], *this, P);
-#if !defined(REMOVE_TRACEMANAGER)
-    H[i]->collectScalarTraces();
-#endif
   }
   updateKinetic(*this, P);
   return LocalEnergy;
@@ -730,9 +480,6 @@ void QMCHamiltonian::auxHevaluate(TrialWaveFunction& psi, ParticleSet& P)
   {
     RealType sink = auxH[i]->evaluate(psi, P);
     auxH[i]->setObservables(Observables);
-#if !defined(REMOVE_TRACEMANAGER)
-    auxH[i]->collectScalarTraces();
-#endif
     auxH[i]->setParticlePropertyList(P.PropertyList, myIndex);
     //H[i]->setParticlePropertyList(P.PropertyList,myIndex);
   }
@@ -741,17 +488,11 @@ void QMCHamiltonian::auxHevaluate(TrialWaveFunction& psi, ParticleSet& P)
 ///This is more efficient. Only calculate auxH elements if moves are accepted.
 void QMCHamiltonian::auxHevaluate(TrialWaveFunction& psi, ParticleSet& P, Walker_t& ThisWalker)
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  collect_walker_traces(ThisWalker, P.current_step);
-#endif
   for (int i = 0; i < auxH.size(); ++i)
   {
     auxH[i]->setHistories(ThisWalker);
     RealType sink = auxH[i]->evaluate(psi, P);
     auxH[i]->setObservables(Observables);
-#if !defined(REMOVE_TRACEMANAGER)
-    auxH[i]->collectScalarTraces();
-#endif
     auxH[i]->setParticlePropertyList(P.PropertyList, myIndex);
   }
 }
@@ -762,9 +503,6 @@ void QMCHamiltonian::auxHevaluate(TrialWaveFunction& psi,
                                   bool do_properties,
                                   bool do_collectables)
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  collect_walker_traces(ThisWalker, P.current_step);
-#endif
   for (int i = 0; i < auxH.size(); ++i)
   {
     bool is_property    = !(auxH[i]->getMode(OperatorBase::COLLECTABLE));
@@ -774,30 +512,8 @@ void QMCHamiltonian::auxHevaluate(TrialWaveFunction& psi,
       auxH[i]->setHistories(ThisWalker);
       RealType sink = auxH[i]->evaluate(psi, P);
       auxH[i]->setObservables(Observables);
-#if !defined(REMOVE_TRACEMANAGER)
-      auxH[i]->collectScalarTraces();
-#endif
       auxH[i]->setParticlePropertyList(P.PropertyList, myIndex);
     }
-  }
-}
-
-/** Looks like a hack see DMCBatched.cpp and DMC.cpp weight is used like temporary flag
- *  from DMC.
- */
-void QMCHamiltonian::rejectedMove(ParticleSet& P, Walker_t& ThisWalker)
-{
-  // weight should be 0 from DMC
-  //   since other traced properties will be invalid
-  //   (they will be from the walker moved before this one)
-#if !defined(REMOVE_TRACEMANAGER)
-  collect_walker_traces(ThisWalker, P.current_step);
-#endif
-  //   ThisWalker.rejectedMove();
-  for (int i = 0; i < auxH.size(); ++i)
-  {
-    auxH[i]->setHistories(ThisWalker);
-    RealType sink = auxH[i]->rejectedMove(P);
   }
 }
 
@@ -810,9 +526,6 @@ QMCHamiltonian::FullPrecRealType QMCHamiltonian::evaluateWithToperator(TrialWave
     ScopedTimer h_timer(my_timers_[i]);
     H[i]->evaluateWithToperator(psi, P);
     updateComponent(*H[i], *this, P);
-#if !defined(REMOVE_TRACEMANAGER)
-    H[i]->collectScalarTraces();
-#endif
   }
   updateKinetic(*this, P);
   return LocalEnergy;
@@ -934,12 +647,25 @@ QMCHamiltonian::FullPrecRealType QMCHamiltonian::getEnsembleAverage()
   return sum;
 }
 
-RefVector<OperatorBase> QMCHamiltonian::getTWFDependentComponents()
+RefVector<const OperatorBase> QMCHamiltonian::getTWFDependentComponents() const
 {
-  RefVector<OperatorBase> components;
+  RefVector<const OperatorBase> components;
   for (int i = 0; i < H.size(); i++)
     if (H[i]->dependsOnWaveFunction())
       components.push_back(*H[i]);
+  return components;
+}
+
+RefVector<OperatorBase> QMCHamiltonian::getAuxTWFDependentComponents(bool do_properties, bool do_collectables) const
+{
+  RefVector<OperatorBase> components;
+  for (const auto& op : auxH)
+  {
+    const bool is_collectable = op->getMode(OperatorBase::COLLECTABLE);
+    const bool is_property    = !is_collectable;
+    if (((do_properties && is_property) || (do_collectables && is_collectable)) && op->dependsOnWaveFunction())
+      components.push_back(*op);
+  }
   return components;
 }
 
@@ -1016,11 +742,11 @@ std::vector<int> QMCHamiltonian::mw_makeNonLocalMoves(const RefVectorWithLeader<
   return num_accepts;
 }
 
-void QMCHamiltonian::createResource(ResourceCollection& collection) const
+void QMCHamiltonian::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto resource_index = collection.addResource(std::make_unique<QMCHamiltonianMultiWalkerResource>());
   for (int i = 0; i < H.size(); ++i)
-    H[i]->createResource(collection);
+    H[i]->createResource(collection, has_per_particle_listener);
 }
 
 void QMCHamiltonian::acquireResource(ResourceCollection& collection,

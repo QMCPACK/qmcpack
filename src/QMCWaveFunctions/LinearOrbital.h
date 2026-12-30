@@ -35,9 +35,7 @@ public:
 
   std::string getClassName() const override { return "LinearOrbital"; }
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
     ValueType v = 0.0;
     for (int i = 0; i < P.R.size(); i++)
@@ -46,9 +44,9 @@ public:
       {
         v += coeff[d] * P.R[i][d];
       }
-      G[i] = coeff;
+      log_gl.G[i] = coeff;
     }
-    L          = 0.0;
+    log_gl.L   = 0.0;
     log_value_ = convertValueToLog(v);
     return log_value_;
   }
@@ -65,12 +63,13 @@ public:
 
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
 
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override
-  { return evaluateLog(P, P.G, P.L); }
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override
+  { return evaluateLog(P, log_gl); }
 
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

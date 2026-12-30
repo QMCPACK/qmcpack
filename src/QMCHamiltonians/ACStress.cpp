@@ -32,7 +32,7 @@ ACStress::ACStress(ParticleSet& target, TrialWaveFunction& psi_in, QMCHamiltonia
   psi_in.getOrCreateTWFFastDerivWrapper(target);
 }
 
-std::unique_ptr<OperatorBase> ACStress::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> ACStress::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   APP_ABORT("ACStress::makeClone(ParticleSet&,TrialWaveFunction&) shouldn't be called");
   return nullptr;
@@ -107,7 +107,7 @@ ACStress::Return_t ACStress::evaluate(TrialWaveFunction& psi, ParticleSet& P)
   // remaining AC-style pieces explicitly in setObservables().
   pulay_stress_ = 0.0;
 
-  f_epsilon_ = compute_regularizer_f(psi.G, reg_epsilon_);
+  f_epsilon_ = compute_regularizer_f(psi.getG(), reg_epsilon_);
   return 0.0;
 }
 

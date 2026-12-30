@@ -25,6 +25,14 @@ qmc_run_and_check(
   SERIES 0
   SCALAR_VALUES HEG14GSNI_SCALARS)
 
+qmc_run_and_check(
+  BASE_NAME short-heg_14_gamma-sd_noj-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-NI_batch.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSNI_SCALARS)
+
 #
 #  HEG14G - non-interacting Slater only DMC (exact)
 #
@@ -35,6 +43,15 @@ qmc_run_and_check(
   BASE_NAME short-heg_14_gamma-sd_noj-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
   INPUT_FILE heg-short-NI-dmc.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES HEG14GSNI_DMC_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-heg_14_gamma-sd_noj-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-NI-dmc_batch.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES HEG14GSNI_DMC_SCALARS # DMC
@@ -55,6 +72,15 @@ qmc_run_and_check(
   SCALAR_VALUES HEG14GSHF_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-heg_14_gamma-sd_hf_noj-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-HF_batch.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSHF_SCALARS # VMC
+)
+
 #
 #  HEG14G - Slater-Jastrow VMC
 #
@@ -65,6 +91,15 @@ qmc_run_and_check(
   BASE_NAME short-heg_14_gamma-sd_jas-vmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
   INPUT_FILE heg-short-SJ.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GSSJ_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-heg_14_gamma-sd_jas-vmcbatch_legacy_input
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJ_batch.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES HEG14GSSJ_SCALARS # VMC
@@ -203,6 +238,15 @@ qmc_run_and_check(
   SCALAR_VALUES HEG14GSSJ_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-heg_14_gamma-sd_jas-dmcbatch_legacy_stats
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-short-SJ-dmc_batch.xml
+  THREADS 16
+  SERIES 2
+  SCALAR_VALUES HEG14GSSJ_DMC_SCALARS # DMC
+)
+
 #
 # Long HEG 14 gamma tests
 #
@@ -217,6 +261,15 @@ qmc_run_and_check(
   BASE_NAME long-heg_14_gamma-sd_noj-vmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
   INPUT_FILE heg-long-NI.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLNI_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-heg_14_gamma-sd_noj-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-NI_batch.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES HEG14GLNI_SCALARS # VMC
@@ -237,6 +290,15 @@ qmc_run_and_check(
   SCALAR_VALUES HEG14GLNI_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-heg_14_gamma-sd_noj-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-NI-dmc_batch.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES HEG14GLNI_DMC_SCALARS # DMC
+)
+
 #
 #  HEG14G - Slater only VMC (Hartree-Fock)
 #
@@ -247,6 +309,15 @@ qmc_run_and_check(
   BASE_NAME long-heg_14_gamma-sd_hf_noj-vmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
   INPUT_FILE heg-long-HF.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLHF_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-heg_14_gamma-sd_hf_noj-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-HF_batch.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES HEG14GLHF_SCALARS # VMC
@@ -267,6 +338,15 @@ qmc_run_and_check(
   SCALAR_VALUES HEG14GLSJ_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-heg_14_gamma-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJ_batch.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJ_SCALARS # VMC
+)
+
 #
 #  HEG14G - Slater-Jastrow VMC with newer input format
 #
@@ -282,6 +362,15 @@ qmc_run_and_check(
   SCALAR_VALUES HEG14GLSJ_NEW_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-heg_14_gamma-sd_new_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJ-new_batch.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HEG14GLSJ_NEW_SCALARS # VMC
+)
+
 #
 #  HEG14G - Slater-Jastrow DMC
 #
@@ -292,6 +381,15 @@ qmc_run_and_check(
   BASE_NAME long-heg_14_gamma-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
   INPUT_FILE heg-long-SJ-dmc.xml
+  THREADS 16
+  SERIES 2
+  SCALAR_VALUES HEG14GLSJ_DMC_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-heg_14_gamma-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/heg/heg_14_gamma"
+  INPUT_FILE heg-long-SJ-dmc_batch.xml
   THREADS 16
   SERIES 2
   SCALAR_VALUES HEG14GLSJ_DMC_SCALARS # DMC

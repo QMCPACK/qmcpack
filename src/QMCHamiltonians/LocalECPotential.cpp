@@ -38,10 +38,8 @@ struct LocalECPotential::LocalECPotentialMultiWalkerResource : public Resource
   Vector<RealType> vi_samples;
 };
 
-LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : IonConfig(ions), Peln(els), Pion(ions)
+LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : IonConfig(ions)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ions, els);
   NumIons      = ions.getTotalNum();
   myTableIndex = els.addTable(ions);
   //allocate null
@@ -51,7 +49,7 @@ LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : 
   gZeff.resize(ions.getSpeciesSet().getTotalNum(), 0);
 }
 
-void LocalECPotential::createResource(ResourceCollection& collection) const
+void LocalECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res        = std::make_unique<LocalECPotentialMultiWalkerResource>();
   auto resource_index = collection.addResource(std::move(new_res));
@@ -85,37 +83,10 @@ void LocalECPotential::add(int groupID, std::unique_ptr<RadialPotentialType>&& p
   gZeff[groupID] = z;
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void LocalECPotential::contributeParticleQuantities() { request_.contribute_array(name_); }
-
-void LocalECPotential::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_);
-  if (streaming_particles_)
-  {
-    Ve_sample = tm.checkout_real<1>(name_, Peln);
-    Vi_sample = tm.checkout_real<1>(name_, Pion);
-  }
-}
-
-void LocalECPotential::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-  {
-    delete Ve_sample;
-    delete Vi_sample;
-  }
-}
-#endif
 
 
 LocalECPotential::Return_t LocalECPotential::evaluate(ParticleSet& P)
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-    value_ = evaluate_sp(P);
-  else
-#endif
   {
     const auto& d_table(P.getDistTableAB(myTableIndex));
     value_             = 0.0;
@@ -225,64 +196,6 @@ void LocalECPotential::evaluateIonDerivs(ParticleSet& P,
   }
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-LocalECPotential::Return_t LocalECPotential::evaluate_sp(ParticleSet& P)
-{
-  const auto& d_table(P.getDistTableAB(myTableIndex));
-  value_                      = 0.0;
-  Array<RealType, 1>& Ve_samp = *Ve_sample;
-  Array<RealType, 1>& Vi_samp = *Vi_sample;
-  Ve_samp                     = 0.0;
-  Vi_samp                     = 0.0;
-
-  const size_t Nelec = P.getTotalNum();
-  for (size_t iel = 0; iel < Nelec; ++iel)
-  {
-    const auto& dist = d_table.getDistRow(iel);
-    Return_t esum(0), pairpot;
-    for (size_t iat = 0; iat < NumIons; ++iat)
-      if (PP[iat] != nullptr)
-      {
-        pairpot = -0.5 * PP[iat]->splint(dist[iat]) * Zeff[iat] / dist[iat];
-        Vi_samp(iat) += pairpot;
-        Ve_samp(iel) += pairpot;
-        esum += pairpot;
-      }
-    value_ += esum;
-  }
-  value_ *= 2.0;
-
-#if defined(TRACE_CHECK)
-  RealType Vnow  = Value;
-  RealType Visum = Vi_samp.sum();
-  RealType Vesum = Ve_samp.sum();
-  RealType Vsum  = Vesum + Visum;
-  RealType Vorig = evaluate_orig(P);
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: LocalECPotential::evaluate()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vesum - Visum) > TraceManager::trace_tol)
-  {
-    app_log() << "sharetest: LocalECPotential::evaluate()" << std::endl;
-    app_log() << "sharetest:   e share:" << Vesum << std::endl;
-    app_log() << "sharetest:   i share:" << Visum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vorig - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "versiontest: LocalECPotential::evaluate()" << std::endl;
-    app_log() << "versiontest:   orig:" << Vorig << std::endl;
-    app_log() << "versiontest:    mod:" << Vnow << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-#endif
-  return value_;
-}
-#endif
 
 
 LocalECPotential::Return_t LocalECPotential::evaluate_orig(ParticleSet& P)

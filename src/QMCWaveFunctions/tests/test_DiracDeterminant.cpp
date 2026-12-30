@@ -550,7 +550,12 @@ void test_DiracDeterminant_spinor_update(const DetMatInvertor inverter_kind)
   //In this section, we're going to test that values and various derivatives come out
   //correctly at the reference configuration.
 
-  LogValue logref = dd.evaluateLog(elec_, G, L);
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.G        = G;
+  log_gl.L        = L;
+  LogValue logref = dd.evaluateLog(elec_, log_gl);
+  G               = log_gl.G;
+  L               = log_gl.L;
 
   CHECK(logref == ComplexApprox(Value(-1.1619939279564413, 0.8794794652468605)));
   CHECK(G[0][0] == ComplexApprox(Value(0.13416635, 0.2468612)));
@@ -638,7 +643,12 @@ void test_DiracDeterminant_spinor_update(const DetMatInvertor inverter_kind)
   G      = 0.0; //evalauteLog += onto the G and L arguments.  So we zero them out.
   L      = 0.0;
   SG     = 0.0;
-  lognew = dd.evaluateLog(elec_, G, L);
+  WaveFunctionComponent::LogGL log_gl_new;
+  log_gl_new.G = G;
+  log_gl_new.L = L;
+  lognew = dd.evaluateLog(elec_, log_gl_new);
+  G            = log_gl_new.G;
+  L            = log_gl_new.L;
 
   for (int iat = 0; iat < nelec; iat++)
     dd.evalGradWithSpin(elec_, iat, SG[iat]);
@@ -671,20 +681,18 @@ public:
   DummyDiracDeterminantBase(SPOSet& spos) : DiracDeterminantBase("DummyDiracDeterminantBase", spos, 0, 1) {}
 
   std::string getClassName() const override { return "DummyDiracDeterminantBase"; }
-  LogValue evaluateLog(const ParticleSet& P, ParticleSet::ParticleGradient& G, ParticleSet::ParticleLaplacian& L) override
-  {
-    return 0.0;
-  }
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override { return 0.0; }
   void acceptMove(ParticleSet& P, int iat, bool safe_to_delay = false) override {}
   void restore(int iat) override {}
   PsiValue ratio(ParticleSet& P, int iat) override { return 1.0; }
   GradType evalGrad(ParticleSet& P, int iat) override { return GradType(); }
   PsiValue ratioGrad(ParticleSet& P, int iat, GradType& grad_iat) override { return 1.0; }
   void registerData(ParticleSet& P, WFBufferType& buf) override {}
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override { return 0.0; }
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override {}
   using DiracDeterminantBase::evaluateDerivatives;
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override

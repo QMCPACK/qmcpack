@@ -31,11 +31,6 @@
 #include "Utilities/ProgressReportEngine.h"
 #include "Utilities/qmc_common.h"
 #include "Utilities/FairDivide.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 #include "WalkerLogManager.h"
 
 namespace qmcplusplus
@@ -92,7 +87,6 @@ void DMC::resetUpdateEngines()
     //if(qmc_driver_mode[QMC_UPDATE_MODE]) W.clearAuxDataSet();
     Movers.resize(NumThreads, nullptr);
     estimatorClones.resize(NumThreads, nullptr);
-    traceClones.resize(NumThreads, nullptr);
     wlog_collectors.resize(NumThreads);
     FairDivideLow(W.getActiveWalkers(), NumThreads, wPerRank);
 
@@ -127,9 +121,6 @@ void DMC::resetUpdateEngines()
     for (int ip = 0; ip < NumThreads; ++ip)
     {
       estimatorClones[ip]->setCollectionMode(false);
-#if !defined(REMOVE_TRACEMANAGER)
-      traceClones[ip] = Traces->makeClone();
-#endif
       wlog_collectors[ip] = wlog_manager_->makeCollector();
       hClones[ip]->setRandomGenerator(rngs_[ip].get());
       if (W.isSpinor())
@@ -140,8 +131,7 @@ void DMC::resetUpdateEngines()
           Movers[ip] = new SODMCUpdatePbyPWithRejectionFast(*wClones[ip], *psiClones[ip], *hClones[ip], *rngs_[ip]);
           Movers[ip]->setSpinMass(SpinMass);
           Movers[ip]->put(qmcNode);
-          //Movers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
-          Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], traceClones[ip], wlog_collectors[ip].get(),
+          Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], wlog_collectors[ip].get(),
                                 DriftModifier);
           Movers[ip]->initWalkersForPbyP(W.begin() + wPerRank[ip], W.begin() + wPerRank[ip + 1]);
         }
@@ -160,8 +150,7 @@ void DMC::resetUpdateEngines()
             Movers[ip] = new DMCUpdatePbyPWithRejectionFast(*wClones[ip], *psiClones[ip], *hClones[ip], *rngs_[ip]);
 
           Movers[ip]->put(qmcNode);
-          //Movers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
-          Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], traceClones[ip], wlog_collectors[ip].get(),
+          Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], wlog_collectors[ip].get(),
                                 DriftModifier);
           Movers[ip]->initWalkersForPbyP(W.begin() + wPerRank[ip], W.begin() + wPerRank[ip + 1]);
         }
@@ -172,22 +161,13 @@ void DMC::resetUpdateEngines()
           else
             Movers[ip] = new DMCUpdateAllWithRejection(*wClones[ip], *psiClones[ip], *hClones[ip], *rngs_[ip]);
           Movers[ip]->put(qmcNode);
-          //Movers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
-          Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], traceClones[ip], wlog_collectors[ip].get(),
+          Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], wlog_collectors[ip].get(),
                                 DriftModifier);
           Movers[ip]->initWalkers(W.begin() + wPerRank[ip], W.begin() + wPerRank[ip + 1]);
         }
       }
     }
   }
-#if !defined(REMOVE_TRACEMANAGER)
-  else
-  {
-#pragma omp parallel for
-    for (int ip = 0; ip < NumThreads; ++ip)
-      traceClones[ip]->transfer_state_from(*Traces);
-  }
-#endif
   if (spinor)
     app_log() << "   Spins treated as dynamic variable with SpinMass: " << SpinMass << std::endl;
 
@@ -235,9 +215,6 @@ void DMC::run()
   Estimators->start(nBlocks, RootName);
   for (int ip = 0; ip < NumThreads; ip++)
     Movers[ip]->startRun(nBlocks, false);
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->startRun(nBlocks, traceClones);
-#endif
   wlog_manager_->startRun(getWalkerLogCollectorRefs());
   int sample = 0;
 
@@ -287,9 +264,6 @@ void DMC::run()
     }
     //       branchEngine->debugFWconfig();
     Estimators->stopBlock(acceptRatio());
-#if !defined(REMOVE_TRACEMANAGER)
-    Traces->write_buffers(traceClones, block);
-#endif
     wlog_manager_->writeBuffers();
     recordBlock(block);
   }
@@ -297,9 +271,6 @@ void DMC::run()
   Estimators->stop();
   for (int ip = 0; ip < NumThreads; ++ip)
     Movers[ip]->stopRun2();
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->stopRun();
-#endif
   wlog_manager_->stopRun();
   finalize(nBlocks);
 }

@@ -45,12 +45,9 @@ CoulombPBCAB::CoulombPBCAB(ParticleSet& ions, ParticleSet& elns, bool computeFor
       myTableIndex(elns.addTable(ions)),
       myConst(0.0),
       ComputeForces(computeForces),
-      Peln(elns),
       pset_ions_(ions)
 {
   ReportEngine PRE("CoulombPBCAB", "CoulombPBCAB");
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ions, elns);
   initBreakup(elns);
   prefix_ = "Flocal";
   app_log() << "  Rcut                " << myRcut << std::endl;
@@ -70,33 +67,6 @@ void CoulombPBCAB::addObservables(PropertySetType& plist, BufferType& collectabl
 }
 
 
-#if !defined(REMOVE_TRACEMANAGER)
-void CoulombPBCAB::contributeParticleQuantities() { request_.contribute_array(name_); }
-
-void CoulombPBCAB::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_);
-  if (streaming_particles_)
-  {
-    Ve_sample = tm.checkout_real<1>(name_, Peln);
-    Vi_sample = tm.checkout_real<1>(name_, pset_ions_);
-  }
-}
-
-void CoulombPBCAB::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-  {
-    delete Ve_sample;
-    delete Vi_sample;
-  }
-}
-#endif
-
-void CoulombPBCAB::informOfPerParticleListener()
-{
-  OperatorBase::informOfPerParticleListener();
-}
 
 CoulombPBCAB::Return_t CoulombPBCAB::evaluate(ParticleSet& P)
 {
@@ -106,11 +76,6 @@ CoulombPBCAB::Return_t CoulombPBCAB::evaluate(ParticleSet& P)
     value_  = evalLRwithForces(P) + evalSRwithForces(P) + myConst;
   }
   else
-#if !defined(REMOVE_TRACEMANAGER)
-      if (streaming_particles_)
-    value_ = evaluate_sp(P);
-  else
-#endif
     value_ = evalLR(P) + evalSR(P) + myConst;
   return value_;
 }
@@ -130,95 +95,6 @@ void CoulombPBCAB::evaluateIonDerivs(ParticleSet& P,
   }
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-CoulombPBCAB::Return_t CoulombPBCAB::evaluate_sp(ParticleSet& P)
-{
-  RealType Vsr                = 0.0;
-  RealType Vlr                = 0.0;
-  mRealType& Vc               = myConst;
-  Array<RealType, 1>& Ve_samp = *Ve_sample;
-  Array<RealType, 1>& Vi_samp = *Vi_sample;
-  Ve_samp                     = 0.0;
-  Vi_samp                     = 0.0;
-  {
-    //SR
-    const auto& d_ab(P.getDistTableAB(myTableIndex));
-    RealType z;
-    //Loop over distinct eln-ion pairs
-    for (size_t b = 0; b < NptclB; ++b)
-    {
-      z                = 0.5 * Qat[b];
-      const auto& dist = d_ab.getDistRow(b);
-      for (size_t a = 0; a < NptclA; ++a)
-      {
-        Return_t pairpot = z * Zat[a] * Vat[a]->splint(dist[a]) / dist[a];
-        Vi_samp(a) += pairpot;
-        Ve_samp(b) += pairpot;
-        Vsr += pairpot;
-      }
-    }
-    Vsr *= 2.0;
-  }
-  {
-    //LR
-    const StructFact& RhoKA(pset_ions_.getSK());
-    if (RhoKA.SuperCellEnum == SUPERCELL_SLAB)
-    {
-      APP_ABORT("CoulombPBCAB::evaluate_sp single particle traces have not been implemented for slab geometry");
-    }
-    else
-    {
-      Vlr += AB->evaluatePerParticle(P, pset_ions_, Qat, Zspec, Ve_samp.data());
-      Vlr += AB->evaluatePerParticle(pset_ions_, P, Zat, Qspec, Vi_samp.data());
-    }
-  }
-  for (int i = 0; i < Ve_samp.size(); ++i)
-    Ve_samp(i) += Ve_const(i);
-  for (int i = 0; i < Vi_samp.size(); ++i)
-    Vi_samp(i) += Vi_const(i);
-  value_ = Vsr + Vlr + Vc;
-#if defined(TRACE_CHECK)
-  RealType Vlrnow = evalLR(P);
-  RealType Vsrnow = evalSR(P);
-  RealType Vcnow  = myConst;
-  RealType Vnow   = Vlrnow + Vsrnow + Vcnow;
-  RealType Vesum  = Ve_samp.sum();
-  RealType Vecsum = Ve_const.sum();
-  RealType Visum  = Vi_samp.sum();
-  RealType Vicsum = Vi_const.sum();
-  RealType Vsum   = Vesum + Visum;
-  RealType Vcsum  = Vecsum + Vicsum;
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: CoulombPBCAA::evaluate()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vcsum - Vcnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: CoulombPBCAA::evalConsts()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vcnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vcsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vesum - Visum) > TraceManager::trace_tol)
-  {
-    app_log() << "sharetest: CoulombPBCAB::evaluate()" << std::endl;
-    app_log() << "sharetest:   e share:" << Vesum << std::endl;
-    app_log() << "sharetest:   i share:" << Visum << std::endl;
-  }
-  if (std::abs(Vecsum - Vicsum) > TraceManager::trace_tol)
-  {
-    app_log() << "sharetest: CoulombPBCAB::evalConsts()" << std::endl;
-    app_log() << "sharetest:   e share:" << Vecsum << std::endl;
-    app_log() << "sharetest:   i share:" << Vicsum << std::endl;
-  }
-
-#endif
-  return value_;
-}
-#endif
 
 void CoulombPBCAB::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase>& o_list,
                                           const RefVectorWithLeader<ParticleSet>& p_list,
@@ -312,12 +188,6 @@ CoulombPBCAB::Return_t CoulombPBCAB::evalConsts(const ParticleSet& Peln, bool re
 {
   int nelns = Peln.getTotalNum();
   int nions = pset_ions_.getTotalNum();
-#if !defined(REMOVE_TRACEMANAGER)
-  Ve_const.resize(nelns);
-  Vi_const.resize(nions);
-  Ve_const = 0.0;
-  Vi_const = 0.0;
-#endif
   mRealType Consts = 0.0;
   mRealType vs_k0  = AB->evaluateSR_k0();
   mRealType v1; //single particle energy
@@ -327,9 +197,6 @@ CoulombPBCAB::Return_t CoulombPBCAB::evalConsts(const ParticleSet& Peln, bool re
     for (int s = 0; s < NumSpeciesA; s++)
       v1 += NofSpeciesA[s] * Zspec[s];
     v1 *= -.5 * Qat[i] * vs_k0;
-#if !defined(REMOVE_TRACEMANAGER)
-    Ve_const(i) = v1;
-#endif
     Consts += v1;
   }
   for (int i = 0; i < nions; ++i)
@@ -338,9 +205,6 @@ CoulombPBCAB::Return_t CoulombPBCAB::evalConsts(const ParticleSet& Peln, bool re
     for (int s = 0; s < NumSpeciesB; s++)
       v1 += NofSpeciesB[s] * Qspec[s];
     v1 *= -.5 * Zat[i] * vs_k0;
-#if !defined(REMOVE_TRACEMANAGER)
-    Vi_const(i) = v1;
-#endif
     Consts += v1;
   }
   if (report)
@@ -631,7 +495,7 @@ CoulombPBCAB::Return_t CoulombPBCAB::evalSRwithForces(ParticleSet& P)
 
 void CoulombPBCAB::evalPerParticleConsts(Vector<RealType>& pp_consts_src, Vector<RealType>& pp_consts_trg) const
 {
-  int nelns = Peln.getTotalNum();
+  int nelns = NptclB;
   int nions = pset_ions_.getTotalNum();
   pp_consts_trg.resize(nelns, 0.0);
   pp_consts_src.resize(nions, 0.0);
@@ -790,7 +654,7 @@ void CoulombPBCAB::evaluateStressDerivsTensor(ParticleSet& P,
       hf_term(mu, nu) = stress_ab(mu, nu);
 }
 
-void CoulombPBCAB::createResource(ResourceCollection& collection) const
+void CoulombPBCAB::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<CoulombPBCABMultiWalkerResource>();
   evalPerParticleConsts(new_res->pp_consts_src, new_res->pp_consts_trg);

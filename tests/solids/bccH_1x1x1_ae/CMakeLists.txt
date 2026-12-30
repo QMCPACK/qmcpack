@@ -18,6 +18,15 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES BCC_H_SCALARS # VMC
+)
+
 # qmc_ref_vmc_dmc  series 1  -1.841352 +/- 0.000078
 # qmc_short_vmc_dmc  series 1  -1.84196 +/- 0.00073
 list(APPEND BCC_H_DMC_SCALARS "totenergy" "-1.84196 0.00073")
@@ -33,11 +42,29 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_DMC_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_dmc_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES BCC_H_DMC_SCALARS # DMC
+)
+
 # Check VMCUpdateAll driver using all-particle updates
 qmc_run_and_check(
   BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmc_all_nodrift
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
   INPUT_FILE qmc_short_vmc_all_nodrift.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES BCC_H_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-vmcbatch_all_nodrift
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_all_nodrift_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES BCC_H_SCALARS # VMC
@@ -151,6 +178,66 @@ qmc_run_and_check(
   SCALAR_VALUES BCC_H_RMC_SCALARS #series#
 )
 
+# Check RMCUpdateAllWithDrift driver using all-particle updates
+qmc_run_and_check(
+  BASE_NAME short-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_short_vmc_rmc_all.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES BCC_H_RMC_SCALARS #series#
+)
+
+# Deterministic RMCUpdatePbyP tests
+list(APPEND DET_BCC_H_RMC_1_1_SCALARS "totenergy" "-1.5956386924 0.00005")
+list(APPEND DET_BCC_H_RMC_1_1_SCALARS "potential" "-1.4518088186 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc.in.xml
+  PROCS 1
+  THREADS 1
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_1_1_SCALARS
+)
+
+list(APPEND DET_BCC_H_RMC_2_2_SCALARS "totenergy" "-1.8515664041 0.00005")
+list(APPEND DET_BCC_H_RMC_2_2_SCALARS "potential" "-1.8066302582 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc.in.xml
+  PROCS 2
+  THREADS 2
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_2_2_SCALARS
+)
+
+# Deterministic RMCUpdateAllWithDrift tests
+list(APPEND DET_BCC_H_RMC_ALL_1_1_SCALARS "totenergy" "-1.5846877694 0.00005")
+list(APPEND DET_BCC_H_RMC_ALL_1_1_SCALARS "potential" "-1.4950754764 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc_all.in.xml
+  PROCS 1
+  THREADS 1
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_ALL_1_1_SCALARS
+)
+
+list(APPEND DET_BCC_H_RMC_ALL_2_2_SCALARS "totenergy" "-1.8557253182 0.00005")
+list(APPEND DET_BCC_H_RMC_ALL_2_2_SCALARS "potential" "-1.9587948231 0.00005")
+qmc_run_and_check(
+  BASE_NAME deterministic-bccH_1x1x1_ae-sd_jas-rmc_all
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE det_qmc_vmc_rmc_all.in.xml
+  PROCS 2
+  THREADS 2
+  SERIES 1
+  SCALAR_VALUES DET_BCC_H_RMC_ALL_2_2_SCALARS
+)
+
 # Check CPU time limit
 cpu_limit_run("bccH_1x1x1_ae-rmc-1-1" "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae" 1 1 120 qmc_cpu_limit_rmc.xml)
 
@@ -213,6 +300,15 @@ qmc_run_and_check(
   SCALAR_VALUES LONG_BCC_H_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-bccH_1x1x1_ae-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_long_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_BCC_H_SCALARS # VMC
+)
+
 # qmc_ref_vmc_dmc  series 1  -1.841352 +/- 0.000078
 # qmc_long_vmc_dmc  series 1   -1.841204 +/- 0.000285
 list(APPEND LONG_BCC_H_DMC_SCALARS "totenergy" "-1.841204 0.000285")
@@ -220,6 +316,15 @@ qmc_run_and_check(
   BASE_NAME long-bccH_1x1x1_ae-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
   INPUT_FILE qmc_long_vmc_dmc.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LONG_BCC_H_DMC_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-bccH_1x1x1_ae-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_long_vmc_dmc_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES LONG_BCC_H_DMC_SCALARS # DMC

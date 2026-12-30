@@ -161,6 +161,8 @@ public:
   int build_occ_vec(const OffloadVector<int>& data, const size_t nel, const size_t nmo, std::vector<int>& occ_vec);
 
   void evaluateDerivatives(ParticleSet& P,
+                           const ParticleSet::ParticleGradient& G,
+                           const ParticleSet::ParticleLaplacian& L,
                            const OptVariables& optvars,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi,
@@ -294,15 +296,18 @@ private:
    * @param ext_level excitation level
    * @param det_offset offset of the determinant id
    * @param data_offset offset of the "data" structure
+   * @param det0_list list of reference det value
    * @param sign of determinants
    * @param table_matrix_list list of table_matrix
    *
    * this is a general implementation. Support abitrary excitation level
+   * It runs on the host. The caller transfers table_matrix_list from the device and ratios_list to the device.
    */
   void mw_updateRatios_generic(const int ext_level,
                                const size_t det_offset,
                                const size_t data_offset,
                                SmallMatrixDetCalculator<ValueType>& det_calculator,
+                               const OffloadVector<ValueType>& det0_list,
                                const OffloadVector<int>& data,
                                const OffloadVector<RealType>& sign,
                                const RefVector<OffloadMatrix<ValueType>>& table_matrix_list,

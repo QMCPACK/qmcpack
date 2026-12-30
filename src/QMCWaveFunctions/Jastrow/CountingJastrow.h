@@ -216,15 +216,13 @@ public:
   }
 
 
-  LogValue evaluateLog(const ParticleSet& P,
-                       ParticleSet::ParticleGradient& G,
-                       ParticleSet::ParticleLaplacian& L) override
+  LogValue evaluateLog(const ParticleSet& P, LogGL& log_gl) override
   {
     evaluateExponents(P);
     for (int i = 0; i < num_els; ++i)
     {
-      G[i] += Jgrad[i];
-      L[i] += Jlap[i];
+      log_gl.G[i] += Jgrad[i];
+      log_gl.L[i] += Jlap[i];
     }
     log_value_ = Jval;
     return log_value_;
@@ -421,7 +419,9 @@ public:
 
   void registerData(ParticleSet& P, WFBufferType& buf) override
   {
-    LogValue logValue     = evaluateLog(P, P.G, P.L);
+    LogGL temp_log_gl;
+    temp_log_gl.resizeAndReset(P.getTotalNum());
+    evaluateLog(P, temp_log_gl);
     RealType* Jlap_begin  = &Jlap[0];
     RealType* Jlap_end    = Jlap_begin + Jlap.size();
     RealType* Jgrad_begin = &Jgrad[0][0];
@@ -433,9 +433,9 @@ public:
     DEBUG_PSIBUFFER(" CountingJastrow::registerData", buf.current());
   }
 
-  LogValue updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch = false) override
+  LogValue updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch = false) override
   {
-    LogValue logValue     = evaluateLog(P, P.G, P.L);
+    evaluateLog(P, log_gl);
     RealType* Jlap_begin  = &Jlap[0];
     RealType* Jlap_end    = Jlap_begin + Jlap.size();
     RealType* Jgrad_begin = &Jgrad[0][0];
@@ -471,6 +471,7 @@ public:
   }
 
   void evaluateDerivatives(ParticleSet& P,
+                           const LogGL& log_gl,
                            const OptVariables& active,
                            Vector<ValueType>& dlogpsi,
                            Vector<ValueType>& dhpsioverpsi) override
@@ -498,7 +499,7 @@ public:
         RealType dJF_gg = 0, dJF_lap = 0;
         for (int i = 0; i < num_els; ++i)
         {
-          PosType grad_i(P.G[i]);
+          PosType grad_i(log_gl.G[i]);
           dJF_gg += x * (dot(C->grad(I, i), grad_i) * C->sum[J] + C->sum[I] * dot(C->grad(J, i), grad_i));
           dJF_lap += x * (C->lap(I, i) * C->sum[J] + 2 * dot(C->grad(I, i), C->grad(J, i)) + C->lap(J, i) * C->sum[I]);
         }
@@ -535,7 +536,7 @@ public:
       {
         for (int i = 0; i < num_els; ++i)
         {
-          PosType grad_i(P.G[i]);
+          PosType grad_i(log_gl.G[i]);
           FCggsum[I] += dot(FCgrad(I, i), grad_i);
           FClapsum[I] += FClap(I, i);
         }
@@ -552,8 +553,8 @@ public:
         app_log() << "== print current exponent values ==" << std::endl;
         evaluateExponents_print(app_log(), P);
         app_log() << "== additional counting function terms ==" << std::endl;
-        app_log() << "P.G: ";
-        std::copy(P.G.begin(), P.G.end(), std::ostream_iterator<PosType>(app_log(), ", "));
+        app_log() << "G: ";
+        std::copy(log_gl.G.begin(), log_gl.G.end(), std::ostream_iterator<PosType>(app_log(), ", "));
         app_log() << std::endl << "FCgrad: ";
         std::copy(FCgrad.begin(), FCgrad.end(), std::ostream_iterator<PosType>(app_log(), ", "));
         app_log() << std::endl << "FClap: ";
@@ -576,7 +577,7 @@ public:
         std::fill(dClapsum.begin(), dClapsum.end(), 0);
         std::fill(dCFCggsum.begin(), dCFCggsum.end(), 0);
         // evaluate all derivatives for the Ith counting function
-        C->evaluateDerivatives(P, I, FCgrad, dCsum, dCggsum, dClapsum, dCFCggsum);
+        C->evaluateDerivatives(P, log_gl.G, I, FCgrad, dCsum, dCggsum, dClapsum, dCFCggsum);
         if (debug && deriv_print_index < debug_seqlen)
         {
           // print out current index information

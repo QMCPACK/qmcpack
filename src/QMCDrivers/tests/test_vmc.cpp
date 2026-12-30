@@ -24,7 +24,6 @@
 #include "QMCWaveFunctions/ConstantOrbital.h"
 #include "QMCHamiltonians/BareKineticEnergy.h"
 #include "Estimators/EstimatorManagerBase.h"
-#include "Estimators/TraceManager.h"
 #include "QMCDrivers/VMC/VMCUpdatePbyP.h"
 #include "QMCDrivers/GreenFunctionModifiers/DriftModifierUNR.h"
 
@@ -81,9 +80,8 @@ TEST_CASE("VMC Particle-by-Particle advanceWalkers", "[drivers][vmc]")
   VMCUpdatePbyP vmc(elec, psi, h, rg);
   EstimatorManagerBase EM;
   SimpleFixedNodeBranch branch(0.1, 1);
-  TraceManager TM;
   DriftModifierUNR DM;
-  vmc.resetRun(&branch, &EM, &TM, &DM);
+  vmc.resetRun(&branch, &EM, &DM);
   vmc.startBlock(1);
 
   VMCUpdatePbyP::WalkerIter_t begin = elec.begin();

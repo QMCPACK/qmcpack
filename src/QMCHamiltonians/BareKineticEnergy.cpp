@@ -44,10 +44,8 @@ struct BareKineticEnergy::MultiWalkerResource : public Resource
    * Store mass per species and use SameMass to choose the methods.
    * if SameMass, probably faster and easy to vectorize but no impact on the performance.
    */
-BareKineticEnergy::BareKineticEnergy(ParticleSet& p) : ps_(p)
+BareKineticEnergy::BareKineticEnergy(ParticleSet& p)
 {
-  setEnergyDomain(KINETIC);
-  oneBodyQuantumDomain(p);
   update_mode_.set(OPTIMIZABLE, 1);
   SpeciesSet& tspecies(p.getSpeciesSet());
   minus_over_2m_.resize(tspecies.size());
@@ -67,54 +65,17 @@ BareKineticEnergy::~BareKineticEnergy() = default;
 
 std::string BareKineticEnergy::getClassName() const { return "BareKineticEnergy"; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void BareKineticEnergy::contributeParticleQuantities()
-{
-  request_.contribute_array(name_);
-  request_.contribute_array(name_ + "_complex");
-  request_.contribute_array("momentum");
-}
-
-void BareKineticEnergy::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_) || request_.streaming_array(name_ + "_complex") ||
-      request_.streaming_array("momentum");
-  if (streaming_particles_)
-  {
-    t_sample_      = tm.checkout_real<1>(name_, ps_);
-    t_sample_comp_ = tm.checkout_complex<1>(name_ + "_complex", ps_);
-    p_sample_      = tm.checkout_complex<2>("momentum", ps_, DIM);
-  }
-}
-
-void BareKineticEnergy::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-  {
-    delete t_sample_;
-    delete t_sample_comp_;
-    delete p_sample_;
-  }
-}
-#endif
 
 
 Return_t BareKineticEnergy::evaluate(TrialWaveFunction& psi, ParticleSet& P)
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-  {
-    value_ = evaluate_sp(P);
-  }
-  else
-#endif
-      if (same_mass_)
+  if (same_mass_)
   {
 #ifdef QMC_COMPLEX
-    value_ = std::real(CplxDot(P.G, P.G) + CplxSum(P.L));
+    value_ = std::real(CplxDot(psi.getG(), psi.getG()) + CplxSum(psi.getL()));
     value_ *= -one_over_2m_;
 #else
-    value_ = Dot(P.G, P.G) + Sum(P.L);
+    value_ = Dot(psi.getG(), psi.getG()) + Sum(psi.getL());
     value_ *= -one_over_2m_;
 #endif
   }
@@ -125,7 +86,7 @@ Return_t BareKineticEnergy::evaluate(TrialWaveFunction& psi, ParticleSet& P)
     {
       Return_t x = 0.0;
       for (int j = P.first(i); j < P.last(i); ++j)
-        x += laplacian(P.G[j], P.L[j]);
+        x += laplacian(psi.getG()[j], psi.getL()[j]);
       value_ += x * minus_over_2m_[i];
     }
   }
@@ -251,10 +212,11 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
       {
         //These term[24]_ variables exist because I want to do complex math first, and then take the real part at the
         //end.  Sum() and Dot() perform the needed functions and spit out the real part at the end.
-        term2_                 = P.L * iongradpsi_[iat][iondim];
-        term4_                 = P.G * iongradpsi_[iat][iondim];
+        term2_                 = psi.getL() * iongradpsi_[iat][iondim];
+        term4_                 = psi.getG() * iongradpsi_[iat][iondim];
         pulaytmp_[iat][iondim] = -one_over_2m_ *
-            (Sum(iongrad_lapl_[iondim]) + Sum(term2_) + 2.0 * Dot(iongrad_grad_[iondim], P.G) + Dot(P.G, term4_));
+            (Sum(iongrad_lapl_[iondim]) + Sum(term2_) + 2.0 * Dot(iongrad_grad_[iondim], psi.getG()) +
+             Dot(psi.getG(), term4_));
       }
     }
     else
@@ -266,7 +228,7 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
           for (int iel = P.first(g); iel < P.last(g); iel++)
           {
             pulaytmp_[iat][iondim] += minus_over_2m_[g] *
-                (dlaplacian(P.G[iel], P.L[iel], iongrad_grad_[iondim][iel], iongrad_lapl_[iondim][iel],
+                (dlaplacian(psi.getG()[iel], psi.getL()[iel], iongrad_grad_[iondim][iel], iongrad_lapl_[iondim][iel],
                             iongradpsi_[iat][iondim]));
           }
         }
@@ -277,7 +239,7 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
 
   if (same_mass_)
   {
-    value_ = Dot(P.G, P.G) + Sum(P.L);
+    value_ = Dot(psi.getG(), psi.getG()) + Sum(psi.getL());
     value_ *= -one_over_2m_;
   }
   else
@@ -287,7 +249,7 @@ void BareKineticEnergy::evaluateIonDerivs(ParticleSet& P,
     {
       Return_t x = 0.0;
       for (int j = P.first(i); j < P.last(i); ++j)
-        x += laplacian(P.G[j], P.L[j]);
+        x += laplacian(psi.getG()[j], psi.getL()[j]);
       value_ += x * minus_over_2m_[i];
     }
   }
@@ -575,7 +537,7 @@ void BareKineticEnergy::evaluateOneBodyOpMatrixStrainDeriv(ParticleSet& P,
     Bstrain[ig] = mine[ig];
 }
 
-void BareKineticEnergy::createResource(ResourceCollection& collection) const
+void BareKineticEnergy::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res        = std::make_unique<MultiWalkerResource>();
   auto resource_index = collection.addResource(std::move(new_res));
@@ -616,17 +578,20 @@ void BareKineticEnergy::mw_evaluatePerParticle(const RefVectorWithLeader<Operato
   const RealType clambda(-one_over_2m_);
   auto evaluate_walker_per_particle = [num_particles, name, &t_samp, &tcmp_samp,
                                        clambda](const int walker_index, const BareKineticEnergy& bke,
+                                                const TrialWaveFunction& twf,
                                                 const ParticleSet& pset,
                                                 const std::vector<ListenerVector<RealType>>& listeners) {
     RealType value = 0;
     std::fill(t_samp.begin(), t_samp.end(), 0.0);
     std::fill(tcmp_samp.begin(), tcmp_samp.end(), 0.0);
 
+    const auto& G = twf.getG();
+    const auto& L = twf.getL();
     std::complex<RealType> t1 = 0.0;
     if (bke.same_mass_)
       for (int i = 0; i < num_particles; i++)
       {
-        t1           = pset.L[i] + dot(pset.G[i], pset.G[i]);
+        t1           = L[i] + dot(G[i], G[i]);
         t1           = clambda * t1;
         t_samp[i]    = real(t1);
         tcmp_samp[i] = t1;
@@ -639,7 +604,7 @@ void BareKineticEnergy::mw_evaluatePerParticle(const RefVectorWithLeader<Operato
         FullPrecRealType mlambda = bke.minus_over_2m_[s];
         for (int i = pset.first(s); i < pset.last(s); ++i)
         {
-          t1 = pset.L[i] + dot(pset.G[i], pset.G[i]);
+          t1 = L[i] + dot(G[i], G[i]);
           t1 *= mlambda;
           t_samp[i]    = real(t1);
           tcmp_samp[i] = t1;
@@ -656,8 +621,9 @@ void BareKineticEnergy::mw_evaluatePerParticle(const RefVectorWithLeader<Operato
 
   for (int iw = 0; iw < o_list.size(); iw++)
   {
-    auto& bare_kinetic_energy  = o_list.getCastedElement<BareKineticEnergy>(iw);
-    bare_kinetic_energy.value_ = evaluate_walker_per_particle(iw, bare_kinetic_energy, p_list[iw], listeners);
+    auto& bare_kinetic_energy = o_list.getCastedElement<BareKineticEnergy>(iw);
+    bare_kinetic_energy.value_ =
+        evaluate_walker_per_particle(iw, bare_kinetic_energy, wf_list[iw], p_list[iw], listeners);
   }
 }
 
@@ -669,74 +635,11 @@ void BareKineticEnergy::mw_evaluatePerParticleWithToperator(
     const std::vector<ListenerVector<RealType>>& ion_listeners) const
 { mw_evaluatePerParticle(o_list, wf_list, p_list, listeners, ion_listeners); }
 
-#if !defined(REMOVE_TRACEMANAGER)
-Return_t BareKineticEnergy::evaluate_sp(ParticleSet& P)
-{
-  Array<RealType, 1>& T_samp                    = *t_sample_;
-  Array<std::complex<RealType>, 1>& T_samp_comp = *t_sample_comp_;
-  Array<std::complex<RealType>, 2>& p_samp      = *p_sample_;
-  std::complex<RealType> t1                     = 0.0;
-  const RealType clambda(-one_over_2m_);
-  value_ = 0.0;
-  if (same_mass_)
-  {
-    for (int i = 0; i < P.getTotalNum(); i++)
-    {
-      t1             = P.L[i] + dot(P.G[i], P.G[i]);
-      t1             = clambda * t1;
-      T_samp(i)      = real(t1);
-      T_samp_comp(i) = t1;
-      for (int d = 0; d < DIM; ++d)
-        p_samp(i, d) = P.G[i][d];
-      value_ += real(t1);
-    }
-  }
-  else
-  {
-    for (int s = 0; s < minus_over_2m_.size(); ++s)
-    {
-      FullPrecRealType mlambda = minus_over_2m_[s];
-      for (int i = P.first(s); i < P.last(s); ++i)
-      {
-        t1 = P.L[i] + dot(P.G[i], P.G[i]);
-        t1 *= mlambda;
-        T_samp(i)      = real(t1);
-        T_samp_comp(i) = t1;
-        for (int d = 0; d < DIM; ++d)
-          p_samp(i, d) = P.G[i][d];
-        value_ += real(t1);
-      }
-    }
-  }
-#if defined(TRACE_CHECK)
-  RealType Vnow = value_;
-  RealType Vsum = T_samp.sum();
-  RealType Vold = evaluate_orig(P);
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: BareKineticEnergy::evaluate()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vold - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "versiontest: BareKineticEnergy::evaluate()" << std::endl;
-    app_log() << "versiontest:   orig:" << Vold << std::endl;
-    app_log() << "versiontest:    mod:" << Vnow << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-#endif
-  return value_;
-}
-
-#endif
-
-Return_t BareKineticEnergy::evaluate_orig(ParticleSet& P)
+Return_t BareKineticEnergy::evaluate_orig(TrialWaveFunction& psi, ParticleSet& P)
 {
   if (same_mass_)
   {
-    value_ = Dot(P.G, P.G) + Sum(P.L);
+    value_ = Dot(psi.getG(), psi.getG()) + Sum(psi.getL());
     value_ *= -one_over_2m_;
   }
   else
@@ -746,7 +649,7 @@ Return_t BareKineticEnergy::evaluate_orig(ParticleSet& P)
     {
       Return_t x = 0.0;
       for (int j = P.first(i); j < P.last(i); ++j)
-        x += laplacian(P.G[j], P.L[j]);
+        x += laplacian(psi.getG()[j], psi.getL()[j]);
       value_ += x * minus_over_2m_[i];
     }
   }
@@ -765,7 +668,7 @@ bool BareKineticEnergy::get(std::ostream& os) const
   return true;
 }
 
-std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> BareKineticEnergy::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<BareKineticEnergy>(qp); }
 
 } // namespace qmcplusplus

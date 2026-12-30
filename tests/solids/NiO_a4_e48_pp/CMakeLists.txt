@@ -32,6 +32,15 @@ else()
       SCALAR_VALUES NIO_A4_E48_SCALARS # VMC
     )
 
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_jas-vmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-vmc-short_batch.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_SCALARS # VMC
+    )
+
     #  LocalEnergy           =  -371.320817 +/- 0.000430   13.153990 +/- 0.007166
     #  LocalEnergy           =  -371.288648 +/- 0.000530   13.352353 +/- 0.006475
     #  LocalEnergy           =  -371.283531 +/- 0.000519   13.590739 +/- 0.008039
@@ -53,9 +62,31 @@ else()
     )
 
     qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_jas-dmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-vmc-dmc-short_batch.in.xml
+      THREADS 16
+      SERIES 2 3
+      SCALAR_VALUES
+        NIO_A4_E48_DMC_SCALARS # DMC no Tmove
+        NIO_A4_E48_DMC_V0_SCALARS # DMC Tmove v0
+    )
+
+    qmc_run_and_check(
       BASE_NAME short-NiO_a4_e48_pp-sd_delayed_update_jas-dmc
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-delayedupdate-vmc-dmc-short.in.xml
+      THREADS 16
+      SERIES 2 3
+      SCALAR_VALUES
+        NIO_A4_E48_DMC_SCALARS # DMC no Tmove
+        NIO_A4_E48_DMC_V0_SCALARS # DMC Tmove v0
+    )
+
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_delayed_update_jas-dmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-delayedupdate-vmc-dmc-short_batch.in.xml
       THREADS 16
       SERIES 2 3
       SCALAR_VALUES
@@ -75,9 +106,31 @@ else()
     )
 
     qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_jas-dmcbatch_TMv1v3
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-vmc-dmc-TMv1v3-short_batch.in.xml
+      THREADS 16
+      SERIES 2 3
+      SCALAR_VALUES
+        NIO_A4_E48_DMC_V1_SCALARS # DMC Tmove v1
+        NIO_A4_E48_DMC_V3_SCALARS # DMC Tmove v3
+    )
+
+    qmc_run_and_check(
       BASE_NAME short-NiO_a4_e48_pp-sd_delayed_update_jas-dmc_TMv1v3
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-delayedupdate-vmc-dmc-TMv1v3-short.in.xml
+      THREADS 16
+      SERIES 2 3
+      SCALAR_VALUES
+        NIO_A4_E48_DMC_V1_SCALARS # DMC Tmove v1
+        NIO_A4_E48_DMC_V3_SCALARS # DMC Tmove v3
+    )
+
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_delayed_update_jas-dmcbatch_TMv1v3
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-delayedupdate-vmc-dmc-TMv1v3-short_batch.in.xml
       THREADS 16
       SERIES 2 3
       SCALAR_VALUES
@@ -106,12 +159,30 @@ else()
       SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
     )
 
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_j3-vmcbatch_standard
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-j3-vmc-short_batch.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
+    )
+
     # Testing batched algorithm in NLPP.
     # Hitting all the routines using VirtualParticleSet.
     qmc_run_and_check(
       BASE_NAME short-NiO_a4_e48_pp-sd_j3-vmcbatch
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-j3-batched-vmc-short.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_j3-vmcbatch_nlpp
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-j3-batched-vmc-short_batch.in.xml
       THREADS 16
       SERIES 1
       SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
@@ -130,9 +201,28 @@ else()
     )
 
     qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_jas-vmcbatch_L2
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-L2-short_batch.in.xml
+      PROCS 16
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_L2_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
       BASE_NAME short-NiO_a4_e48_pp-sd_jas-vmc_L2
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-L2-short.in.xml
+      PROCS 4
+      THREADS 4
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_L2_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_pp-sd_jas-vmcbatch_L2
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-L2-short_batch.in.xml
       PROCS 4
       THREADS 4
       SERIES 1
@@ -149,12 +239,30 @@ else()
       SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
     )
 
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_hybridrep_pp-sd_j3-vmcbatch_standard
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-hybridrep-j3-vmc-short_batch.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
+    )
+
     # Testing batched algorithm in NLPP.
     # Hitting all the routines using VirtualParticleSet.
     qmc_run_and_check(
       BASE_NAME short-NiO_a4_e48_hybridrep_pp-sd_j3-vmcbatch
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-hybridrep-j3-batched-vmc-short.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME short-NiO_a4_e48_hybridrep_pp-sd_j3-vmcbatch_nlpp
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-hybridrep-j3-batched-vmc-short_batch.in.xml
       THREADS 16
       SERIES 1
       SCALAR_VALUES NIO_A4_E48_J3_SCALARS # VMC
@@ -176,6 +284,15 @@ else()
       SCALAR_VALUES LONG_NIO_A4_E48_SCALARS # VMC
     )
 
+    qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-vmc-long_batch.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_SCALARS # VMC
+    )
+
     list(APPEND LONG_NIO_A4_E48_J3_SCALARS "totenergy" "-370.88498 0.0066")
     list(APPEND LONG_NIO_A4_E48_J3_SCALARS "samples" "320000 0.0")
 
@@ -183,6 +300,15 @@ else()
       BASE_NAME long-NiO_a4_e48_pp-sd_j3-vmc
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-j3-vmc-long.in.xml
+      THREADS 16
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_J3_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_j3-vmcbatch
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-j3-vmc-long_batch.in.xml
       THREADS 16
       SERIES 1
       SCALAR_VALUES LONG_NIO_A4_E48_J3_SCALARS # VMC
@@ -201,9 +327,28 @@ else()
     )
 
     qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmcbatch_L2
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-L2-long_batch.in.xml
+      PROCS 16
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_L2_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
       BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmc_L2
       BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
       INPUT_FILE NiO-L2-long.in.xml
+      PROCS 4
+      THREADS 4
+      SERIES 1
+      SCALAR_VALUES LONG_NIO_A4_E48_L2_SCALARS # VMC
+    )
+
+    qmc_run_and_check(
+      BASE_NAME long-NiO_a4_e48_pp-sd_jas-vmcbatch_L2
+      BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/NiO_a4_e48_pp"
+      INPUT_FILE NiO-L2-long_batch.in.xml
       PROCS 4
       THREADS 4
       SERIES 1

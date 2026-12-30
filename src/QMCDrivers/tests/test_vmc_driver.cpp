@@ -26,7 +26,7 @@
 #include "QMCWaveFunctions/ConstantOrbital.h"
 #include "QMCHamiltonians/BareKineticEnergy.h"
 #include "Estimators/EstimatorManagerBase.h"
-#include "Estimators/TraceManager.h"
+#include "Concurrency/OpenMP.h"
 #include "QMCDrivers/VMC/VMC.h"
 
 #include <stdio.h>

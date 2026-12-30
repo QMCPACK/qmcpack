@@ -17,7 +17,9 @@
 
 namespace qmcplusplus
 {
-ChiesaCorrection::ChiesaCorrection(ParticleSet& ptcl, const TrialWaveFunction& psi) : psi_ref_(psi), ptcl_ref_(ptcl) {}
+ChiesaCorrection::ChiesaCorrection(ParticleSet& ptcl, const TrialWaveFunction& psi)
+    : psi_ref_(psi), ptcl_name_(ptcl.getName())
+{}
 
 std::string ChiesaCorrection::getClassName() const { return "ChiesaCorrection"; }
 
@@ -25,11 +27,11 @@ bool ChiesaCorrection::put(xmlNodePtr cur) { return true; }
 
 bool ChiesaCorrection::get(std::ostream& os) const
 {
-  os << "Chiesa correction: " << ptcl_ref_.getName();
+  os << "Chiesa correction: " << ptcl_name_;
   return true;
 }
 
-std::unique_ptr<OperatorBase> ChiesaCorrection::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> ChiesaCorrection::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   return std::make_unique<ChiesaCorrection>(qp, psi);
 }

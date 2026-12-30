@@ -13,6 +13,7 @@
 
 #include "CUDADeviceManager.h"
 #include <stdexcept>
+#include <string>
 #include "OutputManager.h"
 #include "CUDAruntime.hpp" // Positioned here to avoid conflict between CUDA and GCC >= 12 headers. https://github.com/QMCPACK/qmcpack/pull/4814
 #include "Common/determineDefaultDeviceNum.h"
@@ -26,7 +27,8 @@ CUDADeviceManager::CUDADeviceManager(int& default_device_num, int& num_devices, 
   if (num_devices == 0)
     num_devices = cuda_device_count;
   else if (num_devices != cuda_device_count)
-    throw std::runtime_error("Inconsistent number of CUDA devices with the previous record!");
+    throw std::runtime_error("Inconsistent number of CUDA devices with the previous record! Previously " +
+                             std::to_string(num_devices) + ", now " + std::to_string(cuda_device_count) + ".");
   if (cuda_device_count > local_size)
     app_warning() << "More CUDA devices than the number of MPI ranks. "
                   << "Some devices will be left idle.\n"

@@ -20,6 +20,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES Al-1x1x1-Gaussian_pp_Tw_cplx_LONG_SCALARS #VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME long-Al_1x1x1_pp-sd_lcao_jas_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
+    INPUT_FILE vmc_long_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES Al-1x1x1-Gaussian_pp_Tw_cplx_LONG_SCALARS #VMC
+  )
+
   # VMC short run with no Jastrows
   # Compare directly to Hartree Fock Energy of: E=-8.072494830814307
   #Data generated using utils/make_ref_data.sh  Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT qmc_ref/qmc_short.s000.scalar.dat  qmc_ref/qmc_ref_long.s000.scalar.dat
@@ -35,6 +44,15 @@ if(QMC_COMPLEX)
     BASE_NAME short-Al_1x1x1_pp-sd_lcao_jas_cplx-vmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
     INPUT_FILE vmc_short.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT_SCALARS #VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-Al_1x1x1_pp-sd_lcao_jas_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/Al-1x1x1-Gaussian_pp_ShiftedTwist"
+    INPUT_FILE vmc_short_batch.in.xml
     THREADS 16
     SERIES 0
     SCALAR_VALUES Al-1x1x1-Gaussian_pp_Tw_cplx_SHORT_SCALARS #VMC

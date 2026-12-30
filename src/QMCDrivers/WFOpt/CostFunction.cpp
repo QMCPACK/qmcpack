@@ -38,7 +38,7 @@ namespace qmcplusplus
 {
 CostFunction::CostFunction(ParticleSet& w,
                                                TrialWaveFunction& psi,
-                                               QMCHamiltonian& h,
+                                               const QMCHamiltonian& h,
                                                SampleStack& samples,
                                                const std::vector<int>& walkers_per_crowd,
                                                Communicate& comm)
@@ -304,7 +304,6 @@ void CostFunction::checkConfigurations(EngineHandle& handle)
   }
   //    synchronize the random number generator with the node
   (*MoverRng[0]) = (*RngSaved[0]);
-  H.setRandomGenerator(MoverRng[0]);
 
 
   // Create crowd-local storage for evaluation
@@ -502,7 +501,6 @@ void CostFunction::checkConfigurationsSR(EngineHandle& handle)
   }
   //    synchronize the random number generator with the node
   (*MoverRng[0]) = (*RngSaved[0]);
-  H.setRandomGenerator(MoverRng[0]);
 
 
   // Create crowd-local storage for evaluation
@@ -683,7 +681,6 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
   {
     // synchronize the random number generator with the node
     (*MoverRng[0]) = (*RngSaved[0]);
-    H.setRandomGenerator(MoverRng[0]);
   }
 
   // Ensure number of samples did not change after getConfiguration
@@ -747,37 +744,16 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
           ParticleSet::mw_update(p_list, true);
 
           // Evaluate difference in log psi
-
-          std::vector<std::unique_ptr<ParticleSet::ParticleGradient>> dummyG_ptr_list;
-          std::vector<std::unique_ptr<ParticleSet::ParticleLaplacian>> dummyL_ptr_list;
-          RefVector<ParticleSet::ParticleGradient> dummyG_list;
-          RefVector<ParticleSet::ParticleLaplacian> dummyL_list;
-          if (compute_all_from_scratch)
-          {
-            int nptcl = gradPsi[0]->size();
-            dummyG_ptr_list.reserve(current_batch_size);
-            dummyL_ptr_list.reserve(current_batch_size);
-            for (int i = 0; i < current_batch_size; i++)
-            {
-              dummyG_ptr_list.emplace_back(std::make_unique<ParticleGradient>(nptcl));
-              dummyL_ptr_list.emplace_back(std::make_unique<ParticleLaplacian>(nptcl));
-            }
-            dummyG_list = convertUPtrToRefVector(dummyG_ptr_list);
-            dummyL_list = convertUPtrToRefVector(dummyL_ptr_list);
-          }
           opt_data.zero_log_psi();
 
-          TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, opt_data.get_log_psi_opt(), dummyG_list, dummyL_list,
+          TrialWaveFunction::mw_evaluateDeltaLog(wf_list, p_list, opt_data.get_log_psi_opt(),
                                                  compute_all_from_scratch);
 
           for (int ib = 0; ib < current_batch_size; ib++)
           {
             const int is = base_sample_index + ib;
-            wf_list[ib].G += *gradPsi[is];
-            wf_list[ib].L += *lapPsi[is];
-            // This is needed to get the KE correct in QMCHamiltonian::mw_evaluate below
-            p_list[ib].G += *gradPsi[is];
-            p_list[ib].L += *lapPsi[is];
+            wf_list[ib].getG() += *gradPsi[is];
+            wf_list[ib].getL() += *lapPsi[is];
             Return_rt weight = vmc_or_dmc * (opt_data.get_log_psi_opt()[ib] - RecordsOnNode[is][LOGPSI_FREE]);
             RecordsOnNode[is][REWEIGHT] = weight;
             // move to opt_data
@@ -895,7 +871,8 @@ CostFunction::EffectiveWeight CostFunction::correlatedSampling(bool needGrad)
 //
 
 CostFunction::Return_rt CostFunction::fillOverlapHamiltonianMatrices(Matrix<Return_rt>& Left,
-                                                                                         Matrix<Return_rt>& Right)
+                                                                     Matrix<Return_rt>& Right,
+                                                                     bool compute_overlap_neff)
 {
   ScopedTimer tmp_timer(fill_timer_);
 
@@ -920,6 +897,35 @@ CostFunction::Return_rt CostFunction::fillOverlapHamiltonianMatrices(Matrix<Retu
   }
 
   myComm.allreduce(D_avg);
+
+  if (compute_overlap_neff)
+  {
+    const int numParams = getNumParams();
+    std::vector<FullPrecRealType> ovl_diag_moments(2 * numParams, 0.0);
+    for (int iw = 0; iw < rank_local_num_samples_; iw++)
+    {
+      const Return_rt* restrict saved = RecordsOnNode_[iw];
+      const FullPrecRealType weight =
+          static_cast<FullPrecRealType>(saved[REWEIGHT]) * static_cast<FullPrecRealType>(wgtinv);
+      const Return_t* Dsaved = DerivRecords_[iw];
+      for (int pm = 0; pm < numParams; pm++)
+      {
+        const FullPrecRealType y = weight * std::norm(static_cast<FullPrecValueType>(Dsaved[pm] - D_avg[pm]));
+        ovl_diag_moments[pm] += y;
+        ovl_diag_moments[numParams + pm] += y * y;
+      }
+    }
+    myComm.allreduce(ovl_diag_moments);
+    overlap_neff_.resize(numParams);
+    for (int pm = 0; pm < numParams; pm++)
+    {
+      const FullPrecRealType m1 = ovl_diag_moments[pm];
+      const FullPrecRealType m2 = ovl_diag_moments[numParams + pm];
+      overlap_neff_[pm]         = (m2 > FullPrecRealType(0)) ? (m1 * m1) / m2 : FullPrecRealType(0);
+    }
+  }
+  else
+    overlap_neff_.clear();
 
   for (int iw = 0; iw < rank_local_num_samples_; iw++)
   {
@@ -1208,8 +1214,8 @@ void CostFunction::reportParameters()
   * Other parameters (Jastors, orbitals), can also be stored to H5 from this function
   * This function should be called before reportParameters()
   * Since it is needed to call updateXmlNodes() and xmlSaveFormatFile()
-  * While it is possible to call updateXmlNodes() from WFOptDriver.cpp 
-  * It is not clean to call xmlSaveFormatFile() from WFOptDriver.cpp 
+  * While it is possible to call updateXmlNodes() from WFOpt.cpp 
+  * It is not clean to call xmlSaveFormatFile() from WFOpt.cpp 
   *
   * @param opt_vars.size() opt_vars.name(i) opt_vars[i]
   * 

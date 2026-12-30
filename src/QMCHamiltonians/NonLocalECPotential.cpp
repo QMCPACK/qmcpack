@@ -54,11 +54,8 @@ NonLocalECPotential::NonLocalECPotential(ParticleSet& ions, ParticleSet& els, bo
       IonConfig(ions),
       use_DLA(enable_DLA),
       vp_(use_VP ? std::make_unique<VirtualParticleSet>(els) : nullptr),
-      Peln(els),
       neighbor_lists(els.getTotalNum(), ions.getTotalNum(), PP)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(IonConfig, els);
   myTableIndex  = els.addTable(IonConfig);
   auto num_ions = IonConfig.getTotalNum();
   PP.resize(num_ions, nullptr);
@@ -80,11 +77,8 @@ NonLocalECPotential::NonLocalECPotential(const NonLocalECPotential& nlpp, Partic
       IonConfig(nlpp.IonConfig),
       use_DLA(nlpp.use_DLA),
       vp_(nlpp.vp_ ? std::make_unique<VirtualParticleSet>(els, nlpp.vp_->getNumDistTables()) : nullptr),
-      Peln(els),
       neighbor_lists(nlpp.neighbor_lists)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(IonConfig, els);
   myTableIndex  = els.addTable(IonConfig);
   auto num_ions = IonConfig.getTotalNum();
   PP.resize(num_ions, nullptr);
@@ -105,28 +99,6 @@ NonLocalECPotential::NonLocalECPotential(const NonLocalECPotential& nlpp, Partic
 
 NonLocalECPotential::~NonLocalECPotential() = default;
 
-#if !defined(REMOVE_TRACEMANAGER)
-void NonLocalECPotential::contributeParticleQuantities() { request_.contribute_array(name_); }
-
-void NonLocalECPotential::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_);
-  if (streaming_particles_)
-  {
-    Ve_sample = tm.checkout_real<1>(name_, Peln);
-    Vi_sample = tm.checkout_real<1>(name_, IonConfig);
-  }
-}
-
-void NonLocalECPotential::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-  {
-    delete Ve_sample;
-    delete Vi_sample;
-  }
-}
-#endif
 
 NonLocalECPotential::Return_t NonLocalECPotential::evaluate(TrialWaveFunction& psi, ParticleSet& P)
 {
@@ -183,15 +155,6 @@ void NonLocalECPotential::evaluateImpl(TrialWaveFunction& psi, ParticleSet& P, b
     tmove_xy_all_.clear();
 
   value_ = 0.0;
-#if !defined(REMOVE_TRACEMANAGER)
-  auto& Ve_samp = *Ve_sample;
-  auto& Vi_samp = *Vi_sample;
-  if (streaming_particles_)
-  {
-    Ve_samp = 0.0;
-    Vi_samp = 0.0;
-  }
-#endif
 
   if (!keep_grid)
     for (int ipp = 0; ipp < PPset.size(); ipp++)
@@ -219,40 +182,9 @@ void NonLocalECPotential::evaluateImpl(TrialWaveFunction& psi, ParticleSet& P, b
           neighbor_lists.addElecIonPair(jel, iat);
 
           value_ += pairpot;
-#if !defined(REMOVE_TRACEMANAGER)
-          if (streaming_particles_)
-          {
-            Ve_samp(jel) += 0.5 * pairpot;
-            Vi_samp(iat) += 0.5 * pairpot;
-          }
-#endif
         }
     }
   }
-
-#if !defined(TRACE_CHECK) && !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-  {
-    Return_t Vnow = value_;
-    Real Visum    = Vi_sample->sum();
-    Real Vesum    = Ve_sample->sum();
-    Real Vsum     = Vesum + Visum;
-    if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-    {
-      app_log() << "accumtest: NonLocalECPotential::evaluate()" << std::endl;
-      app_log() << "accumtest:   tot:" << Vnow << std::endl;
-      app_log() << "accumtest:   sum:" << Vsum << std::endl;
-      APP_ABORT("Trace check failed");
-    }
-    if (std::abs(Vesum - Visum) > TraceManager::trace_tol)
-    {
-      app_log() << "sharetest: NonLocalECPotential::evaluate()" << std::endl;
-      app_log() << "sharetest:   e share:" << Vesum << std::endl;
-      app_log() << "sharetest:   i share:" << Visum << std::endl;
-      APP_ABORT("Trace check failed");
-    }
-  }
-#endif
 }
 
 void NonLocalECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase>& o_list,
@@ -845,7 +777,7 @@ void NonLocalECPotential::addComponent(int groupID, std::unique_ptr<NonLocalECPC
   PPset[groupID] = std::move(ppot);
 }
 
-void NonLocalECPotential::createResource(ResourceCollection& collection) const
+void NonLocalECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<NonLocalECPotentialMultiWalkerResource>();
   if (vp_)
@@ -867,7 +799,7 @@ void NonLocalECPotential::releaseResource(ResourceCollection& collection,
   collection.takebackResource(O_leader.mw_res_handle_);
 }
 
-std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> NonLocalECPotential::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 { return std::make_unique<NonLocalECPotential>(*this, qp); }
 
 } // namespace qmcplusplus

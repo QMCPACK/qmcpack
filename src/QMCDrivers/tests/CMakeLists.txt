@@ -77,7 +77,7 @@ set(DRIVER_TEST_SRC
     test_MCPopulation.cpp
     test_QMCDriverInput.cpp
     test_QMCDriverNew.cpp
-    test_VMCDriverInput.cpp
+    test_VMCInput.cpp
     VMCBatchedTest.cpp
     test_VMCBatched.cpp
     test_CountingWaveFunctionComponent.cpp
@@ -89,7 +89,8 @@ set(DRIVER_TEST_SRC
     test_LinearMethod.cpp
     test_ConjugateGradient.cpp
     test_Eigensolver.cpp
-    test_WFOptDriverInput.cpp)
+    test_WFOpt.cpp
+    test_WFOptInput.cpp)
 add_executable(${UTEST_EXE} ${DRIVER_TEST_SRC})
 target_link_libraries(${UTEST_EXE} catch_main qmcdriver minimal_test_pools utilities_for_test)
 if(USE_OBJECT_TARGET)

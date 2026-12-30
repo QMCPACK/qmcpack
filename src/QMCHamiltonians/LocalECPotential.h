@@ -54,21 +54,12 @@ struct LocalECPotential : public OperatorDependsOnlyOnParticleSet
   std::vector<RealType> Zeff;
   ///effective charge per species
   std::vector<RealType> gZeff;
-  ///energy per particle
-  Vector<RealType> PPart;
-#if !defined(REMOVE_TRACEMANAGER)
-  ///single particle trace samples
-  Array<TraceReal, 1>* Ve_sample;
-  Array<TraceReal, 1>* Vi_sample;
-#endif
-  const ParticleSet& Peln;
-  const ParticleSet& Pion;
 
   LocalECPotential(const ParticleSet& ions, ParticleSet& els);
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */
@@ -80,12 +71,6 @@ struct LocalECPotential : public OperatorDependsOnlyOnParticleSet
 
   std::string getClassName() const override { return "LocalECPotential"; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  Return_t evaluate_sp(ParticleSet& P); //collect
-  void deleteParticleQuantities() override;
-#endif
 
   Return_t evaluate(ParticleSet& P) override;
   void mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase>& o_list,

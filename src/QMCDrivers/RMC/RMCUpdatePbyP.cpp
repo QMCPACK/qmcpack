@@ -76,8 +76,8 @@ void RMCUpdatePbyPWithDrift::initWalkersForPbyP(WalkerIter_t it, WalkerIter_t it
     Psi.copyFromBuffer(W, awalker.DataSet);
     Psi.evaluateLog(W);
     RealType logpsi = Psi.updateBuffer(W, awalker.DataSet, false);
-    awalker.G       = W.G;
-    awalker.L       = W.L;
+    awalker.G       = Psi.getG();
+    awalker.L       = Psi.getL();
     RealType eloc   = H.evaluate(Psi, W);
     awalker.resetProperty(logpsi, Psi.getPhase(), eloc);
   }
@@ -220,20 +220,15 @@ void RMCUpdatePbyPWithDrift::advanceWalkersVMC()
     //all moves are rejected: does not happen normally with reasonable wavefunctions
     curhead.Age++;
     curhead.Properties(WP::R2ACCEPTED) = 0.0;
-    //weight is set to 0 for traces
-    // consistent w/ no evaluate/auxHevaluate
-    RealType wtmp  = prophead.Weight;
-    curhead.Weight = 0.0;
-    H.rejectedMove(W, curhead);
-    curhead.Weight = wtmp;
     ++nAllRejected;
     nReject++;
   }
   Walker_t& centerbead = W.reptile->getCenter();
   W.loadWalker(centerbead, true);
   W.update();
+  if (!H.getAuxTWFDependentComponents(true, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead); //evaluate collectables but not properties.
-  // Traces->buffer_sample();
 }
 
 
@@ -322,7 +317,6 @@ void RMCUpdatePbyPWithDrift::advanceWalkersRMC()
   if (nAcceptTemp == 0)
   {
     ++nReject;
-    H.rejectedMove(W, prophead);
     curhead.Age += 1;
     W.reptile->flip();
   }
@@ -352,7 +346,6 @@ void RMCUpdatePbyPWithDrift::advanceWalkersRMC()
   else
   {
     ++nReject;
-    H.rejectedMove(W, prophead);
     curhead.Properties(WP::R2ACCEPTED) = 0;
     curhead.Properties(WP::R2PROPOSED) = rr_proposed;
     curhead.Age += 1;
@@ -363,6 +356,8 @@ void RMCUpdatePbyPWithDrift::advanceWalkersRMC()
   Walker_t& centerbead = W.reptile->getCenter();
   W.loadWalker(centerbead, true);
   W.update();                                      //Called to recompute S(k) and distance tables.
+  if (!H.getAuxTWFDependentComponents(false, true).empty())
+    Psi.evaluateLog(W);
   H.auxHevaluate(Psi, W, centerbead, false, true); //evaluate properties?  false.  Collectables?  true.
 }
 

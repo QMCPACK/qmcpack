@@ -76,6 +76,15 @@ qmc_run_and_check(
 )
 
 qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_pp-sd_delayed_update_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_delayedupdate_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND2_SCALARS # VMC
+)
+
+qmc_run_and_check(
   BASE_NAME short-diamondC_2x1x1_hybridrep_pp-sd_jas-vmcbatch
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_short_hybridrep.in.xml
@@ -177,6 +186,15 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND2_DMC_DLA_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_pp-sd_jas-dmcbatch_dla
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_dla_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND2_DMC_DLA_SCALARS # DMC
+)
+
 # Excited state
 
 list(APPEND DIAMOND2_EXCITED_SCALARS "totenergy" "-21.40982133 0.007277")
@@ -197,12 +215,30 @@ qmc_run_and_check(
   SCALAR_VALUES DIAMOND2_EXCITED_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_excited_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_excited_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES DIAMOND2_EXCITED_SCALARS # VMC
+)
+
 list(APPEND DIAMOND2_DMC_EXCITED_SCALARS "totenergy" "-21.60824284 0.011552")
 
 qmc_run_and_check(
   BASE_NAME short-diamondC_2x1x1_excited_pp-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_short_vmc_dmc_excited.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES DIAMOND2_DMC_EXCITED_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME short-diamondC_2x1x1_excited_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_short_vmc_dmc_excited_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES DIAMOND2_DMC_EXCITED_SCALARS # DMC
@@ -220,6 +256,15 @@ qmc_run_and_check(
   BASE_NAME long-diamondC_2x1x1_pp-sd_jas-vmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_long.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_DIAMOND2_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-diamondC_2x1x1_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_long_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES LONG_DIAMOND2_SCALARS # VMC
@@ -275,6 +320,15 @@ qmc_run_and_check(
   SCALAR_VALUES LONG_DIAMOND2_DMC_DLA_SCALARS # DMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-diamondC_2x1x1_pp-sd_jas-dmcbatch_dla
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_long_vmc_dmc_dla_batch.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LONG_DIAMOND2_DMC_DLA_SCALARS # DMC
+)
+
 # Excited state
 list(APPEND LONG_DIAMOND2_EXCITED_SCALARS "totenergy" "-21.40982133 0.000246")
 list(APPEND LONG_DIAMOND2_EXCITED_SCALARS "samples" "30720000 0.0")
@@ -289,11 +343,29 @@ qmc_run_and_check(
   SCALAR_VALUES LONG_DIAMOND2_EXCITED_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-diamondC_2x1x1_excited_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_long_excited_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_DIAMOND2_EXCITED_SCALARS # VMC
+)
+
 list(APPEND LONG_DIAMOND2_DMC_EXCITED_SCALARS "totenergy" "-21.60824284 0.003812")
 qmc_run_and_check(
   BASE_NAME long-diamondC_2x1x1_excited_pp-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
   INPUT_FILE qmc_long_vmc_dmc_excited.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LONG_DIAMOND2_DMC_EXCITED_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-diamondC_2x1x1_excited_pp-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1_pp"
+  INPUT_FILE qmc_long_vmc_dmc_excited_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES LONG_DIAMOND2_DMC_EXCITED_SCALARS # DMC
@@ -429,47 +501,47 @@ qmc_run_and_check(
 # VMC DELAYED-UPDATE
 if(QMC_MIXED_PRECISION)
   if(QMC_COMPLEX)
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.94830746 0.00001857")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "16.53206588 0.00002208")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-37.48037247 0.00002475")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-4.25515637 0.00000418")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132719 0.000003")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-9.39410011 0.00002983")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "1.72022581 0.0000045")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.85580060 0.00001857")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "18.87816986 0.00002208")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-39.73397046 0.00002475")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-6.40433979 0.00000418")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132739 0.000003")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-8.13713422 0.00002983")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "0.35883093 0.0000045")
     list(APPEND DET_DIAMOND2_DELAY_SCALARS "samples" "9.00000000 0.0")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-12.47276797 0.00007329")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-11.35284487 0.00007329")
   else()
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.94466442 0.0000242")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "16.53548278 0.00002493")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-37.48014302 0.00002767")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-4.25504497 0.00000506")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132719 0.000003")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-9.39386018 0.00002929")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "1.72009549 0.0000045")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.84844624 0.0000242")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "18.88545680 0.00002493")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-39.73390305 0.00002767")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-6.40426401 0.00000506")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132739 0.000003")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-8.13721268 0.00002929")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "0.35890102 0.000007")
     list(APPEND DET_DIAMOND2_DELAY_SCALARS "samples" "9.00000000 0.0")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-12.48033341 0.00006604")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-11.36748886 0.00006604")
   endif()
 else()
   if(QMC_COMPLEX)
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.94830517 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "16.53205375 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-37.48035891 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-4.25515766 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132719 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-9.39410085 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "1.72022658 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.85579955 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "18.87816831 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-39.73396786 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-6.40433496 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132696 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-8.13713973 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "0.35883380 0.000001")
     list(APPEND DET_DIAMOND2_DELAY_SCALARS "samples" "9.00000000 0.0")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-12.47274689 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-11.35285703 0.000001")
   else()
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.94466713 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "16.53547309 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-37.48014022 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-4.25504502 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132719 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-9.39386209 0.000001")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "1.72009386 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "totenergy" "-20.84843442 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "kinetic" "18.88548675 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "potential" "-39.73392117 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "eeenergy" "-6.40426077 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "ionion" "-25.55132696 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "localecp" "-8.13722798 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "nonlocalecp" "0.35889454 0.000001")
     list(APPEND DET_DIAMOND2_DELAY_SCALARS "samples" "9.00000000 0.0")
-    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-12.48031692 0.000001")
+    list(APPEND DET_DIAMOND2_DELAY_SCALARS "flux" "-11.36755182 0.000001")
   endif()
 endif()
 

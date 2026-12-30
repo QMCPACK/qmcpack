@@ -39,7 +39,7 @@ public:
 
   //standard interface
   std::string getClassName() const override { return "SelfHealingOverlapLegacy"; }
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
   bool put(xmlNodePtr cur) override;
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 
@@ -50,11 +50,6 @@ public:
   //should be empty for Collectables interface
   void setObservables(PropertySetType& plist) override {}
   void setParticlePropertyList(PropertySetType& plist, int offset) override {}
-#if !defined(REMOVE_TRACEMANAGER)
-  void checkout_scalar_arrays(TraceManager& tm) {}
-  void collect_scalar_samples() {}
-  void delete_scalar_arrays() {}
-#endif
 
   //obsolete?
   bool get(std::ostream& os) const override { return false; }

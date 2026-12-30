@@ -6,7 +6,7 @@
 //
 // File developed by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.cpp
+// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.cpp (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "EnergyDensityInput.h"
@@ -23,7 +23,7 @@ EnergyDensityInput::EnergyDensityInput(xmlNodePtr cur)
   setIfInInput(dynamic_, "dynamic");
   setIfInInput(static_, "static");
   setIfInInput(ion_points_, "ion_points");
-  setIfInInput(ref_points_input_, "reference_points");
+  setIfInInput(ref_points_input_, "referencepoints");
 }
 
 std::vector<SpaceGridInput> EnergyDensityInput::get_space_grid_inputs() const

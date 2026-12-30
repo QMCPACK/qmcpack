@@ -61,7 +61,9 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
       myConst(0.0),
       ComputeForces(computeForces),
       quasi2d(LRCoulombSingleton::this_lr_type == LRCoulombSingleton::QUASI2D),
-      Ps(ref),
+      wigner_seitz_radius_(ref.getLattice().WignerSeitzRadius),
+      k_shell_(quasi2d ? ref.getSimulationCell().getKLists().getKShell() : std::vector<int>{}),
+      Ps(active ? nullptr : &ref),
       use_offload_(active && !computeForces && use_offload),
       offload_dist_rows_(offload_dist_rows),
       d_aa_ID(ref.addTable(ref, DTModes::ALL_OFF)),
@@ -74,8 +76,6 @@ CoulombPBCAA::CoulombPBCAA(ParticleSet& ref,
     assert(ref.getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
   ReportEngine PRE("CoulombPBCAA", "CoulombPBCAA");
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ref);
   PtclRefName = ref.getDistTable(d_aa_ID).getName();
 
   initBreakup(ref);
@@ -101,34 +101,34 @@ void CoulombPBCAA::inactiveInitialization(ParticleSet& ref)
   ewaldref::PosArray p_coords;
   ewaldref::ChargeArray charges;
 
-  cell_axes = Ps.getLattice().R;
+  cell_axes = ref.getLattice().R;
 
   p_coords.resize(NumCenters);
   charges.resize(NumCenters);
   for (int i = 0; i < NumCenters; ++i)
   {
-    p_coords[i] = Ps.R[i];
+    p_coords[i] = ref.R[i];
     charges[i]  = Zat[i];
   }
 
   RealType Vii_ref        = ewaldref::ewaldEnergy(cell_axes, p_coords, charges);
   RealType Vdiff_per_atom = std::abs(value_ - Vii_ref) / NumCenters;
   app_log() << "Checking ion-ion Ewald energy against reference..." << std::endl;
-  if (Vdiff_per_atom > Ps.getLattice().LR_tol)
+  if (Vdiff_per_atom > ref.getLattice().LR_tol)
   {
     std::ostringstream msg;
     msg << std::setprecision(14);
-    msg << "in ion-ion Ewald energy exceeds " << Ps.getLattice().LR_tol << " Ha/atom tolerance." << std::endl;
+    msg << "in ion-ion Ewald energy exceeds " << ref.getLattice().LR_tol << " Ha/atom tolerance." << std::endl;
     msg << std::endl;
     msg << "  Reference ion-ion energy: " << Vii_ref << std::endl;
     msg << "  QMCPACK   ion-ion energy: " << value_ << std::endl;
     msg << "            ion-ion diff  : " << value_ - Vii_ref << std::endl;
     msg << "            diff/atom     : " << (value_ - Vii_ref) / NumCenters << std::endl;
-    msg << "            tolerance     : " << Ps.getLattice().LR_tol << std::endl;
+    msg << "            tolerance     : " << ref.getLattice().LR_tol << std::endl;
     msg << std::endl;
     msg << "Please try increasing the LR_dim_cutoff parameter in the <simulationcell/>" << std::endl;
     msg << "input.  Alternatively, the tolerance can be increased by setting the" << std::endl;
-    msg << "LR_tol parameter in <simulationcell/> to a value greater than " << Ps.getLattice().LR_tol << ". "
+    msg << "LR_tol parameter in <simulationcell/> to a value greater than " << ref.getLattice().LR_tol << ". "
         << std::endl;
     msg << "If you increase the tolerance, please perform careful checks of energy" << std::endl;
     msg << "differences to ensure this error is controlled for your application." << std::endl;
@@ -168,44 +168,11 @@ void CoulombPBCAA::updateSource(ParticleSet& s)
   new_value_ = value_;
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void CoulombPBCAA::contributeParticleQuantities() { request_.contribute_array(name_); }
-
-void CoulombPBCAA::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_);
-  if (streaming_particles_)
-  {
-    V_sample = tm.checkout_real<1>(name_, Ps);
-    if (!is_active)
-      evaluate_sp(Ps);
-  }
-}
-
-void CoulombPBCAA::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-    delete V_sample;
-}
-#endif
-
-void CoulombPBCAA::informOfPerParticleListener()
-{
-  if (use_offload_)
-    throw UniformCommunicateError(
-        "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
-  OperatorBase::informOfPerParticleListener();
-}
 
 CoulombPBCAA::Return_t CoulombPBCAA::evaluate(ParticleSet& P)
 {
   if (is_active)
   {
-#if !defined(REMOVE_TRACEMANAGER)
-    if (streaming_particles_)
-      value_ = evaluate_sp(P);
-    else
-#endif
       value_ = evalLR(P) + evalSR(P) + myConst;
   }
   return value_;
@@ -223,10 +190,6 @@ void CoulombPBCAA::mw_evaluate(const RefVectorWithLeader<OperatorBase>& o_list,
 
   if (use_offload_)
   {
-#if !defined(REMOVE_TRACEMANAGER)
-    if (o_leader.streaming_particles_)
-      throw std::runtime_error("Streaming particles is not supported when offloading in CoulombPBCAA");
-#endif
 
     auto short_range_results = mw_evalSR_offload(o_list, p_list);
 
@@ -250,7 +213,7 @@ void CoulombPBCAA::mw_evaluatePerParticle(const RefVectorWithLeader<OperatorBase
   assert(this == &o_list.getLeader());
   // This may break ion ion for listeners
 
-  auto num_centers = (o_leader.is_active ? p_leader.getTotalNum() : Ps.getTotalNum());
+  auto num_centers = (o_leader.is_active ? p_leader.getTotalNum() : NumCenters);
 
   auto name(o_leader.getName());
   Vector<RealType>& v_sample = o_leader.mw_res_handle_.getResource().v_sample;
@@ -425,7 +388,8 @@ void CoulombPBCAA::evaluateStressDerivs(ParticleSet& P,
   }
   else
   {
-    SymTensor<RealType, OHMMS_DIM> stress_tensor = evaluateStressTensor(Ps);
+    assert(Ps);
+    SymTensor<RealType, OHMMS_DIM> stress_tensor = evaluateStressTensor(*Ps);
     hf_term                                      = ValueType(stress_tensor(mu, nu));
   }
 }
@@ -452,91 +416,24 @@ void CoulombPBCAA::evaluateStressDerivsTensor(ParticleSet& P,
   }
 
   // ion-ion: constant while the ions and the lattice do not change
-  const auto& lattice_R = Ps.getLattice().R;
-  bool cache_ok         = ion_stress_cache_valid_ && ion_stress_cache_R_.size() == Ps.R.size();
+  assert(Ps);
+  const auto& lattice_R = Ps->getLattice().R;
+  bool cache_ok         = ion_stress_cache_valid_ && ion_stress_cache_R_.size() == Ps->R.size();
   for (int mu = 0; cache_ok && mu < OHMMS_DIM; ++mu)
     for (int nu = 0; nu < OHMMS_DIM; ++nu)
       cache_ok = cache_ok && ion_stress_cache_lattice_(mu, nu) == lattice_R(mu, nu);
-  for (int i = 0; cache_ok && i < Ps.R.size(); ++i)
-    cache_ok = ion_stress_cache_R_[i] == Ps.R[i];
+  for (int i = 0; cache_ok && i < Ps->R.size(); ++i)
+    cache_ok = ion_stress_cache_R_[i] == Ps->R[i];
   if (!cache_ok)
   {
-    ion_stress_cache_         = evaluateStressTensor(Ps);
-    ion_stress_cache_R_       = Ps.R;
+    ion_stress_cache_         = evaluateStressTensor(*Ps);
+    ion_stress_cache_R_       = Ps->R;
     ion_stress_cache_lattice_ = lattice_R;
     ion_stress_cache_valid_   = true;
   }
   copy_out(ion_stress_cache_);
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-CoulombPBCAA::Return_t CoulombPBCAA::evaluate_sp(ParticleSet& P)
-{
-  mRealType Vsr              = 0.0;
-  mRealType Vlr              = 0.0;
-  mRealType& Vc              = myConst;
-  Array<RealType, 1>& V_samp = *V_sample;
-  V_samp                     = 0.0;
-  {
-    //SR
-    const auto& d_aa(P.getDistTableAA(d_aa_ID));
-    DistanceTable::DistRow dist(NumCenters);
-    DistanceTable::DisplRow displ(NumCenters);
-    RealType z;
-    for (int ipart = 1; ipart < NumCenters; ipart++)
-    {
-      z = .5 * Zat[ipart];
-      d_aa.evalRow(P, ipart, dist, displ, 0, ipart);
-      for (int jpart = 0; jpart < ipart; ++jpart)
-      {
-        RealType pairpot = z * Zat[jpart] * rVs->splint(dist[jpart]) / dist[jpart];
-        V_samp(ipart) += pairpot;
-        V_samp(jpart) += pairpot;
-        Vsr += pairpot;
-      }
-    }
-    Vsr *= 2.0;
-  }
-  {
-    //LR
-    const StructFact& PtclRhoK(P.getSK());
-    if (PtclRhoK.SuperCellEnum == SUPERCELL_SLAB)
-    {
-      APP_ABORT("CoulombPBCAA::evaluate_sp single particle traces have not been implemented for slab geometry");
-    }
-    else
-    {
-      Vlr = lr_aa_->evaluatePerParticle(P, P, Zat, Zspec, V_samp.data());
-    }
-  }
-  for (int i = 0; i < V_samp.size(); ++i)
-    V_samp(i) += V_const(i);
-  value_ = Vsr + Vlr + Vc;
-#if defined(TRACE_CHECK)
-  RealType Vlrnow = evalLR(P);
-  RealType Vsrnow = evalSR(P);
-  RealType Vcnow  = myConst;
-  RealType Vnow   = Vlrnow + Vsrnow + Vcnow;
-  RealType Vsum   = V_samp.sum();
-  RealType Vcsum  = V_const.sum();
-  if (std::abs(Vsum - Vnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: CoulombPBCAA::evaluate()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-  if (std::abs(Vcsum - Vcnow) > TraceManager::trace_tol)
-  {
-    app_log() << "accumtest: CoulombPBCAA::evalConsts()" << std::endl;
-    app_log() << "accumtest:   tot:" << Vcnow << std::endl;
-    app_log() << "accumtest:   sum:" << Vcsum << std::endl;
-    APP_ABORT("Trace check failed");
-  }
-#endif
-  return value_;
-}
-#endif
 
 void CoulombPBCAA::initBreakup(ParticleSet& ref_pset)
 {
@@ -547,9 +444,6 @@ void CoulombPBCAA::initBreakup(ParticleSet& ref_pset)
   NumCenters       = ref_pset.getTotalNum();
   NumSpecies       = tspecies.TotalNum;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  V_const.resize(NumCenters);
-#endif
 
   Zspec.resize(NumSpecies);
   NofSpecies.resize(NumSpecies);
@@ -693,7 +587,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       app_log() << "   1/V vsr_k0 = " << vs_k0 << std::endl;
     }
     // make sure we can ignore the short-range Madelung sum
-    mRealType Rws           = Ps.getLattice().WignerSeitzRadius;
+    mRealType Rws           = wigner_seitz_radius_;
     mRealType rvsr_at_image = Rws * lr_aa_->evaluate(Rws, 1.0 / Rws);
     if (rvsr_at_image > 1e-6)
     {
@@ -704,7 +598,7 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       throw std::runtime_error(msg.str());
     }
     // perform long-range Madelung sum
-    v1 = lr_aa_->evaluate_slab_r0(Ps.getSimulationCell().getKLists().getKShell());
+    v1 = lr_aa_->evaluate_slab_r0(k_shell_);
     if (report)
       app_log() << "   LR Madelung = " << v1 << std::endl;
     madelung_constant_ = 0.5 * (v1 - vl_r0);
@@ -712,15 +606,9 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
   }
   else // group background term together with Madelung vsr_k0 part
   {
-#if !defined(REMOVE_TRACEMANAGER)
-    V_const = 0.0;
-#endif
     for (int ipart = 0; ipart < NumCenters; ipart++)
     {
       v1 = -.5 * Zat[ipart] * Zat[ipart] * vl_r0;
-#if !defined(REMOVE_TRACEMANAGER)
-      V_const(ipart) += v1;
-#endif
       Consts += v1;
     }
     if (report)
@@ -736,9 +624,6 @@ CoulombPBCAA::Return_t CoulombPBCAA::evalConsts(bool report)
       for (int spec = 0; spec < NumSpecies; spec++)
         v1 += NofSpecies[spec] * Zspec[spec];
       v1 *= -.5 * Zat[ipart] * vs_k0;
-#if !defined(REMOVE_TRACEMANAGER)
-      V_const(ipart) += v1;
-#endif
       Consts += v1;
     }
     if (report)
@@ -976,11 +861,16 @@ void CoulombPBCAA::evalPerParticleConsts(Vector<RealType>& pp_consts) const
   }
 }
 
-void CoulombPBCAA::createResource(ResourceCollection& collection) const
+void CoulombPBCAA::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<CoulombPBCAAMultiWalkerResource>();
-  if (hasListener())
+  if (has_per_particle_listener)
+  {
+    if (use_offload_)
+      throw UniformCommunicateError(
+          "CoulombPBCAA cannot support omptarget and per particle reporting, set CoulombPBCAA and ParticleSet A to no!");
     evalPerParticleConsts(new_res->pp_consts);
+  }
   auto resource_index = collection.addResource(std::move(new_res));
 }
 

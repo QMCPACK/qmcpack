@@ -102,11 +102,11 @@ void test_LiH_msd(const std::string& spo_xml_string,
             << std::endl;
   CHECK(std::complex<double>(twf.getLogPsi(), twf.getPhase()) ==
         LogComplexApprox(std::complex<double>(-7.646027846242066, 3.141592653589793)));
-  CHECK(elec_.G[0][0] == ValueApprox(-2.181896934));
-  CHECK(elec_.G[1][1] == ValueApprox(0.120821033));
-  CHECK(elec_.G[2][2] == ValueApprox(1.2765987657));
-  CHECK(elec_.L[0] == ValueApprox(-15.460736911));
-  CHECK(elec_.L[3] == ValueApprox(-0.328013327566));
+  CHECK(twf.getG()[0][0] == ValueApprox(-2.181896934));
+  CHECK(twf.getG()[1][1] == ValueApprox(0.120821033));
+  CHECK(twf.getG()[2][2] == ValueApprox(1.2765987657));
+  CHECK(twf.getL()[0] == ValueApprox(-15.460736911));
+  CHECK(twf.getL()[3] == ValueApprox(-0.328013327566));
 
   if (msd_refvec.size() == 1)
   {
@@ -220,11 +220,11 @@ void test_LiH_msd(const std::string& spo_xml_string,
               << std::endl;
     CHECK(std::complex<double>(twf.getLogPsi(), twf.getPhase()) ==
           LogComplexApprox(std::complex<double>(-7.803347327300154, 0.0)));
-    CHECK(elec_.G[0][0] == ValueApprox(1.63020975849953));
-    CHECK(elec_.G[1][1] == ValueApprox(-1.795375999646262));
-    CHECK(elec_.G[2][2] == ValueApprox(1.215768958589418));
-    CHECK(elec_.L[0] == ValueApprox(-21.84021387509693));
-    CHECK(elec_.L[3] == ValueApprox(-1.332448295858972));
+    CHECK(twf.getG()[0][0] == ValueApprox(1.63020975849953));
+    CHECK(twf.getG()[1][1] == ValueApprox(-1.795375999646262));
+    CHECK(twf.getG()[2][2] == ValueApprox(1.215768958589418));
+    CHECK(twf.getL()[0] == ValueApprox(-21.84021387509693));
+    CHECK(twf.getL()[3] == ValueApprox(-1.332448295858972));
   }
 
   // testing batched interfaces
@@ -811,7 +811,7 @@ void test_high_excitation_msd(const std::string& algorithm)
     // Group 0 (up spin)
     twf.prepareGroup(elec_, 0);
     const GradType g1_before = twf.evalGrad(elec_, 1);
-    checkGrad(g1_before, elec_ref.G[1]);
+    checkGrad(g1_before, twf_ref->getG()[1]);
 
     // 1) Proposed calcRatio + rejectMove must have zero side effects
     {
@@ -842,7 +842,7 @@ void test_high_excitation_msd(const std::string& algorithm)
       GradType g_new;
       const PsiValue r = twf.calcRatioGrad(elec_, 1, g_new);
       CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
-      checkGrad(g_new, elec_ref.G[1]);
+      checkGrad(g_new, twf_ref->getG()[1]);
       twf.rejectMove(1);
       elec_.rejectMove(1);
 
@@ -863,11 +863,11 @@ void test_high_excitation_msd(const std::string& algorithm)
       GradType g_new;
       const PsiValue r = twf.calcRatioGrad(elec_, 0, g_new);
       CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
-      checkGrad(g_new, elec_ref.G[0]);
+      checkGrad(g_new, twf_ref->getG()[0]);
       twf.acceptMove(elec_, 0);
       elec_.acceptMove(0);
       cur_log = checkLogMatchesRef(elec_, twf);
-      checkGrad(twf.evalGrad(elec_, 0), elec_ref.G[0]);
+      checkGrad(twf.evalGrad(elec_, 0), twf_ref->getG()[0]);
     }
     {
       const PosType disp(-0.08, 0.15, 0.06);
@@ -884,7 +884,7 @@ void test_high_excitation_msd(const std::string& algorithm)
       elec_.acceptMove(3);
       cur_log = checkLogMatchesRef(elec_, twf);
       // After a ratio-only acceptMove, dpsiM[3] is not updated, so verify evalGrad on another electron (4)
-      checkGrad(twf.evalGrad(elec_, 4), elec_ref.G[4]);
+      checkGrad(twf.evalGrad(elec_, 4), twf_ref->getG()[4]);
     }
     {
       // Reject then accept on electron 5
@@ -905,16 +905,16 @@ void test_high_excitation_msd(const std::string& algorithm)
       GradType g_new;
       const PsiValue r = twf.calcRatioGrad(elec_, 5, g_new);
       CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
-      checkGrad(g_new, elec_ref.G[5]);
+      checkGrad(g_new, twf_ref->getG()[5]);
       twf.acceptMove(elec_, 5);
       elec_.acceptMove(5);
       cur_log = checkLogMatchesRef(elec_, twf);
-      checkGrad(twf.evalGrad(elec_, 5), elec_ref.G[5]);
+      checkGrad(twf.evalGrad(elec_, 5), twf_ref->getG()[5]);
     }
 
     // 4) Switch to group 1 (down spin) without calling evaluateLog
     twf.prepareGroup(elec_, 1);
-    checkGrad(twf.evalGrad(elec_, 6), elec_ref.G[6]);
+    checkGrad(twf.evalGrad(elec_, 6), twf_ref->getG()[6]);
 
     {
       const PosType disp(0.09, -0.13, 0.05);
@@ -928,11 +928,11 @@ void test_high_excitation_msd(const std::string& algorithm)
       GradType g_new;
       const PsiValue r = twf.calcRatioGrad(elec_, 6, g_new);
       CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
-      checkGrad(g_new, elec_ref.G[6]);
+      checkGrad(g_new, twf_ref->getG()[6]);
       twf.acceptMove(elec_, 6);
       elec_.acceptMove(6);
       cur_log = checkLogMatchesRef(elec_, twf);
-      checkGrad(twf.evalGrad(elec_, 6), elec_ref.G[6]);
+      checkGrad(twf.evalGrad(elec_, 6), twf_ref->getG()[6]);
     }
     {
       const PosType disp(-0.07, 0.08, -0.11);
@@ -949,12 +949,12 @@ void test_high_excitation_msd(const std::string& algorithm)
       elec_.acceptMove(11);
       cur_log = checkLogMatchesRef(elec_, twf);
       // Verify evalGrad on another down-spin electron (10) after ratio-only acceptMove on electron 11
-      checkGrad(twf.evalGrad(elec_, 10), elec_ref.G[10]);
+      checkGrad(twf.evalGrad(elec_, 10), twf_ref->getG()[10]);
     }
 
     // Switch back to group 0 and check evalGrad
     twf.prepareGroup(elec_, 0);
-    checkGrad(twf.evalGrad(elec_, 2), elec_ref.G[2]);
+    checkGrad(twf.evalGrad(elec_, 2), twf_ref->getG()[2]);
 
     // 5) NLPP evaluateRatios after accepted moves (both up and down electrons)
     for (int ref_ptcl : {2, 8})
@@ -1020,7 +1020,7 @@ void test_high_excitation_msd(const std::string& algorithm)
     GradType g_new;
     const PsiValue r = twf.calcRatioGrad(elec_, 0, g_new);
     CHECK(r == ValueApprox(exp_ratio).epsilon(eps));
-    checkGrad(g_new, elec_ref.G[0]);
+    checkGrad(g_new, twf_ref->getG()[0]);
     twf.rejectMove(0);
     elec_.rejectMove(0);
   }

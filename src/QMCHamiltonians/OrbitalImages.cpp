@@ -20,16 +20,17 @@
 namespace qmcplusplus
 {
 OrbitalImages::OrbitalImages(ParticleSet& P, const PSPool& PSP, Communicate& mpicomm, const SPOMap& spomap)
-    : psetpool(PSP), sposet_indices(std::make_shared<std::vector<std::vector<int>>>()), spomap_(spomap), comm_(mpicomm)
-{
-  //keep the electron particle to get the cell later, if necessary
-  Peln = &P;
-}
+    : psetpool(PSP),
+      peln_lattice_(P.getLattice()),
+      sposet_indices(std::make_shared<std::vector<std::vector<int>>>()),
+      spomap_(spomap),
+      comm_(mpicomm)
+{}
 
 OrbitalImages::OrbitalImages(const OrbitalImages& other)
     : OperatorBase(other),
       psetpool(other.psetpool),
-      Peln(other.Peln),
+      peln_lattice_(other.peln_lattice_),
       Pion(other.Pion),
       format(other.format),
       value_types(other.value_types),
@@ -57,12 +58,10 @@ OrbitalImages::OrbitalImages(const OrbitalImages& other)
     sposets.push_back(element->makeClone());
 }
 
-std::unique_ptr<OperatorBase> OrbitalImages::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> OrbitalImages::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   //cloning shouldn't strictly be necessary, but do it right just in case
-  std::unique_ptr<OrbitalImages> clone = std::make_unique<OrbitalImages>(*this);
-  clone->Peln                          = &qp;
-  return clone;
+  return std::make_unique<OrbitalImages>(*this);
 }
 
 
@@ -241,7 +240,7 @@ bool OrbitalImages::put(xmlNodePtr cur)
       APP_ABORT("OrbitalImages::put  must provide corner or center");
   }
   else
-    cell = Peln->getLattice();
+    cell = peln_lattice_;
 
   //calculate the cell corner in the case that the cell center is provided
   if (have_center)
@@ -484,7 +483,7 @@ void OrbitalImages::write_orbital_xsf(const std::string& sponame,
   //get the cell containing the ion positions
   //  assume the evaluation cell if any boundaries are open
   ParticleSet& Pc       = *Pion;
-  const Lattice_t& Lbox = Peln->getLattice().SuperCellEnum == SUPERCELL_BULK ? Peln->getLattice() : cell;
+  const Lattice_t& Lbox = peln_lattice_.SuperCellEnum == SUPERCELL_BULK ? peln_lattice_ : cell;
 
   //open the file
   std::ofstream file;

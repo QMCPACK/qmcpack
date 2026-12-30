@@ -77,6 +77,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_SHORT_SCALARS #VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_2x1x1_ground_pp-msd_lcao_hf_noj_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD_excited"
+    INPUT_FILE vmc_short_ground_noj_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_SHORT_SCALARS #VMC
+  )
+
   #Data generated using utils/make_ref_data.sh  diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_LONG vmc_long_ground_noj.s000.scalar.dat  qmc_ref_ground_long_noj.s000.scalar.dat
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_LONG_SCALARS "totenergy" "-21.3657227937065 0.025316995774")
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_LONG_SCALARS "variance" "4.173318575244 0.129185833591")
@@ -91,6 +100,15 @@ if(QMC_COMPLEX)
     BASE_NAME long-diamondC_2x1x1_ground_pp-msd_lcao_hf_noj_cplx-vmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD_excited"
     INPUT_FILE vmc_long_ground_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_LONG_SCALARS #VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME long-diamondC_2x1x1_ground_pp-msd_lcao_hf_noj_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD_excited"
+    INPUT_FILE vmc_long_ground_noj_batch.in.xml
     THREADS 16
     SERIES 0
     SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_GROUND_LONG_SCALARS #VMC
@@ -115,6 +133,15 @@ if(QMC_COMPLEX)
     SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_LONG_SCALARS #VMC
   )
 
+  qmc_run_and_check(
+    BASE_NAME long-diamondC_2x1x1_excited_pp-msd_lcao_hf_noj_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD_excited"
+    INPUT_FILE vmc_long_excited_noj_batch.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_LONG_SCALARS #VMC
+  )
+
   #Data generated using utils/make_ref_data.sh diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_SHORT vmc_short_excited_noj.s000.scalar.dat  qmc_ref_excited_long.s000.scalar.dat
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_SHORT_SCALARS "totenergy" "-20.7021278060674 0.053373569209")
   list(APPEND diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_SHORT_SCALARS "variance" "4.153573777819 0.5")
@@ -129,6 +156,15 @@ if(QMC_COMPLEX)
     BASE_NAME short-diamondC_2x1x1_excited_pp-msd_lcao_hf_noj_cplx-vmc
     BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD_excited"
     INPUT_FILE vmc_short_excited_noj.in.xml
+    THREADS 16
+    SERIES 0
+    SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_SHORT_SCALARS #VMC
+  )
+
+  qmc_run_and_check(
+    BASE_NAME short-diamondC_2x1x1_excited_pp-msd_lcao_hf_noj_cplx-vmcbatch
+    BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/diamondC_2x1x1-Gaussian_pp_cplx_MSD_excited"
+    INPUT_FILE vmc_short_excited_noj_batch.in.xml
     THREADS 16
     SERIES 0
     SCALAR_VALUES diamondC_2x1x1-Gaussian_pp_cplx_MSD_EXCITED_SHORT_SCALARS #VMC

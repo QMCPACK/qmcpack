@@ -11,6 +11,15 @@ qmc_run_and_check(
   SCALAR_VALUES HCP_BE_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME short-hcpBe_1x1x1_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/hcpBe_1x1x1_pp"
+  INPUT_FILE qmc_short_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES HCP_BE_SCALARS # VMC
+)
+
 #
 # Long test
 #
@@ -23,6 +32,15 @@ qmc_run_and_check(
   BASE_NAME long-hcpBe_1x1x1_pp-sd_jas-vmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/hcpBe_1x1x1_pp"
   INPUT_FILE qmc_long.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_HCP_BE_SCALARS # VMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-hcpBe_1x1x1_pp-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/hcpBe_1x1x1_pp"
+  INPUT_FILE qmc_long_batch.in.xml
   THREADS 16
   SERIES 0
   SCALAR_VALUES LONG_HCP_BE_SCALARS # VMC

@@ -40,10 +40,6 @@
 #include "QMCHamiltonians/SpinDensity.h"
 #include "QMCHamiltonians/SelfHealingOverlapLegacy.h"
 #include "QMCHamiltonians/OrbitalImages.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "QMCHamiltonians/EnergyDensityEstimator.h"
-#include "QMCHamiltonians/DensityMatrices1B.h"
-#endif
 #if OHMMS_DIM == 3
 #include "QMCHamiltonians/ChiesaCorrection.h"
 #include "QMCHamiltonians/SkAllEstimator.h"
@@ -261,44 +257,12 @@ bool HamiltonianFactory::build(xmlNodePtr cur)
           targetH->addOperator(std::move(apot), potName, false);
         }
       }
-#if !defined(REMOVE_TRACEMANAGER)
-      else if (potType == "energydensity" || potType == "EnergyDensity")
+      else if (potType == "energydensity" || potType == "EnergyDensity" || potType == "dm1b")
       {
-        app_log() << "  Adding EnergyDensityEstimator" << std::endl;
-        std::unique_ptr<EnergyDensityEstimator> apot = std::make_unique<EnergyDensityEstimator>(ptclPool, defaultKE);
-        apot->put(element);
-        targetH->addOperator(std::move(apot), potName, false);
+        throw UniformCommunicateError("Legacy Hamiltonian estimator '" + potType +
+                                      "' has been removed along with TraceManager. Use the batched estimator in "
+                                      "<qmc> / <estimators> instead.");
       }
-      else if (potType == "dm1b")
-      {
-        app_log() << "  Adding DensityMatrices1B" << std::endl;
-        std::string source = "";
-        OhmmsAttributeSet attrib;
-        attrib.add(source, "source");
-        attrib.put(element);
-        auto pit(ptclPool.find(source));
-        ParticleSet* Pc = nullptr;
-        if (source == "")
-          Pc = nullptr;
-        else if (pit != ptclPool.end())
-          Pc = pit->second.get();
-        else
-        {
-          APP_ABORT("Unknown source \"" + source + "\" for DensityMatrices1B");
-        }
-        if (!psi_optional_)
-          throw UniformCommunicateError(
-              "One-body density matrix estimator requires an explicitly associated wavefunction. Please specify the "
-              "wavefunction attribute of the hamiltonian node in the xml input.");
-        else
-        {
-          std::unique_ptr<DensityMatrices1B> apot =
-              std::make_unique<DensityMatrices1B>(targetPtcl, psi_optional_->get().getSPOMap(), Pc);
-          apot->put(element);
-          targetH->addOperator(std::move(apot), potName, false);
-        }
-      }
-#endif
       else if (potType == "sk")
       {
         if (PBCType) //only if perioidic

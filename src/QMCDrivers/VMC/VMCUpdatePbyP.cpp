@@ -17,11 +17,6 @@
 #include "VMCUpdatePbyP.h"
 #include "QMCDrivers/DriftOperators.h"
 #include "Concurrency/OpenMP.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 
 
 namespace qmcplusplus
@@ -121,6 +116,8 @@ void VMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
   if (debug_checks_ & DriverDebugChecks::CHECKGL_AFTER_MOVES)
     checkLogAndGL(W, Psi, "checkGL_after_moves");
   W.saveWalker(thisWalker);
+  thisWalker.G = Psi.getG();
+  thisWalker.L = Psi.getL();
   buffer_timer_.stop();
   // end PbyP moves
   hamiltonian_timer_.start();
@@ -131,9 +128,6 @@ void VMCUpdatePbyP::advanceWalker(Walker_t& thisWalker, bool recompute)
   H.auxHevaluate(Psi, W, thisWalker);
   H.saveProperty(thisWalker.getPropertyBase());
   collectables_timer_.stop();
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->buffer_sample(W.current_step);
-#endif
   if (wlog_collector)
     wlog_collector->collect(thisWalker, W, Psi, H);
   if (!moved)

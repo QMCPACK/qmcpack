@@ -173,20 +173,17 @@ void SlaterDet::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
                                                                 dhpsioverpsi);
 }
 
-SlaterDet::LogValue SlaterDet::evaluateLog(const ParticleSet& P,
-                                           ParticleSet::ParticleGradient& G,
-                                           ParticleSet::ParticleLaplacian& L)
+SlaterDet::LogValue SlaterDet::evaluateLog(const ParticleSet& P, LogGL& log_gl)
 {
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->evaluateLog(P, G, L);
+    log_value_ += Dets[i]->evaluateLog(P, log_gl);
   return log_value_;
 }
 
 void SlaterDet::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                const RefVectorWithLeader<ParticleSet>& p_list,
-                               const RefVector<ParticleSet::ParticleGradient>& G_list,
-                               const RefVector<ParticleSet::ParticleLaplacian>& L_list) const
+                               const RefVector<LogGL>& log_gl_list) const
 {
   constexpr LogValue czero(0);
 
@@ -196,27 +193,23 @@ void SlaterDet::mw_evaluateLog(const RefVectorWithLeader<WaveFunctionComponent>&
   for (int i = 0; i < Dets.size(); ++i)
   {
     const auto Det_list(extract_DetRef_list(wfc_list, i));
-    Dets[i]->mw_evaluateLog(Det_list, p_list, G_list, L_list);
+    Dets[i]->mw_evaluateLog(Det_list, p_list, log_gl_list);
     for (int iw = 0; iw < wfc_list.size(); iw++)
       wfc_list.getCastedElement<SlaterDet>(iw).log_value_ += Det_list[iw].get_log_value();
   }
 }
 
-SlaterDet::LogValue SlaterDet::evaluateGL(const ParticleSet& P,
-                                          ParticleSet::ParticleGradient& G,
-                                          ParticleSet::ParticleLaplacian& L,
-                                          bool from_scratch)
+SlaterDet::LogValue SlaterDet::evaluateGL(const ParticleSet& P, LogGL& log_gl, bool from_scratch)
 {
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->evaluateGL(P, G, L, from_scratch);
+    log_value_ += Dets[i]->evaluateGL(P, log_gl, from_scratch);
   return log_value_;
 }
 
 void SlaterDet::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                               const RefVectorWithLeader<ParticleSet>& p_list,
-                              const RefVector<ParticleSet::ParticleGradient>& G_list,
-                              const RefVector<ParticleSet::ParticleLaplacian>& L_list,
+                              const RefVector<LogGL>& log_gl_list,
                               bool fromscratch) const
 {
   constexpr LogValue czero(0);
@@ -227,7 +220,7 @@ void SlaterDet::mw_evaluateGL(const RefVectorWithLeader<WaveFunctionComponent>& 
   for (int i = 0; i < Dets.size(); ++i)
   {
     const auto Det_list(extract_DetRef_list(wfc_list, i));
-    Dets[i]->mw_evaluateGL(Det_list, p_list, G_list, L_list, fromscratch);
+    Dets[i]->mw_evaluateGL(Det_list, p_list, log_gl_list, fromscratch);
     for (int iw = 0; iw < wfc_list.size(); iw++)
       wfc_list.getCastedElement<SlaterDet>(iw).log_value_ += Det_list[iw].get_log_value();
   }
@@ -331,12 +324,12 @@ void SlaterDet::registerData(ParticleSet& P, WFBufferType& buf)
   DEBUG_PSIBUFFER(" SlaterDet::registerData ", buf.current());
 }
 
-SlaterDet::LogValue SlaterDet::updateBuffer(ParticleSet& P, WFBufferType& buf, bool fromscratch)
+SlaterDet::LogValue SlaterDet::updateBuffer(ParticleSet& P, LogGL& log_gl, WFBufferType& buf, bool fromscratch)
 {
   DEBUG_PSIBUFFER(" SlaterDet::updateBuffer ", buf.current());
   log_value_ = 0.0;
   for (int i = 0; i < Dets.size(); ++i)
-    log_value_ += Dets[i]->updateBuffer(P, buf, fromscratch);
+    log_value_ += Dets[i]->updateBuffer(P, log_gl, buf, fromscratch);
   DEBUG_PSIBUFFER(" SlaterDet::updateBuffer ", buf.current());
   return log_value_;
 }
@@ -478,12 +471,13 @@ void SlaterDet::mw_calcRatio(const RefVectorWithLeader<WaveFunctionComponent>& w
 }
 
 void SlaterDet::evaluateDerivatives(ParticleSet& P,
+                                    const LogGL& log_gl,
                                     const OptVariables& active,
                                     Vector<ValueType>& dlogpsi,
                                     Vector<ValueType>& dhpsioverpsi)
 {
   for (int i = 0; i < Dets.size(); i++)
-    Dets[i]->evaluateDerivatives(P, active, dlogpsi, dhpsioverpsi);
+    Dets[i]->evaluateDerivatives(P, log_gl, active, dlogpsi, dhpsioverpsi);
 }
 
 void SlaterDet::evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi)

@@ -9,9 +9,11 @@
 // File created by: Mark Dewing, mdewing@anl.gov Argonne National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
+#include <iomanip>
 #include <sstream>
 
 #include "Platforms/Host/OutputManager.h"
+#include "Platforms/Host/ScopedStreamFormat.h"
 
 namespace qmcplusplus
 {
@@ -142,6 +144,29 @@ TEST_CASE("OutputManager shutoff", "[utilities]")
   REQUIRE(app_out.str() == "");
   REQUIRE(err_out.str() == "");
   REQUIRE(debug_out.str() == "");
+}
+
+TEST_CASE("ScopedStreamFormat restores stream state", "[utilities]")
+{
+  std::ostringstream os;
+  os << std::fixed << std::setprecision(4) << std::setfill('*');
+  const auto orig_flags = os.flags();
+  const auto orig_prec  = os.precision();
+  const char orig_fill  = os.fill();
+
+  {
+    ScopedStreamFormat fmt_guard(os);
+    os << std::scientific << std::setprecision(1) << std::setfill('0') << 1e-8;
+    CHECK(os.str() == "1.0e-08");
+  }
+
+  CHECK(os.flags() == orig_flags);
+  CHECK(os.precision() == orig_prec);
+  CHECK(os.fill() == orig_fill);
+
+  os.str("");
+  os << std::setw(8) << 1.25;
+  CHECK(os.str() == "**1.2500");
 }
 
 } // namespace qmcplusplus

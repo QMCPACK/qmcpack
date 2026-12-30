@@ -58,8 +58,6 @@ class ParticleSet : public QMCTraits, public OhmmsElementBase, public PtclOnLatt
 public:
   /// walker type
   using Walker_t = Walker<QMCTraits, PtclOnLatticeTraits>;
-  /// container type to store the property
-  using PropertyContainer_t = Walker_t::PropertyContainer_t;
   /// buffer type for a serialized buffer
   using Buffer_t = PooledData<RealType>;
 
@@ -80,10 +78,6 @@ public:
   ParticlePos R;
   ///internal spin variables for dynamical spin calculations
   ParticleScalar spins;
-  ///gradients of the particles
-  ParticleGradient G;
-  ///laplacians of the particles
-  ParticleLaplacian L;
   ///charge of each particle
   ParticleScalar Z;
 
@@ -110,14 +104,7 @@ public:
    */
   PropertySetType PropertyList;
 
-  /** properties of the current walker
-   *
-   * The internal order is identical to PropertyList, which holds
-   * the matching names.
-   */
-  PropertyContainer_t Properties;
-
-  /** observables in addition to those registered in Properties/PropertyList
+  /** observables in addition to those registered in PropertyList
    *
    * Such observables as density, gofr, sk are not stored per walker but
    * collected during QMC iterations.
@@ -460,14 +447,14 @@ public:
 
   /** save this to awalker
    *
-   *  just the R, G, and L
+   *  just the R and spins
    *  More duplicate data that makes code difficult to reason about should be removed.
    */
   void saveWalker(Walker_t& awalker);
 
   /** batched version of saveWalker
    *
-   *  just the R, G, and L
+   *  just the R and spins
    */
   static void mw_saveWalker(const RefVectorWithLeader<ParticleSet>& psets, const RefVector<Walker_t>& walkers);
 
@@ -482,18 +469,6 @@ public:
   void donePbyP(bool skipSK = false);
   /// batched version of donePbyP
   static void mw_donePbyP(const RefVectorWithLeader<ParticleSet>& p_list, bool skipSK = false);
-
-  ///return the address of the values of Hamiltonian terms
-  inline FullPrecRealType* restrict getPropertyBase() { return Properties.data(); }
-
-  ///return the address of the values of Hamiltonian terms
-  inline const FullPrecRealType* restrict getPropertyBase() const { return Properties.data(); }
-
-  ///return the address of the i-th properties
-  inline FullPrecRealType* restrict getPropertyBase(int i) { return Properties[i]; }
-
-  ///return the address of the i-th properties
-  inline const FullPrecRealType* restrict getPropertyBase(int i) const { return Properties[i]; }
 
   inline void setTwist(const SingleParticlePos& t) { myTwist = t; }
   inline const SingleParticlePos& getTwist() const { return myTwist; }
@@ -516,8 +491,6 @@ public:
     R.clear();
     spins.clear();
     GroupID.clear();
-    G.clear();
-    L.clear();
     Z.clear();
 
     coordinates_->resize(0);
@@ -678,8 +651,6 @@ protected:
     R.resize(numPtcl);
     spins.resize(numPtcl);
     GroupID.resize(numPtcl);
-    G.resize(numPtcl);
-    L.resize(numPtcl);
     Z.resize(numPtcl);
 
     coordinates_->resize(numPtcl);

@@ -49,8 +49,6 @@ SOECPotential::SOECPotential(ParticleSet& ions,
       vp_(use_VP ? std::make_unique<VirtualParticleSet>(els) : nullptr),
       use_exact_spin_(use_exact_spin)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ion_config_, els);
   my_table_index_ = els.addTable(ion_config_);
   pp_.resize(ion_config_.getTotalNum(), nullptr);
   ppset_.resize(ion_config_.getSpeciesSet().getTotalNum());
@@ -65,8 +63,6 @@ SOECPotential::SOECPotential(const SOECPotential& sopp, ParticleSet& els)
       vp_(sopp.vp_ ? std::make_unique<VirtualParticleSet>(els, sopp.vp_->getNumDistTables()) : nullptr),
       use_exact_spin_(sopp.use_exact_spin_)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ion_config_, els);
   my_table_index_ = els.addTable(ion_config_);
   pp_.resize(ion_config_.getTotalNum(), nullptr);
   ppset_.resize(ion_config_.getSpeciesSet().getTotalNum());
@@ -325,7 +321,7 @@ void SOECPotential::mw_evaluateImpl(const RefVectorWithLeader<OperatorBase>& o_l
   }
 }
 
-std::unique_ptr<OperatorBase> SOECPotential::makeClone(ParticleSet& qp, TrialWaveFunction& psi) const
+std::unique_ptr<OperatorBase> SOECPotential::makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const
 {
   return std::make_unique<SOECPotential>(*this, qp);
 }
@@ -338,7 +334,7 @@ void SOECPotential::addComponent(int groupID, std::unique_ptr<SOECPComponent>&& 
   ppset_[groupID] = std::move(ppot);
 }
 
-void SOECPotential::createResource(ResourceCollection& collection) const
+void SOECPotential::createResource(ResourceCollection& collection, bool has_per_particle_listener) const
 {
   auto new_res = std::make_unique<SOECPotentialMultiWalkerResource>();
   if (vp_)

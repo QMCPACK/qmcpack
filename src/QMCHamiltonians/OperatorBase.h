@@ -29,9 +29,6 @@
 #include "QMCHamiltonians/ObservableHelper.h"
 #include "Containers/MinimalContainers/RecordArray.hpp"
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#endif
 #include "QMCHamiltonians/Listener.hpp"
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 #include <array>
@@ -90,24 +87,6 @@ public:
   ///typedef for SPOMap
   using SPOMap = SPOSet::SPOMap;
 
-  ///enum to denote energy domain of operators
-  enum EnergyDomains
-  {
-    KINETIC = 0,
-    POTENTIAL,
-    NO_ENERGY_DOMAIN
-  };
-
-  enum QuantumDomains
-  {
-    NO_QUANTUM_DOMAIN = 0,
-    CLASSICAL,
-    QUANTUM,
-    CLASSICAL_CLASSICAL,
-    QUANTUM_CLASSICAL,
-    QUANTUM_QUANTUM
-  };
-
   ///enum for update_mode
   enum
   {
@@ -163,14 +142,6 @@ public:
    */
   void setName(const std::string name) noexcept;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  /**
-   * @brief Get request_ member
-   * 
-   * @return TraceRequest& reference to request_
-   */
-  TraceRequest& getRequest() noexcept;
-#endif
 
   //////// PURELY VIRTUAL FUNCTIONS ////////////////
   /** 
@@ -184,7 +155,7 @@ public:
   virtual bool get(std::ostream& os) const = 0;
 
   // TODO: add docs
-  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const = 0;
+  virtual std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const = 0;
 
   //////// VIRTUAL FUNCTIONS ////////////////
 
@@ -286,14 +257,6 @@ public:
                                                    const OptVariables& optvars,
                                                    const RecordArray<ValueType>& dlogpsi,
                                                    RecordArray<ValueType>& dhpsioverpsi) const;
-
-  /**
-   * @brief TODO: add docs
-   * 
-   * @param P 
-   * @return Return_t 
-   */
-  virtual Return_t rejectedMove(ParticleSet& P);
 
   /** 
    * @brief Evaluate the local energy contribution of this component with Toperators updated if requested
@@ -472,7 +435,7 @@ public:
 
    * @param collection 
    */
-  virtual void createResource(ResourceCollection& collection) const;
+  virtual void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const;
 
   /**
    * @brief Acquire a shared resource from a collection
@@ -506,25 +469,6 @@ public:
    */
   virtual void add2Hamiltonian(ParticleSet& qp, TrialWaveFunction& psi, QMCHamiltonian& targetH) const;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  /**
-   * @brief TODO: add docs
-   * 
-   * @param tm 
-   */
-  virtual void getRequiredTraces(TraceManager& tm);
-#endif
-
-  // TODO: add docs
-
-  virtual void informOfPerParticleListener() { has_listener_ = true; }
-
-  bool isClassical() const noexcept;
-  bool isQuantum() const noexcept;
-  bool isClassicalClassical() const noexcept;
-  bool isQuantumClassical() const noexcept;
-  bool isQuantumQuantum() const noexcept;
-
   /** 
    * @brief Return the mode i
    * @param i index among PRIMARY, OPTIMIZABLE, RATIOUPDATE, PHYSICAL
@@ -539,32 +483,6 @@ public:
    */
   bool isNonLocal() const noexcept;
 
-  bool hasListener() const noexcept;
-#if !defined(REMOVE_TRACEMANAGER)
-
-  /**
-   * @brief Make trace quantities available
-   */
-  void contributeTraceQuantities();
-
-  /**
-   * @brief Checkout trace arrays 
-   * Derived classes must guard individual checkouts using request info 
-   * @param tm 
-   */
-  void checkoutTraceQuantities(TraceManager& tm);
-
-  /**
-   * @brief Collect scalar trace data
-   */
-  void collectScalarTraces();
-
-  /**
-   * @brief delete trace arrays
-   */
-  void deleteTraceQuantities();
-#endif
-
 protected:
   ///set the current update mode
   std::bitset<8> update_mode_;
@@ -575,10 +493,6 @@ protected:
   ///name of this object
   std::string name_;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///whether traces are being collected
-  TraceRequest request_;
-#endif
 
   ///starting index of this object
   int my_index_;
@@ -589,10 +503,6 @@ protected:
   ///reference to the current walker
   Walker_t* t_walker_;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  bool streaming_particles_;
-  bool have_required_traces_;
-#endif
 
   /////PURELY VIRTUAL FUNCTIONS
 
@@ -604,38 +514,6 @@ protected:
 
   //////VIRTUAL FUNCTIONS
 
-#if !defined(REMOVE_TRACEMANAGER)
-  virtual void contributeScalarQuantities();
-
-  virtual void checkoutScalarQuantities(TraceManager& tm);
-
-  virtual void collectScalarQuantities();
-
-  virtual void deleteScalarQuantities();
-
-  virtual void contributeParticleQuantities();
-  virtual void checkoutParticleQuantities(TraceManager& tm);
-  virtual void deleteParticleQuantities();
-#endif
-
-  /**
-   * @brief Set the Energy Domain
-   * 
-   * @param edomain 
-   */
-  void setEnergyDomain(EnergyDomains edomain);
-
-  ///set quantum domain
-  void setQuantumDomain(QuantumDomains qdomain);
-
-  ///set quantum domain for one-body operator
-  void oneBodyQuantumDomain(const ParticleSet& P);
-
-  ///set quantum domain for two-body operator
-  void twoBodyQuantumDomain(const ParticleSet& P);
-
-  ///set quantum domain for two-body operator
-  void twoBodyQuantumDomain(const ParticleSet& P1, const ParticleSet& P2);
 
   /**
    * @brief named values to  the property list
@@ -644,30 +522,6 @@ protected:
    * Previously addObservables but it is renamed and a non-virtial function.
    */
   void addValue(PropertySetType& plist);
-
-private:
-#if !defined(REMOVE_TRACEMANAGER)
-  bool streaming_scalars_;
-
-  ///array to store sample value
-  Array<RealType, 1>* value_sample_;
-#endif
-
-  /** Is there a per particle listener
-   *  sadly this is necessary due to state machines
-   */
-  bool has_listener_ = false;
-
-  ///quantum_domain_ of the (particle) operator, default = no_quantum_domain
-  QuantumDomains quantum_domain_;
-  ///energy domain of the operator (kinetic/potential), default = no_energy_domain
-  EnergyDomains energy_domain_;
-
-  ///return whether the energy domain is valid
-  bool energyDomainValid(EnergyDomains edomain) const noexcept;
-
-  ///return whether the quantum domain is valid
-  bool quantumDomainValid(QuantumDomains qdomain) const noexcept;
 };
 
 /** @ingroup hamiltonian
@@ -699,7 +553,7 @@ public:
 
 private:
   inline Return_t evaluate(TrialWaveFunction& psi, ParticleSet& pset) final { return evaluate(pset); }
-  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, TrialWaveFunction& psi) const final
+  inline std::unique_ptr<OperatorBase> makeClone(ParticleSet& pset, const TrialWaveFunction& psi) const final
   {
     return makeClone(pset);
   }

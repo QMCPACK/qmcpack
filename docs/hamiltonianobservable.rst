@@ -1377,11 +1377,11 @@ Additional information:
 -  ``source``: The “target” particleset to measure distances to.
 
 -  ``sgroup``: The “target” particle group to measure distances to. For
-   example, in :ref:`Listing 33 <Listing 33>` the distance from the up
+   example, in :numref:`Listing 33` the distance from the up
    electron (“u”) to the origin of the coordinate system is recorded.
 
 -  ``per_xyz``: Used to record direction-resolved distance. In
-   :ref:`Listing 33 <Listing 33>`, the x,y,z coordinates of the up electron
+   :numref:`Listing 33`, the x,y,z coordinates of the up electron
    will be recorded separately if ``per_xyz=yes``.
 
 -  ``hdf5``: Used to record particle-resolved distances in the h5 file
@@ -1490,6 +1490,10 @@ Additional information:
 -  ``name:`` Must be unique. A dataset with blocked statistical data for
    the energy density will appear in the ``stat.h5`` files labeled as
    ``name``.
+-  ``ion_points:`` With ``static`` and ``ion_points="yes"``, the ion
+   contributions are excluded from the grids. The ``ions/value`` dataset
+   contains weight, kinetic energy (zero for static ions), and potential
+   energy for each ion and block.
 - **Important:** in order for the estimator to work, a traces XML input element (<traces array="yes" write="no"/>) must appear following the <qmcsystem/> element and prior to any <qmc/> element.
 
 .. code-block:: xml

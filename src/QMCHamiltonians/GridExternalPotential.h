@@ -39,27 +39,10 @@ public:
   //functions for physical (hamiltonian component) estimator
   Return_t evaluate(ParticleSet& P) override;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  //traces interface
-  void contributeParticleQuantities() override;
-
-  void checkoutParticleQuantities(TraceManager& tm) override;
-
-  void deleteParticleQuantities() override;
 
 private:
-  Return_t evaluate_sp(ParticleSet& P);
-#endif
-
-private:
-  const ParticleSet& ps_;
-
   std::shared_ptr<UBspline_3d_d> spline_data_;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///single particle trace sample array
-  Array<TraceReal, 1>* v_sample_;
-#endif
 };
 } // namespace qmcplusplus
 #endif

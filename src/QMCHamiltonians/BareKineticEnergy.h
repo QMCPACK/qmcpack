@@ -55,11 +55,6 @@ public:
 
   std::string getClassName() const override;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  void deleteParticleQuantities() override;
-#endif
 
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 
@@ -135,11 +130,8 @@ public:
   void evaluateOneBodyOpMatrixStrainDerivs(ParticleSet& P,
                                            const TWFFastDerivWrapper& psi,
                                            StrainBMatrices& Bstrain) override;
-#if !defined(REMOVE_TRACEMANAGER)
-  Return_t evaluate_sp(ParticleSet& P);
-#endif
 
-  Return_t evaluate_orig(ParticleSet& P);
+  Return_t evaluate_orig(TrialWaveFunction& psi, ParticleSet& P);
 
   /** implements the virtual function.
    *
@@ -149,11 +141,11 @@ public:
 
   bool get(std::ostream& os) const override;
 
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
 
   /** initialize a shared resource and hand it to a collection
    */
-  void createResource(ResourceCollection& collection) const override;
+  void createResource(ResourceCollection& collection, bool has_per_particle_listener = false) const override;
 
   /** acquire a shared resource from a collection
    */
@@ -175,13 +167,6 @@ private:
   ///minus_over_2m_[i] = \f$ -1/2m[i]\f$ for the ith species
   std::vector<FullPrecRealType> minus_over_2m_;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  Array<TraceReal, 1>* t_sample_;
-  Array<TraceComp, 1>* t_sample_comp_;
-  Array<TraceComp, 2>* p_sample_;
-#endif
-
-  ParticleSet& ps_;
 
   struct MultiWalkerResource;
   ResourceHandle<MultiWalkerResource> mw_res_;

@@ -29,7 +29,6 @@ struct StressPBC : public OperatorBase, public ForceBase
   SymTensor<RealType, OHMMS_DIM> stress_eI_const;
 
   ///source particle set
-  ParticleSet& PtclTarg;
   ParticleSet& PtclA;
   ///long-range Handler
   std::unique_ptr<LRHandlerType> AA;
@@ -69,12 +68,12 @@ struct StressPBC : public OperatorBase, public ForceBase
 
   void initBreakup(ParticleSet& P);
 
-  SymTensor<RealType, OHMMS_DIM> evaluateLR_AB(ParticleSet& P);
-  SymTensor<RealType, OHMMS_DIM> evaluateSR_AB(ParticleSet& P_target);
-  SymTensor<RealType, OHMMS_DIM> evaluateSR_AA(ParticleSet& P, int itabSelf);
-  SymTensor<RealType, OHMMS_DIM> evaluateLR_AA(ParticleSet& P);
-  SymTensor<RealType, OHMMS_DIM> evalConsts_AB();
-  SymTensor<RealType, OHMMS_DIM> evalConsts_AA(ParticleSet& P);
+  SymTensor<RealType, OHMMS_DIM> evaluateLR_AB(const ParticleSet& P);
+  SymTensor<RealType, OHMMS_DIM> evaluateSR_AB(const ParticleSet& P_target);
+  SymTensor<RealType, OHMMS_DIM> evaluateSR_AA(const ParticleSet& P, int itabSelf);
+  SymTensor<RealType, OHMMS_DIM> evaluateLR_AA(const ParticleSet& P);
+  SymTensor<RealType, OHMMS_DIM> evalConsts_AB(const ParticleSet& P);
+  SymTensor<RealType, OHMMS_DIM> evalConsts_AA(const ParticleSet& P);
 
   SymTensor<RealType, OHMMS_DIM> evaluateKineticSymTensor(TrialWaveFunction& psi, ParticleSet& P);
 
@@ -88,7 +87,7 @@ struct StressPBC : public OperatorBase, public ForceBase
   void setObservables(PropertySetType& plist) override { setObservablesStress(plist); }
 
   void setParticlePropertyList(PropertySetType& plist, int offset) override { setParticleSetStress(plist, offset); }
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, TrialWaveFunction& psi) const final;
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final;
   bool put(xmlNodePtr cur) override;
 
   bool get(std::ostream& os) const override
@@ -97,11 +96,11 @@ struct StressPBC : public OperatorBase, public ForceBase
     return true;
   }
 
-  void CalculateIonIonStress()
+  void CalculateIonIonStress(const ParticleSet& elns)
   {
     stress_ion_ion_ = evaluateSR_AA(PtclA, ii_table_index) + evaluateLR_AA(PtclA) + evalConsts_AA(PtclA);
-    stress_eI_const += evalConsts_AB();
-    stress_ee_const += evalConsts_AA(PtclTarg);
+    stress_eI_const += evalConsts_AB(elns);
+    stress_ee_const += evalConsts_AA(elns);
   }
 };
 

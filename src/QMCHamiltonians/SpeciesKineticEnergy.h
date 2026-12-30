@@ -23,7 +23,7 @@ namespace qmcplusplus
  *  If hdf5="yes", then data will be added to stat.h5 as well.
  * The sum of every column that starts with skinetic should be equivalent to the Kinetic column.
  */
-class SpeciesKineticEnergy : public OperatorDependsOnlyOnParticleSet
+class SpeciesKineticEnergy : public OperatorBase
 {
 public:
   SpeciesKineticEnergy(ParticleSet& P);
@@ -32,10 +32,10 @@ public:
   bool put(xmlNodePtr cur) override;         // read input xml node, required
   bool get(std::ostream& os) const override; // class description, required
 
-  Return_t evaluate(ParticleSet& P) override;
+  Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 
   // pure virtual functions require overrider
-  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp) const final; // required
+  std::unique_ptr<OperatorBase> makeClone(ParticleSet& qp, const TrialWaveFunction& psi) const final; // required
 
   // allocate multiple columns in scalar.dat
   void addObservables(PropertySetType& plist, BufferType& collectables) override;
@@ -46,7 +46,6 @@ public:
   void registerCollectables(std::vector<ObservableHelper>& h5desc, hdf_archive& file) const override;
 
 private:
-  ParticleSet& tpset; // reference to target particle set
   int num_species;
   std::vector<std::string> species_names;
   std::vector<RealType> species_kinetic, vec_minus_over_2m;

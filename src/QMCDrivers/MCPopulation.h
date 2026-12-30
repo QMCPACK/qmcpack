@@ -64,9 +64,9 @@ private:
   // This is necessary MCPopulation is constructed in a simple call scope in QMCDriverFactory from the legacy MCWalkerConfiguration
   // MCPopulation should have QMCMain scope eventually and the driver will just have a reference to it.
   // Then these too can be references.
-  TrialWaveFunction& trial_wf_;
+  const TrialWaveFunction& trial_wf_;
   ParticleSet& elec_particle_set_;
-  QMCHamiltonian& hamiltonian_;
+  const QMCHamiltonian& hamiltonian_;
   // At the moment these are "clones" but I think this design pattern smells.
   UPtrVector<ParticleSet> walker_elec_particle_sets_;
   UPtrVector<TrialWaveFunction> walker_trial_wavefunctions_;
@@ -97,8 +97,8 @@ public:
   MCPopulation(int num_ranks,
                int this_rank,
                ParticleSet& elecs,
-               TrialWaveFunction& trial_wf,
-               QMCHamiltonian& hamiltonian_);
+               const TrialWaveFunction& trial_wf,
+               const QMCHamiltonian& hamiltonian_);
 
   ~MCPopulation();
   MCPopulation(MCPopulation&)            = delete;
@@ -196,9 +196,7 @@ public:
   const ParticleSet& get_golden_electrons() const { return elec_particle_set_; }
   ParticleSet& get_golden_electrons() { return elec_particle_set_; }
   const TrialWaveFunction& get_golden_twf() const { return trial_wf_; }
-  TrialWaveFunction& get_golden_twf() { return trial_wf_; }
-  // TODO: the fact this is needed is sad remove need for its existence.
-  QMCHamiltonian& get_golden_hamiltonian() { return hamiltonian_; }
+  const QMCHamiltonian& get_golden_hamiltonian() const { return hamiltonian_; }
 
   void set_num_global_walkers(IndexType num_global_walkers) { num_global_walkers_ = num_global_walkers; }
   void set_num_local_walkers(IndexType num_local_walkers) { num_local_walkers_ = num_local_walkers; }
