@@ -59,8 +59,6 @@ CoulombPotential::CoulombPotential(ParticleSet& s, bool active, bool computeForc
       nTargets(s.getTotalNum()),
       ComputeForces(computeForces)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(s, s);
   nCenters = s.getTotalNum();
   prefix_  = "F_AA";
 
@@ -90,8 +88,6 @@ CoulombPotential::CoulombPotential(ParticleSet& s, ParticleSet& t, bool active, 
       nTargets(t.getTotalNum()),
       ComputeForces(false)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(s, t);
   nCenters = s.getTotalNum();
 }
 

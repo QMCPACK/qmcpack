@@ -517,22 +517,6 @@ void QMCHamiltonian::auxHevaluate(TrialWaveFunction& psi,
   }
 }
 
-/** Looks like a hack see DMCBatched.cpp and DMC.cpp weight is used like temporary flag
- *  from DMC.
- */
-void QMCHamiltonian::rejectedMove(ParticleSet& P, Walker_t& ThisWalker)
-{
-  // weight should be 0 from DMC
-  //   since other traced properties will be invalid
-  //   (they will be from the walker moved before this one)
-  //   ThisWalker.rejectedMove();
-  for (int i = 0; i < auxH.size(); ++i)
-  {
-    auxH[i]->setHistories(ThisWalker);
-    RealType sink = auxH[i]->rejectedMove(P);
-  }
-}
-
 QMCHamiltonian::FullPrecRealType QMCHamiltonian::evaluateWithToperator(TrialWaveFunction& psi, ParticleSet& P)
 {
   ScopedTimer local_timer(ham_timer_);
