@@ -34,11 +34,11 @@
 #include "QMCDrivers/CorrelatedSampling/CSVMC.h"
 #include "QMCDrivers/DMC/DMCFactory.h"
 #include "QMCDrivers/RMC/RMCFactory.h"
-#include "VMC/VMCDriverInput.h"
+#include "VMC/VMCInput.h"
 #include "VMC/VMCBatched.h"
-#include "DMC/DMCDriverInput.h"
+#include "DMC/DMCInput.h"
 #include "DMC/DMCBatched.h"
-#include "QMCDrivers/WFOpt/WFOptDriver.h"
+#include "QMCDrivers/WFOpt/WFOpt.h"
 #include "QMCDrivers/WaveFunctionTester.h"
 #include "OhmmsData/AttributeSet.h"
 #include "OhmmsData/ParameterSet.h"
@@ -53,7 +53,7 @@ namespace
 {
 // These checks are temporarily centralized here; input-only move/method
 // validity belongs in src/QMCDrivers/QMCDriverInput.cpp and VMC option validity
-// in src/QMCDrivers/VMC/VMCDriverInput.cpp once those classes are modernized.
+// in src/QMCDrivers/VMC/VMCInput.cpp once those classes are modernized.
 // Factory validation runs in stages because the selected method, both parsed
 // input objects, and particle-system state are resolved at different points
 // before driver construction. Spinor compatibility depends on runtime state.
@@ -69,7 +69,7 @@ void validateBatchedMoveMode(QMCRunType run_type, const std::string& update_mode
     throw UniformCommunicateError("All-particle moves are supported only by batched VMC.");
 }
 
-void validateBatchedVMCOptions(const QMCDriverInput& qmc_input, const VMCDriverInput& vmc_input, bool is_spinor)
+void validateBatchedVMCOptions(const QMCDriverInput& qmc_input, const VMCInput& vmc_input, bool is_spinor)
 {
   if (qmc_input.get_update_mode() != "allp")
     return;
@@ -252,7 +252,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
                     << std::endl;
 
       QMCDriverInput qmcdriver_input;
-      VMCDriverInput vmcdriver_input;
+      VMCInput vmcdriver_input;
       try
       {
         qmcdriver_input.readXML(cur);
@@ -289,7 +289,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
                     << std::endl;
 
       QMCDriverInput qmcdriver_input;
-      DMCDriverInput dmcdriver_input;
+      DMCInput dmcdriver_input;
       try
       {
         qmcdriver_input.readXML(cur);
@@ -332,7 +332,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
                     << std::endl;
 
       QMCDriverInput qmcdriver_input;
-      VMCDriverInput vmcdriver_input;
+      VMCInput vmcdriver_input;
       try
       {
         qmcdriver_input.readXML(cur);
@@ -348,7 +348,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
       if (emi)
         app_warning() << "The batched wavefunction optimization driver ignores global estimator input.";
 
-      auto opt = std::make_unique<WFOptDriver>(project_data_, std::move(qmcdriver_input), std::move(vmcdriver_input),
+      auto opt = std::make_unique<WFOpt>(project_data_, std::move(qmcdriver_input), std::move(vmcdriver_input),
                                                qmc_system,
                                                MCPopulation(comm.size(), comm.rank(), qmc_system, primaryPsi, primaryH),
                                                primaryPsi, RandomNumberControl::getChildrenRefs(),

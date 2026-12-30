@@ -110,7 +110,6 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
   if (!W.makeMoveAllParticlesWithDrift(curhead, drift, deltaR, m_sqrttau))
   {
     ++nReject;
-    H.rejectedMove(W, curhead);
     return;
   }
 
@@ -132,7 +131,6 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
   if (branchEngine->phaseChanged(Psi.getPhaseDiff()))
   {
     ++nReject;
-    H.rejectedMove(W, curhead);
     return;
   }
   RealType eloc       = H.evaluate(Psi, W);
@@ -158,7 +156,6 @@ void RMCUpdateAllWithDrift::advanceWalkersVMC()
   else
   {
     ++nReject;
-    H.rejectedMove(W, curhead);
     return;
   }
 }
@@ -224,7 +221,6 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   if (!W.makeMoveAllParticlesWithDrift(curhead, drift, deltaR, m_sqrttau))
   {
     ++nReject;
-    H.rejectedMove(W, curhead);
     curhead.Age += 1;
     W.reptile->flip();
     return;
@@ -247,7 +243,6 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
   if (branchEngine->phaseChanged(Psi.getPhaseDiff()))
   {
     ++nReject;
-    H.rejectedMove(W, curhead);
     curhead.Age += 1;
     W.reptile->flip();
     return;
@@ -314,7 +309,6 @@ void RMCUpdateAllWithDrift::advanceWalkersRMC()
     curhead.Properties(WP::R2PROPOSED)  = r2proposed;
     lastbead.Properties(WP::R2ACCEPTED) = 0;
     ++nReject;
-    H.rejectedMove(W, curhead);
     curhead.Age += 1;
     W.reptile->flip();
     return;

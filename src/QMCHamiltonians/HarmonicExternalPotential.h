@@ -29,11 +29,7 @@ struct HarmonicExternalPotential : public OperatorDependsOnlyOnParticleSet
 
 
   //construction/destruction
-  HarmonicExternalPotential(ParticleSet& P)
-  {
-    setEnergyDomain(POTENTIAL);
-    oneBodyQuantumDomain(P);
-  }
+  HarmonicExternalPotential(ParticleSet& P) {}
 
   ~HarmonicExternalPotential() override {}
 

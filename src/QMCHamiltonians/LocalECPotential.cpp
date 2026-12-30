@@ -40,8 +40,6 @@ struct LocalECPotential::LocalECPotentialMultiWalkerResource : public Resource
 
 LocalECPotential::LocalECPotential(const ParticleSet& ions, ParticleSet& els) : IonConfig(ions)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(ions, els);
   NumIons      = ions.getTotalNum();
   myTableIndex = els.addTable(ions);
   //allocate null

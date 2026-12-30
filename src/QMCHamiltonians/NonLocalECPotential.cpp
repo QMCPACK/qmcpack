@@ -56,8 +56,6 @@ NonLocalECPotential::NonLocalECPotential(ParticleSet& ions, ParticleSet& els, bo
       vp_(use_VP ? std::make_unique<VirtualParticleSet>(els) : nullptr),
       neighbor_lists(els.getTotalNum(), ions.getTotalNum(), PP)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(IonConfig, els);
   myTableIndex  = els.addTable(IonConfig);
   auto num_ions = IonConfig.getTotalNum();
   PP.resize(num_ions, nullptr);
@@ -81,8 +79,6 @@ NonLocalECPotential::NonLocalECPotential(const NonLocalECPotential& nlpp, Partic
       vp_(nlpp.vp_ ? std::make_unique<VirtualParticleSet>(els, nlpp.vp_->getNumDistTables()) : nullptr),
       neighbor_lists(nlpp.neighbor_lists)
 {
-  setEnergyDomain(POTENTIAL);
-  twoBodyQuantumDomain(IonConfig, els);
   myTableIndex  = els.addTable(IonConfig);
   auto num_ions = IonConfig.getTotalNum();
   PP.resize(num_ions, nullptr);

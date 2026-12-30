@@ -10,17 +10,17 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-#ifndef QMCPLUSPLUS_WFOPTDRIVERINPUT_H
-#define QMCPLUSPLUS_WFOPTDRIVERINPUT_H
+#ifndef QMCPLUSPLUS_WFOPTINPUT_H
+#define QMCPLUSPLUS_WFOPTINPUT_H
 
 #include "OhmmsData/ParameterSet.h"
 
 namespace qmcplusplus
 {
-class WFOptDriverInput
+class WFOptInput
 {
 public:
-  WFOptDriverInput() {}
+  WFOptInput() {}
   void readXML(xmlNodePtr xml_input);
 
 protected:
