@@ -53,10 +53,6 @@ class WFOptTest
 public:
   static const std::string& getEigensolver(const WFOpt& driver) { return driver.eigensolver_; }
   static bool getAutoShiftI(const WFOpt& driver) { return driver.auto_shift_i_; }
-  static QMCTraits::RealType getLastSubspaceDeltaEMin(const WFOpt& driver)
-  {
-    return driver.last_subspace_delta_e_min_;
-  }
   static QMCTraits::RealType computeAdaptiveSubspaceShiftI(QMCTraits::FullPrecRealType variance, int num_samples)
   {
     return WFOpt::computeAdaptiveSubspaceShiftI(variance, num_samples);
@@ -513,6 +509,7 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
       {
         const std::string log = capture.str();
         CHECK(log.find("Using adaptive subspace shift_i = ") != std::string::npos);
+        CHECK(log.find("N_samples = " + std::to_string(total_samples)) != std::string::npos);
       }
     }
     {
@@ -567,8 +564,6 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
     InfoLogCapture capture;
     driver->run();
 
-    const Real gap = testing::WFOptTest::getLastSubspaceDeltaEMin(*driver);
-    CHECK(gap > Real(0));
     CHECK(testing::WFOptTest::getBestShiftS(*driver) > Real(0));
     if (capture.isActive())
     {

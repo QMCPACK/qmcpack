@@ -151,8 +151,6 @@ private:
   static constexpr RealType default_subspace_shift_s_recovery_ratio_ = RealType(0.25);
   /// True when eigensolver="subspace" uses the adaptive default shift_i (no explicit shift_i in XML)
   bool auto_shift_i_;
-  /// Last measured well-conditioned subspace spectral gap delta_e_min for subspace solver
-  RealType last_subspace_delta_e_min_;
 
   static RealType computeAdaptiveSubspaceShiftI(FullPrecRealType variance, int num_samples);
   static RealType updateSubspaceShiftS(RealType current_shift_s,

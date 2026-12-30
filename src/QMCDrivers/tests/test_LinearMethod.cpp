@@ -331,6 +331,77 @@ TEST_CASE("getLowestEigenvector_Subspace", "[drivers]")
     CHECK(ev_sub[1] == Approx(expected_dp1).margin(1e-4));
     CHECK(ev_sub[2] == Approx(0.0).margin(1e-12));
   }
+
+  SECTION("extracts subspace spectral gap with shift_s subtracted and rejects round-off gaps")
+  {
+    const int N    = 3;
+    const Real e0  = Real(-100.0);
+    const Real gap = Real(4.0);
+    Matrix<Real> Ovlp(N, N);
+    Ovlp       = Real(0);
+    Ovlp(0, 0) = Real(1);
+    Ovlp(1, 1) = Real(2);
+    Ovlp(2, 2) = Real(5);
+    const std::vector<bool> all_active{true, true};
+
+    for (const Real shift_s : {Real(0.05), Real(2.5)})
+    {
+      Matrix<Real> Ham(N, N);
+      Ham       = Real(0);
+      Ham(0, 0) = e0;
+      Ham(0, 1) = Ham(1, 0) = Real(0.05);
+      Ham(1, 1)             = Ovlp(1, 1) * (e0 + gap + shift_s);
+      Ham(2, 2)             = Ovlp(2, 2) * (e0 + Real(12.0) + shift_s);
+
+      std::vector<Real> ev_sub(N, Real(0));
+      Real delta_e_min = Real(0);
+      LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, all_active, ev_sub, 1e-8, Real(0.1), &delta_e_min,
+                                                  shift_s);
+      CHECK(delta_e_min == Approx(gap).epsilon(1e-3));
+    }
+
+    // Round-off-sized positive gap above e0 ≈ -1484 must be filtered out as 0
+    {
+      const Real large_e0 = Real(-1484.0);
+      Matrix<Real> Ham(N, N);
+      Ham       = Real(0);
+      Ham(0, 0) = large_e0;
+      const Real eps_gap = std::numeric_limits<Real>::epsilon() * std::abs(large_e0) * Real(2);
+      Ham(1, 1)          = Ovlp(1, 1) * (large_e0 + eps_gap);
+      Ham(2, 2)          = Ovlp(2, 2) * (large_e0 + eps_gap);
+
+      std::vector<Real> ev_sub(N, Real(0));
+      Real delta_e_min = Real(1);
+      LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, all_active, ev_sub, 1e-8, Real(0.1), &delta_e_min,
+                                                  Real(0));
+      CHECK(delta_e_min == Real(0));
+
+      if constexpr (sizeof(Real) == sizeof(float))
+      {
+        Ham(1, 1)   = Ovlp(1, 1) * (large_e0 + Real(1e-5));
+        Ham(2, 2)   = Ovlp(2, 2) * (large_e0 + Real(1e-5));
+        delta_e_min = Real(1);
+        LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, all_active, ev_sub, 1e-8, Real(0.1), &delta_e_min,
+                                                    Real(0));
+        CHECK(delta_e_min == Real(0));
+      }
+    }
+
+    // Defensive initialization of selected_idx_out to -1 before throwing
+    {
+      std::vector<Real> eigenvals{Real(-1.0)};
+      std::vector<bool> is_real{false};
+      std::vector<Real> c0_overlaps{Real(0.0)};
+      Matrix<Real> eigenvectors(1, 2);
+      eigenvectors = Real(0);
+      std::vector<Real> ev(2, Real(0));
+      int selected_idx = 42;
+      CHECK_THROWS_AS(LinearMethod::selectGroundStateEigenvector(eigenvals, is_real, c0_overlaps, eigenvectors, ev,
+                                                                 Real(0.1), &selected_idx),
+                      std::runtime_error);
+      CHECK(selected_idx == -1);
+    }
+  }
 }
 
 } // namespace qmcplusplus

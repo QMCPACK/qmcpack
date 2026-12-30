@@ -100,8 +100,9 @@ public:
    * @param[out] ev Scaled eigenvector (size N)
    * @param[in] tol Relative eigenvalue cutoff for scaled overlap block (default 1e-8)
    * @param[in] min_c0 Minimum required |c_tilde_0| overlap (default 0.1)
-   * @param[out] subspace_spectral_gap Optional output for smallest positive unshifted subspace spectral gap
-   *             delta_e_min extracted from well-conditioned real geev eigenmodes (wc_weight >= 0.5); 0 if unavailable
+   * @param[out] subspace_spectral_gap Optional output for smallest positive subspace spectral gap
+   *             delta_e_min extracted from well-conditioned real geev eigenmodes (wc_weight >= 0.5)
+   *             with the shift_s contribution subtracted (retaining any shift_i present in A); 0 if unavailable
    * @param[in] applied_shift_s Overlap shift already added to A_pp (subtracted via shift_s * (1 - c0^2) when computing delta_e_min)
    */
   static Real getLowestEigenvector_Subspace(const Matrix<Real>& A,

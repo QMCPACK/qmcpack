@@ -98,7 +98,6 @@ WFOpt::WFOpt(const ProjectData& project_data,
       min_c0_(0.1),
       min_overlap_neff_(10.0),
       auto_shift_i_(false),
-      last_subspace_delta_e_min_(0.0),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -844,6 +843,10 @@ void WFOpt::one_shift_run()
                   << " (scale = " << std::setprecision(1) << default_subspace_shift_i_scale_
                   << ", VMC Evar = " << std::setprecision(4) << initial_energy_var
                   << ", N_samples = " << initial_num_samples << ")" << std::endl;
+        if (bestShift_i == RealType(0))
+          app_warning() << "  Adaptive subspace shift_i evaluated to 0 (VMC Evar = " << initial_energy_var
+                        << ", N_samples = " << initial_num_samples << "); no diagonal shift_i will be applied."
+                        << std::endl;
       }
       // apply the Jacobi-scaled identity shift (adds shift_i / lambda_k in the whitened subspace)
       for (int i = 1; i < N; i++)
@@ -940,7 +943,10 @@ void WFOpt::one_shift_run()
         lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
                                                                svd_tol_, min_c0_, &delta_e_min, bestShift_s);
       else
-        lowestEV = hamMat(0, 0);
+      {
+        parameterDirections[0] = RealType(1);
+        lowestEV               = hamMat(0, 0);
+      }
     }
     else if (eigensolver_ == "arpack")
     {
@@ -972,8 +978,6 @@ void WFOpt::one_shift_run()
   myComm.bcast(parameterDirections);
   myComm.bcast(all_params_frozen);
   myComm.bcast(delta_e_min);
-  if (eigensolver_ == "subspace" && !all_params_frozen && delta_e_min > RealType(0))
-    last_subspace_delta_e_min_ = delta_e_min;
 
   // now that we are done building the matrices, prevent further computation of derivative vectors
   optTarget->setneedGrads(false);

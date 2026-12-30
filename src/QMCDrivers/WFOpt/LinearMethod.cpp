@@ -78,7 +78,9 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real
 
   if (subspace_spectral_gap != nullptr)
   {
-    const Real e0    = A(0, 0);
+    const Real e0               = A(0, 0);
+    const Real min_positive_gap = std::numeric_limits<Real>::epsilon() *
+        std::max(Real(1), std::abs(e0) + std::abs(applied_shift_s)) * Real(16);
     Real delta_e_min = Real(0);
     int n_wc_modes   = 0;
     const int M      = static_cast<int>(eigenvals.size());
@@ -89,7 +91,7 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real
       if (wc_weights[k] < Real(0.5))
         continue;
       const Real gap = eigenvals[k] - e0 - applied_shift_s * (Real(1) - c0_overlaps[k] * c0_overlaps[k]);
-      if (gap > Real(0))
+      if (gap > min_positive_gap)
       {
         ++n_wc_modes;
         if (delta_e_min == Real(0) || gap < delta_e_min)
@@ -117,6 +119,9 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
                                                               Real min_c0,
                                                               int* selected_idx_out)
 {
+  if (selected_idx_out != nullptr)
+    *selected_idx_out = -1;
+
   const int M = static_cast<int>(eigenvals.size());
   const int N = static_cast<int>(ev.size());
   assert(M >= 1);
