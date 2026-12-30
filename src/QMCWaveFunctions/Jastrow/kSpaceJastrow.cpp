@@ -144,35 +144,34 @@ void kSpaceJastrow::OptCoefs<T>::setCoefficients(const std::vector<RealType>& co
 template<typename T>
 void kSpaceJastrow::OptCoefs<T>::resetParametersExclusive(const OptVariables& active)
 {
-  int ii = 0;
   for (size_t i = 0; i < symm_coefs_.size(); ++i)
   {
     if constexpr (std::is_same_v<T, ComplexType>)
     {
-      const int loc_r = myVars.where(ii);
+      const int idx_r = static_cast<int>(2 * i);
+      const int loc_r = myVars.where(idx_r);
       if (loc_r >= 0)
       {
-        myVars[ii]     = active[loc_r];
-        symm_coefs_[i] = ComplexType(std::real(myVars[ii]), symm_coefs_[i].imag());
-        ii++;
+        myVars[idx_r]  = active[loc_r];
+        symm_coefs_[i] = ComplexType(std::real(myVars[idx_r]), symm_coefs_[i].imag());
       }
-      const int loc_i = myVars.where(ii);
+      const int idx_i = idx_r + 1;
+      const int loc_i = myVars.where(idx_i);
       if (loc_i >= 0)
       {
-        myVars[ii]     = active[loc_i];
-        symm_coefs_[i] = ComplexType(symm_coefs_[i].real(), std::real(myVars[ii]));
-        ii++;
+        myVars[idx_i]  = active[loc_i];
+        symm_coefs_[i] = ComplexType(symm_coefs_[i].real(), std::real(myVars[idx_i]));
       }
     }
     else
     {
-      const int loc = myVars.where(ii);
+      const int idx = static_cast<int>(i);
+      const int loc = myVars.where(idx);
       if (loc >= 0)
       {
-        myVars[ii]     = active[loc];
-        symm_coefs_[i] = std::real(myVars[ii]);
+        myVars[idx]    = active[loc];
+        symm_coefs_[i] = std::real(myVars[idx]);
       }
-      ii++;
     }
   }
   unpack();
@@ -483,11 +482,9 @@ kSpaceJastrow::kSpaceJastrow(const ParticleSet& ions,
                              SymmetryType one_body_symm,
                              RealType one_body_cutoff,
                              std::string one_body_id,
-                             bool one_body_spin,
                              SymmetryType two_body_symm,
                              RealType two_body_cutoff,
-                             std::string two_body_id,
-                             bool two_body_spin)
+                             std::string two_body_id)
     : WaveFunctionComponent(elecs.getName()),
       ions_(ions),
       prefactor_(static_cast<RealType>(1.0 / elecs.getLattice().Volume)),
@@ -503,11 +500,6 @@ kSpaceJastrow::kSpaceJastrow(const ParticleSet& ions,
       two_body_e2iGr_new_(two_body_G_.Gvecs.size()),
       two_body_e2iGr_old_(two_body_G_.Gvecs.size())
 {
-  if (one_body_spin)
-    app_log() << "One-body k-space Jastrow is spin-dependent.\n";
-  if (two_body_spin)
-    app_log() << "Two-body k-space Jastrow is spin-dependent.\n";
-
   resizePhaseTables();
 }
 
@@ -822,8 +814,6 @@ void kSpaceJastrow::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
   buf.get(one_body_uat_.data(), one_body_uat_.data() + one_body_uat_.size());
 }
 
-bool kSpaceJastrow::put(xmlNodePtr cur) { return true; }
-
 std::unique_ptr<WaveFunctionComponent> kSpaceJastrow::makeClone(ParticleSet& tqp) const
 {
   return std::unique_ptr<WaveFunctionComponent>(new kSpaceJastrow(*this));
@@ -842,12 +832,16 @@ void kSpaceJastrow::evaluateDerivativesWF(ParticleSet& P, const OptVariables& ac
       evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
       for (size_t i = 0; i < n_one; i++)
       {
-        const int kk = one_body_opt_.varIndex(one_body_var_map_[i]);
-        if (kk >= 0)
+        const int v    = one_body_var_map_[i];
+        const int kk_r = one_body_opt_.varIndex(v);
+        const int kk_i = one_body_opt_.varIndex(v + 1);
+        if (kk_r >= 0 || kk_i >= 0)
         {
           const ComplexType z = qmcplusplus::conj(one_body_e2iGr_[i]);
-          dlogpsi[kk] += ValueType(prefactor_ * real(z));
-          dlogpsi[kk + 1] += ValueType(prefactor_ * real(eye * z));
+          if (kk_r >= 0)
+            dlogpsi[kk_r] += ValueType(prefactor_ * real(z));
+          if (kk_i >= 0)
+            dlogpsi[kk_i] += ValueType(prefactor_ * real(eye * z));
         }
       }
     }
@@ -891,21 +885,26 @@ void kSpaceJastrow::evaluateDerivatives(ParticleSet& P,
       evalPhases(P.R[iat], one_body_G_, one_body_e2iGr_);
       for (size_t i = 0; i < n_one; i++)
       {
-        const int kk = one_body_opt_.varIndex(one_body_var_map_[i]);
-        if (kk >= 0)
+        const int v    = one_body_var_map_[i];
+        const int kk_r = one_body_opt_.varIndex(v);
+        const int kk_i = one_body_opt_.varIndex(v + 1);
+        if (kk_r >= 0 || kk_i >= 0)
         {
           const ComplexType z = qmcplusplus::conj(one_body_e2iGr_[i]);
-          // Real part of coeff
-          dlogpsi[kk] += ValueType(prefactor_ * real(z));
           convertToReal(dot(log_gl.G[iat], one_body_G_.Gvecs[i]), tmp_dot);
-          dhpsioverpsi[kk] +=
-              ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(z) +
-                        prefactor_ * real(z * eye) * tmp_dot);
-          // Imaginary part of coeff
-          dlogpsi[kk + 1] += ValueType(prefactor_ * real(eye * z));
-          dhpsioverpsi[kk + 1] +=
-              ValueType(RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]) * real(eye * z) -
-                        prefactor_ * real(z) * tmp_dot);
+          const RealType g2_half = RealType(0.5) * prefactor_ * dot(one_body_G_.Gvecs[i], one_body_G_.Gvecs[i]);
+          if (kk_r >= 0)
+          {
+            // Real part of coeff
+            dlogpsi[kk_r] += ValueType(prefactor_ * real(z));
+            dhpsioverpsi[kk_r] += ValueType(g2_half * real(z) + prefactor_ * real(z * eye) * tmp_dot);
+          }
+          if (kk_i >= 0)
+          {
+            // Imaginary part of coeff
+            dlogpsi[kk_i] += ValueType(prefactor_ * real(eye * z));
+            dhpsioverpsi[kk_i] += ValueType(g2_half * real(eye * z) - prefactor_ * real(z) * tmp_dot);
+          }
         }
       }
     }

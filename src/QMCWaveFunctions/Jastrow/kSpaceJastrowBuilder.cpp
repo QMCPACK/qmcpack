@@ -78,7 +78,7 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrowBuilder::buildComponent(xmlN
       }
       else
         app_warning() << "  Unrecognized kSpace type \"" << type_opt
-                      << "\" in kSpaceJastrowBuilder::put(xmlNotPtr cur).\n";
+                      << "\" in kSpaceJastrowBuilder::buildComponent.\n";
       attrib.put(kids);
       // Read the coefficients
       if (coefs)
@@ -89,7 +89,7 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrowBuilder::buildComponent(xmlN
           std::string cname((const char*)xmlCoefs->name);
           if (cname == "coefficients")
           {
-            std::string type("0"), id("0");
+            std::string type("0");
             OhmmsAttributeSet cAttrib;
             cAttrib.add(*id_opt, "id");
             cAttrib.add(type, "type");
@@ -120,6 +120,9 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrowBuilder::buildComponent(xmlN
     }
     kids = kids->next;
   }
+  if (spin1_opt == "yes" || spin2_opt == "yes")
+    throw std::runtime_error("spinDependent=\"yes\" is not supported by kSpaceJastrow");
+
   // Now build the kSpaceJastrow
   std::map<std::string, kSpaceJastrow::SymmetryType>::iterator symm1 = SymmMap.find(symm1_opt);
   if (symm1 != SymmMap.end())
@@ -127,12 +130,11 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrowBuilder::buildComponent(xmlN
   std::map<std::string, kSpaceJastrow::SymmetryType>::iterator symm2 = SymmMap.find(symm2_opt);
   if (symm2 != SymmMap.end())
     twoBodySymm = symm2->second;
-  auto jastrow = std::make_unique<kSpaceJastrow>(sourcePtcl, targetPtcl, oneBodySymm, kc1, id1_opt, spin1_opt == "yes",
-                                                 twoBodySymm, kc2, id2_opt, spin2_opt == "yes");
+  auto jastrow = std::make_unique<kSpaceJastrow>(sourcePtcl, targetPtcl, oneBodySymm, kc1, id1_opt, twoBodySymm, kc2,
+                                                 id2_opt);
   jastrow->setCoefficients(oneBodyCoefs, twoBodyCoefs);
   if (qmc_common.io_node)
     outputJastrow(jastrow.get());
-  //jastrow->addOptimizables(targetPsi.VarList);
   return jastrow;
 }
 

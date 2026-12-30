@@ -26,7 +26,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "OhmmsData/libxmldefs.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 
 namespace qmcplusplus
@@ -177,11 +176,9 @@ public:
                 SymmetryType one_body_symm,
                 RealType one_body_cutoff,
                 std::string one_body_id,
-                bool one_body_spin,
                 SymmetryType two_body_symm,
                 RealType two_body_cutoff,
-                std::string two_body_id,
-                bool two_body_spin);
+                std::string two_body_id);
 
   /// Set symmetry-grouped one-body (real/imag pairs) and two-body (real) coefficients
   void setCoefficients(std::vector<RealType>& one_body_coefs, std::vector<RealType>& two_body_coefs);
@@ -209,8 +206,6 @@ public:
   /// Restore persistent state from the walker buffer in \f$O(N_e + N_{G2})\f$
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
 
-  /// Process XML input (no-op; configured via kSpaceJastrowBuilder)
-  bool put(xmlNodePtr cur);
   /// Print unpacked one-body G-vectors and coefficients
   void printOneBody(std::ostream& os);
   /// Print unpacked two-body G-vectors and coefficients
