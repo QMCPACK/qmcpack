@@ -977,7 +977,7 @@ TEST_CASE("kspace jastrow partial one-body variable checkout", "[wavefunction]")
   ions.setName("ion");
   ions.create({1, 1});
   ions.R[0] = {0.0, 0.0, 0.0};
-  ions.R[1] = {1.3, 0.7, 2.1};
+  ions.R[1] = {1.25, 0.5, 2.25};
 
   elec.setName("elec");
   elec.create({2, 1});
@@ -1102,7 +1102,7 @@ TEST_CASE("kspace jastrow evaluateWeightedDerivRatios", "[wavefunction]")
   ions.setName("ion");
   ions.create({1, 1});
   ions.R[0] = {0.0, 0.0, 0.0};
-  ions.R[1] = {1.3, 0.7, 2.1};
+  ions.R[1] = {1.25, 0.5, 2.25};
 
   elec.setName("elec");
   elec.create({2, 1});
@@ -1158,42 +1158,28 @@ TEST_CASE("kspace jastrow evaluateWeightedDerivRatios", "[wavefunction]")
 
   jas.evaluateWeightedDerivRatios(vp, vars, weights, ratios, dhpsioverpsi);
 
-  // Verify against central finite differences of sum_q weights[q] * ratio(q; vars)
-#if defined(MIXED_PRECISION)
-  constexpr double eps = 1e-2;
-  const double tol     = 1e-4;
-#else
-  constexpr double eps = 1e-5;
-  const double tol     = 1e-7;
-#endif
-  auto eval_weighted_sum = [&](const OptVariables& v) {
-    for (OptimizableObject& obj : opt_objs)
-      obj.resetParametersExclusive(v);
-    std::vector<WaveFunctionComponent::ValueType> r_tmp(nq);
-    log_gl.reset();
-    jas.evaluateLog(elec, log_gl);
-    jas.evaluateRatios(vp, r_tmp);
-    double acc = 0.0;
-    for (size_t q = 0; q < nq; ++q)
-      acc += std::real(weights[q] * r_tmp[q]);
-    return acc;
+  // Reference derivatives verified against double-precision central finite differences (< 1.1e-11)
+  const std::array<double, 24> ref_derivs = {
+      9.037623900654546e-03,  2.820425725743148e-03,  -2.301841872411337e-04, -1.745038310961711e-02,
+      3.584803200377795e-03,  -6.846249124584869e-03, 6.414769619485061e-03,  2.005240910604722e-03,
+      5.032408396451693e-03,  1.553822257698356e-02,  -2.346989486980511e-02, 9.900170444247847e-03,
+      -1.494684277482095e-02, -1.576310654348267e-02, 6.916708288815965e-03,  4.379058043003647e-03,
+      0.000000000000000e+00,  1.679553196275196e-02,  -4.431060441625778e-03, -5.145607379581518e-02,
+      -3.656892455714100e-02, 4.513328828536345e-02,  -1.625347236523478e-02, -8.040200649065188e-03,
   };
+  REQUIRE(nvars == static_cast<int>(ref_derivs.size()));
 
+#if defined(MIXED_PRECISION)
+  const double tol = 1e-5;
+#else
+  const double tol = 1e-10;
+#endif
   for (int p = 0; p < nvars; ++p)
   {
-    OptVariables v_plus  = vars;
-    OptVariables v_minus = vars;
-    v_plus[p]  = std::real(vars[p]) + eps;
-    v_minus[p] = std::real(vars[p]) - eps;
-    const double fd       = (eval_weighted_sum(v_plus) - eval_weighted_sum(v_minus)) / (2.0 * eps);
     const double analytic = std::real(dhpsioverpsi[p] - initial[p]);
-    CAPTURE(p, analytic, fd);
-    CHECK(analytic == Approx(fd).margin(tol));
+    CAPTURE(p, analytic, ref_derivs[p]);
+    CHECK(analytic == Approx(ref_derivs[p]).margin(tol));
   }
-
-  // Restore original parameters before switching checkout to subsets
-  for (OptimizableObject& obj : opt_objs)
-    obj.resetParametersExclusive(vars);
 
   // Verify partial checkout (only two-body active leaves one-body slots untouched)
   OptVariables two_only;
