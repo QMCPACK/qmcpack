@@ -700,9 +700,9 @@ and adjustment on ``minwalkers`` can be made if needed.
   +======================+==============+==================================+=============+===================================================+
   | ``eigensolver``      | string       | inverse, general, subspace       | inverse     | Eigensolver for linear method                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
-  | ``shift_i``          | real         | :math:`\ge 0` (``subspace``),    | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
-  |                      |              | :math:`> 0` (others)             |             | (Jacobi-scaled by :math:`S_{ii}` for              |
-  |                      |              |                                  |             | ``subspace``)                                     |
+  | ``shift_i``          | real         | :math:`\ge 0` (``subspace``),    | adaptive    | Direct stabilizer added to the Hamiltonian matrix |
+  |                      |              | :math:`> 0` (others)             | (subspace), | (Jacobi-scaled by :math:`S_{ii}` for              |
+  |                      |              |                                  | 0.01 (else) | ``subspace``)                                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | ``shift_s``          | real         | :math:`> 0`                      | 1.00        | Initial stabilizer based on the overlap matrix    |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
@@ -727,13 +727,18 @@ Additional information:
 -  ``shift_i`` Direct diagonal stabilizer added to the Hamiltonian matrix. It
    provides more stable but slower optimization with a large value. For
    ``eigensolver="inverse"`` and ``"general"``, it is added directly
-   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i}`). For
-   ``eigensolver="subspace"``, it is Jacobi-scaled by the overlap diagonal
+   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i}`) with default ``0.01``.
+   For ``eigensolver="subspace"``, it is Jacobi-scaled by the overlap diagonal
    (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i} \cdot S_{ii}`), which
    adds :math:`\text{shift\_i} / \lambda_k` to each whitened overlap eigenmode.
    This preserves parameter scale invariance while preferentially damping
    near-collinear small-:math:`\lambda_k` directions without permanently locking
-   them; setting ``shift_i`` to ``0`` disables it for ``subspace``.
+   them. When ``shift_i`` is omitted for ``eigensolver="subspace"``, it defaults
+   adaptively per iteration to
+   :math:`3 \times 10^{-3} \sqrt{\mathrm{Var}(E_L) / N_{\text{samples}}}` (in Ha),
+   automatically scaling with the statistical Hamiltonian noise; setting
+   ``shift_i`` explicitly overrides the adaptive default, and setting it to
+   ``0`` disables the diagonal shift.
 
 -  ``shift_s`` This is the initial value of the stabilizer based on the overlap
    matrix added to the Hamiltonian matrix. It provides more stable but

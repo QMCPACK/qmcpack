@@ -36,17 +36,41 @@
 #include "Utilities/RunTimeManager.h"
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <fstream>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 
 
 namespace qmcplusplus
 {
 using MatrixOperators::product;
+
+namespace
+{
+bool hasXMLParameter(xmlNodePtr cur, std::string_view param_name)
+{
+  if (cur == nullptr)
+    return false;
+  for (xmlNodePtr child = cur->xmlChildrenNode; child != nullptr; child = child->next)
+  {
+    const std::string cname(lowerCase(castXMLCharToChar(child->name)));
+    if (cname == param_name)
+      return true;
+    if (cname == "parameter")
+    {
+      const std::string aname(lowerCase(getXMLAttributeValue(child, "name")));
+      if (aname == param_name)
+        return true;
+    }
+  }
+  return false;
+}
+} // namespace
 
 
 WFOpt::WFOpt(const ProjectData& project_data,
@@ -73,6 +97,7 @@ WFOpt::WFOpt(const ProjectData& project_data,
       svd_tol_(1e-8),
       min_c0_(0.1),
       min_overlap_neff_(10.0),
+      auto_shift_i_(false),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -127,6 +152,14 @@ WFOpt::WFOpt(const ProjectData& project_data,
 
 /** Clean up the vector */
 WFOpt::~WFOpt() = default;
+
+WFOpt::RealType WFOpt::computeAdaptiveSubspaceShiftI(FullPrecRealType variance, int num_samples)
+{
+  if (num_samples <= 0 || variance <= FullPrecRealType(0))
+    return RealType(0);
+  return static_cast<RealType>(default_subspace_shift_i_scale_ *
+                               std::sqrt(variance / static_cast<FullPrecRealType>(num_samples)));
+}
 
 void WFOpt::start()
 {
@@ -242,6 +275,12 @@ void WFOpt::test_run()
 {
   // generate samples and compute weights, local energies, and derivative vectors
   start();
+
+  // Compute adaptive shift_i for eigensolver="subspace" when shift_i was not explicitly provided in XML.
+  const FullPrecRealType initial_energy_var = static_cast<FullPrecRealType>(optTarget->getVariance());
+  const int initial_num_samples             = optTarget->getNumSamples();
+  if (auto_shift_i_)
+    bestShift_i = computeAdaptiveSubspaceShiftI(initial_energy_var, initial_num_samples);
 
   testEngineObj->run(*optTarget, get_root_name());
 
@@ -567,6 +606,9 @@ void WFOpt::process(xmlNodePtr q)
 
 bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
 {
+  const bool has_shift_i = hasXMLParameter(opt_xml, "shift_i");
+  if (!has_shift_i)
+    shift_i_input = 0.01;
   m_param.put(opt_xml);
 
   auto iter = OptimizerNames.find(MinMethod);
@@ -580,9 +622,10 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   // check shift sanity
   const bool use_subspace =
       !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace";
+  auto_shift_i_ = use_subspace && !has_shift_i;
   if (use_subspace)
   {
-    if (shift_i_input < 0.0)
+    if (!auto_shift_i_ && shift_i_input < 0.0)
       throw std::runtime_error("shift_i must be non-negative for eigensolver=\"subspace\" in WFOpt::put");
   }
   else if (shift_i_input <= 0.0)
@@ -606,7 +649,7 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
       current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
-    bestShift_i = shift_i_input;
+    bestShift_i = auto_shift_i_ ? RealType(0) : shift_i_input;
   if (bestShift_s < 0.0)
     bestShift_s = shift_s_input;
 
@@ -690,6 +733,12 @@ void WFOpt::one_shift_run()
   // generate samples and compute weights, local energies, and derivative vectors
   start();
 
+  // Compute adaptive shift_i for eigensolver="subspace" when shift_i was not explicitly provided in XML.
+  const FullPrecRealType initial_energy_var = static_cast<FullPrecRealType>(optTarget->getVariance());
+  const int initial_num_samples             = optTarget->getNumSamples();
+  if (auto_shift_i_)
+    bestShift_i = computeAdaptiveSubspaceShiftI(initial_energy_var, initial_num_samples);
+
   // get number of optimizable parameters
   const int numParams = optTarget->getNumParams();
 
@@ -767,6 +816,14 @@ void WFOpt::one_shift_run()
 
     if (eigensolver_ == "subspace")
     {
+      if (auto_shift_i_)
+      {
+        ScopedStreamFormat fmt_guard(app_log());
+        app_log() << std::scientific << std::setprecision(4) << "  Using adaptive subspace shift_i = " << bestShift_i
+                  << " (scale = " << std::setprecision(1) << default_subspace_shift_i_scale_
+                  << ", VMC Evar = " << std::setprecision(4) << initial_energy_var
+                  << ", N_samples = " << initial_num_samples << ")" << std::endl;
+      }
       // apply the Jacobi-scaled identity shift (adds shift_i / lambda_k in the whitened subspace)
       for (int i = 1; i < N; i++)
         hamMat(i, i) += bestShift_i * ovlMat(i, i);

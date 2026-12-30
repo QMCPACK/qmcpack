@@ -144,6 +144,12 @@ private:
   RealType min_c0_;
   /// Minimum overlap-diagonal effective sample count N_eff (approx SNR(S_ii)^2) for subspace solver
   FullPrecRealType min_overlap_neff_;
+  /// Scale factor c for adaptive subspace shift_i = c * sqrt(Var(E_L) / N_samples)
+  static constexpr FullPrecRealType default_subspace_shift_i_scale_ = 3.0e-3;
+  /// True when eigensolver="subspace" uses the adaptive default shift_i (no explicit shift_i in XML)
+  bool auto_shift_i_;
+
+  static RealType computeAdaptiveSubspaceShiftI(FullPrecRealType variance, int num_samples);
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;
