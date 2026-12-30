@@ -497,6 +497,7 @@ kSpaceJastrow::kSpaceJastrow(const ParticleSet& ions,
       two_body_rhoG_(two_body_G_.Gvecs.size()),
       one_body_uat_(elecs.getTotalNum(), RealType(0)),
       one_body_e2iGr_(one_body_G_.Gvecs.size()),
+      one_body_e2iGr_old_(one_body_G_.Gvecs.size()),
       two_body_e2iGr_new_(two_body_G_.Gvecs.size()),
       two_body_e2iGr_old_(two_body_G_.Gvecs.size())
 {
@@ -516,6 +517,7 @@ kSpaceJastrow::kSpaceJastrow(const kSpaceJastrow& old)
       two_body_rhoG_(old.two_body_rhoG_),
       one_body_uat_(old.one_body_uat_),
       one_body_e2iGr_(old.one_body_e2iGr_.size()),
+      one_body_e2iGr_old_(old.one_body_e2iGr_old_.size()),
       two_body_e2iGr_new_(old.two_body_e2iGr_new_.size()),
       two_body_e2iGr_old_(old.two_body_e2iGr_old_.size())
 {
@@ -736,6 +738,77 @@ void kSpaceJastrow::evaluateRatios(const VirtualParticleSet& VP, std::vector<kSp
       dj2 += two_body_coefs[i] * (std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de));
     }
     ratios[k] = std::exp((prefactor_ * (j1_new + dj2)) - j1_old);
+  }
+}
+
+void kSpaceJastrow::evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                                const OptVariables& /*optvars*/,
+                                                const std::vector<ValueType>& weights,
+                                                const std::vector<ValueType>& comp_ratios,
+                                                Vector<ValueType>& dhpsioverpsi)
+{
+  // Active variable indices are pre-resolved by checkOutVariables(optvars), matching
+  // evaluateDerivatives/evaluateDerivativesWF. Precondition: two_body_rhoG_ is synchronized
+  // with VP.getRefPS() (e.g., via evaluateLog, acceptMove, or copyFromBuffer), matching evaluateRatios.
+  const size_t nt = VP.getTotalNum();
+  assert(weights.size() == nt);
+  assert(comp_ratios.size() == nt);
+  if (nt == 0)
+    return;
+
+  const bool do_one = one_body_opt_.hasActiveVars();
+  const bool do_two = two_body_opt_.hasActiveVars();
+  if (!do_one && !do_two)
+    return;
+
+  const int ref_ptcl   = VP.refPtcl;
+  const PosType& r_old = VP.getRefPS().R[ref_ptcl];
+
+  if (do_one)
+  {
+    const ComplexType eye(0, 1);
+    const size_t n_one = one_body_G_.Gvecs.size();
+    evalPhases(r_old, one_body_G_, one_body_e2iGr_old_);
+    for (size_t q = 0; q < nt; ++q)
+    {
+      const ValueType wq = weights[q] * comp_ratios[q];
+      evalPhases(VP.R[q], one_body_G_, one_body_e2iGr_);
+      for (size_t i = 0; i < n_one; ++i)
+      {
+        const int v    = one_body_var_map_[i];
+        const int kk_r = one_body_opt_.varIndex(v);
+        const int kk_i = one_body_opt_.varIndex(v + 1);
+        if (kk_r >= 0 || kk_i >= 0)
+        {
+          const ComplexType dz = qmcplusplus::conj(one_body_e2iGr_[i] - one_body_e2iGr_old_[i]);
+          if (kk_r >= 0)
+            dhpsioverpsi[kk_r] += wq * ValueType(prefactor_ * real(dz));
+          if (kk_i >= 0)
+            dhpsioverpsi[kk_i] += wq * ValueType(prefactor_ * real(eye * dz));
+        }
+      }
+    }
+  }
+
+  if (do_two)
+  {
+    const size_t n_two = two_body_G_.Gvecs.size();
+    evalPhases(r_old, two_body_G_, two_body_e2iGr_old_);
+    for (size_t q = 0; q < nt; ++q)
+    {
+      const ValueType wq = weights[q] * comp_ratios[q];
+      evalPhases(VP.R[q], two_body_G_, two_body_e2iGr_new_);
+      for (size_t i = 0; i < n_two; ++i)
+      {
+        const int kk = two_body_opt_.varIndex(two_body_var_map_[i]);
+        if (kk >= 0)
+        {
+          const ComplexType de = two_body_e2iGr_new_[i] - two_body_e2iGr_old_[i];
+          const RealType dj2   = std::norm(de) + RealType(2) * std::real(qmcplusplus::conj(two_body_rhoG_[i]) * de);
+          dhpsioverpsi[kk] += wq * ValueType(prefactor_ * dj2);
+        }
+      }
+    }
   }
 }
 

@@ -138,6 +138,7 @@ private:
   std::array<std::vector<ComplexType>, OHMMS_DIM> e2iphi_1d_;
   /// Scratch phase vectors for single-electron evaluations
   std::vector<ComplexType> one_body_e2iGr_;
+  std::vector<ComplexType> one_body_e2iGr_old_;
   std::vector<ComplexType> two_body_e2iGr_new_;
   std::vector<ComplexType> two_body_e2iGr_old_;
 
@@ -222,6 +223,11 @@ public:
   void evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi) override;
 
   void evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios) override;
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override;
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override;
 };
 } // namespace qmcplusplus
