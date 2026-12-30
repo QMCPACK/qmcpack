@@ -14,7 +14,7 @@
 #define QMCPLUSPLUS_VMCBATCHED_H
 
 #include "QMCDrivers/QMCDriverNew.h"
-#include "QMCDrivers/VMC/VMCDriverInput.h"
+#include "QMCDrivers/VMC/VMCInput.h"
 #include "QMCDrivers/MCPopulation.h"
 #include "QMCDrivers/GreenFunctionModifiers/DriftModifierBase.h"
 
@@ -51,7 +51,7 @@ public:
   struct StateForThread
   {
     const QMCDriverInput& qmcdrv_input;
-    const VMCDriverInput& vmcdrv_input;
+    const VMCInput& vmcdrv_input;
     const DriftModifierBase& drift_modifier;
     const MCPopulation& population;
     IndexType recalculate_properties_period;
@@ -63,7 +63,7 @@ public:
     const bool serializing_crowd_walkers;
 
     StateForThread(const QMCDriverInput& qmci,
-                   const VMCDriverInput& vmci,
+                   const VMCInput& vmci,
                    DriftModifierBase& drift_mod,
                    MCPopulation& pop,
                    const size_t steps_per_block,
@@ -82,7 +82,7 @@ public:
   VMCBatched(const ProjectData& project_data,
              QMCDriverInput&& qmcdriver_input,
              UPtr<EstimatorManagerNew>&& estimator_manager,
-             VMCDriverInput&& input,
+             VMCInput&& input,
              WalkerConfigurations& wc,
              MCPopulation&& pop,
              const RefVector<RandomBase<FullPrecRealType>>& rng_refs,
@@ -111,7 +111,7 @@ public:
   void enable_sample_collection();
 
 private:
-  VMCDriverInput vmcdriver_input_;
+  VMCInput vmcdriver_input_;
   /// Per crowd, driver-specific move contexts
   UPtrVector<ContextForSteps> step_contexts_;
 

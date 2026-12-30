@@ -1214,8 +1214,8 @@ void CostFunction::reportParameters()
   * Other parameters (Jastors, orbitals), can also be stored to H5 from this function
   * This function should be called before reportParameters()
   * Since it is needed to call updateXmlNodes() and xmlSaveFormatFile()
-  * While it is possible to call updateXmlNodes() from WFOptDriver.cpp 
-  * It is not clean to call xmlSaveFormatFile() from WFOptDriver.cpp 
+  * While it is possible to call updateXmlNodes() from WFOpt.cpp 
+  * It is not clean to call xmlSaveFormatFile() from WFOpt.cpp 
   *
   * @param opt_vars.size() opt_vars.name(i) opt_vars[i]
   * 

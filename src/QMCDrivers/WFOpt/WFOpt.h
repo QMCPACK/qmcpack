@@ -12,15 +12,15 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-/** @file WFOptDriver.h
+/** @file WFOpt.h
  * @brief Definition of QMCDriver which performs VMC and optimization.
  */
-#ifndef QMCPLUSPLUS_WFOPTDRIVER_H
-#define QMCPLUSPLUS_WFOPTDRIVER_H
+#ifndef QMCPLUSPLUS_WFOPT_H
+#define QMCPLUSPLUS_WFOPT_H
 
 #include "QMCDrivers/QMCDriverNew.h"
 #include "QMCDrivers/QMCDriverInput.h"
-#include "QMCDrivers/VMC/VMCDriverInput.h"
+#include "QMCDrivers/VMC/VMCInput.h"
 #include "NRCOptimization.h"
 #include "QMCDrivers/Optimizers/DescentEngine.h"
 #include "QMCDrivers/Optimizers/OptimizerTypes.h"
@@ -42,18 +42,18 @@ class VMCBatched;
 class GradientTest;
 namespace testing
 {
-class WFOptDriverInputTest;
-class WFOptDriverTest;
+class WFOptInputTest;
+class WFOptTest;
 }
 
 
-class WFOptDriver : public QMCDriverNew
+class WFOpt : public QMCDriverNew
 {
 public:
   ///Constructor.
-  WFOptDriver(const ProjectData& project_data,
+  WFOpt(const ProjectData& project_data,
               QMCDriverInput&& qmcdriver_input,
-              VMCDriverInput&& vmcdriver_input,
+              VMCInput&& vmcdriver_input,
               WalkerConfigurations& wc,
               MCPopulation&& population,
               TrialWaveFunction& trial_wf,
@@ -62,7 +62,7 @@ public:
               Communicate& comm);
 
   ///Destructor
-  ~WFOptDriver() override;
+  ~WFOpt() override;
 
   QMCRunType getRunType() override { return QMCRunType::LINEAR_OPTIMIZE; }
 
@@ -89,8 +89,8 @@ public:
 
 
 private:
-  friend class testing::WFOptDriverInputTest;
-  friend class testing::WFOptDriverTest;
+  friend class testing::WFOptInputTest;
+  friend class testing::WFOptTest;
 
   NRCOptimization<RealType> nrc_opt_;
 
@@ -212,7 +212,7 @@ private:
   ///vmc engine
   std::unique_ptr<VMCBatched> vmcEngine;
 
-  VMCDriverInput vmcdriver_input_;
+  VMCInput vmcdriver_input_;
   SampleStack& samples_;
 
   /// This is retained in order to construct and reconstruct the vmcEngine.

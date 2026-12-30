@@ -9,8 +9,8 @@
 // File created by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
 
-#ifndef QMCPLUSPLUS_VMCDRIVERINPUT_H
-#define QMCPLUSPLUS_VMCDRIVERINPUT_H
+#ifndef QMCPLUSPLUS_VMCINPUT_H
+#define QMCPLUSPLUS_VMCINPUT_H
 
 #include "Configuration.h"
 #include "OhmmsData/ParameterSet.h"
@@ -19,14 +19,14 @@ namespace qmcplusplus
 {
 /** Input representation for VMC driver class runtime parameters
  */
-class VMCDriverInput
+class VMCInput
 {
 public:
   using IndexType             = QMCTraits::IndexType;
   using RealType              = QMCTraits::RealType;
   using FullPrecisionRealType = QMCTraits::FullPrecRealType;
-  VMCDriverInput(){};
-  VMCDriverInput(bool use_drift);
+  VMCInput(){};
+  VMCInput(bool use_drift);
   void readXML(xmlNodePtr xml_input);
 
 protected:
@@ -44,10 +44,10 @@ public:
   bool get_use_drift() const { return use_drift_; }
   IndexType get_samples() const { return samples_; }
 
-  friend std::ostream& operator<<(std::ostream& o_stream, const VMCDriverInput& vmci);
+  friend std::ostream& operator<<(std::ostream& o_stream, const VMCInput& vmci);
 };
 
-extern std::ostream& operator<<(std::ostream& o_stream, const VMCDriverInput& vmci);
+extern std::ostream& operator<<(std::ostream& o_stream, const VMCInput& vmci);
 
 } // namespace qmcplusplus
 #endif

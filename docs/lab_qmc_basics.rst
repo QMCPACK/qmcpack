@@ -427,7 +427,7 @@ The log file output will appear in ``O.q0.opt.out``.  The beginning of each line
 ::
 
   =========================================================
-    Start WFOptDriver
+    Start WFOpt
     File Root O.q0.opt.s011 append = no
   =========================================================
 
