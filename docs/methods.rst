@@ -705,6 +705,8 @@ and adjustment on ``minwalkers`` can be made if needed.
   |                      |              |                                  | 0.01 (else) | ``subspace``)                                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | ``shift_s``          | real         | :math:`> 0`                      | 1.00        | Initial stabilizer based on the overlap matrix    |
+  |                      |              |                                  |             | (controller scaled to :math:`\Delta E_{\min}` for |
+  |                      |              |                                  |             | ``subspace``)                                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | ``svd_tol``          | real         | :math:`\ge 0`                    | 1e-8        | Relative overlap eigenvalue cutoff for            |
   |                      |              | (typically :math:`< 1`)          |             | ``subspace``                                      |
@@ -743,7 +745,14 @@ Additional information:
 -  ``shift_s`` This is the initial value of the stabilizer based on the overlap
    matrix added to the Hamiltonian matrix. It provides more stable but
    slower optimization with a large value. The used value is
-   auto-adjusted by the optimizer.
+   auto-adjusted by the optimizer. For ``eigensolver="subspace"``, the solver
+   extracts the minimum positive subspace spectral gap :math:`\Delta E_{\min}`
+   directly from the well-conditioned real ``geev`` eigenmodes (subtracting
+   :math:`\text{shift\_s}\,(1 - |\tilde{c}_0|^2)`) and scales the next
+   iteration's step controller directly to :math:`\Delta E_{\min}`: accepted
+   steps decay down to a floor of :math:`0.01 \cdot \Delta E_{\min}`, and
+   rejected steps immediately recover to at least
+   :math:`0.25 \cdot \Delta E_{\min}`.
 
 -  ``svd_tol`` Relative eigenvalue cutoff used by ``eigensolver="subspace"`` on
    the Jacobi-scaled parameter overlap matrix :math:`\hat{S}_{pp}`. Eigenmodes

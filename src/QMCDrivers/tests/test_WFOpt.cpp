@@ -53,9 +53,20 @@ class WFOptTest
 public:
   static const std::string& getEigensolver(const WFOpt& driver) { return driver.eigensolver_; }
   static bool getAutoShiftI(const WFOpt& driver) { return driver.auto_shift_i_; }
+  static QMCTraits::RealType getLastSubspaceDeltaEMin(const WFOpt& driver)
+  {
+    return driver.last_subspace_delta_e_min_;
+  }
   static QMCTraits::RealType computeAdaptiveSubspaceShiftI(QMCTraits::FullPrecRealType variance, int num_samples)
   {
     return WFOpt::computeAdaptiveSubspaceShiftI(variance, num_samples);
+  }
+  static QMCTraits::RealType updateSubspaceShiftS(QMCTraits::RealType current_shift_s,
+                                                  QMCTraits::RealType delta_e_min,
+                                                  QMCTraits::RealType shift_s_base,
+                                                  bool step_valid)
+  {
+    return WFOpt::updateSubspaceShiftS(current_shift_s, delta_e_min, shift_s_base, step_valid);
   }
   static QMCTraits::RealType getBestShiftI(const WFOpt& driver) { return driver.bestShift_i; }
   static QMCTraits::RealType getBestShiftS(const WFOpt& driver) { return driver.bestShift_s; }
@@ -128,7 +139,7 @@ std::string makeWFOptXml(const std::string& eigensolver,
                          int blocks,
                          int steps,
                          QMCTraits::FullPrecRealType min_overlap_neff,
-                         QMCTraits::RealType shift_s                        = 1.0,
+                         std::optional<QMCTraits::RealType> shift_s         = QMCTraits::RealType(1.0),
                          std::optional<QMCTraits::RealType> shift_i         = std::nullopt,
                          std::optional<QMCTraits::FullPrecRealType> svd_tol = std::nullopt)
 {
@@ -148,8 +159,9 @@ std::string makeWFOptXml(const std::string& eigensolver,
     xml << "<parameter name=\"shift_i\"> " << *shift_i << " </parameter>";
   if (svd_tol)
     xml << "<parameter name=\"svd_tol\"> " << *svd_tol << " </parameter>";
-  xml << "<parameter name=\"shift_s\"> " << shift_s << " </parameter>"
-      << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
+  if (shift_s)
+    xml << "<parameter name=\"shift_s\"> " << *shift_s << " </parameter>";
+  xml << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
       << "</qmc>";
   return xml.str();
 }
@@ -521,6 +533,48 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
         const std::string log = capture.str();
         CHECK(log.find("Using adaptive subspace shift_i = ") == std::string::npos);
       }
+    }
+  }
+
+  SECTION("subspace shift_s controller scales directly to delta_e_min")
+  {
+    using Real = QMCTraits::RealType;
+    // Unit-level verification of updateSubspaceShiftS across gap scales and step outcomes
+    // 1. Accepted step: decays by base=4 down to 0.01 * delta_e_min
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(2.0), Real(2.0), Real(4.0), true) == Approx(0.5));
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(0.04), Real(2.0), Real(4.0), true) == Approx(0.02));
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(0.02), Real(2.0), Real(4.0), true) == Approx(0.02));
+    // Small-gap system (delta_e_min = 0.01 Ha): floor scales down to 1e-4 Ha instead of stalling at 1e-2 Ha
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(0.01), Real(0.01), Real(4.0), true) == Approx(0.0025));
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(0.0002), Real(0.01), Real(4.0), true) == Approx(0.0001));
+    // 2. Rejected step from small shift_s jumps directly to 0.25 * delta_e_min
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(0.02), Real(2.0), Real(4.0), false) == Approx(0.5));
+    // Rejected step already above recovery ratio scales by base
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(1.0), Real(2.0), Real(4.0), false) == Approx(4.0));
+    // 3. Fallback when delta_e_min <= 0 uses 1e-2 floor
+    CHECK(testing::WFOptTest::updateSubspaceShiftS(Real(0.02), Real(0.0), Real(4.0), true) == Approx(0.01));
+
+    // End-to-end verification: run measures delta_e_min from geev eigenpairs and logs subspace spectral gap
+    const QMCTraits::FullPrecRealType min_overlap_neff = 0.5;
+    Random.init(7919 + comm.rank());
+    WFOptTestFixture fixture(comm);
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, min_overlap_neff, std::nullopt)));
+    auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_shift_s_gap");
+    REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+    CHECK(testing::WFOptTest::getBestShiftS(*driver) == Approx(1.0));
+
+    InfoLogCapture capture;
+    driver->run();
+
+    const Real gap = testing::WFOptTest::getLastSubspaceDeltaEMin(*driver);
+    CHECK(gap > Real(0));
+    CHECK(testing::WFOptTest::getBestShiftS(*driver) > Real(0));
+    if (capture.isActive())
+    {
+      const std::string log = capture.str();
+      CHECK(log.find("Subspace spectral gap: delta_e_min = ") != std::string::npos);
+      CHECK(log.find("shift_s / delta_e_min = ") != std::string::npos);
     }
   }
 }

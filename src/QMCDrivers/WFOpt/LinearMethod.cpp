@@ -60,15 +60,53 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real
                                                                const std::vector<bool>& active_params,
                                                                std::vector<Real>& ev,
                                                                FullPrecReal tol,
-                                                               Real min_c0)
+                                                               Real min_c0,
+                                                               Real* subspace_spectral_gap,
+                                                               Real applied_shift_s)
 {
   std::vector<Real> eigenvals;
   std::vector<bool> is_real;
   std::vector<Real> c0_overlaps;
   Matrix<Real> eigenvectors;
+  std::vector<Real> wc_weights;
   Eigensolver::solveGeneralizedEigenvalues_Subspace(A, B, active_params, tol, eigenvals, is_real, c0_overlaps,
-                                                    eigenvectors);
-  return selectGroundStateEigenvector(eigenvals, is_real, c0_overlaps, eigenvectors, ev, min_c0);
+                                                    eigenvectors,
+                                                    subspace_spectral_gap != nullptr ? &wc_weights : nullptr);
+  int selected_idx       = -1;
+  const Real lowest_eval = selectGroundStateEigenvector(eigenvals, is_real, c0_overlaps, eigenvectors, ev, min_c0,
+                                                        &selected_idx);
+
+  if (subspace_spectral_gap != nullptr)
+  {
+    const Real e0    = A(0, 0);
+    Real delta_e_min = Real(0);
+    int n_wc_modes   = 0;
+    const int M      = static_cast<int>(eigenvals.size());
+    for (int k = 0; k < M; ++k)
+    {
+      if (k == selected_idx || !is_real[k] || !qmcplusplus::isfinite(eigenvals[k]))
+        continue;
+      if (wc_weights[k] < Real(0.5))
+        continue;
+      const Real gap = eigenvals[k] - e0 - applied_shift_s * (Real(1) - c0_overlaps[k] * c0_overlaps[k]);
+      if (gap > Real(0))
+      {
+        ++n_wc_modes;
+        if (delta_e_min == Real(0) || gap < delta_e_min)
+          delta_e_min = gap;
+      }
+    }
+    *subspace_spectral_gap = delta_e_min;
+
+    ScopedStreamFormat fmt_guard(app_log());
+    app_log() << std::scientific << std::setprecision(4) << "  Subspace spectral gap: delta_e_min = " << delta_e_min
+              << " (" << n_wc_modes << " well-conditioned real modes), shift_s = " << applied_shift_s;
+    if (delta_e_min > Real(0))
+      app_log() << " (shift_s / delta_e_min = " << std::setprecision(2) << (applied_shift_s / delta_e_min) << ")";
+    app_log() << std::endl;
+  }
+
+  return lowest_eval;
 }
 
 LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<Real>& eigenvals,
@@ -76,7 +114,8 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
                                                               const std::vector<Real>& c0_overlaps,
                                                               const Matrix<Real>& eigenvectors,
                                                               std::vector<Real>& ev,
-                                                              Real min_c0)
+                                                              Real min_c0,
+                                                              int* selected_idx_out)
 {
   const int M = static_cast<int>(eigenvals.size());
   const int N = static_cast<int>(ev.size());
@@ -175,6 +214,9 @@ LinearMethod::Real LinearMethod::selectGroundStateEigenvector(const std::vector<
     app_log() << std::scientific << std::setprecision(1) << ", max skipped |c_tilde_0| = " << max_skipped_c0 << ")";
   }
   app_log() << std::endl;
+
+  if (selected_idx_out != nullptr)
+    *selected_idx_out = selected_idx;
 
   const Real c0 = eigenvectors(selected_idx, 0);
   ev[0]         = Real(1);

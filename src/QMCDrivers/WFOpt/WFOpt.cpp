@@ -98,6 +98,7 @@ WFOpt::WFOpt(const ProjectData& project_data,
       min_c0_(0.1),
       min_overlap_neff_(10.0),
       auto_shift_i_(false),
+      last_subspace_delta_e_min_(0.0),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -159,6 +160,25 @@ WFOpt::RealType WFOpt::computeAdaptiveSubspaceShiftI(FullPrecRealType variance, 
     return RealType(0);
   return static_cast<RealType>(default_subspace_shift_i_scale_ *
                                std::sqrt(variance / static_cast<FullPrecRealType>(num_samples)));
+}
+
+WFOpt::RealType WFOpt::updateSubspaceShiftS(RealType current_shift_s,
+                                            RealType delta_e_min,
+                                            RealType shift_s_base,
+                                            bool step_valid)
+{
+  const bool has_gap = delta_e_min > RealType(0);
+  if (!step_valid)
+  {
+    RealType next = current_shift_s * shift_s_base;
+    if (has_gap)
+      next = std::max(next, default_subspace_shift_s_recovery_ratio_ * delta_e_min);
+    return next;
+  }
+  const RealType floor_val = has_gap ? (default_subspace_shift_s_floor_ratio_ * delta_e_min) : RealType(1.0e-2);
+  if (current_shift_s > floor_val)
+    return std::max(current_shift_s / shift_s_base, floor_val);
+  return current_shift_s;
 }
 
 void WFOpt::start()
@@ -805,6 +825,7 @@ void WFOpt::one_shift_run()
 
   // Solve eigenvalue problem on one rank.
   bool all_params_frozen = false;
+  RealType delta_e_min   = RealType(0);
   if (is_manager())
   {
     ScopedTimer local(eigenvalue_timer_);
@@ -915,8 +936,11 @@ void WFOpt::one_shift_run()
           app_log() << std::endl;
         }
       }
-      lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
-                                                             svd_tol_, min_c0_);
+      if (!all_params_frozen)
+        lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
+                                                               svd_tol_, min_c0_, &delta_e_min, bestShift_s);
+      else
+        lowestEV = hamMat(0, 0);
     }
     else if (eigensolver_ == "arpack")
     {
@@ -947,6 +971,9 @@ void WFOpt::one_shift_run()
   }
   myComm.bcast(parameterDirections);
   myComm.bcast(all_params_frozen);
+  myComm.bcast(delta_e_min);
+  if (eigensolver_ == "subspace" && !all_params_frozen && delta_e_min > RealType(0))
+    last_subspace_delta_e_min_ = delta_e_min;
 
   // now that we are done building the matrices, prevent further computation of derivative vectors
   optTarget->setneedGrads(false);
@@ -989,12 +1016,16 @@ void WFOpt::one_shift_run()
             << newCost - initCost << std::endl
             << "******************************************************************************" << std::endl;
 
-  if (!optTarget->isEffectiveWeightValid(effective_weight) || qmcplusplus::isnan(newCost))
+  const bool step_valid = optTarget->isEffectiveWeightValid(effective_weight) && !qmcplusplus::isnan(newCost);
+  if (!step_valid)
   {
     app_log() << std::endl << "The new set of parameters is not valid. Revert to the old set!" << std::endl;
     for (int i = 0; i < numParams; i++)
       optTarget->Params(i) = currentParameters.at(i);
-    bestShift_s = bestShift_s * shift_s_base;
+    if (eigensolver_ == "subspace")
+      bestShift_s = updateSubspaceShiftS(bestShift_s, delta_e_min, shift_s_base, false);
+    else
+      bestShift_s = bestShift_s * shift_s_base;
     if (accept_history[0] == true && accept_history[1] == false) // rejected the one before last and accepted the last
     {
       shift_s_base = std::sqrt(shift_s_base);
@@ -1004,7 +1035,9 @@ void WFOpt::one_shift_run()
   }
   else
   {
-    if (bestShift_s > 1.0e-2)
+    if (eigensolver_ == "subspace")
+      bestShift_s = updateSubspaceShiftS(bestShift_s, delta_e_min, shift_s_base, true);
+    else if (bestShift_s > 1.0e-2)
       bestShift_s = bestShift_s / shift_s_base;
     // say what we are doing
     app_log() << std::endl << "The new set of parameters is valid. Updating the trial wave function!" << std::endl;

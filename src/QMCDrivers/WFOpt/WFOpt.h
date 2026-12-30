@@ -146,10 +146,19 @@ private:
   FullPrecRealType min_overlap_neff_;
   /// Scale factor c for adaptive subspace shift_i = c * sqrt(Var(E_L) / N_samples)
   static constexpr FullPrecRealType default_subspace_shift_i_scale_ = 3.0e-3;
+  /// Dimensionless ratios scaling the subspace shift_s controller to the subspace spectral gap delta_e_min
+  static constexpr RealType default_subspace_shift_s_floor_ratio_    = RealType(1.0e-2);
+  static constexpr RealType default_subspace_shift_s_recovery_ratio_ = RealType(0.25);
   /// True when eigensolver="subspace" uses the adaptive default shift_i (no explicit shift_i in XML)
   bool auto_shift_i_;
+  /// Last measured well-conditioned subspace spectral gap delta_e_min for subspace solver
+  RealType last_subspace_delta_e_min_;
 
   static RealType computeAdaptiveSubspaceShiftI(FullPrecRealType variance, int num_samples);
+  static RealType updateSubspaceShiftS(RealType current_shift_s,
+                                       RealType delta_e_min,
+                                       RealType shift_s_base,
+                                       bool step_valid);
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;

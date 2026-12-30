@@ -131,7 +131,8 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
                                                        std::vector<Real>& eigenvals,
                                                        std::vector<bool>& is_real,
                                                        std::vector<Real>& c0_overlaps,
-                                                       Matrix<Real>& eigenvectors)
+                                                       Matrix<Real>& eigenvectors,
+                                                       std::vector<Real>* wc_weights)
 {
   const int N  = A.rows();
   const int Np = N - 1;
@@ -151,6 +152,8 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
     eigenvectors.resize(1, N);
     eigenvectors       = Real(0);
     eigenvectors(0, 0) = Real(1);
+    if (wc_weights != nullptr)
+      wc_weights->assign(1, Real(0));
   };
 
   if (Np == 0)
@@ -339,6 +342,9 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
   eigenvals.resize(M);
   is_real.resize(M);
   c0_overlaps.resize(M);
+  const FullPrecReal wc_cutoff = std::max(tol, FullPrecReal(1e-4)) * lambda_max;
+  if (wc_weights != nullptr)
+    wc_weights->assign(M, Real(0));
   for (int k = 0; k < M; ++k)
   {
     eigenvals[k] = static_cast<Real>(alphar[k]);
@@ -355,6 +361,14 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
         for (int j = 0; j < M; ++j)
           vr(k, j) *= inv_norm;
         c0_overlaps[k] = static_cast<Real>(std::abs(vr(k, 0)));
+        if (wc_weights != nullptr)
+        {
+          FullPrecReal wc_w = 0;
+          for (int j = 0; j < r; ++j)
+            if (w[kept[j]] >= wc_cutoff)
+              wc_w += vr(k, j + 1) * vr(k, j + 1);
+          (*wc_weights)[k] = static_cast<Real>(wc_w);
+        }
       }
       else
       {

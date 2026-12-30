@@ -636,6 +636,79 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     CHECK(std::abs(dp1_unit) < 0.5 * std::abs(dp1_unshifted));
     CHECK(std::abs(dp2_unit) < 0.5 * std::abs(dp2_unshifted));
   }
+
+  SECTION("computes well-conditioned weights wc_weights for geev eigenmodes")
+  {
+    const int N      = 4;
+    const double e0  = -5.0;
+    const double s1  = 10.0;
+    const double s2  = 0.1;
+    const double s3  = 1.0;
+    const double rho = 0.99999; // antisymmetric mode has lambda / lambda_max = 1e-5 / (1 + rho) < 1e-4
+
+    Matrix<Real> Ovlp(N, N), Ham(N, N);
+    Ovlp       = Real(0);
+    Ham        = Real(0);
+    Ovlp(0, 0) = Real(1.0);
+    Ovlp(1, 1) = static_cast<Real>(s1 * s1);
+    Ovlp(2, 2) = static_cast<Real>(s2 * s2);
+    Ovlp(3, 3) = static_cast<Real>(s3 * s3);
+    Ovlp(1, 3) = Ovlp(3, 1) = static_cast<Real>(rho * s1 * s3);
+
+    //   mode + (1,3 symmetric, lam = 1+rho): gap = 2.0  (well-conditioned)
+    //   mode 2 (independent,   lam = 1.0):   gap = 10.0 (well-conditioned)
+    //   mode - (1,3 antisym,   lam = 1-rho): gap = -50.0 (ill-conditioned noise mode)
+    Ham(0, 0) = static_cast<Real>(e0);
+    Ham(0, 1) = Ham(1, 0) = static_cast<Real>(0.02 * s1);
+    Ham(0, 2) = Ham(2, 0) = static_cast<Real>(-0.03 * s2);
+
+    const double g_sym   = e0 + 2.0;
+    const double g_ind   = e0 + 10.0;
+    const double g_anti  = e0 - 50.0;
+    const double l_sym   = 1.0 + rho;
+    const double l_anti  = 1.0 - rho;
+    const double h11_hat = 0.5 * (l_sym * g_sym + l_anti * g_anti);
+    const double h13_hat = 0.5 * (l_sym * g_sym - l_anti * g_anti);
+    Ham(1, 1)            = static_cast<Real>(s1 * s1 * h11_hat);
+    Ham(3, 3)            = static_cast<Real>(s3 * s3 * h11_hat);
+    Ham(1, 3) = Ham(3, 1) = static_cast<Real>(s1 * s3 * h13_hat);
+    Ham(2, 2)             = static_cast<Real>(s2 * s2 * g_ind);
+
+    const Real shift_s = Real(1.5);
+    for (int i = 1; i < N; ++i)
+      for (int j = 1; j < N; ++j)
+        Ham(i, j) += shift_s * Ovlp(i, j);
+
+    const std::vector<bool> all_active{true, true, true};
+    std::vector<Real> ev, c0, wc_weights;
+    std::vector<bool> is_real;
+    Matrix<Real> evec;
+    Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham, Ovlp, all_active, 1e-8, ev, is_real, c0, evec, &wc_weights);
+    REQUIRE(wc_weights.size() == 4);
+
+    int n_wc_excited = 0;
+    Real min_wc_gap  = Real(0);
+    for (int k = 0; k < 4; ++k)
+    {
+      REQUIRE(is_real[k]);
+      const Real gap = ev[k] - static_cast<Real>(e0) - shift_s * (Real(1) - c0[k] * c0[k]);
+      if (gap < Real(-10.0))
+      {
+        // Ill-conditioned noise mode must have small wc_weight
+        CHECK(wc_weights[k] < Real(0.1));
+      }
+      else if (c0[k] < Real(0.5) && gap > Real(0))
+      {
+        // Well-conditioned excited modes have wc_weight near 1
+        CHECK(wc_weights[k] > Real(0.9));
+        ++n_wc_excited;
+        if (min_wc_gap == Real(0) || gap < min_wc_gap)
+          min_wc_gap = gap;
+      }
+    }
+    CHECK(n_wc_excited == 2);
+    CHECK(min_wc_gap == Approx(2.0).epsilon(1e-3));
+  }
 }
 
 } // namespace qmcplusplus

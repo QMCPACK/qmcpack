@@ -70,6 +70,8 @@ public:
    *  @param[out] is_real True if eigenvalue k is real (alphai[k] == 0) (resized to M)
    *  @param[out] c0_overlaps Whitened/S-norm overlap |c_tilde_0| in [0, 1] for real modes, 0 for complex (resized to M)
    *  @param[out] eigenvectors Back-projected eigenvectors in rows (resized to M x N); real rows satisfy c^T S c = 1
+   *  @param[out] wc_weights Optional output (resized to M): fraction of each real whitened eigenvector's l2 norm
+   *              in the well-conditioned overlap modes (lambda_k >= max(tol, 1e-4) * lambda_max); 0 for complex modes
    */
   static void solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
                                                    const Matrix<Real>& B,
@@ -78,7 +80,8 @@ public:
                                                    std::vector<Real>& eigenvals,
                                                    std::vector<bool>& is_real,
                                                    std::vector<Real>& c0_overlaps,
-                                                   Matrix<Real>& eigenvectors);
+                                                   Matrix<Real>& eigenvectors,
+                                                   std::vector<Real>* wc_weights = nullptr);
 };
 } // namespace qmcplusplus
 #endif
