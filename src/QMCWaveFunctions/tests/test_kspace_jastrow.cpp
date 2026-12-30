@@ -1159,11 +1159,12 @@ TEST_CASE("kspace jastrow evaluateWeightedDerivRatios", "[wavefunction]")
   jas.evaluateWeightedDerivRatios(vp, vars, weights, ratios, dhpsioverpsi);
 
   // Verify against central finite differences of sum_q weights[q] * ratio(q; vars)
-  constexpr double eps = 1e-5;
 #if defined(MIXED_PRECISION)
-  const double tol = 1e-3;
+  constexpr double eps = 1e-2;
+  const double tol     = 1e-4;
 #else
-  const double tol = 1e-7;
+  constexpr double eps = 1e-5;
+  const double tol     = 1e-7;
 #endif
   auto eval_weighted_sum = [&](const OptVariables& v) {
     for (OptimizableObject& obj : opt_objs)
