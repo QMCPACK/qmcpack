@@ -14,6 +14,7 @@
 
 
 #include "kSpaceJastrowBuilder.h"
+#include "Message/UniformCommunicateError.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Utilities/qmc_common.h"
 
@@ -77,8 +78,9 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrowBuilder::buildComponent(xmlN
         id_opt = &id2_opt;
       }
       else
-        app_warning() << "  Unrecognized kSpace type \"" << type_opt
-                      << "\" in kSpaceJastrowBuilder::buildComponent.\n";
+        throw UniformCommunicateError("Unrecognized kSpace type \"" + type_opt +
+                                      "\" in kSpaceJastrowBuilder::buildComponent. Valid types are \"One-Body\" and "
+                                      "\"Two-Body\". Please fix the typo in the input.");
       attrib.put(kids);
       // Read the coefficients
       if (coefs)
@@ -121,7 +123,7 @@ std::unique_ptr<WaveFunctionComponent> kSpaceJastrowBuilder::buildComponent(xmlN
     kids = kids->next;
   }
   if (spin1_opt == "yes" || spin2_opt == "yes")
-    throw std::runtime_error("spinDependent=\"yes\" is not supported by kSpaceJastrow");
+    throw UniformCommunicateError("spinDependent=\"yes\" is not supported by kSpaceJastrow");
 
   // Now build the kSpaceJastrow
   std::map<std::string, kSpaceJastrow::SymmetryType>::iterator symm1 = SymmMap.find(symm1_opt);

@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
+#include "Message/UniformCommunicateError.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Particle/ParticleSet.h"
@@ -194,6 +195,19 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
       CHECK(std::real(jas->get_log_value()) == Approx(new_log).margin(tolerance));
     }
   }
+  // Verify unrecognized correlation type throws
+  const char* bad_type_xml = R"(<tmp>
+<jastrow name="Jk" type="kSpace" source="ion">
+  <correlation kc="1.5" type="TwoBody" symmetry="isotropic">
+    <coefficients id="cG2" type="Array">
+      -100. -50.
+    </coefficients>
+  </correlation>
+</jastrow>
+</tmp>
+)";
+  REQUIRE(doc.parseFromString(bad_type_xml));
+  CHECK_THROWS_AS(jastrow.buildComponent(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError);
 }
 
 TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
