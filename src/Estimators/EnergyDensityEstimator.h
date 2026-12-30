@@ -8,7 +8,7 @@
 //                    Mark A. Berrill, berrillma@ornl.gov, Oak Ridge National Laboratory
 //                    Peter W. Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.h
+// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.h (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #ifndef QMCPLUSPLUS_ESTIMATOR_ENERGY_DENSITY_H

@@ -20,11 +20,6 @@
 #include "ParticleBase/ParticleUtility.h"
 #include "ParticleBase/RandomSeqGenerator.h"
 #include "QMCDrivers/DriftOperators.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 //#define TEST_INNERBRANCH
 #include "QMCDrivers/DMC/DMCUpdatePbyP.h"
 
@@ -226,19 +221,10 @@ void DMCUpdatePbyPL2::advanceWalker(Walker_t& thisWalker, bool recompute)
     //all moves are rejected: does not happen normally with reasonable wavefunctions
     thisWalker.Age++;
     thisWalker.Properties(WP::R2ACCEPTED) = 0.0;
-    //weight is set to 0 for traces
-    // consistent w/ no evaluate/auxHevaluate
-    RealType wtmp     = thisWalker.Weight;
-    thisWalker.Weight = 0.0;
-    H.rejectedMove(W, thisWalker);
-    thisWalker.Weight = wtmp;
     ++nAllRejected;
     enew = eold; //copy back old energy
     thisWalker.Weight *= branchEngine->branchWeight(enew, eold);
   }
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->buffer_sample(W.current_step);
-#endif
   {
     ScopedTimer local_timer(myTimers[DMC_tmoves]);
     const int NonLocalMoveAcceptedTemp = H.makeNonLocalMoves(Psi, W, non_local_ops_);

@@ -18,11 +18,7 @@
 
 namespace qmcplusplus
 {
-GridExternalPotential::GridExternalPotential(ParticleSet& P) : ps_(P)
-{
-  setEnergyDomain(POTENTIAL);
-  oneBodyQuantumDomain(P);
-}
+GridExternalPotential::GridExternalPotential(ParticleSet& P) {}
 
 bool GridExternalPotential::put(xmlNodePtr cur)
 {
@@ -111,12 +107,6 @@ std::unique_ptr<OperatorBase> GridExternalPotential::makeClone(ParticleSet& P) c
 
 GridExternalPotential::Return_t GridExternalPotential::evaluate(ParticleSet& P)
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  if (streaming_particles_)
-    value_ = evaluate_sp(P);
-  else
-  {
-#endif
     value_ = 0.0;
     for (int i = 0; i < P.getTotalNum(); ++i)
     {
@@ -127,41 +117,8 @@ GridExternalPotential::Return_t GridExternalPotential::evaluate(ParticleSet& P)
 
       value_ += val;
     }
-#if !defined(REMOVE_TRACEMANAGER)
-  }
-#endif
   return value_;
 }
 
-#if !defined(REMOVE_TRACEMANAGER)
-void GridExternalPotential::contributeParticleQuantities() { request_.contribute_array(name_); }
-
-void GridExternalPotential::checkoutParticleQuantities(TraceManager& tm)
-{
-  streaming_particles_ = request_.streaming_array(name_);
-  if (streaming_particles_)
-    v_sample_ = tm.checkout_real<1>(name_, ps_);
-}
-
-void GridExternalPotential::deleteParticleQuantities()
-{
-  if (streaming_particles_)
-    delete v_sample_;
-}
-
-GridExternalPotential::Return_t GridExternalPotential::evaluate_sp(ParticleSet& P)
-{
-  Array<TraceReal, 1>& V_samp = *v_sample_;
-  value_                      = 0.0;
-  for (int i = 0; i < P.getTotalNum(); ++i)
-  {
-    PosType r   = P.R[i];
-    RealType v1 = dot(r, r);
-    V_samp(i)   = v1;
-    value_ += v1;
-  }
-  return value_;
-}
-#endif
 
 } // namespace qmcplusplus

@@ -8,7 +8,7 @@
 //                    Mark A. Berrill, berrillma@ornl.gov, Oak Ridge National Laboratory
 //                    Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// File refactored from: QMCHamiltonians/DensityMatrices1B.cpp
+// File refactored from: QMCHamiltonians/DensityMatrices1B.cpp (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "OneBodyDensityMatrices.h"

@@ -20,7 +20,6 @@
    </hamiltonian>
 <init source="ion0" target="e"/>
 
-   <traces array="yes" write="no"/>
    <qmc method="vmc" move="pbyp">
     <estimators>
       <estimator type="EnergyDensity" name="EDvoronoi" dynamic="e" static="ion0">

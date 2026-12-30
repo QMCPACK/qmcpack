@@ -16,7 +16,7 @@
 
 namespace qmcplusplus
 {
-SpeciesKineticEnergy::SpeciesKineticEnergy(ParticleSet& P) : tpset(P), hdf5_out(false)
+SpeciesKineticEnergy::SpeciesKineticEnergy(ParticleSet& P) : hdf5_out(false)
 {
   SpeciesSet& tspecies(P.getSpeciesSet());
   int massind = tspecies.getAttribute("mass");

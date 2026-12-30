@@ -9,7 +9,7 @@
 //                    Mark A. Berrill, berrillma@ornl.gov, Oak Ridge National Laboratory
 //                    Peter W. Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //
-// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.cpp
+// Some code refactored from: QMCHamiltonian/EnergyDensityEstimator.cpp (removed)
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include <OhmmsPETE/TinyVector.h>

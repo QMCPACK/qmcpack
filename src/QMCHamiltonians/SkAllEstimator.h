@@ -48,7 +48,6 @@ public:
 
 protected:
   //  ParticleSet *sourcePtcl;
-  ParticleSet* elns;
   ParticleSet* ions;
   /** number of species */
   int NumSpecies;

@@ -93,9 +93,6 @@ private:
   ///walkerlogs xml
   xmlNodePtr walker_logs_xml_;
 
-  ///traces xml
-  xmlNodePtr traces_xml_;
-
   ///qmc sections
   std::vector<std::pair<xmlNodePtr, bool>> qmc_action_;
 

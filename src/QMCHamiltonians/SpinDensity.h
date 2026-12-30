@@ -26,8 +26,6 @@ public:
   using dens_t    = std::vector<RealType>;
   using pts_t     = std::vector<PosType>;
 
-  ParticleSet* Ptmp;
-
   //data members
   int nspecies;
   std::vector<int> species_size;
@@ -55,11 +53,6 @@ public:
   //should be empty for Collectables interface
   void setObservables(PropertySetType& plist) override {}
   void setParticlePropertyList(PropertySetType& plist, int offset) override {}
-#if !defined(REMOVE_TRACEMANAGER)
-  void checkout_scalar_arrays(TraceManager& tm) {}
-  void collect_scalar_samples() {}
-  void delete_scalar_arrays() {}
-#endif
 
   //obsolete?
   bool get(std::ostream& os) const override { return false; }
@@ -67,8 +60,6 @@ public:
   //local functions
   void reset();
   void report(const std::string& pad);
-  void test(int moves, ParticleSet& P);
-  Return_t test_evaluate(ParticleSet& P, int& pmin, int& pmax);
 };
 
 } // namespace qmcplusplus

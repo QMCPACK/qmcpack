@@ -38,7 +38,7 @@ SpinDensity::SpinDensity(ParticleSet& P)
               "if you need this feature");
   }
 
-  Ptmp = &P;
+  cell = P.getLattice();
 }
 
 
@@ -77,8 +77,6 @@ bool SpinDensity::put(xmlNodePtr cur)
   PosType center;
   Tensor<RealType, DIM> axes;
 
-  int test_moves = 0;
-
   xmlNodePtr element = cur->xmlChildrenNode;
   while (element != NULL)
   {
@@ -111,8 +109,6 @@ bool SpinDensity::put(xmlNodePtr cur)
         have_cell = true;
         putContent(axes, element);
       }
-      else if (name == "test_moves")
-        putContent(test_moves, element);
     }
     element = element->next;
   }
@@ -132,8 +128,6 @@ bool SpinDensity::put(xmlNodePtr cur)
     if (!have_corner && !have_center)
       APP_ABORT("SpinDensity::put  must provide corner or center");
   }
-  else
-    cell = Ptmp->getLattice();
 
   if (have_center)
     corner = center - cell.Center;
@@ -151,8 +145,6 @@ bool SpinDensity::put(xmlNodePtr cur)
 
   if (write_report == "yes")
     report("  ");
-  if (test_moves > 0)
-    test(test_moves, *Ptmp);
 
   return true;
 }
@@ -222,54 +214,6 @@ SpinDensity::Return_t SpinDensity::evaluate(ParticleSet& P)
       P.Collectables[point] += w;
       //}
     }
-  return 0.0;
-}
-
-
-void SpinDensity::test(int moves, ParticleSet& P)
-{
-  app_log() << "  SpinDensity test" << std::endl;
-  RandomGenerator rng;
-  int particles = P.getTotalNum();
-  int pmin      = std::numeric_limits<int>::max();
-  int pmax      = std::numeric_limits<int>::min();
-  for (int m = 0; m < moves; ++m)
-  {
-    for (int p = 0; p < particles; ++p)
-    {
-      PosType u;
-      for (int d = 0; d < DIM; ++d)
-        u[d] = rng();
-      P.R[p] = P.getLattice().toCart(u);
-    }
-    test_evaluate(P, pmin, pmax);
-  }
-  app_log() << "  end SpinDensity test" << std::endl;
-  APP_ABORT("SpinDensity::test  test complete");
-}
-
-
-SpinDensity::Return_t SpinDensity::test_evaluate(ParticleSet& P, int& pmin, int& pmax)
-{
-  int p      = 0;
-  int offset = 0;
-  for (int s = 0; s < nspecies; ++s, offset += npoints)
-    for (int ps = 0; ps < species_size[s]; ++ps, ++p)
-    {
-      PosType u   = cell.toUnit(P.R[p] - corner);
-      bool inside = true;
-      for (int d = 0; d < DIM; ++d)
-        inside &= u[d] > 0.0 && u[d] < 1.0;
-      if (inside)
-      {
-        int point = offset;
-        for (int d = 0; d < DIM; ++d)
-          point += gdims[d] * ((int)(u[d] * grid[d]));
-        pmin = std::min(pmin, point - offset);
-        pmax = std::max(pmax, point - offset);
-      }
-    }
-  app_log() << "    pmin = " << pmin << " pmax = " << pmax << " npoints = " << npoints << std::endl;
   return 0.0;
 }
 

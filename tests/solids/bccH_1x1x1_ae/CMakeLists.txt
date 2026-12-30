@@ -313,6 +313,15 @@ qmc_run_and_check(
   SCALAR_VALUES LONG_BCC_H_SCALARS # VMC
 )
 
+qmc_run_and_check(
+  BASE_NAME long-bccH_1x1x1_ae-sd_jas-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_long_batch.in.xml
+  THREADS 16
+  SERIES 0
+  SCALAR_VALUES LONG_BCC_H_SCALARS # VMC
+)
+
 # qmc_ref_vmc_dmc  series 1  -1.841352 +/- 0.000078
 # qmc_long_vmc_dmc  series 1   -1.841204 +/- 0.000285
 list(APPEND LONG_BCC_H_DMC_SCALARS "totenergy" "-1.841204 0.000285")
@@ -320,6 +329,15 @@ qmc_run_and_check(
   BASE_NAME long-bccH_1x1x1_ae-sd_jas-dmc
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
   INPUT_FILE qmc_long_vmc_dmc.in.xml
+  THREADS 16
+  SERIES 1
+  SCALAR_VALUES LONG_BCC_H_DMC_SCALARS # DMC
+)
+
+qmc_run_and_check(
+  BASE_NAME long-bccH_1x1x1_ae-sd_jas-dmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/solids/bccH_1x1x1_ae"
+  INPUT_FILE qmc_long_vmc_dmc_batch.in.xml
   THREADS 16
   SERIES 1
   SCALAR_VALUES LONG_BCC_H_DMC_SCALARS # DMC

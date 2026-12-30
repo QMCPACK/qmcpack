@@ -21,11 +21,6 @@
 #include "QMCDrivers/DriftOperators.h"
 #include "OhmmsData/AttributeSet.h"
 #include "Concurrency/OpenMP.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 #include "WalkerLogCollector.h"
 
 namespace qmcplusplus
@@ -37,7 +32,6 @@ QMCUpdateBase::QMCUpdateBase(MCWalkerConfiguration& w,
                              QMCHamiltonian& h,
                              RandomBase<FullPrecRealType>& rg)
     : csoffset(0),
-      Traces(0),
       wlog_collector(0),
       W(w),
       Psi(psi),
@@ -58,7 +52,6 @@ QMCUpdateBase::QMCUpdateBase(MCWalkerConfiguration& w,
                              QMCHamiltonian& h,
                              RandomBase<FullPrecRealType>& rg)
     : csoffset(0),
-      Traces(0),
       wlog_collector(0),
       W(w),
       Psi(psi),
@@ -120,23 +113,20 @@ bool QMCUpdateBase::put(xmlNodePtr cur)
 
 void QMCUpdateBase::resetRun2(BranchEngineType* brancher,
                               EstimatorManagerBase* est,
-                              TraceManager* traces,
                               WalkerLogCollector* wlog_collector_,
                               const DriftModifierBase* driftmodifer)
 {
   wlog_collector = wlog_collector_;
-  resetRun(brancher, est, traces, driftmodifer);
+  resetRun(brancher, est, driftmodifer);
 }
 
 void QMCUpdateBase::resetRun(BranchEngineType* brancher,
                              EstimatorManagerBase* est,
-                             TraceManager* traces,
                              const DriftModifierBase* driftmodifer)
 {
   Estimators    = est;
   branchEngine  = brancher;
   DriftModifier = driftmodifer;
-  Traces        = traces;
 
   NumPtcl = W.getTotalNum();
   deltaR.resize(NumPtcl);
@@ -167,17 +157,6 @@ void QMCUpdateBase::resetRun(BranchEngineType* brancher,
 void QMCUpdateBase::startRun(int blocks, bool record)
 {
   Estimators->start(blocks, "", record);
-#if !defined(REMOVE_TRACEMANAGER)
-  if (!Traces)
-  {
-    APP_ABORT(
-        "QMCUpdateBase::startRun\n  derived QMCDriver class has not setup trace clones properly\n  null TraceManager "
-        "pointer encountered in derived QMCUpdateBase class\n  see VMCLinearOptOMP.cpp for a correct minimal interface "
-        "(search on 'trace')\n  refer to changes made in SVN revision 6597 for further guidance");
-  }
-  H.initialize_traces(*Traces, W);
-  Traces->initialize_traces();
-#endif
 }
 
 void QMCUpdateBase::stopRun() { Estimators->stop(); }
@@ -186,18 +165,11 @@ void QMCUpdateBase::stopRun() { Estimators->stop(); }
 //  DMC and VMC do not use stopRun anymore
 void QMCUpdateBase::stopRun2()
 {
-#if !defined(REMOVE_TRACEMANAGER)
-  H.finalize_traces();
-  Traces->finalize_traces();
-#endif
 }
 
 void QMCUpdateBase::startBlock(int steps)
 {
   Estimators->startBlock(steps);
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->startBlock(steps);
-#endif
   if (wlog_collector)
     wlog_collector->startBlock();
   nAccept              = 0;
@@ -210,9 +182,6 @@ void QMCUpdateBase::startBlock(int steps)
 void QMCUpdateBase::stopBlock(bool collectall)
 {
   Estimators->stopBlock(acceptRatio(), collectall);
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->stopBlock();
-#endif
 }
 
 void QMCUpdateBase::initWalkers(WalkerIter_t it, WalkerIter_t it_end)
