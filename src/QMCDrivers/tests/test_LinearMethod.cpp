@@ -360,7 +360,34 @@ TEST_CASE("getLowestEigenvector_Subspace", "[drivers]")
       CHECK(delta_e_min == Approx(gap).epsilon(1e-3));
     }
 
-    // Round-off-sized positive gap above e0 ≈ -1484 must be filtered out as 0
+    // Well-conditioned excited mode with large |c_tilde_0|^2 > 0.5 must still qualify for delta_e_min
+    // Construct exact 2x2 non-symmetric H = V * diag(-10, -5) * V^-1 with B = I_2,
+    // v0 = (1, 0.25)^T (|c0|^2 = 16/17), v1 = (2, 1)^T (|c0|^2 = 0.8, param_norm2 = 0.2 < 0.5).
+    {
+      Matrix<Real> Ovlp2(2, 2);
+      Matrix<Real> Ham2(2, 2);
+      Ovlp2       = Real(0);
+      Ovlp2(0, 0) = Real(1);
+      Ovlp2(1, 1) = Real(1);
+      Ham2(0, 0)  = Real(-15);
+      Ham2(0, 1)  = Real(20);
+      Ham2(1, 0)  = Real(-2.5);
+      Ham2(1, 1)  = Real(0);
+
+      std::vector<Real> ev2(2, Real(0));
+      Real delta_e_min = Real(0);
+      const std::vector<bool> active2{true};
+      InfoLogCapture capture;
+      const Real eval0 =
+          LinearMethod::getLowestEigenvector_Subspace(Ham2, Ovlp2, active2, ev2, 1e-8, Real(0.1), &delta_e_min,
+                                                      Real(0));
+      CHECK(eval0 == Approx(-10.0).epsilon(1e-4));
+      CHECK(delta_e_min == Approx(10.0).epsilon(1e-4));
+      if (capture.isActive())
+        CHECK(capture.str().find("QMCPACK WARNING") == std::string::npos);
+    }
+
+    // Round-off-sized positive gap above e0 ≈ -1484 must be filtered out as 0 and log a warning
     {
       const Real large_e0 = Real(-1484.0);
       Matrix<Real> Ham(N, N);
@@ -372,9 +399,16 @@ TEST_CASE("getLowestEigenvector_Subspace", "[drivers]")
 
       std::vector<Real> ev_sub(N, Real(0));
       Real delta_e_min = Real(1);
+      InfoLogCapture capture;
       LinearMethod::getLowestEigenvector_Subspace(Ham, Ovlp, all_active, ev_sub, 1e-8, Real(0.1), &delta_e_min,
                                                   Real(0));
       CHECK(delta_e_min == Real(0));
+      if (capture.isActive())
+      {
+        const std::string log = capture.str();
+        CHECK(log.find("QMCPACK WARNING") != std::string::npos);
+        CHECK(log.find("No well-conditioned positive subspace spectral gap found") != std::string::npos);
+      }
 
       if constexpr (sizeof(Real) == sizeof(float))
       {

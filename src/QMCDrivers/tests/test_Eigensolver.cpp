@@ -708,6 +708,46 @@ TEST_CASE("solveGeneralizedEigenvaluesSubspace edge cases", "[drivers]")
     }
     CHECK(n_wc_excited == 2);
     CHECK(min_wc_gap == Approx(2.0).epsilon(1e-3));
+
+    // A mode with large |c0|^2 = 0.8 whose remaining parameter weight is 100% ill-conditioned must still get
+    // wc_weights ~= 0 (confirming component 0 is excluded from both numerator and denominator).
+    {
+      const double l_p = 1.0 + rho;
+      const double l_m = 1.0 - rho;
+      const double sm  = std::sqrt(0.5 * l_m);
+      Matrix<Real> Ovlp3(3, 3), Ham3(3, 3);
+      Ovlp3       = Real(0);
+      Ham3        = Real(0);
+      Ovlp3(0, 0) = Real(1);
+      Ovlp3(1, 1) = Real(1);
+      Ovlp3(2, 2) = Real(1);
+      Ovlp3(1, 2) = Ovlp3(2, 1) = static_cast<Real>(rho);
+
+      Ham3(0, 0) = Real(-15);
+      Ham3(0, 1) = static_cast<Real>(20.0 * sm);
+      Ham3(0, 2) = static_cast<Real>(-20.0 * sm);
+      Ham3(1, 0) = static_cast<Real>(-2.5 * sm);
+      Ham3(2, 0) = static_cast<Real>(2.5 * sm);
+      Ham3(1, 1) = Ham3(2, 2) = Ham3(1, 2) = Ham3(2, 1) = static_cast<Real>(-1.5 * l_p);
+
+      const std::vector<bool> act3{true, true};
+      std::vector<Real> ev3, c0_3, wc3;
+      std::vector<bool> is_real3;
+      Matrix<Real> evec3;
+      Eigensolver::solveGeneralizedEigenvalues_Subspace(Ham3, Ovlp3, act3, 1e-8, ev3, is_real3, c0_3, evec3, &wc3);
+      REQUIRE(wc3.size() == 3);
+      for (int k = 0; k < 3; ++k)
+      {
+        REQUIRE(is_real3[k]);
+        if (std::abs(ev3[k] - Real(-3)) < Real(0.1))
+          CHECK(wc3[k] == Approx(1.0).epsilon(1e-3));
+        else
+        {
+          CHECK(c0_3[k] * c0_3[k] > Real(0.7));
+          CHECK(wc3[k] == Approx(0.0).margin(1e-3));
+        }
+      }
+    }
   }
 }
 

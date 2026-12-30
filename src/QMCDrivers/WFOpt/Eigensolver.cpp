@@ -363,11 +363,16 @@ void Eigensolver::solveGeneralizedEigenvalues_Subspace(const Matrix<Real>& A,
         c0_overlaps[k] = static_cast<Real>(std::abs(vr(k, 0)));
         if (wc_weights != nullptr)
         {
-          FullPrecReal wc_w = 0;
+          FullPrecReal param_norm2 = 0;
+          FullPrecReal wc_w        = 0;
           for (int j = 0; j < r; ++j)
+          {
+            const FullPrecReal wj = vr(k, j + 1) * vr(k, j + 1);
+            param_norm2 += wj;
             if (w[kept[j]] >= wc_cutoff)
-              wc_w += vr(k, j + 1) * vr(k, j + 1);
-          (*wc_weights)[k] = static_cast<Real>(wc_w);
+              wc_w += wj;
+          }
+          (*wc_weights)[k] = param_norm2 > FullPrecReal(0) ? static_cast<Real>(wc_w / param_norm2) : Real(0);
         }
       }
       else

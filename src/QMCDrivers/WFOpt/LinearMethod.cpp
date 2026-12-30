@@ -106,6 +106,10 @@ LinearMethod::Real LinearMethod::getLowestEigenvector_Subspace(const Matrix<Real
     if (delta_e_min > Real(0))
       app_log() << " (shift_s / delta_e_min = " << std::setprecision(2) << (applied_shift_s / delta_e_min) << ")";
     app_log() << std::endl;
+    if (delta_e_min == Real(0))
+      app_warning() << "  No well-conditioned positive subspace spectral gap found; adaptive shift_i will retain its "
+                       "current value and shift_s will fall back to fixed bounds."
+                    << std::endl;
   }
 
   return lowest_eval;
