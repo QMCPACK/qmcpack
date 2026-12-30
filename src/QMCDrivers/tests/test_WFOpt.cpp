@@ -53,6 +53,8 @@ class WFOptTest
 public:
   static const std::string& getEigensolver(const WFOpt& driver) { return driver.eigensolver_; }
   static bool getAutoShiftI(const WFOpt& driver) { return driver.auto_shift_i_; }
+  static bool getAutoMinWalkers(const WFOpt& driver) { return driver.auto_minwalkers_; }
+  static QMCTraits::RealType getAdaptiveMinWalkers(const WFOpt& driver) { return driver.adaptive_minwalkers_; }
   static QMCTraits::RealType updateSubspaceShiftI(QMCTraits::RealType current_shift_i,
                                                   QMCTraits::RealType delta_e_min,
                                                   int num_active,
@@ -66,6 +68,12 @@ public:
                                                   bool step_valid)
   {
     return WFOpt::updateSubspaceShiftS(current_shift_s, delta_e_min, shift_s_base, step_valid);
+  }
+  static QMCTraits::RealType updateAdaptiveMinWalkers(QMCTraits::RealType current_minwalkers,
+                                                      QMCTraits::FullPrecRealType effective_weight,
+                                                      bool step_valid)
+  {
+    return WFOpt::updateAdaptiveMinWalkers(current_minwalkers, effective_weight, step_valid);
   }
   static QMCTraits::RealType getBestShiftI(const WFOpt& driver) { return driver.bestShift_i; }
   static QMCTraits::RealType getBestShiftS(const WFOpt& driver) { return driver.bestShift_s; }
@@ -140,7 +148,8 @@ std::string makeWFOptXml(const std::string& eigensolver,
                          QMCTraits::FullPrecRealType min_overlap_neff,
                          std::optional<QMCTraits::RealType> shift_s         = QMCTraits::RealType(1.0),
                          std::optional<QMCTraits::RealType> shift_i         = std::nullopt,
-                         std::optional<QMCTraits::FullPrecRealType> svd_tol = std::nullopt)
+                         std::optional<QMCTraits::FullPrecRealType> svd_tol = std::nullopt,
+                         std::optional<QMCTraits::RealType> minwalkers      = std::nullopt)
 {
   std::ostringstream xml;
   xml << std::setprecision(10)
@@ -160,6 +169,8 @@ std::string makeWFOptXml(const std::string& eigensolver,
     xml << "<parameter name=\"svd_tol\"> " << *svd_tol << " </parameter>";
   if (shift_s)
     xml << "<parameter name=\"shift_s\"> " << *shift_s << " </parameter>";
+  if (minwalkers)
+    xml << "<parameter name=\"minwalkers\"> " << *minwalkers << " </parameter>";
   xml << "<parameter name=\"min_overlap_neff\"> " << min_overlap_neff << " </parameter>"
       << "</qmc>";
   return xml.str();
@@ -590,6 +601,69 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
       const std::string log = capture.str();
       CHECK(log.find("Subspace spectral gap: delta_e_min = ") != std::string::npos);
       CHECK(log.find("shift_s / delta_e_min = ") != std::string::npos);
+    }
+  }
+
+  SECTION("OneShiftOnly adapts minwalkers when omitted and honors explicit minwalkers")
+  {
+    using Real = QMCTraits::RealType;
+    // Unit-level verification of updateAdaptiveMinWalkers: clamp(0.7 * w_eff, 1e-3, 0.5) on accepted steps
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(1e-3), 0.2, true) == Approx(0.14));
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(1e-3), 0.95, true) == Approx(0.5));
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.2), 1e-4, true) == Approx(1e-3));
+    // Rejected step or invalid weight preserves current threshold
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), 0.05, false) == Approx(0.25));
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), 0.0, true) == Approx(0.25));
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), std::numeric_limits<double>::quiet_NaN(), true) ==
+          Approx(0.25));
+
+    const QMCTraits::FullPrecRealType min_overlap_neff = 0.5;
+    // Omitted minwalkers under both inverse and subspace starts at 1e-3, updates on accepted step, and persists across <loop>
+    for (const std::string& solver : {std::string("inverse"), std::string("subspace")})
+    {
+      CAPTURE(solver);
+      Random.init(7919 + comm.rank());
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml(solver, blocks, steps, min_overlap_neff, initial_shift_s)));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_auto_minwalkers_" + solver);
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      REQUIRE(testing::WFOptTest::getAutoMinWalkers(*driver));
+      CHECK(testing::WFOptTest::getAdaptiveMinWalkers(*driver) == Approx(1e-3));
+      CHECK(testing::WFOptTest::getCostFunction(*driver).getMinNumWalkers() == Approx(1e-3));
+
+      InfoLogCapture capture;
+      driver->run();
+
+      const Real next_mw = testing::WFOptTest::getAdaptiveMinWalkers(*driver);
+      CHECK(next_mw >= Real(1e-3));
+      CHECK(next_mw <= Real(0.5));
+      CHECK(testing::WFOptTest::getCostFunction(*driver).getMinNumWalkers() == Approx(next_mw));
+      if (capture.isActive())
+        CHECK(capture.str().find("Adaptive minwalkers for next iteration = ") != std::string::npos);
+
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      CHECK(testing::WFOptTest::getAutoMinWalkers(*driver));
+      CHECK(testing::WFOptTest::getCostFunction(*driver).getMinNumWalkers() == Approx(next_mw));
+    }
+    // Explicit minwalkers disables adaptive minwalkers
+    {
+      Random.init(7919 + comm.rank());
+      WFOptTestFixture fixture(comm);
+      Libxml2Document doc;
+      REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, min_overlap_neff, initial_shift_s,
+                                               std::nullopt, std::nullopt, Real(0.2))));
+      auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_manual_minwalkers");
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      REQUIRE_FALSE(testing::WFOptTest::getAutoMinWalkers(*driver));
+      CHECK(testing::WFOptTest::getCostFunction(*driver).getMinNumWalkers() == Approx(0.2));
+
+      InfoLogCapture capture;
+      driver->run();
+
+      CHECK(testing::WFOptTest::getCostFunction(*driver).getMinNumWalkers() == Approx(0.2));
+      if (capture.isActive())
+        CHECK(capture.str().find("Adaptive minwalkers for next iteration = ") == std::string::npos);
     }
   }
 }

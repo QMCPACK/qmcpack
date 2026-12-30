@@ -611,7 +611,7 @@ Additional information:
 - ``nonlocalpp`` and ``use_nonlocalpp_deriv`` are obsolete and will be treated as invalid options (trigger application abort) in future releases. From this point forward, the code behaves as prior versions of qmcpack did when both were set to ``yes``.
 
 - ``minwalkers`` This is a ``critical`` parameter. When the ratio of effective samples to actual number of samples in a reweighting step goes lower than ``minwalkers``,
-  the proposed set of parameters is invalid.
+  the proposed set of parameters is invalid. When ``OneShiftOnly`` is used and ``minwalkers`` is omitted from the XML, ``minwalkers`` adapts automatically: it starts at ``1e-3`` on the first iteration (allowing large initial steps while still blocking single-walker collapse) and updates after each accepted step to :math:`\operatorname{clamp}(0.7 \cdot w_{\text{eff}},\, 10^{-3},\, 0.5)`, while leaving the threshold unchanged on rejected steps. Setting ``minwalkers`` explicitly in the XML disables adaptation.
 
 The cost function consists of three components: energy, unreweighted variance, and reweighted variance.
 

@@ -151,8 +151,15 @@ private:
   static constexpr FullPrecRealType default_subspace_shift_i_max_ratio_ = 0.25;
   static constexpr RealType default_subspace_shift_s_floor_ratio_       = RealType(1.0e-2);
   static constexpr RealType default_subspace_shift_s_recovery_ratio_    = RealType(0.25);
+  static constexpr RealType default_minwalkers_init_                    = RealType(1.0e-3);
+  static constexpr RealType default_minwalkers_scale_                   = RealType(0.7);
+  static constexpr RealType default_minwalkers_cap_                     = RealType(0.5);
   /// True when eigensolver="subspace" uses the adaptive default shift_i (no explicit shift_i in XML)
   bool auto_shift_i_;
+  /// True when OneShiftOnly uses adaptive minwalkers (no explicit minwalkers in XML)
+  bool auto_minwalkers_;
+  /// Adaptive minwalkers threshold carried across OneShiftOnly <loop> iterations
+  RealType adaptive_minwalkers_;
 
   static RealType updateSubspaceShiftI(RealType current_shift_i,
                                        RealType delta_e_min,
@@ -162,6 +169,9 @@ private:
                                        RealType delta_e_min,
                                        RealType shift_s_base,
                                        bool step_valid);
+  static RealType updateAdaptiveMinWalkers(RealType current_minwalkers,
+                                           FullPrecRealType effective_weight,
+                                           bool step_valid);
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;

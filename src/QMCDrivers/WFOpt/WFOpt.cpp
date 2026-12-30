@@ -98,6 +98,8 @@ WFOpt::WFOpt(const ProjectData& project_data,
       min_c0_(0.1),
       min_overlap_neff_(10.0),
       auto_shift_i_(false),
+      auto_minwalkers_(false),
+      adaptive_minwalkers_(RealType(-1.0)),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -185,6 +187,16 @@ WFOpt::RealType WFOpt::updateSubspaceShiftS(RealType current_shift_s,
   if (current_shift_s > floor_val)
     return std::max(current_shift_s / shift_s_base, floor_val);
   return current_shift_s;
+}
+
+WFOpt::RealType WFOpt::updateAdaptiveMinWalkers(RealType current_minwalkers,
+                                                FullPrecRealType effective_weight,
+                                                bool step_valid)
+{
+  if (!step_valid || qmcplusplus::isnan(effective_weight) || effective_weight <= FullPrecRealType(0))
+    return current_minwalkers;
+  const RealType scaled = static_cast<RealType>(default_minwalkers_scale_ * effective_weight);
+  return std::clamp(scaled, default_minwalkers_init_, default_minwalkers_cap_);
 }
 
 void WFOpt::start()
@@ -626,7 +638,8 @@ void WFOpt::process(xmlNodePtr q)
 
 bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
 {
-  const bool has_shift_i = hasXMLParameter(opt_xml, "shift_i");
+  const bool has_shift_i    = hasXMLParameter(opt_xml, "shift_i");
+  const bool has_minwalkers = hasXMLParameter(opt_xml, "minwalkers");
   if (!has_shift_i)
     shift_i_input = 0.01;
   m_param.put(opt_xml);
@@ -640,10 +653,12 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
     descentEngineObj = std::make_unique<DescentEngine>(myComm, opt_xml);
 
   // check shift sanity
-  const bool use_subspace =
-      !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace";
-  const bool was_auto_shift_i = auto_shift_i_;
-  auto_shift_i_               = use_subspace && !has_shift_i;
+  const bool use_one_shift = !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY;
+  const bool use_subspace  = use_one_shift && eigensolver_ == "subspace";
+  const bool was_auto_shift_i    = auto_shift_i_;
+  const bool was_auto_minwalkers = auto_minwalkers_;
+  auto_shift_i_                  = use_subspace && !has_shift_i;
+  auto_minwalkers_               = use_one_shift && !has_minwalkers;
   if (use_subspace)
   {
     if (!auto_shift_i_ && shift_i_input < 0.0)
@@ -681,6 +696,8 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   }
   if (bestShift_s < 0.0)
     bestShift_s = shift_s_input;
+  if (auto_minwalkers_ && (!was_auto_minwalkers || adaptive_minwalkers_ < RealType(0)))
+    adaptive_minwalkers_ = default_minwalkers_init_;
 
   xmlNodePtr qsave = opt_xml;
   xmlNodePtr cur   = qsave->children;
@@ -751,6 +768,8 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   if (reportH5)
     optTarget->reportH5 = true;
   success = optTarget->put(qsave);
+  if (auto_minwalkers_)
+    optTarget->setMinNumWalkers(adaptive_minwalkers_);
 
   return success;
 }
@@ -1072,6 +1091,11 @@ void WFOpt::one_shift_run()
 
   if (auto_shift_i_)
     bestShift_i = updateSubspaceShiftI(bestShift_i, delta_e_min, num_active, median_active_neff);
+  if (auto_minwalkers_)
+  {
+    adaptive_minwalkers_ = updateAdaptiveMinWalkers(adaptive_minwalkers_, effective_weight, step_valid);
+    optTarget->setMinNumWalkers(adaptive_minwalkers_);
+  }
 
   app_log() << std::endl
             << "*****************************************************************************" << std::endl
@@ -1079,6 +1103,12 @@ void WFOpt::one_shift_run()
             << std::setprecision(4) << bestShift_i << "     and shift_s = " << std::scientific << std::right
             << std::setw(12) << std::setprecision(4) << bestShift_s << std::endl
             << "*****************************************************************************" << std::endl;
+  if (auto_minwalkers_)
+  {
+    ScopedStreamFormat fmt_guard(app_log());
+    app_log() << "  Adaptive minwalkers for next iteration = " << std::scientific << std::setprecision(4)
+              << adaptive_minwalkers_ << std::endl;
+  }
 
   // perform some finishing touches for this linear method iteration
   finish();

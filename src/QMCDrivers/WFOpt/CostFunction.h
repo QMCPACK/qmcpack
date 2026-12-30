@@ -126,6 +126,9 @@ public:
   /// check the validity of the effective weight calculated by correlatedSampling
   bool isEffectiveWeightValid(EffectiveWeight effective_weight) const;
 
+  Return_rt getMinNumWalkers() const { return MinNumWalkers; }
+  void setMinNumWalkers(Return_rt min_walkers) { MinNumWalkers = min_walkers; }
+
   inline void getParameterTypes(std::vector<int>& types) const { return opt_vars.getParameterTypeList(types); }
 
   ///report parameters at the end
