@@ -153,12 +153,19 @@ WFOpt::WFOpt(const ProjectData& project_data,
 /** Clean up the vector */
 WFOpt::~WFOpt() = default;
 
-WFOpt::RealType WFOpt::computeAdaptiveSubspaceShiftI(FullPrecRealType variance, int num_samples)
+WFOpt::RealType WFOpt::updateSubspaceShiftI(RealType current_shift_i,
+                                            RealType delta_e_min,
+                                            int num_active,
+                                            FullPrecRealType median_active_neff)
 {
-  if (num_samples <= 0 || variance <= FullPrecRealType(0))
-    return RealType(0);
-  return static_cast<RealType>(default_subspace_shift_i_scale_ *
-                               std::sqrt(variance / static_cast<FullPrecRealType>(num_samples)));
+  if (delta_e_min > RealType(0) && num_active > 0 && median_active_neff > FullPrecRealType(0))
+  {
+    const FullPrecRealType ratio = std::min(
+        default_subspace_shift_i_mp_scale_ * static_cast<FullPrecRealType>(num_active) / median_active_neff,
+        default_subspace_shift_i_max_ratio_);
+    return static_cast<RealType>(ratio * static_cast<FullPrecRealType>(delta_e_min));
+  }
+  return current_shift_i;
 }
 
 WFOpt::RealType WFOpt::updateSubspaceShiftS(RealType current_shift_s,
@@ -294,12 +301,6 @@ void WFOpt::test_run()
 {
   // generate samples and compute weights, local energies, and derivative vectors
   start();
-
-  // Compute adaptive shift_i for eigensolver="subspace" when shift_i was not explicitly provided in XML.
-  const FullPrecRealType initial_energy_var = static_cast<FullPrecRealType>(optTarget->getVariance());
-  const int initial_num_samples             = optTarget->getNumSamples();
-  if (auto_shift_i_)
-    bestShift_i = computeAdaptiveSubspaceShiftI(initial_energy_var, initial_num_samples);
 
   testEngineObj->run(*optTarget, get_root_name());
 
@@ -641,7 +642,8 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   // check shift sanity
   const bool use_subspace =
       !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace";
-  auto_shift_i_ = use_subspace && !has_shift_i;
+  const bool was_auto_shift_i = auto_shift_i_;
+  auto_shift_i_               = use_subspace && !has_shift_i;
   if (use_subspace)
   {
     if (!auto_shift_i_ && shift_i_input < 0.0)
@@ -668,7 +670,15 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
       current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
-    bestShift_i = auto_shift_i_ ? RealType(0) : shift_i_input;
+  {
+    if (auto_shift_i_)
+    {
+      if (!was_auto_shift_i || bestShift_i < RealType(0))
+        bestShift_i = shift_i_input;
+    }
+    else
+      bestShift_i = shift_i_input;
+  }
   if (bestShift_s < 0.0)
     bestShift_s = shift_s_input;
 
@@ -752,12 +762,6 @@ void WFOpt::one_shift_run()
   // generate samples and compute weights, local energies, and derivative vectors
   start();
 
-  // Compute adaptive shift_i for eigensolver="subspace" when shift_i was not explicitly provided in XML.
-  const FullPrecRealType initial_energy_var = static_cast<FullPrecRealType>(optTarget->getVariance());
-  const int initial_num_samples             = optTarget->getNumSamples();
-  if (auto_shift_i_)
-    bestShift_i = computeAdaptiveSubspaceShiftI(initial_energy_var, initial_num_samples);
-
   // get number of optimizable parameters
   const int numParams = optTarget->getNumParams();
 
@@ -823,8 +827,10 @@ void WFOpt::one_shift_run()
   }
 
   // Solve eigenvalue problem on one rank.
-  bool all_params_frozen = false;
-  RealType delta_e_min   = RealType(0);
+  bool all_params_frozen              = false;
+  RealType delta_e_min                = RealType(0);
+  int num_active                      = 0;
+  FullPrecRealType median_active_neff = FullPrecRealType(0);
   if (is_manager())
   {
     ScopedTimer local(eigenvalue_timer_);
@@ -840,13 +846,8 @@ void WFOpt::one_shift_run()
       {
         ScopedStreamFormat fmt_guard(app_log());
         app_log() << std::scientific << std::setprecision(4) << "  Using adaptive subspace shift_i = " << bestShift_i
-                  << " (scale = " << std::setprecision(1) << default_subspace_shift_i_scale_
-                  << ", VMC Evar = " << std::setprecision(4) << initial_energy_var
-                  << ", N_samples = " << initial_num_samples << ")" << std::endl;
-        if (bestShift_i == RealType(0))
-          app_warning() << "  Adaptive subspace shift_i evaluated to 0 (VMC Evar = " << initial_energy_var
-                        << ", N_samples = " << initial_num_samples << "); no diagonal shift_i will be applied."
-                        << std::endl;
+                  << " (scale = " << std::setprecision(1) << default_subspace_shift_i_mp_scale_
+                  << " * p_active / median_active_neff * delta_e_min)" << std::endl;
       }
       // apply the Jacobi-scaled identity shift (adds shift_i / lambda_k in the whitened subspace)
       for (int i = 1; i < N; i++)
@@ -891,6 +892,8 @@ void WFOpt::one_shift_run()
       FullPrecRealType min_overlap_neff_val =
           numParams > 0 ? std::numeric_limits<FullPrecRealType>::max() : FullPrecRealType(0);
       FullPrecRealType max_overlap_neff = FullPrecRealType(0);
+      std::vector<FullPrecRealType> active_neffs;
+      active_neffs.reserve(numParams);
       for (int i = 0; i < numParams; ++i)
       {
         if (overlap_neff[i] < min_overlap_neff_val)
@@ -898,21 +901,37 @@ void WFOpt::one_shift_run()
         if (overlap_neff[i] > max_overlap_neff)
           max_overlap_neff = overlap_neff[i];
         if (overlap_neff[i] > min_overlap_neff_)
+        {
           active_params[i] = true;
+          active_neffs.push_back(overlap_neff[i]);
+        }
         else
           frozen_indices.push_back(i);
       }
       const int num_frozen = static_cast<int>(frozen_indices.size());
-      const int num_active = numParams - num_frozen;
+      num_active           = numParams - num_frozen;
+      if (!active_neffs.empty())
+      {
+        std::sort(active_neffs.begin(), active_neffs.end());
+        const size_t mid   = active_neffs.size() / 2;
+        median_active_neff = (active_neffs.size() % 2 == 1)
+            ? active_neffs[mid]
+            : FullPrecRealType(0.5) * (active_neffs[mid - 1] + active_neffs[mid]);
+      }
       {
         ScopedStreamFormat fmt_guard(app_log());
         app_log() << std::scientific << std::setprecision(1)
                   << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
                   << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
         if (numParams > 0)
+        {
           app_log() << "  Overlap N_eff summary: active = " << num_active << " / " << numParams << " (> "
                     << min_overlap_neff_ << "), frozen = " << num_frozen << " (<= " << min_overlap_neff_
-                    << "), min = " << min_overlap_neff_val << ", max = " << max_overlap_neff << std::endl;
+                    << "), min = " << min_overlap_neff_val;
+          if (num_active > 0)
+            app_log() << ", median_active = " << median_active_neff;
+          app_log() << ", max = " << max_overlap_neff << std::endl;
+        }
         if (numParams > 0 && num_frozen == numParams)
         {
           all_params_frozen = true;
@@ -978,6 +997,8 @@ void WFOpt::one_shift_run()
   myComm.bcast(parameterDirections);
   myComm.bcast(all_params_frozen);
   myComm.bcast(delta_e_min);
+  myComm.bcast(num_active);
+  myComm.bcast(median_active_neff);
 
   // now that we are done building the matrices, prevent further computation of derivative vectors
   optTarget->setneedGrads(false);
@@ -1048,6 +1069,9 @@ void WFOpt::one_shift_run()
     accept_history <<= 1;
     accept_history.set(0, true);
   }
+
+  if (auto_shift_i_)
+    bestShift_i = updateSubspaceShiftI(bestShift_i, delta_e_min, num_active, median_active_neff);
 
   app_log() << std::endl
             << "*****************************************************************************" << std::endl

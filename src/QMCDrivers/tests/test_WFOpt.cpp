@@ -53,9 +53,12 @@ class WFOptTest
 public:
   static const std::string& getEigensolver(const WFOpt& driver) { return driver.eigensolver_; }
   static bool getAutoShiftI(const WFOpt& driver) { return driver.auto_shift_i_; }
-  static QMCTraits::RealType computeAdaptiveSubspaceShiftI(QMCTraits::FullPrecRealType variance, int num_samples)
+  static QMCTraits::RealType updateSubspaceShiftI(QMCTraits::RealType current_shift_i,
+                                                  QMCTraits::RealType delta_e_min,
+                                                  int num_active,
+                                                  QMCTraits::FullPrecRealType median_active_neff)
   {
-    return WFOpt::computeAdaptiveSubspaceShiftI(variance, num_samples);
+    return WFOpt::updateSubspaceShiftI(current_shift_i, delta_e_min, num_active, median_active_neff);
   }
   static QMCTraits::RealType updateSubspaceShiftS(QMCTraits::RealType current_shift_s,
                                                   QMCTraits::RealType delta_e_min,
@@ -244,6 +247,7 @@ TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_default_shift_i");
       REQUIRE_NOTHROW(driver->process(doc.getRoot()));
       CHECK(testing::WFOptTest::getAutoShiftI(*driver));
+      CHECK(testing::WFOptTest::getBestShiftI(*driver) == Approx(0.01));
     }
     {
       WFOptTestFixture fixture(comm);
@@ -284,10 +288,22 @@ TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_negative_shift_i");
       CHECK_THROWS_AS(driver->process(doc.getRoot()), std::runtime_error);
     }
-    CHECK(testing::WFOptTest::computeAdaptiveSubspaceShiftI(0.0, 100) == QMCTraits::RealType(0));
-    CHECK(testing::WFOptTest::computeAdaptiveSubspaceShiftI(-1.0, 100) == QMCTraits::RealType(0));
-    CHECK(testing::WFOptTest::computeAdaptiveSubspaceShiftI(10.0, 0) == QMCTraits::RealType(0));
-    CHECK(testing::WFOptTest::computeAdaptiveSubspaceShiftI(36.0, 10000) == Approx(3.0e-3 * 6.0 / 100.0));
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(0.0), 100,
+                                                   1000.0) == Approx(0.01));
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(-1.0), 100,
+                                                   1000.0) == Approx(0.01));
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(1.5), 0,
+                                                   1000.0) == Approx(0.01));
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(1.5), 100,
+                                                   0.0) == Approx(0.01));
+    // Scales as 0.1 * (p_active / median_active_neff) * delta_e_min and shrinks linearly with 1 / N_eff
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(1.5), 76,
+                                                   6800.0) == Approx(0.1 * 76.0 / 6800.0 * 1.5));
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(1.5), 76,
+                                                   680000.0) == Approx(0.1 * 76.0 / 680000.0 * 1.5));
+    // Upper cap at 0.25 * delta_e_min when p_active / median_active_neff is large
+    CHECK(testing::WFOptTest::updateSubspaceShiftI(QMCTraits::RealType(0.01), QMCTraits::RealType(2.0), 100,
+                                                   10.0) == Approx(0.25 * 2.0));
   }
 
   SECTION("warns when svd_tol >= 1.0 for subspace")
@@ -503,14 +519,18 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
       InfoLogCapture capture;
       driver->run();
 
-      const auto shift_used = testing::WFOptTest::getBestShiftI(*driver);
-      CHECK(shift_used > QMCTraits::RealType(0));
+      const auto shift_next = testing::WFOptTest::getBestShiftI(*driver);
+      CHECK(shift_next > QMCTraits::RealType(0));
       if (capture.isActive())
       {
         const std::string log = capture.str();
         CHECK(log.find("Using adaptive subspace shift_i = ") != std::string::npos);
-        CHECK(log.find("N_samples = " + std::to_string(total_samples)) != std::string::npos);
+        CHECK(log.find("p_active / median_active_neff * delta_e_min") != std::string::npos);
       }
+      // Verify the adapted shift_i is preserved across a subsequent process() call in a <loop>
+      REQUIRE_NOTHROW(driver->process(doc.getRoot()));
+      CHECK(testing::WFOptTest::getAutoShiftI(*driver));
+      CHECK(testing::WFOptTest::getBestShiftI(*driver) == Approx(shift_next));
     }
     {
       Random.init(7919 + comm.rank());

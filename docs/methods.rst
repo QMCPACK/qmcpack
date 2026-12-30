@@ -735,12 +735,17 @@ Additional information:
    adds :math:`\text{shift\_i} / \lambda_k` to each whitened overlap eigenmode.
    This preserves parameter scale invariance while preferentially damping
    near-collinear small-:math:`\lambda_k` directions without permanently locking
-   them. When ``shift_i`` is omitted for ``eigensolver="subspace"``, it defaults
-   adaptively per iteration to
-   :math:`3 \times 10^{-3} \sqrt{\mathrm{Var}(E_L) / N_{\text{samples}}}` (in Ha),
-   automatically scaling with the statistical Hamiltonian noise; setting
-   ``shift_i`` explicitly overrides the adaptive default, and setting it to
-   ``0`` disables the diagonal shift.
+   them. When ``shift_i`` is omitted for ``eigensolver="subspace"``, it starts
+   at ``0.01`` on the first iteration and then adapts to
+   :math:`\min\!\left(0.1\,\frac{p_{\text{active}}}{N_{\text{eff,med}}},\, 0.25\right)\Delta E_{\min}`
+   (using the active parameter count :math:`p_{\text{active}}`, the median
+   active overlap effective sample count :math:`N_{\text{eff,med}}`, and the
+   subspace spectral gap :math:`\Delta E_{\min}` extracted from the previous
+   iteration's ``geev`` eigenmodes). This tracks the Marchenko--Pastur
+   correlation-matrix noise floor :math:`p / N_{\text{eff}}`, automatically
+   shrinking as :math:`1 / N` when more samples are added; setting ``shift_i``
+   explicitly overrides the adaptive default, and setting it to ``0`` disables
+   the diagonal shift.
 
 -  ``shift_s`` This is the initial value of the stabilizer based on the overlap
    matrix added to the Hamiltonian matrix. It provides more stable but
