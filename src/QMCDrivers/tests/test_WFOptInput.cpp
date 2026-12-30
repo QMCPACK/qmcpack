@@ -25,22 +25,22 @@ TEST_CASE("WFOptInput readXML", "[drivers]")
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(driver_xml));
     xmlNodePtr node = doc.getRoot();
-    WFOptInput wfoptdriver_input;
-    wfoptdriver_input.readXML(node);
+    WFOptInput wfopt_input;
+    wfopt_input.readXML(node);
 
-    if (wfoptdriver_input.get_opt_method() == "")
+    if (wfopt_input.get_opt_method() == "")
     {
-      REQUIRE(wfoptdriver_input.get_opt_num_crowds() == 0);
-      REQUIRE(wfoptdriver_input.get_opt_crowd_size() == 1);
+      REQUIRE(wfopt_input.get_opt_num_crowds() == 0);
+      REQUIRE(wfopt_input.get_opt_crowd_size() == 1);
     }
-    else if (wfoptdriver_input.get_opt_method() == "test")
+    else if (wfopt_input.get_opt_method() == "test")
     {
-      REQUIRE(wfoptdriver_input.get_opt_num_crowds() == 4);
-      REQUIRE(wfoptdriver_input.get_opt_crowd_size() == 8);
+      REQUIRE(wfopt_input.get_opt_num_crowds() == 4);
+      REQUIRE(wfopt_input.get_opt_crowd_size() == 8);
     }
     else
     {
-      app_log() << "Unknown opt method: " << wfoptdriver_input.get_opt_method() << std::endl;
+      app_log() << "Unknown opt method: " << wfopt_input.get_opt_method() << std::endl;
       REQUIRE(false); // optimizer method name not one of the two options
     }
   };

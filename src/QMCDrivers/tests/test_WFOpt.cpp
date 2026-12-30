@@ -48,7 +48,7 @@ namespace qmcplusplus
 {
 namespace testing
 {
-class WFOptDriverTest
+class WFOptTest
 {
 public:
   static const std::string& getEigensolver(const WFOpt& driver) { return driver.eigensolver_; }
@@ -218,7 +218,7 @@ TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
         makeWFOptXml("", blocks, steps, static_cast<QMCTraits::FullPrecRealType>(total_samples) - 0.5)));
     auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_default_solver");
     REQUIRE_NOTHROW(driver->process(doc.getRoot()));
-    CHECK(testing::WFOptDriverTest::getEigensolver(*driver) == "inverse");
+    CHECK(testing::WFOptTest::getEigensolver(*driver) == "inverse");
   }
 
   SECTION("validates and applies shift_i for subspace")
@@ -230,7 +230,7 @@ TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
       REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, valid_neff)));
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_default_shift_i");
       REQUIRE_NOTHROW(driver->process(doc.getRoot()));
-      CHECK(testing::WFOptDriverTest::getBestShiftI(*driver) == Approx(0.01));
+      CHECK(testing::WFOptTest::getBestShiftI(*driver) == Approx(0.01));
     }
     {
       WFOptTestFixture fixture(comm);
@@ -238,7 +238,7 @@ TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
       REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, valid_neff, 1.0, 0.0)));
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_zero_shift_i");
       REQUIRE_NOTHROW(driver->process(doc.getRoot()));
-      CHECK(testing::WFOptDriverTest::getBestShiftI(*driver) == QMCTraits::RealType(0));
+      CHECK(testing::WFOptTest::getBestShiftI(*driver) == QMCTraits::RealType(0));
     }
     {
       WFOptTestFixture fixture(comm);
@@ -247,7 +247,7 @@ TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_explicit_shift_i");
       InfoLogCapture capture;
       REQUIRE_NOTHROW(driver->process(doc.getRoot()));
-      CHECK(testing::WFOptDriverTest::getBestShiftI(*driver) == Approx(5.0));
+      CHECK(testing::WFOptTest::getBestShiftI(*driver) == Approx(5.0));
       if (capture.isActive())
         CHECK(capture.str().find("'shift_i' is ignored") == std::string::npos);
     }
@@ -311,15 +311,15 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
     auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_all_frozen");
     REQUIRE_NOTHROW(driver->process(doc.getRoot()));
 
-    auto& cost_fn       = testing::WFOptDriverTest::getCostFunction(*driver);
+    auto& cost_fn       = testing::WFOptTest::getCostFunction(*driver);
     const int num_params = cost_fn.getNumParams();
     REQUIRE(num_params > 0);
     std::vector<QMCTraits::RealType> initial_params(num_params);
     for (int i = 0; i < num_params; ++i)
       initial_params[i] = std::real(cost_fn.Params(i));
 
-    testing::WFOptDriverTest::setAcceptHistory(*driver, initial_history);
-    REQUIRE(testing::WFOptDriverTest::getBestShiftS(*driver) == initial_shift_s);
+    testing::WFOptTest::setAcceptHistory(*driver, initial_history);
+    REQUIRE(testing::WFOptTest::getBestShiftS(*driver) == initial_shift_s);
 
     InfoLogCapture capture;
     driver->run();
@@ -332,8 +332,8 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
       REQUIRE(overlap_neff[i] <= min_overlap_neff);
       CHECK(std::real(cost_fn.Params(i)) == initial_params[i]);
     }
-    CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) == initial_shift_s);
-    CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) == initial_history);
+    CHECK(testing::WFOptTest::getBestShiftS(*driver) == initial_shift_s);
+    CHECK(testing::WFOptTest::getAcceptHistory(*driver) == initial_history);
     if (capture.isActive())
     {
       const std::string log = capture.str();
@@ -353,11 +353,11 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
     auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_active_params");
     REQUIRE_NOTHROW(driver->process(doc.getRoot()));
 
-    auto& cost_fn       = testing::WFOptDriverTest::getCostFunction(*driver);
+    auto& cost_fn       = testing::WFOptTest::getCostFunction(*driver);
     const int num_params = cost_fn.getNumParams();
     REQUIRE(num_params > 0);
 
-    testing::WFOptDriverTest::setAcceptHistory(*driver, initial_history);
+    testing::WFOptTest::setAcceptHistory(*driver, initial_history);
     InfoLogCapture capture;
     driver->run();
 
@@ -365,8 +365,8 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
     REQUIRE(static_cast<int>(overlap_neff.size()) == num_params);
     const auto max_neff = *std::max_element(overlap_neff.begin(), overlap_neff.end());
     REQUIRE(max_neff > min_overlap_neff);
-    CHECK(testing::WFOptDriverTest::getBestShiftS(*driver) != initial_shift_s);
-    CHECK(testing::WFOptDriverTest::getAcceptHistory(*driver) != initial_history);
+    CHECK(testing::WFOptTest::getBestShiftS(*driver) != initial_shift_s);
+    CHECK(testing::WFOptTest::getAcceptHistory(*driver) != initial_history);
     if (capture.isActive())
     {
       const std::string log = capture.str();
@@ -389,7 +389,7 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_partial_probe");
       REQUIRE_NOTHROW(driver->process(doc.getRoot()));
       driver->run();
-      observed_neff = testing::WFOptDriverTest::getCostFunction(*driver).getOverlapEffectiveSamples();
+      observed_neff = testing::WFOptTest::getCostFunction(*driver).getOverlapEffectiveSamples();
     }
     REQUIRE(observed_neff.size() >= 2);
     const auto [min_it, max_it] = std::minmax_element(observed_neff.begin(), observed_neff.end());
@@ -415,7 +415,7 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
     InfoLogCapture capture;
     driver->run();
 
-    const auto& opt_vars = testing::WFOptDriverTest::getCostFunction(*driver).getOptVariables();
+    const auto& opt_vars = testing::WFOptTest::getCostFunction(*driver).getOptVariables();
     if (capture.isActive())
     {
       const std::string log = capture.str();
@@ -438,7 +438,7 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
       REQUIRE(doc.parseFromString(makeWFOptXml("subspace", blocks, steps, min_overlap_neff, initial_shift_s, shift_i)));
       auto driver = fixture.createDriver(doc.getRoot(), "test_wfopt_jacobi_shift_i");
       REQUIRE_NOTHROW(driver->process(doc.getRoot()));
-      auto& cost_fn = testing::WFOptDriverTest::getCostFunction(*driver);
+      auto& cost_fn = testing::WFOptTest::getCostFunction(*driver);
       std::vector<double> initial_params(cost_fn.getNumParams());
       for (int i = 0; i < cost_fn.getNumParams(); ++i)
         initial_params[i] = static_cast<double>(std::real(cost_fn.Params(i)));
