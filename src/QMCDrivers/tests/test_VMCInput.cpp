@@ -11,19 +11,19 @@
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
-#include "QMCDrivers/VMC/VMCDriverInput.h"
+#include "QMCDrivers/VMC/VMCInput.h"
 #include "QMCDrivers/tests/ValidQMCInputSections.h"
 #include "OhmmsData/Libxml2Doc.h"
 
 namespace qmcplusplus
 {
-TEST_CASE("VMCDriverInput readXML", "[drivers]")
+TEST_CASE("VMCInput readXML", "[drivers]")
 {
   auto xml_test = [](const char* driver_xml) {
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(driver_xml));
     xmlNodePtr node = doc.getRoot();
-    VMCDriverInput vmcdriver_input;
+    VMCInput vmcdriver_input;
     vmcdriver_input.readXML(node);
     REQUIRE(vmcdriver_input.get_use_drift() == false);
   };

@@ -37,9 +37,9 @@
 #include "ProjectData.h"
 #include "QMCDrivers/MCPopulation.h"
 #include "QMCDrivers/QMCDriverInput.h"
-#include "QMCDrivers/VMC/VMCDriverInput.h"
+#include "QMCDrivers/VMC/VMCInput.h"
 #include "QMCDrivers/WFOpt/CostFunction.h"
-#include "QMCDrivers/WFOpt/WFOptDriver.h"
+#include "QMCDrivers/WFOpt/WFOpt.h"
 #include "QMCWaveFunctions/Jastrow/RadialJastrowBuilder.h"
 #include "Utilities/RandomGenerator.h"
 #include "Utilities/StdRandom.h"
@@ -51,12 +51,12 @@ namespace testing
 class WFOptDriverTest
 {
 public:
-  static const std::string& getEigensolver(const WFOptDriver& driver) { return driver.eigensolver_; }
-  static QMCTraits::RealType getBestShiftI(const WFOptDriver& driver) { return driver.bestShift_i; }
-  static QMCTraits::RealType getBestShiftS(const WFOptDriver& driver) { return driver.bestShift_s; }
-  static std::bitset<2> getAcceptHistory(const WFOptDriver& driver) { return driver.accept_history; }
-  static void setAcceptHistory(WFOptDriver& driver, std::bitset<2> history) { driver.accept_history = history; }
-  static CostFunction& getCostFunction(WFOptDriver& driver) { return *driver.optTarget; }
+  static const std::string& getEigensolver(const WFOpt& driver) { return driver.eigensolver_; }
+  static QMCTraits::RealType getBestShiftI(const WFOpt& driver) { return driver.bestShift_i; }
+  static QMCTraits::RealType getBestShiftS(const WFOpt& driver) { return driver.bestShift_s; }
+  static std::bitset<2> getAcceptHistory(const WFOpt& driver) { return driver.accept_history; }
+  static void setAcceptHistory(WFOpt& driver, std::bitset<2> history) { driver.accept_history = history; }
+  static CostFunction& getCostFunction(WFOpt& driver) { return *driver.optTarget; }
 };
 } // namespace testing
 
@@ -100,14 +100,14 @@ struct WFOptTestFixture
     REQUIRE(wf_doc.parseFromString(R"(<wavefunction name="psi0" target="e"/>)"));
   }
 
-  std::unique_ptr<WFOptDriver> createDriver(xmlNodePtr node, const std::string& root_name)
+  std::unique_ptr<WFOpt> createDriver(xmlNodePtr node, const std::string& root_name)
   {
     QMCDriverInput qmcdriver_input;
-    VMCDriverInput vmcdriver_input;
+    VMCInput vmcdriver_input;
     qmcdriver_input.readXML(node);
     vmcdriver_input.readXML(node);
     auto& primary_psi = wavefunction_pool.getWaveFunction().value().get();
-    auto driver       = std::make_unique<WFOptDriver>(project_data, std::move(qmcdriver_input),
+    auto driver       = std::make_unique<WFOpt>(project_data, std::move(qmcdriver_input),
                                                       std::move(vmcdriver_input), walker_confs,
                                                       MCPopulation(comm.size(), comm.rank(),
                                                                    *particle_pool.getParticleSet("e"), primary_psi,
@@ -174,7 +174,7 @@ private:
 };
 } // namespace
 
-TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[drivers]")
+TEST_CASE("WFOpt subspace min_overlap_neff fail-fast validation", "[drivers]")
 {
   Communicate& comm = *OHMMS::Controller;
   Random.init(7919 + comm.rank());
@@ -289,7 +289,7 @@ TEST_CASE("WFOptDriver subspace min_overlap_neff fail-fast validation", "[driver
   }
 }
 
-TEST_CASE("WFOptDriver subspace skips update when all parameters are frozen", "[drivers]")
+TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[drivers]")
 {
   Communicate& comm = *OHMMS::Controller;
   Random.init(7919 + comm.rank());

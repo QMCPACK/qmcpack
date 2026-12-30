@@ -44,7 +44,7 @@ public:
     dmcdrv_input.readXML(node);
 
     QMCDriverInput qmc_input_copy(qmcdrv_input);
-    DMCDriverInput dmc_input_copy(dmcdrv_input);
+    DMCInput dmc_input_copy(dmcdrv_input);
     return {test_project,
             std::move(qmc_input_copy),
             nullptr,
@@ -71,7 +71,7 @@ public:
   int num_crowds = 8;
 
   QMCDriverInput qmcdrv_input;
-  DMCDriverInput dmcdrv_input;
+  DMCInput dmcdrv_input;
 };
 } // namespace testing
 } // namespace qmcplusplus

@@ -14,7 +14,7 @@
 #define QMCPLUSPLUS_DMCBATCHED_H
 
 #include "QMCDrivers/QMCDriverNew.h"
-#include "QMCDrivers/DMC/DMCDriverInput.h"
+#include "QMCDrivers/DMC/DMCInput.h"
 #include "QMCDrivers/MCPopulation.h"
 #include "Particle/MCCoords.hpp"
 #include "WalkerLogManager.h"
@@ -88,7 +88,7 @@ public:
   DMCBatched(const ProjectData& project_data,
              QMCDriverInput&& qmcdriver_input,
              UPtr<EstimatorManagerNew>&& estimator_manager,
-             DMCDriverInput&& input,
+             DMCInput&& input,
              WalkerConfigurations& wc,
              MCPopulation&& pop,
              const RefVector<RandomBase<FullPrecRealType>>& rng_refs,
@@ -125,7 +125,7 @@ private:
   /// forward declaration. DMC specialized ContextForSteps
   class DMCContextForSteps;
 
-  const DMCDriverInput dmcdriver_input_;
+  const DMCInput dmcdriver_input_;
   /// Optional L2 drift-diffusion proposal strategy.
   const bool use_l2_diffusion_;
   /// Per crowd, driver-specific move contexts

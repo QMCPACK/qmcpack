@@ -11,21 +11,21 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 
-#include "QMCDrivers/WFOpt/WFOptDriverInput.h"
+#include "QMCDrivers/WFOpt/WFOptInput.h"
 #include "QMCDrivers/tests/ValidQMCInputSections.h"
 #include "OhmmsData/Libxml2Doc.h"
 
 namespace qmcplusplus
 {
-TEST_CASE("WFOptDriverInput Instantiation", "[drivers]") { WFOptDriverInput driver_input; }
+TEST_CASE("WFOptInput Instantiation", "[drivers]") { WFOptInput driver_input; }
 
-TEST_CASE("WFOptDriverInput readXML", "[drivers]")
+TEST_CASE("WFOptInput readXML", "[drivers]")
 {
   auto xml_test = [](const char* driver_xml) {
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(driver_xml));
     xmlNodePtr node = doc.getRoot();
-    WFOptDriverInput wfoptdriver_input;
+    WFOptInput wfoptdriver_input;
     wfoptdriver_input.readXML(node);
 
     if (wfoptdriver_input.get_opt_method() == "")

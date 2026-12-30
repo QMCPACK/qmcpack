@@ -18,7 +18,7 @@
 
 #include "Message/Communicate.h"
 #include "Message/UniformCommunicateError.h"
-#include "QMCDrivers/DMC/DMCDriverInput.h"
+#include "QMCDrivers/DMC/DMCInput.h"
 #include "QMCDrivers/DMC/DMCBatched.h"
 #include "QMCDrivers/DMC/WalkerControl.h"
 #include "QMCDrivers/SFNBranch.h"
@@ -162,9 +162,9 @@ private:
 };
 } // namespace testing
 
-TEST_CASE("DMCDriverInput L2 diffusion", "[drivers]")
+TEST_CASE("DMCInput L2 diffusion", "[drivers]")
 {
-  DMCDriverInput dmcdriver_input;
+  DMCInput dmcdriver_input;
   CHECK_FALSE(dmcdriver_input.get_l2_diffusion());
 
   Libxml2Document doc;
@@ -173,13 +173,13 @@ TEST_CASE("DMCDriverInput L2 diffusion", "[drivers]")
   CHECK(dmcdriver_input.get_l2_diffusion());
 }
 
-TEST_CASE("DMCDriverInput stochastic comb opt-in and validation", "[drivers][stochastic_comb]")
+TEST_CASE("DMCInput stochastic comb opt-in and validation", "[drivers][stochastic_comb]")
 {
-  CHECK_FALSE(DMCDriverInput{}.get_reconfiguration());
+  CHECK_FALSE(DMCInput{}.get_reconfiguration());
   for (const std::string option : {"", "no", "yes"})
   {
     CAPTURE(option);
-    DMCDriverInput input;
+    DMCInput input;
     Libxml2Document doc;
     const std::string xml =
         option.empty() ? "<qmc/>" : "<qmc><parameter name=\"reconfiguration\">" + option + "</parameter></qmc>";
@@ -189,7 +189,7 @@ TEST_CASE("DMCDriverInput stochastic comb opt-in and validation", "[drivers][sto
   }
 
   {
-    DMCDriverInput input;
+    DMCInput input;
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(R"(<qmc><parameter name="reconfiguration">runwhileincorrect</parameter></qmc>)"));
     CHECK_THROWS_MATCHES(input.readXML(doc.getRoot()), std::runtime_error,
@@ -231,7 +231,7 @@ TEST_CASE("DMCBatched fixed weight initialization restart and real propagation",
     auto& project = projects.emplace_back(title);
     QMCDriverInput qmc_input;
     qmc_input.readXML(doc.getRoot());
-    DMCDriverInput dmc_input;
+    DMCInput dmc_input;
     dmc_input.readXML(doc.getRoot());
     auto driver = std::make_unique<DMCBatched>(project, std::move(qmc_input), nullptr, std::move(dmc_input), input,
                                                MCPopulation(comm.size(), comm.rank(), electrons,
@@ -347,7 +347,7 @@ TEST_CASE("DMCDriver+QMCDriverNew integration", "[drivers]")
   xmlNodePtr node = doc.getRoot();
   QMCDriverInput qmcdriver_input;
   qmcdriver_input.readXML(node);
-  DMCDriverInput dmcdriver_input;
+  DMCInput dmcdriver_input;
   dmcdriver_input.readXML(node);
   auto particle_pool = MinimalParticlePool::make_diamondC_1x1x1(comm);
   auto wavefunction_pool =

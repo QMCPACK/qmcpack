@@ -9,13 +9,13 @@
 // File created by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
 
-#include "VMCDriverInput.h"
+#include "VMCInput.h"
 
 namespace qmcplusplus
 {
-VMCDriverInput::VMCDriverInput(bool use_drift) : use_drift_(use_drift) {}
+VMCInput::VMCInput(bool use_drift) : use_drift_(use_drift) {}
 
-void VMCDriverInput::readXML(xmlNodePtr node)
+void VMCInput::readXML(xmlNodePtr node)
 {
   ParameterSet parameter_set_;
   std::string use_drift;
@@ -31,6 +31,6 @@ void VMCDriverInput::readXML(xmlNodePtr node)
     app_log() << "  Random walking without drift" << std::endl;
 }
 
-std::ostream& operator<<(std::ostream& o_stream, const VMCDriverInput& vmci) { return o_stream; }
+std::ostream& operator<<(std::ostream& o_stream, const VMCInput& vmci) { return o_stream; }
 
 } // namespace qmcplusplus
