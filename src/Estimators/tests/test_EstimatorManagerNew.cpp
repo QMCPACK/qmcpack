@@ -127,15 +127,17 @@ TEST_CASE("EstimatorManagerNew_estimator_naming", "[estimators]")
   }
 }
 
-TEST_CASE("PairCorrelation selects only the requested source", "[estimators]")
+TEST_CASE("PairCorrelation resolves both species of the requested source", "[estimators]")
 {
   const SimulationCell cell;
   ParticleSet electrons(cell);
   electrons.setName("e");
   electrons.getSpeciesSet().addSpecies("u");
-  electrons.create({2});
+  electrons.getSpeciesSet().addSpecies("d");
+  electrons.create({2, 1});
   electrons.R[0] = {0, 0, 0};
   electrons.R[1] = {1.25, 0, 0};
+  electrons.R[2] = {2, 0, 0};
 
   ParticleSet unrequested(cell);
   unrequested.setName("other");
@@ -148,26 +150,54 @@ TEST_CASE("PairCorrelation selects only the requested source", "[estimators]")
   auto selected = std::make_unique<ParticleSet>(cell);
   selected->setName("selected");
   selected->getSpeciesSet().addSpecies("H");
-  selected->create({1});
+  selected->getSpeciesSet().addSpecies("C");
+  selected->create({1, 2});
   selected->R[0] = {0.5, 0, 0};
+  selected->R[1] = {0.125, 0, 0};
+  selected->R[2] = {0.75, 0, 0};
   selected->update();
   pool.emplace("selected", std::move(selected));
 
   Libxml2Document doc;
-  REQUIRE(doc.parseFromString(R"(<estimator type="PairCorrelation" sources="selected" num_bin="2" rmax="2"/>)"));
+  REQUIRE(doc.parseFromString(
+      R"(<estimator type="PairCorrelation" name="pairs" sources="selected" num_bin="2" rmax="2"/>)"));
   PairCorrelationInput input(doc.getRoot());
   PairCorrelationEstimator estimator(input, pool, electrons);
   electrons.update();
 
-  OperatorEstBase::MCPWalker walker(2);
+  OperatorEstBase::MCPWalker walker(3);
   walker.Weight = 1;
   FakeRandom<QMCTraits::FullPrecRealType> rng;
   estimator.accumulate({walker}, {electrons}, {}, {}, rng);
 
-  const auto& bins = estimator.get_data();
-  REQUIRE(bins.size() == 4);
-  CHECK(bins[2] == Approx(1.0 / (4.0 * M_PI / 3)));
-  CHECK(bins[3] == 0);
+  // Two blocks exercise the common history writer. Verify channel indexing and
+  // normalization together for populations of one H, two C, two u and one d.
+  hdf_archive file;
+  const auto filename = "pair_blocks_" + std::to_string(OHMMS::Controller->rank()) + ".h5";
+  REQUIRE(file.create(filename));
+  file.push("parent", true);
+  estimator.registerOperatorEstimator(file);
+  estimator.write(file);
+  estimator.write(file);
+  CHECK(file.group_path_as_string() == "parent");
+
+  const double shell = 4.0 * M_PI / 3;
+  Matrix<double> bins;
+  REQUIRE(file.readEntry(bins, "pairs/fixed_species/1/0/value"));
+  REQUIRE(bins.rows() == 2);
+  REQUIRE(bins.cols() == 2);
+  // Three of the four C-u pairs are in the first shell, one in the second.
+  CHECK(bins(0, 0) * shell == Approx(0.75).epsilon(1e-6));
+  CHECK(bins(1, 1) * 7 * shell == Approx(0.25).epsilon(1e-6));
+  REQUIRE(file.readEntry(bins, "pairs/fixed_species/0/1/value"));
+  CHECK(bins(0, 1) * 7 * shell == Approx(1).epsilon(1e-6));
+  REQUIRE(file.readEntry(bins, "pairs/species/1/1/value"));
+  CHECK(bins(0, 0) == 0);
+  CHECK(bins(0, 1) == 0);
+  double population;
+  file.read(population, "pairs/output_metadata/fixed_species/1/0/pair_population");
+  CHECK(population == 4);
+  file.pop();
 }
 
 TEST_CASE("EstimatorManagerNew::collectMainEstimators", "[estimators]")

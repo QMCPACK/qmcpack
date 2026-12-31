@@ -30,6 +30,9 @@ namespace estimatorinput
 
 void checkCenterCorner(InputSection& input_section, const std::string& error_tag);
 
+/// Use the smallest uniform grid whose spacing does not exceed the requested maximum.
+int uniformBinCount(QMCTraits::FullPrecRealType extent, QMCTraits::FullPrecRealType spacing);
+
 } // namespace estimatorinput
 } // namespace qmcplusplus
 #endif
