@@ -1527,6 +1527,26 @@ def test_qmc_estimator_input_scoping(tmp_path,qmc_method):
 
 
 
+def test_paircorrelation_instances(tmp_path):
+    from ..qmcpack_input import paircorrelation
+
+    pairs = paircorrelation(name='pairs',sources='ion0',num_bin=16)
+    pairs.incorporate_defaults()
+    fine = paircorrelation(name='fine',dr=0.2,rmax=3.0)
+    fine.incorporate_defaults()
+    filepath = tmp_path / 'pairs.xml'
+    filepath.write_text('<simulation><estimators>'+pairs.write()+fine.write()+'</estimators></simulation>')
+    qi = QmcpackInput(filepath)
+    qi.pluralize()
+    instances = qi.simulation.estimators.estimators
+    assert instances.pairs.type == 'PairCorrelation'
+    assert instances.pairs.sources == 'ion0'
+    assert instances.pairs.num_bin == 16
+    assert instances.fine.dr == 0.2
+    assert instances.fine.rmax == 3.0
+#end def test_paircorrelation_instances
+
+
 def test_write(tmp_path):
     # test write real space qmc input file
     ref_file   = 'VO2_M1_afm.in.xml'

@@ -2745,6 +2745,12 @@ class gofr(QIxml):
     identifier = 'name'
 #end class gofr
 
+class paircorrelation(QIxml):
+    tag = 'estimator'
+    attributes = ('type','name','num_bin','rmax','dr','sources')
+    identifier = 'name'
+#end class paircorrelation
+
 class flux(QIxml):
     tag = 'estimator'
     attributes = ('type','name')
@@ -2819,6 +2825,7 @@ estimator = QIxmlFactory(
                  sk                     = sk,
                  skall                  = skall,
                  gofr                   = gofr,
+                 paircorrelation        = paircorrelation,
                  flux                   = flux,
                  orbitalimages          = orbitalimages,
                  momentum               = momentum,
@@ -3174,7 +3181,7 @@ classes = [   #standard classes
     optimize,cg_optimizer,flex_optimizer,optimize_qmc,wftest,kspace_jastrow,
     header,local,force,forwardwalking,observable,record,rmc,pressure,dmccorrection,
     nofk,mpc_est,flux,orbitalimages,distancetable,cpp,element,spline,setparams,
-    backflow,transformation,cubicgrid,molecular_orbital_builder,cmc,sk,skall,gofr,
+    backflow,transformation,cubicgrid,molecular_orbital_builder,cmc,sk,skall,gofr,paircorrelation,
     host,date,user,rpa_jastrow,momentum,override_variational_parameters,
     momentumdistribution,onebodydensitymatrices,estimators,rotated_sposet,
     # afqmc classes
@@ -3373,6 +3380,7 @@ localenergy.defaults.update(
 density.defaults.update(
     type='density',name='Density'
     )
+paircorrelation.defaults.update(type='PairCorrelation',name='PairCorrelation')
 spindensity.defaults.update(
     type='spindensity',name='SpinDensity'
     )
