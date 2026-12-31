@@ -463,13 +463,23 @@ void CoulombPBCAA::initBreakup(ParticleSet& ref_pset)
   Zat.resize(NumCenters);
   Zat_offload = std::make_shared<Vector<RealType, OffloadPinnedAllocator<RealType>>>(NumCenters);
   auto& Zat_ref(*Zat_offload);
+#ifndef MIXED_PRECISION
+  Zat_offload_fp32 = std::make_shared<Vector<float, OffloadPinnedAllocator<float>>>(NumCenters);
+  auto& Zat_fp32_ref(*Zat_offload_fp32);
+#endif
   for (int iat = 0; iat < NumCenters; iat++)
   {
     SpeciesID[iat] = ref_pset.GroupID[iat];
     Zat[iat]       = Zspec[ref_pset.GroupID[iat]];
     Zat_ref[iat]   = Zat[iat];
+#ifndef MIXED_PRECISION
+    Zat_fp32_ref[iat] = static_cast<float>(Zat[iat]);
+#endif
   }
   Zat_ref.updateTo();
+#ifndef MIXED_PRECISION
+  Zat_fp32_ref.updateTo();
+#endif
 
   lr_aa_ = LRCoulombSingleton::getHandler(ref_pset);
   //AA->initBreakup(*PtclRef);
@@ -486,6 +496,9 @@ void CoulombPBCAA::initBreakup(ParticleSet& ref_pset)
     rVs = LRCoulombSingleton::createSpline4RbyVs(lr_aa_.get(), myRcut, myGrid);
 
   rVs_offload = std::make_shared<const OffloadSpline>(*rVs);
+#ifndef MIXED_PRECISION
+  rVs_offload_fp32 = std::make_shared<const OffloadSplineFP32>(*rVs);
+#endif
 
   if (ComputeForces)
   {
@@ -683,18 +696,20 @@ static void evalSR_offload_chunks(const size_t nw,
                                   const RefVectorWithLeader<DistanceTable>& dt_list,
                                   const RefVectorWithLeader<ParticleSet>& p_list,
                                   Vector<DIST_T, OffloadAllocator<DIST_T>>& mw_distances_subset,
-                                  const SplineT* m_Y,
-                                  const SplineT* m_Y2,
-                                  const SplineT first_deriv,
-                                  const SplineT const_value,
-                                  const SplineT r_min,
-                                  const SplineT r_max,
-                                  const SplineT* X,
-                                  const SplineT delta_inv,
+                                  const OneDimCubicSplineLinearGrid<SplineT>& rVs_offload,
                                   const RealT* Zat,
                                   ReturnT* value_ptr,
                                   NewTimer& offload_timer)
 {
+  const auto m_Y         = rVs_offload.get_m_Y().data();
+  const auto m_Y2        = rVs_offload.get_m_Y2().data();
+  const auto first_deriv = rVs_offload.get_first_deriv();
+  const auto const_value = rVs_offload.get_const_value();
+  const auto r_min       = rVs_offload.get_r_min();
+  const auto r_max       = rVs_offload.get_r_max();
+  const auto X           = rVs_offload.get_X().data();
+  const auto delta_inv   = rVs_offload.get_delta_inv();
+
   if (mw_distances_subset.size() < required_size)
     mw_distances_subset.resize(required_size);
 
@@ -717,17 +732,18 @@ static void evalSR_offload_chunks(const size_t nw,
       for (std::uint32_t jcol = 0; jcol < total_num; jcol++)
         for (std::uint32_t irow = first; irow < last; irow++)
         {
-          const CoulombPBCAA::RealType dist = mw_dist[num_padded * (irow - first + iw * this_chunk_size) + jcol];
+          const DIST_T dist = mw_dist[num_padded * (irow - first + iw * this_chunk_size) + jcol];
           if (irow == jcol || (irow * 2 + 1 == total_num && jcol > irow))
             continue;
 
           const size_t i = irow < jcol ? irow : total_num - 1 - irow;
           const size_t j = irow < jcol ? jcol : total_num - 1 - jcol;
 
-          SR += Zat[i] * Zat[j] *
-              CoulombPBCAA::OffloadSpline::splint(r_min, r_max, X, delta_inv, m_Y, m_Y2, first_deriv, const_value,
-                                                  dist) /
-              dist;
+          SR += static_cast<CoulombPBCAA::mRealType>(
+              Zat[i] * Zat[j] *
+              OneDimCubicSplineLinearGrid<SplineT>::splint(r_min, r_max, X, delta_inv, m_Y, m_Y2, first_deriv,
+                                                           const_value, static_cast<SplineT>(dist)) /
+              dist);
         }
       value_ptr[iw] += SR;
     }
@@ -759,16 +775,6 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
   const size_t num_chunks     = (total_num_half + chunk_size - 1) / chunk_size;
   const size_t required_size  = nw * std::min(chunk_size, total_num_half) * num_padded;
 
-  const auto m_Y         = caa_leader.rVs_offload->get_m_Y().data();
-  const auto m_Y2        = caa_leader.rVs_offload->get_m_Y2().data();
-  const auto first_deriv = caa_leader.rVs_offload->get_first_deriv();
-  const auto const_value = caa_leader.rVs_offload->get_const_value();
-  const auto r_min       = caa_leader.rVs_offload->get_r_min();
-  const auto r_max       = caa_leader.rVs_offload->get_r_max();
-  const auto X           = caa_leader.rVs_offload->get_X().data();
-  const auto delta_inv   = caa_leader.rVs_offload->get_delta_inv();
-  const auto Zat         = caa_leader.Zat_offload->data();
-
   {
     values_offload.resize(nw);
     std::fill_n(values_offload.data(), nw, 0);
@@ -778,13 +784,14 @@ std::vector<CoulombPBCAA::Return_t> CoulombPBCAA::mw_evalSR_offload(const RefVec
 #ifndef MIXED_PRECISION
     if (caa_leader.use_fp32_dist_)
       evalSR_offload_chunks(nw, total_num, total_num_half, num_padded, chunk_size, num_chunks, required_size,
-                            dtaa_leader, dt_list, p_list, mw_res.mw_distances_subset_fp32, m_Y, m_Y2, first_deriv,
-                            const_value, r_min, r_max, X, delta_inv, Zat, value_ptr, caa_leader.offload_timer_);
+                            dtaa_leader, dt_list, p_list, mw_res.mw_distances_subset_fp32,
+                            *caa_leader.rVs_offload_fp32, caa_leader.Zat_offload_fp32->data(), value_ptr,
+                            caa_leader.offload_timer_);
     else
 #endif
       evalSR_offload_chunks(nw, total_num, total_num_half, num_padded, chunk_size, num_chunks, required_size,
-                            dtaa_leader, dt_list, p_list, mw_res.mw_distances_subset, m_Y, m_Y2, first_deriv,
-                            const_value, r_min, r_max, X, delta_inv, Zat, value_ptr, caa_leader.offload_timer_);
+                            dtaa_leader, dt_list, p_list, mw_res.mw_distances_subset, *caa_leader.rVs_offload,
+                            caa_leader.Zat_offload->data(), value_ptr, caa_leader.offload_timer_);
 
     values_offload.updateFrom();
   }
