@@ -43,9 +43,9 @@ void SHOSet::initialize()
   prefactors.resize(nmax);
   hermite.resize(DIM, nmax);
   bvalues.resize(DIM, nmax);
+  d1_values.resize(DIM, nmax);
 
   //d0_values.resize(DIM,nmax);
-  //d1_values.resize(DIM,nmax);
   //d2_values.resize(DIM,nmax);
 
   if (nmax > 0)
@@ -127,7 +127,7 @@ void SHOSet::evaluate_vgl(PosType r, ValueVector& psi, GradVector& dpsi, ValueVe
   PosType x = (r - center) / length;
   evaluate_hermite(x);
   evaluate_d0(x, psi);
-  evaluate_d1(x, psi, dpsi);
+  evaluate_d1(x, dpsi);
   evaluate_d2(x, psi, d2psi);
 }
 
@@ -178,28 +178,31 @@ void SHOSet::evaluate_d0(const PosType& xpos, ValueVector& psi)
 }
 
 
-void SHOSet::evaluate_d1(const PosType& xpos, ValueVector& psi, GradVector& dpsi)
+void SHOSet::evaluate_d1(const PosType& xpos, GradVector& dpsi)
 {
-  RealType ol = 1.0 / length;
+  const RealType ol = 1.0 / length;
   for (int d = 0; d < DIM; ++d)
   {
-    RealType x    = xpos[d];
-    RealType Hnm1 = 0.0;
+    RealType previous = 0.0;
     for (int n = 0; n < qn_max[d]; ++n)
     {
-      RealType Hn   = hermite(d, n);
-      bvalues(d, n) = (-x + 2 * n * Hnm1 / Hn) * ol;
-      Hnm1          = Hn;
+      const RealType value = bvalues(d, n);
+      // Differentiate the normalized 1D basis without dividing by its value at a node.
+      d1_values(d, n) = (std::sqrt(RealType(2) * n) * previous - xpos[d] * value) * ol;
+      previous        = value;
     }
   }
   for (int s = 0; s < state_info.size(); ++s)
   {
-    const SHOState& state = state_info[s];
-    TinyVector<ValueType, DIM> dphi;
+    const auto& qn = state_info[s].quantum_number;
     for (int d = 0; d < DIM; ++d)
-      dphi[d] = bvalues(d, state.quantum_number[d]);
-    dphi *= psi[s];
-    dpsi[s] = dphi;
+    {
+      RealType derivative = d1_values(d, qn[d]);
+      for (int k = 0; k < DIM; ++k)
+        if (k != d)
+          derivative *= bvalues(k, qn[k]);
+      dpsi[s][d] = derivative;
+    }
   }
 }
 

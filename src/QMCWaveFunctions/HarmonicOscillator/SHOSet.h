@@ -90,7 +90,7 @@ struct SHOSet : public SPOSet
   void evaluate_vgl(PosType r, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi);
   void evaluate_hermite(const PosType& xpos);
   void evaluate_d0(const PosType& xpos, ValueVector& psi);
-  void evaluate_d1(const PosType& xpos, ValueVector& psi, GradVector& dpsi);
+  void evaluate_d1(const PosType& xpos, GradVector& dpsi);
   void evaluate_d2(const PosType& xpos, ValueVector& psi, ValueVector& d2psi);
   void report(const std::string& pad = "") const override;
   void test_derivatives();
