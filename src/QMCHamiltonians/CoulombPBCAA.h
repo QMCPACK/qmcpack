@@ -17,7 +17,6 @@
 
 #ifndef QMCPLUSPLUS_COULOMBPBCAA_H
 #define QMCPLUSPLUS_COULOMBPBCAA_H
-#include <optional>
 #include <ResourceHandle.h>
 #include "QMCHamiltonians/OperatorBase.h"
 #include "QMCHamiltonians/ForceBase.h"
@@ -126,8 +125,8 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
                bool active,
                bool computeForces,
                bool use_offload,
-               size_t offload_dist_rows          = 64,
-               std::optional<bool> use_fp32_dist = std::nullopt);
+               size_t offload_dist_rows = 64,
+               bool use_fp32_dist       = false);
 
   ~CoulombPBCAA() override;
 

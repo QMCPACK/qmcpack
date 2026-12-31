@@ -514,12 +514,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       else
       {
 #ifndef MIXED_PRECISION
-        const std::string resolved_gpu =
-            useGPU.empty()
-                ? (SourcePtcl->getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD ? "yes" : "no")
-                : useGPU;
-        const bool use_offload = CPUOMPTargetSelector::selectPlatform(resolved_gpu) == PlatformKind::OMPTARGET;
-        const std::string resolved_prec = precision.empty() ? (use_offload ? "float" : "double") : precision;
+        const std::string resolved_prec = precision.empty() ? "double" : precision;
         if (resolved_prec == "float")
           return createJ1<BsplineFunctor<float>>(cur);
 #endif
@@ -583,7 +578,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
               << "\" particleset" << std::endl;
           throw UniformCommunicateError(msg.str());
         }
-        const std::string resolved_prec = precision.empty() ? "float" : precision;
+        const std::string resolved_prec = precision.empty() ? "double" : precision;
         app_summary() << "    Running OpenMP offload code path (precision = " << resolved_prec << ")." << std::endl;
 #ifndef MIXED_PRECISION
         if (resolved_prec == "float")

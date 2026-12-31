@@ -201,7 +201,7 @@ attributes:
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``offload_dist_rows``   | integer      | > 0                  | 64                     | AA offload distance row chunk   |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
-  | ``precision``:math:`^o` | text         | float/double         | depend                 | AA offload distance precision   |
+  | ``precision``:math:`^o` | text         | float/double         | double                 | AA offload distance precision   |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``forces``              | boolean      | yes/no               | no                     | *Deprecated*                    |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
@@ -244,10 +244,9 @@ Additional information:
    minimum-image distance evaluation, and short-range spline evaluation
    during OpenMP offload short-range Ewald summation (used only for
    periodic AA interactions with ``gpu=yes``). Valid values are ``float``
-   and ``double``. Defaults to ``float`` when OpenMP offload is selected
-   and ``double`` otherwise. In mixed-precision builds, these quantities
-   are always evaluated in ``float``. The energy reduction remains in
-   full precision.
+   and ``double``. Defaults to ``double`` in full-precision builds. In
+   mixed-precision builds, these quantities are always evaluated in
+   ``float``. The energy reduction remains in full precision.
 
 .. code-block:: xml
   :caption: QMCPXML element for Coulomb interaction between electrons.

@@ -1374,15 +1374,14 @@ Jastrow element:
     |          |              | omptarget /|              | Jastrow to GPU |
     |          |              | cpu        |              |                |
     +----------+--------------+------------+--------------+----------------+
-    | precision| text         | float /    | depend       | Evaluation     |
+    | precision| text         | float /    | double       | Evaluation     |
     |          |              | double     |              | precision for  |
     |          |              |            |              | Bspline J1     |
     |          |              |            |              | (``spin=no``). |
     |          |              |            |              | Defaults to    |
-    |          |              |            |              | ``float`` on   |
-    |          |              |            |              | offload and    |
-    |          |              |            |              | ``double``     |
-    |          |              |            |              | otherwise.     |
+    |          |              |            |              | ``double`` in  |
+    |          |              |            |              | full-precision |
+    |          |              |            |              | builds.        |
     +----------+--------------+------------+--------------+----------------+
 
     +----------+--------------+------------+--------------+--------------+
@@ -1780,14 +1779,13 @@ Jastrow element:
     |          |              | omptarget /|              | Jastrow to GPU  |
     |          |              | cpu        |              |                 |
     +----------+--------------+------------+--------------+-----------------+
-    | precision| text         | float /    | depend       | Evaluation      |
+    | precision| text         | float /    | double       | Evaluation      |
     |          |              | double     |              | precision for   |
     |          |              |            |              | Bspline J2.     |
     |          |              |            |              | Defaults to     |
-    |          |              |            |              | ``float`` on    |
-    |          |              |            |              | offload and     |
-    |          |              |            |              | ``double``      |
-    |          |              |            |              | otherwise.      |
+    |          |              |            |              | ``double`` in   |
+    |          |              |            |              | full-precision  |
+    |          |              |            |              | builds.         |
     +----------+--------------+------------+--------------+-----------------+
     +----------+--------------+------------+--------------+-----------------+
     | elements |              |            |              |                 |
