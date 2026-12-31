@@ -53,6 +53,10 @@ public:
   using ComplexType       = std::complex<RealType>;
   using GradType          = typename OrbitalSetTraits<ValueType>::GradType;
   using FullPrecValue     = ValueAlias<OHMMS_PRECISION_FULL, ValueType>;
+  using SPValue           = ValueAlias<float, ValueType>;
+  using DPValue           = ValueAlias<double, ValueType>;
+  using SPComplex         = std::complex<float>;
+  using DPComplex         = std::complex<double>;
   using ValueVector       = typename OrbitalSetTraits<ValueType>::ValueVector;
   using ValueMatrix       = typename OrbitalSetTraits<ValueType>::ValueMatrix;
   using GradVector        = typename OrbitalSetTraits<ValueType>::GradVector;
@@ -65,23 +69,29 @@ public:
   using OffloadMWVGLArray = Array<ValueType, 3, OffloadPinnedAllocator<ValueType>>; // [VGL, walker, Orbs]
   using OffloadMWVArray   = Array<ValueType, 2, OffloadPinnedAllocator<ValueType>>; // [walker, Orbs]
   template<typename DT>
-  using OffloadMatrix = Matrix<DT, OffloadPinnedAllocator<DT>>;
+  using OffloadMWVGLArrayT = Array<DT, 3, OffloadPinnedAllocator<DT>>; // [VGL, walker, Orbs]
   template<typename DT>
-  using ValueVectorT      = typename OrbitalSetTraits<DT>::ValueVector;
+  using OffloadMWVArrayT   = Array<DT, 2, OffloadPinnedAllocator<DT>>; // [walker, Orbs]
   template<typename DT>
-  using ValueMatrixT      = typename OrbitalSetTraits<DT>::ValueMatrix;
+  using OffloadMatrix      = Matrix<DT, OffloadPinnedAllocator<DT>>;
   template<typename DT>
-  using GradVectorT       = typename OrbitalSetTraits<DT>::GradVector;
+  using GradTypeT          = typename OrbitalSetTraits<DT>::GradType;
   template<typename DT>
-  using GradMatrixT       = typename OrbitalSetTraits<DT>::GradMatrix;
+  using ValueVectorT       = typename OrbitalSetTraits<DT>::ValueVector;
   template<typename DT>
-  using HessVectorT       = typename OrbitalSetTraits<DT>::HessVector;
+  using ValueMatrixT       = typename OrbitalSetTraits<DT>::ValueMatrix;
   template<typename DT>
-  using HessMatrixT       = typename OrbitalSetTraits<DT>::HessMatrix;
+  using GradVectorT        = typename OrbitalSetTraits<DT>::GradVector;
   template<typename DT>
-  using GGGVectorT        = typename OrbitalSetTraits<DT>::GradHessVector;
+  using GradMatrixT        = typename OrbitalSetTraits<DT>::GradMatrix;
   template<typename DT>
-  using GGGMatrixT        = typename OrbitalSetTraits<DT>::GradHessMatrix;
+  using HessVectorT        = typename OrbitalSetTraits<DT>::HessVector;
+  template<typename DT>
+  using HessMatrixT        = typename OrbitalSetTraits<DT>::HessMatrix;
+  template<typename DT>
+  using GGGVectorT         = typename OrbitalSetTraits<DT>::GradHessVector;
+  template<typename DT>
+  using GGGMatrixT         = typename OrbitalSetTraits<DT>::GradHessMatrix;
 
   /** constructor */
   SPOSetT(const std::string& my_name, size_t size);
@@ -223,9 +233,13 @@ public:
    * @param ratios return determinant ratios
    */
   virtual void evaluateDetRatios(const VirtualParticleSet& VP,
-                                 ValueVector& psi,
-                                 const ValueVector& psiinv,
-                                 std::vector<ValueType>& ratios);
+                                 ValueVectorT<SPValue>& psi,
+                                 const ValueVectorT<SPValue>& psiinv,
+                                 std::vector<SPValue>& ratios);
+  virtual void evaluateDetRatios(const VirtualParticleSet& VP,
+                                 ValueVectorT<DPValue>& psi,
+                                 const ValueVectorT<DPValue>& psiinv,
+                                 std::vector<DPValue>& ratios);
 
   /** evaluate determinant ratios for virtual moves, specifically for Spinor SPOSets
    * @param VP virtual particle set
@@ -235,10 +249,15 @@ public:
    * @param ratios return determinant ratios
    */
   virtual void evaluateDetSpinorRatios(const VirtualParticleSet& VP,
-                                       ValueVector& psi,
-                                       const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                       const ValueVector& invrow,
-                                       std::vector<ValueType>& ratios);
+                                       ValueVectorT<SPValue>& psi,
+                                       const std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>& spinor_multiplier,
+                                       const ValueVectorT<SPValue>& invrow,
+                                       std::vector<SPValue>& ratios);
+  virtual void evaluateDetSpinorRatios(const VirtualParticleSet& VP,
+                                       ValueVectorT<DPValue>& psi,
+                                       const std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>& spinor_multiplier,
+                                       const ValueVectorT<DPValue>& invrow,
+                                       std::vector<DPValue>& ratios);
 
 
   /// Accumulate weighted parameter derivatives of the determinant for virtual moves
@@ -281,16 +300,29 @@ public:
    */
   virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
                                     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                                    const RefVector<ValueVector>& psi_list,
-                                    const std::vector<const ValueType*>& invRow_ptr_list,
-                                    std::vector<std::vector<ValueType>>& ratios_list) const;
+                                    const RefVector<ValueVectorT<SPValue>>& psi_list,
+                                    const std::vector<const SPValue*>& invRow_ptr_list,
+                                    std::vector<std::vector<SPValue>>& ratios_list) const;
+  virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                    const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                    const RefVector<ValueVectorT<DPValue>>& psi_list,
+                                    const std::vector<const DPValue*>& invRow_ptr_list,
+                                    std::vector<std::vector<DPValue>>& ratios_list) const;
 
-  virtual void mw_evaluateDetSpinorRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
-                                          const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                                          const RefVector<ValueVector>& psi_list,
-                                          const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
-                                          const std::vector<const ValueType*>& invRow_ptr_list,
-                                          std::vector<std::vector<ValueType>>& ratios_list) const;
+  virtual void mw_evaluateDetSpinorRatios(
+      const RefVectorWithLeader<SPOSetT>& spo_list,
+      const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+      const RefVector<ValueVectorT<SPValue>>& psi_list,
+      const RefVector<std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>>& spinor_multiplier_list,
+      const std::vector<const SPValue*>& invRow_ptr_list,
+      std::vector<std::vector<SPValue>>& ratios_list) const;
+  virtual void mw_evaluateDetSpinorRatios(
+      const RefVectorWithLeader<SPOSetT>& spo_list,
+      const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+      const RefVector<ValueVectorT<DPValue>>& psi_list,
+      const RefVector<std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>>& spinor_multiplier_list,
+      const std::vector<const DPValue*>& invRow_ptr_list,
+      std::vector<std::vector<DPValue>>& ratios_list) const;
 
   /** evaluate the values, gradients and laplacians of this single-particle orbital set
    * @param P current ParticleSet
@@ -321,10 +353,16 @@ public:
    */
   virtual void evaluateVGL_spin(const ParticleSet& P,
                                 int iat,
-                                ValueVector& psi,
-                                GradVector& dpsi,
-                                ValueVector& d2psi,
-                                ValueVector& dspin);
+                                ValueVectorT<SPValue>& psi,
+                                GradVectorT<SPValue>& dpsi,
+                                ValueVectorT<SPValue>& d2psi,
+                                ValueVectorT<SPValue>& dspin);
+  virtual void evaluateVGL_spin(const ParticleSet& P,
+                                int iat,
+                                ValueVectorT<DPValue>& psi,
+                                GradVectorT<DPValue>& dpsi,
+                                ValueVectorT<DPValue>& d2psi,
+                                ValueVectorT<DPValue>& dspin);
 
   /** evaluate the values this single-particle orbital sets of multiple walkers
    * @param spo_list the list of SPOSet pointers in a walker batch
@@ -335,7 +373,11 @@ public:
   virtual void mw_evaluateValue(const RefVectorWithLeader<SPOSetT>& spo_list,
                                 const RefVectorWithLeader<ParticleSet>& P_list,
                                 int iat,
-                                const RefVector<ValueVector>& psi_v_list) const;
+                                const RefVector<ValueVectorT<SPValue>>& psi_v_list) const;
+  virtual void mw_evaluateValue(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                const RefVectorWithLeader<ParticleSet>& P_list,
+                                int iat,
+                                const RefVector<ValueVectorT<DPValue>>& psi_v_list) const;
 
   /** evaluate the values, gradients and laplacians of this single-particle orbital sets of multiple walkers
    * @param spo_list the list of SPOSet pointers in a walker batch
@@ -348,9 +390,15 @@ public:
   virtual void mw_evaluateVGL(const RefVectorWithLeader<SPOSetT>& spo_list,
                               const RefVectorWithLeader<ParticleSet>& P_list,
                               int iat,
-                              const RefVector<ValueVector>& psi_v_list,
-                              const RefVector<GradVector>& dpsi_v_list,
-                              const RefVector<ValueVector>& d2psi_v_list) const;
+                              const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                              const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                              const RefVector<ValueVectorT<SPValue>>& d2psi_v_list) const;
+  virtual void mw_evaluateVGL(const RefVectorWithLeader<SPOSetT>& spo_list,
+                              const RefVectorWithLeader<ParticleSet>& P_list,
+                              int iat,
+                              const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                              const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                              const RefVector<ValueVectorT<DPValue>>& d2psi_v_list) const;
 
   /** evaluate the values, gradients and laplacians and spin gradient of this single-particle orbital sets of multiple walkers
    * @param spo_list the list of SPOSet pointers in a walker batch
@@ -365,10 +413,17 @@ public:
   virtual void mw_evaluateVGLWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
                                       const RefVectorWithLeader<ParticleSet>& P_list,
                                       int iat,
-                                      const RefVector<ValueVector>& psi_v_list,
-                                      const RefVector<GradVector>& dpsi_v_list,
-                                      const RefVector<ValueVector>& d2psi_v_list,
-                                      OffloadMatrix<ComplexType>& mw_dspin) const;
+                                      const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                                      const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                                      const RefVector<ValueVectorT<SPValue>>& d2psi_v_list,
+                                      OffloadMatrix<SPComplex>& mw_dspin) const;
+  virtual void mw_evaluateVGLWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                      const RefVectorWithLeader<ParticleSet>& P_list,
+                                      int iat,
+                                      const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                                      const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                                      const RefVector<ValueVectorT<DPValue>>& d2psi_v_list,
+                                      OffloadMatrix<DPComplex>& mw_dspin) const;
 
   /** evaluate the values, gradients and laplacians of this single-particle orbital sets and determinant ratio
    *  and grads of multiple walkers. Device data of phi_vgl_v must be up-to-date upon return
@@ -381,10 +436,17 @@ public:
   virtual void mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSetT>& spo_list,
                                               const RefVectorWithLeader<ParticleSet>& P_list,
                                               int iat,
-                                              const std::vector<const ValueType*>& invRow_ptr_list,
-                                              OffloadMWVGLArray& phi_vgl_v,
-                                              std::vector<ValueType>& ratios,
-                                              std::vector<GradType>& grads) const;
+                                              const std::vector<const SPValue*>& invRow_ptr_list,
+                                              OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                              std::vector<SPValue>& ratios,
+                                              std::vector<GradTypeT<SPValue>>& grads) const;
+  virtual void mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                              const RefVectorWithLeader<ParticleSet>& P_list,
+                                              int iat,
+                                              const std::vector<const DPValue*>& invRow_ptr_list,
+                                              OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                              std::vector<DPValue>& ratios,
+                                              std::vector<GradTypeT<DPValue>>& grads) const;
 
   /** evaluate the values, gradients and laplacians of this single-particle orbital sets and determinant ratio
    *  and grads of multiple walkers. Device data of phi_vgl_v must be up-to-date upon return.
@@ -400,11 +462,19 @@ public:
   virtual void mw_evaluateVGLandDetRatioGradsWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
                                                       const RefVectorWithLeader<ParticleSet>& P_list,
                                                       int iat,
-                                                      const std::vector<const ValueType*>& invRow_ptr_list,
-                                                      OffloadMWVGLArray& phi_vgl_v,
-                                                      std::vector<ValueType>& ratios,
-                                                      std::vector<GradType>& grads,
-                                                      std::vector<ValueType>& spingrads) const;
+                                                      const std::vector<const SPValue*>& invRow_ptr_list,
+                                                      OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                                      std::vector<SPValue>& ratios,
+                                                      std::vector<GradTypeT<SPValue>>& grads,
+                                                      std::vector<SPValue>& spingrads) const;
+  virtual void mw_evaluateVGLandDetRatioGradsWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                                      const RefVectorWithLeader<ParticleSet>& P_list,
+                                                      int iat,
+                                                      const std::vector<const DPValue*>& invRow_ptr_list,
+                                                      OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                                      std::vector<DPValue>& ratios,
+                                                      std::vector<GradTypeT<DPValue>>& grads,
+                                                      std::vector<DPValue>& spingrads) const;
 
   /** evaluate the values, gradients and hessians of this single-particle orbital set
    * @param P current ParticleSet
@@ -439,7 +509,8 @@ public:
    * @param iat active particle
    * @param psi values of the SPO
    */
-  virtual void evaluate_spin(const ParticleSet& P, int iat, ValueVector& psi, ValueVector& dpsi);
+  virtual void evaluate_spin(const ParticleSet& P, int iat, ValueVectorT<SPValue>& psi, ValueVectorT<SPValue>& dpsi);
+  virtual void evaluate_spin(const ParticleSet& P, int iat, ValueVectorT<DPValue>& psi, ValueVectorT<DPValue>& dpsi);
 
   /** evaluate the third derivatives of this single-particle orbital set
    * @param P current ParticleSet
@@ -487,18 +558,32 @@ public:
   virtual void evaluate_notranspose_spin(const ParticleSet& P,
                                          int first,
                                          int last,
-                                         ValueMatrix& logdet,
-                                         GradMatrix& dlogdet,
-                                         ValueMatrix& d2logdet,
-                                         ValueMatrix& dspinlogdet);
+                                         ValueMatrixT<SPValue>& logdet,
+                                         GradMatrixT<SPValue>& dlogdet,
+                                         ValueMatrixT<SPValue>& d2logdet,
+                                         ValueMatrixT<SPValue>& dspinlogdet);
+  virtual void evaluate_notranspose_spin(const ParticleSet& P,
+                                         int first,
+                                         int last,
+                                         ValueMatrixT<DPValue>& logdet,
+                                         GradMatrixT<DPValue>& dlogdet,
+                                         ValueMatrixT<DPValue>& d2logdet,
+                                         ValueMatrixT<DPValue>& dspinlogdet);
 
   virtual void mw_evaluate_notranspose(const RefVectorWithLeader<SPOSetT>& spo_list,
                                        const RefVectorWithLeader<ParticleSet>& P_list,
                                        int first,
                                        int last,
-                                       const RefVector<ValueMatrix>& logdet_list,
-                                       const RefVector<GradMatrix>& dlogdet_list,
-                                       const RefVector<ValueMatrix>& d2logdet_list) const;
+                                       const RefVector<ValueMatrixT<SPValue>>& logdet_list,
+                                       const RefVector<GradMatrixT<SPValue>>& dlogdet_list,
+                                       const RefVector<ValueMatrixT<SPValue>>& d2logdet_list) const;
+  virtual void mw_evaluate_notranspose(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                       const RefVectorWithLeader<ParticleSet>& P_list,
+                                       int first,
+                                       int last,
+                                       const RefVector<ValueMatrixT<DPValue>>& logdet_list,
+                                       const RefVector<GradMatrixT<DPValue>>& dlogdet_list,
+                                       const RefVector<ValueMatrixT<DPValue>>& d2logdet_list) const;
 
   /** evaluate the values, gradients and hessians of this single-particle orbital for [first,last) particles
    * @param P current ParticleSet

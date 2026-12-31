@@ -26,6 +26,143 @@
 
 namespace qmcplusplus
 {
+namespace
+{
+template<typename T_OUT, typename T_IN>
+inline T_OUT castValue(const T_IN& val)
+{
+  return static_cast<T_OUT>(val);
+}
+
+template<typename T_OUT, typename T_IN, unsigned D>
+inline TinyVector<T_OUT, D> castGrad(const TinyVector<T_IN, D>& g)
+{
+  TinyVector<T_OUT, D> out;
+  for (unsigned d = 0; d < D; ++d)
+    out[d] = static_cast<T_OUT>(g[d]);
+  return out;
+}
+
+template<typename T_OUT, typename T_IN>
+void castVector(const Vector<T_IN>& src, Vector<T_OUT>& dst)
+{
+  assert(src.size() == dst.size());
+  for (size_t i = 0; i < src.size(); ++i)
+    dst[i] = castValue<T_OUT>(src[i]);
+}
+
+template<typename T_OUT, typename T_IN, unsigned D>
+void castGradVector(const Vector<TinyVector<T_IN, D>>& src, Vector<TinyVector<T_OUT, D>>& dst)
+{
+  assert(src.size() == dst.size());
+  for (size_t i = 0; i < src.size(); ++i)
+    dst[i] = castGrad<T_OUT>(src[i]);
+}
+
+template<typename T_OUT, typename T_IN>
+void castMatrix(const Matrix<T_IN>& src, Matrix<T_OUT>& dst)
+{
+  assert(src.rows() == dst.rows() && src.cols() == dst.cols());
+  for (size_t i = 0; i < src.size(); ++i)
+    dst.data()[i] = castValue<T_OUT>(src.data()[i]);
+}
+
+template<typename T_OUT, typename T_IN, unsigned D>
+void castGradMatrix(const Matrix<TinyVector<T_IN, D>>& src, Matrix<TinyVector<T_OUT, D>>& dst)
+{
+  assert(src.rows() == dst.rows() && src.cols() == dst.cols());
+  for (size_t i = 0; i < src.size(); ++i)
+    dst.data()[i] = castGrad<T_OUT>(src.data()[i]);
+}
+
+template<typename T, typename VT>
+void evaluateDetRatiosImpl(SPOSetT<T>& spo,
+                           const VirtualParticleSet& VP,
+                           typename SPOSetT<T>::template ValueVectorT<VT>& psi,
+                           const typename SPOSetT<T>::template ValueVectorT<VT>& psiinv,
+                           std::vector<VT>& ratios)
+{
+  assert(psi.size() == psiinv.size());
+  for (int iat = 0; iat < VP.getTotalNum(); ++iat)
+  {
+    spo.evaluateValue(VP, iat, psi);
+    ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
+  }
+}
+
+template<typename T, typename VT>
+void mw_evaluateDetRatiosImpl(const SPOSetT<T>& leader,
+                              const RefVectorWithLeader<SPOSetT<T>>& spo_list,
+                              const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                              const RefVector<typename SPOSetT<T>::template ValueVectorT<VT>>& psi_list,
+                              const std::vector<const VT*>& invRow_ptr_list,
+                              std::vector<std::vector<VT>>& ratios_list)
+{
+  assert(&leader == &spo_list.getLeader());
+  for (int iw = 0; iw < spo_list.size(); iw++)
+  {
+    Vector<VT> invRow(const_cast<VT*>(invRow_ptr_list[iw]), psi_list[iw].get().size());
+    spo_list[iw].evaluateDetRatios(vp_list[iw], psi_list[iw], invRow, ratios_list[iw]);
+  }
+}
+
+template<typename T, typename VT>
+void mw_evaluateDetSpinorRatiosImpl(
+    const SPOSetT<T>& leader,
+    const RefVectorWithLeader<SPOSetT<T>>& spo_list,
+    const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+    const RefVector<typename SPOSetT<T>::template ValueVectorT<VT>>& psi_list,
+    const RefVector<std::pair<typename SPOSetT<T>::template ValueVectorT<VT>,
+                              typename SPOSetT<T>::template ValueVectorT<VT>>>& spinor_multiplier_list,
+    const std::vector<const VT*>& invRow_ptr_list,
+    std::vector<std::vector<VT>>& ratios_list)
+{
+  assert(&leader == &spo_list.getLeader());
+  for (int iw = 0; iw < spo_list.size(); iw++)
+  {
+    Vector<VT> invRow(const_cast<VT*>(invRow_ptr_list[iw]), psi_list[iw].get().size());
+    spo_list[iw].evaluateDetSpinorRatios(vp_list[iw], psi_list[iw], spinor_multiplier_list[iw], invRow,
+                                         ratios_list[iw]);
+  }
+}
+
+template<typename T, typename VT>
+void mw_evaluateVGLandDetRatioGradsImpl(const SPOSetT<T>& leader,
+                                        const RefVectorWithLeader<SPOSetT<T>>& spo_list,
+                                        const RefVectorWithLeader<ParticleSet>& P_list,
+                                        int iat,
+                                        const std::vector<const VT*>& invRow_ptr_list,
+                                        typename SPOSetT<T>::template OffloadMWVGLArrayT<VT>& phi_vgl_v,
+                                        std::vector<VT>& ratios,
+                                        std::vector<typename SPOSetT<T>::template GradTypeT<VT>>& grads)
+{
+  assert(&leader == &spo_list.getLeader());
+  assert(phi_vgl_v.size(0) == SPOSetT<T>::DIM_VGL);
+  assert(phi_vgl_v.size(1) == spo_list.size());
+  const size_t nw             = spo_list.size();
+  const size_t norb_requested = phi_vgl_v.size(2);
+  typename SPOSetT<T>::template GradVectorT<VT> dphi_v(norb_requested);
+  for (int iw = 0; iw < nw; iw++)
+  {
+    typename SPOSetT<T>::template ValueVectorT<VT> phi_v(phi_vgl_v.data_at(0, iw, 0), norb_requested);
+    typename SPOSetT<T>::template ValueVectorT<VT> d2phi_v(phi_vgl_v.data_at(4, iw, 0), norb_requested);
+    spo_list[iw].evaluateVGL(P_list[iw], iat, phi_v, dphi_v, d2phi_v);
+
+    ratios[iw] = simd::dot(invRow_ptr_list[iw], phi_v.data(), norb_requested);
+    grads[iw]  = simd::dot(invRow_ptr_list[iw], dphi_v.data(), norb_requested) / ratios[iw];
+
+    // transpose the array of gradients to SoA in phi_vgl_v
+    for (size_t idim = 0; idim < SPOSetT<T>::DIM; idim++)
+    {
+      VT* phi_g = phi_vgl_v.data_at(idim + 1, iw, 0);
+      for (size_t iorb = 0; iorb < norb_requested; iorb++)
+        phi_g[iorb] = dphi_v[iorb][idim];
+    }
+  }
+  phi_vgl_v.updateTo();
+}
+} // namespace
+
 template<typename T>
 SPOSetT<T>::SPOSetT(const std::string& my_name, size_t size) : my_name_(my_name), OrbitalSetSize(size)
 {}
@@ -51,7 +188,9 @@ void SPOSetT<T>::checkOutVariables(const OptVariables& active)
 template<typename T>
 void SPOSetT<T>::evaluateValue(const ParticleSet& P, int iat, ValueVectorT<ValueAlias<float, ValueType>>& psi)
 {
-  throw std::runtime_error("Need specialization of " + getClassName() + "::evaluateValue for float precision.");
+  ValueVectorT<DPValue> psi_dp(psi.size());
+  evaluateValue(P, iat, psi_dp);
+  castVector(psi_dp, psi);
 }
 
 template<typename T>
@@ -67,7 +206,13 @@ void SPOSetT<T>::evaluateVGL(const ParticleSet& P,
                              GradVectorT<ValueAlias<float, ValueType>>& dpsi,
                              ValueVectorT<ValueAlias<float, ValueType>>& d2psi)
 {
-  throw std::runtime_error("Need specialization of " + getClassName() + "::evaluateVGL for float precision.");
+  ValueVectorT<DPValue> psi_dp(psi.size());
+  GradVectorT<DPValue> dpsi_dp(dpsi.size());
+  ValueVectorT<DPValue> d2psi_dp(d2psi.size());
+  evaluateVGL(P, iat, psi_dp, dpsi_dp, d2psi_dp);
+  castVector(psi_dp, psi);
+  castGradVector(dpsi_dp, dpsi);
+  castVector(d2psi_dp, d2psi);
 }
 
 template<typename T>
@@ -82,75 +227,152 @@ void SPOSetT<T>::evaluateVGL(const ParticleSet& P,
 
 template<typename T>
 void SPOSetT<T>::evaluateDetRatios(const VirtualParticleSet& VP,
-                                   ValueVector& psi,
-                                   const ValueVector& psiinv,
-                                   std::vector<ValueType>& ratios)
+                                   ValueVectorT<SPValue>& psi,
+                                   const ValueVectorT<SPValue>& psiinv,
+                                   std::vector<SPValue>& ratios)
 {
-  assert(psi.size() == psiinv.size());
-  for (int iat = 0; iat < VP.getTotalNum(); ++iat)
-  {
-    evaluateValue(VP, iat, psi);
-    ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
-  }
+  evaluateDetRatiosImpl(*this, VP, psi, psiinv, ratios);
 }
 
 template<typename T>
-void SPOSetT<T>::evaluateDetSpinorRatios(const VirtualParticleSet& VP,
-                                         ValueVector& psi,
-                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                                         const ValueVector& invrow,
-                                         std::vector<ValueType>& ratios)
-{ throw std::runtime_error("Need specialization of " + getClassName() + "::evaluateDetSpinorRatios"); }
+void SPOSetT<T>::evaluateDetRatios(const VirtualParticleSet& VP,
+                                   ValueVectorT<DPValue>& psi,
+                                   const ValueVectorT<DPValue>& psiinv,
+                                   std::vector<DPValue>& ratios)
+{
+  evaluateDetRatiosImpl(*this, VP, psi, psiinv, ratios);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluateDetSpinorRatios(
+    const VirtualParticleSet& VP,
+    ValueVectorT<SPValue>& psi,
+    const std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>& spinor_multiplier,
+    const ValueVectorT<SPValue>& invrow,
+    std::vector<SPValue>& ratios)
+{
+  ValueVectorT<DPValue> psi_dp(psi.size());
+  std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>> mult_dp(ValueVectorT<DPValue>(spinor_multiplier.first.size()),
+                                                                  ValueVectorT<DPValue>(spinor_multiplier.second.size()));
+  castVector(spinor_multiplier.first, mult_dp.first);
+  castVector(spinor_multiplier.second, mult_dp.second);
+  ValueVectorT<DPValue> invrow_dp(invrow.size());
+  castVector(invrow, invrow_dp);
+  std::vector<DPValue> ratios_dp(ratios.size());
+  evaluateDetSpinorRatios(VP, psi_dp, mult_dp, invrow_dp, ratios_dp);
+  castVector(psi_dp, psi);
+  for (size_t i = 0; i < ratios.size(); ++i)
+    ratios[i] = castValue<SPValue>(ratios_dp[i]);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluateDetSpinorRatios(
+    const VirtualParticleSet& VP,
+    ValueVectorT<DPValue>& psi,
+    const std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>& spinor_multiplier,
+    const ValueVectorT<DPValue>& invrow,
+    std::vector<DPValue>& ratios)
+{
+  throw std::runtime_error("Need specialization of " + getClassName() +
+                           "::evaluateDetSpinorRatios for double precision.");
+}
 
 template<typename T>
 void SPOSetT<T>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
                                       const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                                      const RefVector<ValueVector>& psi_list,
-                                      const std::vector<const ValueType*>& invRow_ptr_list,
-                                      std::vector<std::vector<ValueType>>& ratios_list) const
+                                      const RefVector<ValueVectorT<SPValue>>& psi_list,
+                                      const std::vector<const SPValue*>& invRow_ptr_list,
+                                      std::vector<std::vector<SPValue>>& ratios_list) const
 {
-  assert(this == &spo_list.getLeader());
-  for (int iw = 0; iw < spo_list.size(); iw++)
-  {
-    Vector<ValueType> invRow(const_cast<ValueType*>(invRow_ptr_list[iw]), psi_list[iw].get().size());
-    spo_list[iw].evaluateDetRatios(vp_list[iw], psi_list[iw], invRow, ratios_list[iw]);
-  }
+  mw_evaluateDetRatiosImpl(*this, spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                      const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                      const RefVector<ValueVectorT<DPValue>>& psi_list,
+                                      const std::vector<const DPValue*>& invRow_ptr_list,
+                                      std::vector<std::vector<DPValue>>& ratios_list) const
+{
+  mw_evaluateDetRatiosImpl(*this, spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
 }
 
 template<typename T>
 void SPOSetT<T>::mw_evaluateDetSpinorRatios(
     const RefVectorWithLeader<SPOSetT>& spo_list,
     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-    const RefVector<ValueVector>& psi_list,
-    const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
-    const std::vector<const ValueType*>& invRow_ptr_list,
-    std::vector<std::vector<ValueType>>& ratios_list) const
+    const RefVector<ValueVectorT<SPValue>>& psi_list,
+    const RefVector<std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>>& spinor_multiplier_list,
+    const std::vector<const SPValue*>& invRow_ptr_list,
+    std::vector<std::vector<SPValue>>& ratios_list) const
 {
-  assert(this == &spo_list.getLeader());
-  for (int iw = 0; iw < spo_list.size(); iw++)
-  {
-    Vector<ValueType> invRow(const_cast<ValueType*>(invRow_ptr_list[iw]), psi_list[iw].get().size());
-    spo_list[iw].evaluateDetSpinorRatios(vp_list[iw], psi_list[iw], spinor_multiplier_list[iw], invRow,
-                                         ratios_list[iw]);
-  }
+  mw_evaluateDetSpinorRatiosImpl(*this, spo_list, vp_list, psi_list, spinor_multiplier_list, invRow_ptr_list,
+                                 ratios_list);
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluateDetSpinorRatios(
+    const RefVectorWithLeader<SPOSetT>& spo_list,
+    const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+    const RefVector<ValueVectorT<DPValue>>& psi_list,
+    const RefVector<std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>>& spinor_multiplier_list,
+    const std::vector<const DPValue*>& invRow_ptr_list,
+    std::vector<std::vector<DPValue>>& ratios_list) const
+{
+  mw_evaluateDetSpinorRatiosImpl(*this, spo_list, vp_list, psi_list, spinor_multiplier_list, invRow_ptr_list,
+                                 ratios_list);
 }
 
 template<typename T>
 void SPOSetT<T>::evaluateVGL_spin(const ParticleSet& P,
                                   int iat,
-                                  ValueVector& psi,
-                                  GradVector& dpsi,
-                                  ValueVector& d2psi,
-                                  ValueVector& dspin)
-{ throw std::runtime_error("Need specialization of SPOSet::evaluateVGL_spin"); }
+                                  ValueVectorT<SPValue>& psi,
+                                  GradVectorT<SPValue>& dpsi,
+                                  ValueVectorT<SPValue>& d2psi,
+                                  ValueVectorT<SPValue>& dspin)
+{
+  ValueVectorT<DPValue> psi_dp(psi.size());
+  GradVectorT<DPValue> dpsi_dp(dpsi.size());
+  ValueVectorT<DPValue> d2psi_dp(d2psi.size());
+  ValueVectorT<DPValue> dspin_dp(dspin.size());
+  evaluateVGL_spin(P, iat, psi_dp, dpsi_dp, d2psi_dp, dspin_dp);
+  castVector(psi_dp, psi);
+  castGradVector(dpsi_dp, dpsi);
+  castVector(d2psi_dp, d2psi);
+  castVector(dspin_dp, dspin);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluateVGL_spin(const ParticleSet& P,
+                                  int iat,
+                                  ValueVectorT<DPValue>& psi,
+                                  GradVectorT<DPValue>& dpsi,
+                                  ValueVectorT<DPValue>& d2psi,
+                                  ValueVectorT<DPValue>& dspin)
+{
+  throw std::runtime_error("Need specialization of " + getClassName() + "::evaluateVGL_spin for double precision.");
+}
 
 template<typename T>
 void SPOSetT<T>::mw_evaluateVGL(const RefVectorWithLeader<SPOSetT>& spo_list,
                                 const RefVectorWithLeader<ParticleSet>& P_list,
                                 int iat,
-                                const RefVector<ValueVector>& psi_v_list,
-                                const RefVector<GradVector>& dpsi_v_list,
-                                const RefVector<ValueVector>& d2psi_v_list) const
+                                const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                                const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                                const RefVector<ValueVectorT<SPValue>>& d2psi_v_list) const
+{
+  assert(this == &spo_list.getLeader());
+  for (int iw = 0; iw < spo_list.size(); iw++)
+    spo_list[iw].evaluateVGL(P_list[iw], iat, psi_v_list[iw], dpsi_v_list[iw], d2psi_v_list[iw]);
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluateVGL(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                const RefVectorWithLeader<ParticleSet>& P_list,
+                                int iat,
+                                const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                                const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                                const RefVector<ValueVectorT<DPValue>>& d2psi_v_list) const
 {
   assert(this == &spo_list.getLeader());
   for (int iw = 0; iw < spo_list.size(); iw++)
@@ -161,7 +383,18 @@ template<typename T>
 void SPOSetT<T>::mw_evaluateValue(const RefVectorWithLeader<SPOSetT>& spo_list,
                                   const RefVectorWithLeader<ParticleSet>& P_list,
                                   int iat,
-                                  const RefVector<ValueVector>& psi_v_list) const
+                                  const RefVector<ValueVectorT<SPValue>>& psi_v_list) const
+{
+  assert(this == &spo_list.getLeader());
+  for (int iw = 0; iw < spo_list.size(); iw++)
+    spo_list[iw].evaluateValue(P_list[iw], iat, psi_v_list[iw]);
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluateValue(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                  const RefVectorWithLeader<ParticleSet>& P_list,
+                                  int iat,
+                                  const RefVector<ValueVectorT<DPValue>>& psi_v_list) const
 {
   assert(this == &spo_list.getLeader());
   for (int iw = 0; iw < spo_list.size(); iw++)
@@ -172,59 +405,76 @@ template<typename T>
 void SPOSetT<T>::mw_evaluateVGLWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
                                         const RefVectorWithLeader<ParticleSet>& P_list,
                                         int iat,
-                                        const RefVector<ValueVector>& psi_v_list,
-                                        const RefVector<GradVector>& dpsi_v_list,
-                                        const RefVector<ValueVector>& d2psi_v_list,
-                                        OffloadMatrix<ComplexType>& mw_dspin) const
-{ throw std::runtime_error(getClassName() + "::mw_evaluateVGLWithSpin() is not supported. \n"); }
+                                        const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                                        const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                                        const RefVector<ValueVectorT<SPValue>>& d2psi_v_list,
+                                        OffloadMatrix<SPComplex>& mw_dspin) const
+{
+  throw std::runtime_error(getClassName() + "::mw_evaluateVGLWithSpin() for float precision is not supported. \n");
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluateVGLWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                        const RefVectorWithLeader<ParticleSet>& P_list,
+                                        int iat,
+                                        const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                                        const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                                        const RefVector<ValueVectorT<DPValue>>& d2psi_v_list,
+                                        OffloadMatrix<DPComplex>& mw_dspin) const
+{
+  throw std::runtime_error(getClassName() + "::mw_evaluateVGLWithSpin() for double precision is not supported. \n");
+}
 
 template<typename T>
 void SPOSetT<T>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSetT>& spo_list,
                                                 const RefVectorWithLeader<ParticleSet>& P_list,
                                                 int iat,
-                                                const std::vector<const ValueType*>& invRow_ptr_list,
-                                                OffloadMWVGLArray& phi_vgl_v,
-                                                std::vector<ValueType>& ratios,
-                                                std::vector<GradType>& grads) const
+                                                const std::vector<const SPValue*>& invRow_ptr_list,
+                                                OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                                std::vector<SPValue>& ratios,
+                                                std::vector<GradTypeT<SPValue>>& grads) const
 {
-  assert(this == &spo_list.getLeader());
-  assert(phi_vgl_v.size(0) == DIM_VGL);
-  assert(phi_vgl_v.size(1) == spo_list.size());
-  const size_t nw             = spo_list.size();
-  const size_t norb_requested = phi_vgl_v.size(2);
-  GradVector dphi_v(norb_requested);
-  for (int iw = 0; iw < nw; iw++)
-  {
-    ValueVector phi_v(phi_vgl_v.data_at(0, iw, 0), norb_requested);
-    ValueVector d2phi_v(phi_vgl_v.data_at(4, iw, 0), norb_requested);
-    spo_list[iw].evaluateVGL(P_list[iw], iat, phi_v, dphi_v, d2phi_v);
+  mw_evaluateVGLandDetRatioGradsImpl(*this, spo_list, P_list, iat, invRow_ptr_list, phi_vgl_v, ratios, grads);
+}
 
-    ratios[iw] = simd::dot(invRow_ptr_list[iw], phi_v.data(), norb_requested);
-    grads[iw]  = simd::dot(invRow_ptr_list[iw], dphi_v.data(), norb_requested) / ratios[iw];
-
-    // transpose the array of gradients to SoA in phi_vgl_v
-    for (size_t idim = 0; idim < DIM; idim++)
-    {
-      ValueType* phi_g = phi_vgl_v.data_at(idim + 1, iw, 0);
-      for (size_t iorb = 0; iorb < norb_requested; iorb++)
-        phi_g[iorb] = dphi_v[iorb][idim];
-    }
-  }
-  phi_vgl_v.updateTo();
+template<typename T>
+void SPOSetT<T>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                                const RefVectorWithLeader<ParticleSet>& P_list,
+                                                int iat,
+                                                const std::vector<const DPValue*>& invRow_ptr_list,
+                                                OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                                std::vector<DPValue>& ratios,
+                                                std::vector<GradTypeT<DPValue>>& grads) const
+{
+  mw_evaluateVGLandDetRatioGradsImpl(*this, spo_list, P_list, iat, invRow_ptr_list, phi_vgl_v, ratios, grads);
 }
 
 template<typename T>
 void SPOSetT<T>::mw_evaluateVGLandDetRatioGradsWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
                                                         const RefVectorWithLeader<ParticleSet>& P_list,
                                                         int iat,
-                                                        const std::vector<const ValueType*>& invRow_ptr_list,
-                                                        OffloadMWVGLArray& phi_vgl_v,
-                                                        std::vector<ValueType>& ratios,
-                                                        std::vector<GradType>& grads,
-                                                        std::vector<ValueType>& spingrads) const
+                                                        const std::vector<const SPValue*>& invRow_ptr_list,
+                                                        OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                                        std::vector<SPValue>& ratios,
+                                                        std::vector<GradTypeT<SPValue>>& grads,
+                                                        std::vector<SPValue>& spingrads) const
 {
   throw std::runtime_error("Need specialization of " + getClassName() +
-                           "::mw_evaluateVGLandDetRatioGradsWithSpin(). \n");
+                           "::mw_evaluateVGLandDetRatioGradsWithSpin() for float precision. \n");
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluateVGLandDetRatioGradsWithSpin(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                                        const RefVectorWithLeader<ParticleSet>& P_list,
+                                                        int iat,
+                                                        const std::vector<const DPValue*>& invRow_ptr_list,
+                                                        OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                                        std::vector<DPValue>& ratios,
+                                                        std::vector<GradTypeT<DPValue>>& grads,
+                                                        std::vector<DPValue>& spingrads) const
+{
+  throw std::runtime_error("Need specialization of " + getClassName() +
+                           "::mw_evaluateVGLandDetRatioGradsWithSpin() for double precision. \n");
 }
 
 template<typename T>
@@ -235,13 +485,33 @@ template<typename T>
 void SPOSetT<T>::evaluate_notranspose_spin(const ParticleSet& P,
                                            int first,
                                            int last,
-                                           ValueMatrix& logdet,
-                                           GradMatrix& dlogdet,
-                                           ValueMatrix& d2logdet,
-                                           ValueMatrix& dspinlogdet)
+                                           ValueMatrixT<SPValue>& logdet,
+                                           GradMatrixT<SPValue>& dlogdet,
+                                           ValueMatrixT<SPValue>& d2logdet,
+                                           ValueMatrixT<SPValue>& dspinlogdet)
+{
+  ValueMatrixT<DPValue> logdet_dp(logdet.rows(), logdet.cols());
+  GradMatrixT<DPValue> dlogdet_dp(dlogdet.rows(), dlogdet.cols());
+  ValueMatrixT<DPValue> d2logdet_dp(d2logdet.rows(), d2logdet.cols());
+  ValueMatrixT<DPValue> dspinlogdet_dp(dspinlogdet.rows(), dspinlogdet.cols());
+  evaluate_notranspose_spin(P, first, last, logdet_dp, dlogdet_dp, d2logdet_dp, dspinlogdet_dp);
+  castMatrix(logdet_dp, logdet);
+  castGradMatrix(dlogdet_dp, dlogdet);
+  castMatrix(d2logdet_dp, d2logdet);
+  castMatrix(dspinlogdet_dp, dspinlogdet);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluate_notranspose_spin(const ParticleSet& P,
+                                           int first,
+                                           int last,
+                                           ValueMatrixT<DPValue>& logdet,
+                                           GradMatrixT<DPValue>& dlogdet,
+                                           ValueMatrixT<DPValue>& d2logdet,
+                                           ValueMatrixT<DPValue>& dspinlogdet)
 {
   throw std::runtime_error("Need specialization of " + getClassName() +
-                           "::evaluate_notranspose_spin(P,iat,psi,dpsi,d2logdet, dspin_logdet) (vector quantities)\n");
+                           "::evaluate_notranspose_spin for double precision.\n");
 }
 
 template<typename T>
@@ -249,9 +519,23 @@ void SPOSetT<T>::mw_evaluate_notranspose(const RefVectorWithLeader<SPOSetT>& spo
                                          const RefVectorWithLeader<ParticleSet>& P_list,
                                          int first,
                                          int last,
-                                         const RefVector<ValueMatrix>& logdet_list,
-                                         const RefVector<GradMatrix>& dlogdet_list,
-                                         const RefVector<ValueMatrix>& d2logdet_list) const
+                                         const RefVector<ValueMatrixT<SPValue>>& logdet_list,
+                                         const RefVector<GradMatrixT<SPValue>>& dlogdet_list,
+                                         const RefVector<ValueMatrixT<SPValue>>& d2logdet_list) const
+{
+  assert(this == &spo_list.getLeader());
+  for (int iw = 0; iw < spo_list.size(); iw++)
+    spo_list[iw].evaluate_notranspose(P_list[iw], first, last, logdet_list[iw], dlogdet_list[iw], d2logdet_list[iw]);
+}
+
+template<typename T>
+void SPOSetT<T>::mw_evaluate_notranspose(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                         const RefVectorWithLeader<ParticleSet>& P_list,
+                                         int first,
+                                         int last,
+                                         const RefVector<ValueMatrixT<DPValue>>& logdet_list,
+                                         const RefVector<GradMatrixT<DPValue>>& dlogdet_list,
+                                         const RefVector<ValueMatrixT<DPValue>>& d2logdet_list) const
 {
   assert(this == &spo_list.getLeader());
   for (int iw = 0; iw < spo_list.size(); iw++)
@@ -266,7 +550,13 @@ void SPOSetT<T>::evaluate_notranspose(const ParticleSet& P,
                                       GradMatrixT<ValueAlias<float, ValueType>>& dlogdet,
                                       ValueMatrixT<ValueAlias<float, ValueType>>& d2logdet)
 {
-  throw std::runtime_error("Need specialization of " + getClassName() + "::evaluate_notranspose for float precision.\n");
+  ValueMatrixT<DPValue> logdet_dp(logdet.rows(), logdet.cols());
+  GradMatrixT<DPValue> dlogdet_dp(dlogdet.rows(), dlogdet.cols());
+  ValueMatrixT<DPValue> d2logdet_dp(d2logdet.rows(), d2logdet.cols());
+  evaluate_notranspose(P, first, last, logdet_dp, dlogdet_dp, d2logdet_dp);
+  castMatrix(logdet_dp, logdet);
+  castGradMatrix(dlogdet_dp, dlogdet);
+  castMatrix(d2logdet_dp, d2logdet);
 }
 
 template<typename T>
@@ -598,10 +888,19 @@ void SPOSetT<T>::evaluateGradStrainAll(const ParticleSet& P,
 
 
 template<typename T>
-void SPOSetT<T>::evaluate_spin(const ParticleSet& P, int iat, ValueVector& psi, ValueVector& dpsi)
+void SPOSetT<T>::evaluate_spin(const ParticleSet& P, int iat, ValueVectorT<SPValue>& psi, ValueVectorT<SPValue>& dpsi)
 {
-  throw std::runtime_error("Need specialization of " + getClassName() +
-                           "::evaluate_spin(P,iat,psi,dpsi) (vector quantities)\n");
+  ValueVectorT<DPValue> psi_dp(psi.size());
+  ValueVectorT<DPValue> dpsi_dp(dpsi.size());
+  evaluate_spin(P, iat, psi_dp, dpsi_dp);
+  castVector(psi_dp, psi);
+  castVector(dpsi_dp, dpsi);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluate_spin(const ParticleSet& P, int iat, ValueVectorT<DPValue>& psi, ValueVectorT<DPValue>& dpsi)
+{
+  throw std::runtime_error("Need specialization of " + getClassName() + "::evaluate_spin for double precision.\n");
 }
 
 #if !defined(MIXED_PRECISION)
