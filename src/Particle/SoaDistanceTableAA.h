@@ -84,6 +84,81 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
                            size_t range_begin,
                            size_t range_end,
                            OffloadVector& mw_dist) const override
+  { mw_evalDistsInRangeImpl(dt_list, p_list, range_begin, range_end, mw_dist); }
+
+  /// evaluate multi-walker new and old distances and displacements on device into caller-provided buffer [2][nw][D+1][num_padded]
+  void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                          IndexType iat,
+                          OffloadVector& mw_new_old_dist_displ) const override
+  { mw_evalNewOldDistsImpl(p_list, iat, mw_new_old_dist_displ); }
+
+#ifndef MIXED_PRECISION
+  void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                           const RefVectorWithLeader<ParticleSet>& p_list,
+                           size_t range_begin,
+                           size_t range_end,
+                           OffloadVectorT<float>& mw_dist) const override
+  { mw_evalDistsInRangeImpl(dt_list, p_list, range_begin, range_end, mw_dist); }
+
+  void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                          IndexType iat,
+                          OffloadVectorT<float>& mw_new_old_dist_displ) const override
+  { mw_evalNewOldDistsImpl(p_list, iat, mw_new_old_dist_displ); }
+#endif
+
+  ///evaluate the temporary pair relations on host
+  inline void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old) override
+  {
+    const size_t n = P.getTotalNum();
+    assert(n > 0);
+    ScopedTimer local_timer(move_timer_);
+
+    if (temp_r_.size() != n)
+    {
+      temp_r_.resize(n);
+      temp_dr_.resize(n);
+    }
+    DTD_BConds<T, D, SC>::computeDistances(rnew, P.getCoordinates().getAllParticlePos(), temp_r_.data(), temp_dr_, 0, n,
+                                           iat);
+    // set up old_r_ and old_dr_ for moves may get accepted.
+    if (prepare_old)
+    {
+      if (old_r_.size() != n)
+      {
+        old_r_.resize(n);
+        old_dr_.resize(n);
+      }
+      //recompute from scratch
+      DTD_BConds<T, D, SC>::computeDistances(P.R[iat], P.getCoordinates().getAllParticlePos(), old_r_.data(), old_dr_,
+                                             0, n, iat);
+      old_r_[iat] = std::numeric_limits<T>::max(); //assign a big number
+    }
+  }
+
+  /// evaluate host temporary pair relations across walkers when NEED_TEMP_DATA_ON_HOST is requested
+  void mw_move(const RefVectorWithLeader<DistanceTable>& dt_list,
+               const RefVectorWithLeader<ParticleSet>& p_list,
+               const std::vector<PosType>& rnew_list,
+               const IndexType iat,
+               bool prepare_old = true) const override
+  {
+    if (!(modes_ & DTModes::NEED_TEMP_DATA_ON_HOST))
+      return;
+
+    for (int iw = 0; iw < dt_list.size(); iw++)
+      dt_list[iw].move(p_list[iw], rnew_list[iw], iat, prepare_old);
+  }
+
+  /// No-op: DistanceTableAA computes rows on the fly from coordinates.
+  inline void update(IndexType iat) override {}
+
+private:
+  template<typename OUT_T>
+  void mw_evalDistsInRangeImpl(const RefVectorWithLeader<DistanceTable>& dt_list,
+                               const RefVectorWithLeader<ParticleSet>& p_list,
+                               size_t range_begin,
+                               size_t range_end,
+                               OffloadVectorT<OUT_T>& mw_dist) const
   {
     assert(use_offload_);
     auto& dt_leader          = dt_list.getCastedLeader<SoaDistanceTableAA>();
@@ -120,7 +195,7 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
         {
           for (int irow = 0; irow < subset_size; irow++)
           {
-            T* dist          = dist_ranged + (irow + subset_size * iw) * num_padded;
+            OUT_T* dist      = dist_ranged + (irow + subset_size * iw) * num_padded;
             size_t id_target = irow + range_begin;
 
             T dx, dy, dz;
@@ -139,16 +214,16 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
               dz = source_pos_ptr[id_target_reverse + num_padded * 2] - source_pos_ptr[iel_reverse + num_padded * 2];
             }
 
-            dist[iel] = DTD_BConds<T, D, SC>::computeDist(dx, dy, dz);
+            dist[iel] = DTD_BConds<T, D, SC>::template computeDist<OUT_T>(dx, dy, dz);
           }
         }
       }
   }
 
-  /// evaluate multi-walker new and old distances and displacements on device into caller-provided buffer [2][nw][D+1][num_padded]
-  void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
-                          IndexType iat,
-                          OffloadVector& mw_new_old_dist_displ) const override
+  template<typename OUT_T>
+  void mw_evalNewOldDistsImpl(const RefVectorWithLeader<ParticleSet>& p_list,
+                              IndexType iat,
+                              OffloadVectorT<OUT_T>& mw_new_old_dist_displ) const
   {
     assert(use_offload_);
     ScopedTimer local_timer(mw_evalNewOldDists_timer_);
@@ -201,57 +276,9 @@ struct SoaDistanceTableAA : public DTD_BConds<T, D, SC>, public DistanceTableAA
                                                         old_dr_iw_ptr, num_padded, iel, iat);
         }
         if (iat >= first && iat < last)
-          old_r_iw_ptr[iat] = std::numeric_limits<T>::max(); //assign a big number
+          old_r_iw_ptr[iat] = std::numeric_limits<OUT_T>::max(); //assign a big number
       }
   }
-
-  ///evaluate the temporary pair relations on host
-  inline void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old) override
-  {
-    const size_t n = P.getTotalNum();
-    assert(n > 0);
-    ScopedTimer local_timer(move_timer_);
-
-    if (temp_r_.size() != n)
-    {
-      temp_r_.resize(n);
-      temp_dr_.resize(n);
-    }
-    DTD_BConds<T, D, SC>::computeDistances(rnew, P.getCoordinates().getAllParticlePos(), temp_r_.data(), temp_dr_, 0, n,
-                                           iat);
-    // set up old_r_ and old_dr_ for moves may get accepted.
-    if (prepare_old)
-    {
-      if (old_r_.size() != n)
-      {
-        old_r_.resize(n);
-        old_dr_.resize(n);
-      }
-      //recompute from scratch
-      DTD_BConds<T, D, SC>::computeDistances(P.R[iat], P.getCoordinates().getAllParticlePos(), old_r_.data(), old_dr_,
-                                             0, n, iat);
-      old_r_[iat] = std::numeric_limits<T>::max(); //assign a big number
-    }
-  }
-
-  /// evaluate host temporary pair relations across walkers when NEED_TEMP_DATA_ON_HOST is requested
-  void mw_move(const RefVectorWithLeader<DistanceTable>& dt_list,
-               const RefVectorWithLeader<ParticleSet>& p_list,
-               const std::vector<PosType>& rnew_list,
-               const IndexType iat,
-               bool prepare_old = true) const override
-  {
-    if (!(modes_ & DTModes::NEED_TEMP_DATA_ON_HOST))
-      return;
-
-    for (int iw = 0; iw < dt_list.size(); iw++)
-      dt_list[iw].move(p_list[iw], rnew_list[iw], iat, prepare_old);
-  }
-
-  /// No-op: DistanceTableAA computes rows on the fly from coordinates.
-  inline void update(IndexType iat) override {}
-
-private:
   /// whether the owning ParticleSet uses OpenMP target offload coordinates
   const bool use_offload_;
   /// number of targets with padding
