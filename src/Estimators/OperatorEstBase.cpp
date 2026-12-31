@@ -24,7 +24,11 @@ OperatorEstBase::OperatorEstBase(DataLocality data_locality, const std::string& 
 {}
 
 OperatorEstBase::OperatorEstBase(const OperatorEstBase& oth)
-    : data_locality_(oth.data_locality_), my_name_(oth.my_name_), my_type_(oth.my_type_), walkers_weight_(0)
+    : data_locality_(oth.data_locality_),
+      my_name_(oth.my_name_),
+      my_type_(oth.my_type_),
+      output_metadata_(oth.output_metadata_),
+      walkers_weight_(0)
 {}
 
 void OperatorEstBase::collect(const RefVector<OperatorEstBase>& type_erased_operator_estimators)
@@ -67,7 +71,6 @@ void OperatorEstBase::write(hdf_archive& file)
   for (auto& h5d : h5desc_)
     h5d.write(data_.data(), file);
 #endif
-  file.pop();
 }
 
 void OperatorEstBase::packData(PooledData<Real>& buffer) const { buffer.add(data_.begin(), data_.end()); }
