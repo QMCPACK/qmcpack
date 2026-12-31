@@ -124,6 +124,9 @@ void EstimatorManagerNew::constructEstimators(EstimatorManagerInput&& emi,
       throw UniformCommunicateError(std::string(error_tag_) +
                                     "cannot construct an estimator from estimator input object.");
 
+  for (auto& estimator : operator_ests_)
+    estimator->setOutputNames(twf.getName(), H.getName());
+
   for (auto& scalar_input : emi.get_scalar_estimator_inputs())
     if (!(createScalarEstimator<LocalEnergyInput>(scalar_input, H) ||
           createScalarEstimator<CSLocalEnergyInput>(scalar_input, H) ||
@@ -208,11 +211,35 @@ void EstimatorManagerNew::addHeader(std::ostream& o)
   o.setf(std::ios::right, std::ios::adjustfield);
 }
 
+void EstimatorManagerNew::validateOperatorNames() const
+{
+  // Each versioned instance owns one top-level group. Check conflicts on all
+  // ranks before the reporting rank opens the file.
+  for (const auto& estimator : operator_ests_)
+  {
+    if (!estimator->hasOutputMetadata())
+      continue;
+
+    const auto& name = estimator->getMyName();
+    if (name.empty() || name == "." || name == ".." || name.find('/') != std::string::npos)
+      throw UniformCommunicateError("An estimator instance requires a single nonempty HDF group name");
+
+    for (const auto& other : operator_ests_)
+      if (other != estimator && other->getMyName() == name)
+        throw UniformCommunicateError("Duplicate estimator name " + name);
+
+    for (const auto& scalar : BlockAverages.Names)
+      if (name == scalar.substr(0, scalar.find('/')))
+        throw UniformCommunicateError("Estimator name conflicts with scalar output " + name);
+  }
+}
+
 /// \todo clean up this method its a mess
-void EstimatorManagerNew::startDriverRun(const std::string& root_name)
+void EstimatorManagerNew::startDriverRun(const std::string& root_name, const std::string& method)
 {
   assert(!root_name.empty());
   reset();
+  validateOperatorNames();
   RecordCount = 0;
   energyAccumulator.clear();
   varAccumulator.clear();
@@ -248,8 +275,11 @@ void EstimatorManagerNew::startDriverRun(const std::string& root_name)
     main_estimator_->registerObservables(h5desc, *h_file);
     for (int i = 0; i < scalar_ests_.size(); i++)
       scalar_ests_[i]->registerObservables(h5desc, *h_file);
-    for (auto& uope : operator_ests_)
-      uope->registerOperatorEstimator(*h_file);
+    for (auto& estimator : operator_ests_)
+    {
+      estimator->setQMCMethod(method);
+      estimator->registerOperatorEstimator(*h_file);
+    }
   }
 }
 

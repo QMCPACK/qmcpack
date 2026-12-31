@@ -98,7 +98,7 @@ public:
    *
    * Replace reportHeader and reset functon.
    */
-  void startDriverRun(const std::string& root_name);
+  void startDriverRun(const std::string& root_name, const std::string& method = {});
 
   /** Stop the manager at the end of a driver run().
    * Flush/close files.
@@ -178,6 +178,7 @@ private:
   /** reset the estimator
    */
   void reset();
+  void validateOperatorNames() const;
 
   /** add an Estimator
    * @param[in]    estimator New Estimator
