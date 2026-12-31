@@ -1077,28 +1077,29 @@ Additional information:
 Batched Driver: Pair correlation function, :math:`g(r)`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The functional form of the species-resolved radial pair correlation function operator is
+For a radial bin with edges :math:`r_b,r_{b+1}`, the batched estimator reports
 
 .. math::
-  :label: eqPCorr1
 
-  g_{ss'}(r) = \frac{V}{4\pi r^2N_sN_{s'}}\sum_{i_s=1}^{N_s}\sum_{j_{s'}=1}^{N_{s'}}\delta(r-|r_{i_s}-r_{j_{s'}}|)\:,
+  g_{ij,b} = \frac{V_{\rm norm}}{P_{ij}\,\Delta V_b}
+  \frac{\sum_w w\,C_{ij,b}(w)}{\sum_w w},
+  \qquad \Delta V_b=\frac{4\pi}{3}(r_{b+1}^3-r_b^3).
 
-where :math:`N_s` is the number of particles of species :math:`s` and
-:math:`V` is the supercell volume. If :math:`s=s'`, then the sum is
-restricted so that :math:`i_s\ne j_s`.
+:math:`C_{ij,b}` counts distinct pairs in the bin, with the upper edge
+excluded. Like-species AA channels count each pair once and use
+:math:`P_{ii}=N_i(N_i-1)/2`. Unlike species use
+:math:`P_{ij}=N_iN_j`. With this normalization an ideal uniform gas
+gives one where the full spherical shell is accessible.
+Channels with no contributing pairs are zero. For a fixed species :math:`i`
+and a target species :math:`j`, the pair population is
+:math:`N_{\mathrm{fixed},i}N_{\mathrm{target},j}`.
 
-In QMCPACK, an estimate of :math:`g_{ss'}(r)` is obtained as a radial
-histogram with a set of :math:`N_b` uniform bins of width
-:math:`\delta r`. This can be expressed analytically as
-
-.. math::
-  :label: eqPCorr2
-
-  \tilde{g}_{ss'}(r) = \frac{V}{4\pi r^2N_sN_{s'}}\sum_{i=1}^{N_s}\sum_{j=1}^{N_{s'}}\frac{1}{\delta r}\int_{r-\delta r/2}^{r+\delta r/2}dr'\delta(r'-|r_{si}-r_{s'j}|)\:,
-
-where the radial coordinate :math:`r` is restricted to reside at the bin
-centers, :math:`\delta r/2, 3 \delta r/2, 5 \delta r/2, \ldots`.
+:math:`V_{\rm norm}` is the simulation-cell volume when any axis is periodic.
+For open systems it is the fixed convention of 1 Bohr\ :math:`^3`. Open-system
+values are radial pair densities under that convention. Standard spherical-shell
+normalization does not correct for finite boundaries or inaccessible shell
+regions beyond the periodic cell's Wigner-Seitz radius. Every measured walker
+contributes its full weight, including walkers with no pairs inside the cutoff.
 
 ``estimator type=PairCorrelation`` element:
 
@@ -1110,23 +1111,21 @@ centers, :math:`\delta r/2, 3 \delta r/2, 5 \delta r/2, \ldots`.
 
 attributes:
 
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | **Name**                      | **Datatype** | **Values**           | **Default**            | **Description**                    |
-  +===============================+==============+======================+========================+====================================+
-  | ``type``:math:`^r`            | text         | ``PairCorrelation``  |                        | historically ``gofr``              |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``name``:math:`^o`            | text         | *anything*           | any                    | provides group name in hdf5 output |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``num_bin``:math:`^r`         | integer      | :math:`>1`           | 20                     | # of histogram bins                |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``rmax``:math:`^o`            | real         | :math:`>0`           | 10                     | Histogram extent (Bohr)            |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``dr``:math:`^o`              | real         | :math:`0`            | 0.5                    | delta between bins                 |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``debug``:math:`^o`           | boolean      | yes/no               | no                     | *No current function*              |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
-  | ``sources``:math:`^o`         | text array   | ``particleset.name`` | None                   | Classical particles                |
-  +-------------------------------+--------------+----------------------+------------------------+------------------------------------+
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
+  | **Name**              | **Datatype** | **Values**           | **Default**     | **Description**                   |
+  +=======================+==============+======================+=================+===================================+
+  | ``type``:math:`^r`    | text         | ``PairCorrelation``  |                 | historically ``gofr``             |
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
+  | ``name``:math:`^o`    | text         | HDF group name       | PairCorrelation | provides group name in HDF output |
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
+  | ``num_bin``:math:`^o` | integer      | :math:`\geq 1`       | 20              | number of histogram bins          |
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
+  | ``rmax``:math:`^o`    | real         | :math:`>0`           | see below       | histogram extent (Bohr)           |
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
+  | ``dr``:math:`^o`      | real         | :math:`>0`           | derived         | radial bin spacing (Bohr)         |
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
+  | ``sources``:math:`^o` | text array   | ``particleset.name`` | none            | one optional fixed particle set   |
+  +-----------------------+--------------+----------------------+-----------------+-----------------------------------+
 
 Additional information:
 
@@ -1137,26 +1136,45 @@ Additional information:
    histogram. The uniform bin width is
    :math:`\delta r=\texttt{rmax/num\_bin}`. If periodic boundary
    conditions are used for any dimension of the simulation cell, then
-   the default value of ``rmax`` is the simulation cell radius instead
+   the default value of ``rmax`` is the Wigner-Seitz radius instead
    of 10 Bohr. For open boundary conditions, the volume (:math:`V`) used
    is 1.0 Bohr\ :math:`^3`.
 
--  ``sources:`` If unspecified, only pair correlations between
-   each species of quantum particle will be measured, i.e. usually the electron-electron pair correlations. For each classical
-   particleset specified by ``sources``, additional pair
-   correlations between each quantum and classical species will be
-   measured. Typically there is only one classical particleset (e.g.,
-   ``sources="ion0"``), but there can be several in principle (e.g.,
-   ``sources="ion0 ion1 ion2"``).
+-  ``dr:`` The requested spacing sets an upper bound
+   on the uniform bin width. With only ``dr`` and ``rmax``, the bin count is
+   ``ceil(rmax/dr)``, allowing for roundoff at integer ratios. For example,
+   ``rmax="3"`` and ``dr="0.4"`` give eight bins of width 0.375 Bohr.
+   With ``dr`` and ``num_bin`` the cutoff is their product. If all three
+   values are supplied they must agree. Distances at the cutoff are excluded.
 
--  Data is output to the ``stat.h5`` for each QMC subrun. It appears in an hdf group
-   determined by the name attribute.
-   histograms are named according to the quantum particleset and index
-   of the pair. For example, if the quantum particleset is named “e" and
-   there are two species (up and down electrons, say), then there will
-   be three sets of histogram data in each ``stat.h5`` file named
-   ``gofr_e_0_0``, ``gofr_e_0_1``, and ``gofr_e_1_1`` for up-up,
-   up-down, and down-down correlations, respectively.
+-  ``sources:`` The estimator always measures pairs within the target.
+   An optional fixed particle set, for example ``sources="ion0"``, adds one
+   histogram for each combination of fixed and target species.
+
+Use a distinct ``name`` for each instance. To measure several fixed particle
+sets, specify one instance per set. Spinor calculations count spatial pairs
+without projecting the spins.
+
+The batched estimator writes one group per instance in ``stat.h5``. Readers
+of the previous ``gofr_*/values`` datasets should use the following paths
+relative to that group. Both arrays have dimensions ``[block, radial_bin]``.
+
+-  ``species/i/j/value`` contains target pairs with ``i <= j``.
+-  ``fixed_species/i/j/value`` contains pairs of fixed species ``i`` and
+   target species ``j``.
+
+The ``input`` group stores parameter values including defaults. Each boolean
+in ``input/_provenance`` indicates whether the XML specified that parameter.
+Use ``output_metadata/cutoff``, ``bin_width`` and ``bin_edges`` for the actual
+radial grid. For example, a periodic calculation that omits ``rmax`` records
+the input default of 10 Bohr and uses the Wigner-Seitz radius as its cutoff.
+
+The ``output_metadata`` group records the estimator type, instance name,
+simulation context, species, units, shell volumes and normalization.
+For each channel, replace the final ``value`` in its path with
+``pair_population`` under ``output_metadata`` to find its pair count
+for normalization. The output and input provenance schemas each have a
+``schema_version`` starting at zero.
 
 .. code-block:: xml
   :caption: Pair correlation function estimator element.
