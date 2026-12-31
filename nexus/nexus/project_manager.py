@@ -18,6 +18,7 @@
 
 import datetime as dt
 import gc
+from graphlib import CycleError, TopologicalSorter
 import os
 import sys
 import time
@@ -151,6 +152,7 @@ class ProjectManager(NexusCore):
 
 
     def init_cascades(self):
+        self.validate_cascades()
         self.screen_fake_sims()
         self.resolve_file_collisions()
         self.propagate_blockages()
@@ -166,6 +168,33 @@ class ProjectManager(NexusCore):
         self.nxs_print()
         self.check_dependencies()
     #end def init_cascades
+
+
+    def validate_cascades(self):
+        """Reject cycles before any recursive traversal or filesystem changes."""
+        # A cycle can have no root, so walking from roots alone can miss it.
+        simulations = dict(self.simulations)
+        simulations.update(self.cascades)
+        pending = list(simulations.values())
+        graph = {}
+        while len(pending)>0:
+            sim = pending.pop()
+            if sim.simid in graph:
+                continue
+            #end if
+            simulations[sim.simid] = sim
+            graph[sim.simid] = {dep.sim.simid for dep in sim.dependencies.values()}
+            pending.extend(dep.sim for dep in sim.dependencies.values())
+            pending.extend(sim.dependents.values())
+        #end while
+        try:
+            TopologicalSorter(graph).prepare()
+        except CycleError as error:
+            cycle = error.args[1]
+            path = ' -> '.join(f'{simulations[sid].identifier} ({sid})' for sid in cycle)
+            raise NexusError(f'Cyclic simulation dependencies: {path}') from error
+        #end try
+    #end def validate_cascades
 
 
     def screen_fake_sims(self):

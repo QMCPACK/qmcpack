@@ -81,13 +81,21 @@ if Machine.exists(hostmachine):
 #end if
 
 
-# test needed
-def run_project(*args,**kwargs):
+def run_project(*args):
+    """Run all created simulations; explicit simulation arguments are deprecated."""
+    if len(args)>0:
+        warn(
+            'Passing simulations to run_project is deprecated; '
+            'run_project() runs all created simulations.',
+            warn_type='deprecate',
+        )
+    #end if
     if nexus_config.graph_sims:
         graph_sims()
     #end if
     pm = ProjectManager()
-    pm.add_simulations(*args,**kwargs)
+    # A list containing only a downstream simulation would omit its producers.
+    pm.add_simulations()
     pm.run_project()
     return pm
 #end def run_project
