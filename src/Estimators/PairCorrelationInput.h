@@ -16,11 +16,14 @@
 namespace qmcplusplus
 {
 
+class hdf_archive;
 class PairCorrelationEstimator;
 
 class PairCorrelationInput
 {
 public:
+  void writeHDF(hdf_archive& file) const;
+
   using Consumer = PairCorrelationEstimator;
   using Real     = QMCTraits::FullPrecRealType;
 
@@ -46,6 +49,7 @@ private:
   PairCorrelationInputSection input_section_;
 
   std::string name_{type_tag};
+  // AA pairs always use the configured target; sources lists only additional sets.
   std::vector<std::string> sources_;
   Real rmax_{10};
   bool explicit_set_rmax_{false};

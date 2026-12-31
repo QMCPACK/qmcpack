@@ -13,6 +13,7 @@
 
 set(QMCEST_SRC
     InputSection.cpp
+    EstimatorOutputMetadata.cpp
     CSEnergyEstimator.cpp
     LocalEnergyEstimator.cpp
     RMCLocalEnergyEstimator.cpp

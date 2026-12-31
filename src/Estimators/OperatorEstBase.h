@@ -15,6 +15,7 @@
 #ifndef QMCPLUSPLUS_OPERATORESTBASE_H
 #define QMCPLUSPLUS_OPERATORESTBASE_H
 
+#include "EstimatorOutputMetadata.h"
 #include "Particle/ParticleSet.h"
 #include "OhmmsData/RecordProperty.h"
 #include "Utilities/RandomGenerator.h"
@@ -185,6 +186,17 @@ public:
    */
   QMCT::FullPrecRealType get_walkers_weight() const { return walkers_weight_; }
 
+  /// Operators that supply a measured set use the shared, versioned output layout.
+  bool hasOutputMetadata() const { return output_metadata_.particles != nullptr; }
+
+  void setQMCMethod(const std::string& method) { output_metadata_.qmc_method = method; }
+
+  void setOutputNames(const std::string& wavefunction, const std::string& hamiltonian)
+  {
+    output_metadata_.wavefunction = wavefunction;
+    output_metadata_.hamiltonian  = hamiltonian;
+  }
+
   const std::string& getMyName() const { return my_name_; }
   const std::string& getMyType() const { return my_type_; }
 
@@ -235,6 +247,7 @@ protected:
   ///name of this object -- only used for debugging and h5 output
   std::string my_name_;
   std::string my_type_;
+  EstimatorOutputMetadata output_metadata_;
 
   QMCT::FullPrecRealType walkers_weight_;
 
