@@ -26,7 +26,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "OhmmsData/libxmldefs.h"
 #include "QMCWaveFunctions/WaveFunctionComponent.h"
 
 namespace qmcplusplus
@@ -139,6 +138,7 @@ private:
   std::array<std::vector<ComplexType>, OHMMS_DIM> e2iphi_1d_;
   /// Scratch phase vectors for single-electron evaluations
   std::vector<ComplexType> one_body_e2iGr_;
+  std::vector<ComplexType> one_body_e2iGr_old_;
   std::vector<ComplexType> two_body_e2iGr_new_;
   std::vector<ComplexType> two_body_e2iGr_old_;
 
@@ -177,11 +177,9 @@ public:
                 SymmetryType one_body_symm,
                 RealType one_body_cutoff,
                 std::string one_body_id,
-                bool one_body_spin,
                 SymmetryType two_body_symm,
                 RealType two_body_cutoff,
-                std::string two_body_id,
-                bool two_body_spin);
+                std::string two_body_id);
 
   /// Set symmetry-grouped one-body (real/imag pairs) and two-body (real) coefficients
   void setCoefficients(std::vector<RealType>& one_body_coefs, std::vector<RealType>& two_body_coefs);
@@ -209,8 +207,6 @@ public:
   /// Restore persistent state from the walker buffer in \f$O(N_e + N_{G2})\f$
   void copyFromBuffer(ParticleSet& P, WFBufferType& buf) override;
 
-  /// Process XML input (no-op; configured via kSpaceJastrowBuilder)
-  bool put(xmlNodePtr cur);
   /// Print unpacked one-body G-vectors and coefficients
   void printOneBody(std::ostream& os);
   /// Print unpacked two-body G-vectors and coefficients
@@ -227,6 +223,11 @@ public:
   void evaluateDerivativesWF(ParticleSet& P, const OptVariables& active, Vector<ValueType>& dlogpsi) override;
 
   void evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios) override;
+  void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
+                                   const OptVariables& optvars,
+                                   const std::vector<ValueType>& weights,
+                                   const std::vector<ValueType>& comp_ratios,
+                                   Vector<ValueType>& dhpsioverpsi) override;
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override;
 };
 } // namespace qmcplusplus

@@ -137,14 +137,11 @@ void RPAJastrow::makeLongRange()
 {
   // create two-body kSpaceJastrow
   kSpaceJastrow::SymmetryType oneBodySymm, twoBodySymm;
-  bool oneBodySpin, twoBodySpin;
   oneBodySymm = kSpaceJastrow::ISOTROPIC;
   twoBodySymm = kSpaceJastrow::ISOTROPIC;
-  oneBodySpin = false;
-  twoBodySpin = false;
   auto LongRangeRPA_uptr =
-      std::make_unique<kSpaceJastrow>(targetPtcl, targetPtcl, oneBodySymm, -1, "cG1", oneBodySpin, // no one-body part
-                                      twoBodySymm, Kc, "cG2", twoBodySpin);
+      std::make_unique<kSpaceJastrow>(targetPtcl, targetPtcl, oneBodySymm, -1, "cG1", // no one-body part
+                                      twoBodySymm, Kc, "cG2");
   LongRangeRPA = LongRangeRPA_uptr.get();
   // fill in CG2 coefficients
   std::vector<RealType> oneBodyCoefs, twoBodyCoefs;

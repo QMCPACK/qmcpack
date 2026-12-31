@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 
+#include "Message/UniformCommunicateError.h"
 #include "OhmmsData/Libxml2Doc.h"
 #include "OhmmsPETE/OhmmsMatrix.h"
 #include "Particle/ParticleSet.h"
@@ -194,6 +195,19 @@ TEST_CASE("kspace jastrow", "[wavefunction]")
       CHECK(std::real(jas->get_log_value()) == Approx(new_log).margin(tolerance));
     }
   }
+  // Verify unrecognized correlation type throws
+  const char* bad_type_xml = R"(<tmp>
+<jastrow name="Jk" type="kSpace" source="ion">
+  <correlation kc="1.5" type="TwoBody" symmetry="isotropic">
+    <coefficients id="cG2" type="Array">
+      -100. -50.
+    </coefficients>
+  </correlation>
+</jastrow>
+</tmp>
+)";
+  REQUIRE(doc.parseFromString(bad_type_xml));
+  CHECK_THROWS_AS(jastrow.buildComponent(xmlFirstElementChild(doc.getRoot())), UniformCommunicateError);
 }
 
 TEST_CASE("kspace jastrow derivatives", "[wavefunction]")
@@ -426,8 +440,8 @@ TEST_CASE("kspace jastrow combined one-body and two-body pbyp", "[wavefunction]"
   elec.update();
 
   auto make_jastrow = [&](ParticleSet& target) {
-    auto j = std::make_unique<kSpaceJastrow>(ions, target, kSpaceJastrow::CRYSTAL, 3.5, "cG1", false,
-                                             kSpaceJastrow::CRYSTAL, 3.5, "cG2", false);
+    auto j = std::make_unique<kSpaceJastrow>(ions, target, kSpaceJastrow::CRYSTAL, 3.5, "cG1", kSpaceJastrow::CRYSTAL,
+                                             3.5, "cG2");
     OptVariables vars;
     UniqueOptObjRefs opt_objs;
     j->extractOptimizableObjectRefs(opt_objs);
@@ -723,8 +737,8 @@ TEST_CASE("kspace jastrow buffer and clone", "[wavefunction]")
   elec.R[2] = {3.2, 2.8, 0.4};
   elec.update();
 
-  auto jas = std::make_unique<kSpaceJastrow>(ions, elec, kSpaceJastrow::ISOTROPIC, 2.5, "cG1", false,
-                                             kSpaceJastrow::ISOTROPIC, 2.5, "cG2", false);
+  auto jas = std::make_unique<kSpaceJastrow>(ions, elec, kSpaceJastrow::ISOTROPIC, 2.5, "cG1",
+                                             kSpaceJastrow::ISOTROPIC, 2.5, "cG2");
   OptVariables vars;
   UniqueOptObjRefs opt_objs;
   jas->extractOptimizableObjectRefs(opt_objs);
@@ -896,7 +910,7 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
 #endif
 
   const auto count_vars = [&](kSpaceJastrow::SymmetryType symm) {
-    kSpaceJastrow j(ions, elec, symm, 2.5, "cG1", false, symm, 2.5, "cG2", false);
+    kSpaceJastrow j(ions, elec, symm, 2.5, "cG1", symm, 2.5, "cG2");
     OptVariables v;
     UniqueOptObjRefs opt_objs;
     j.extractOptimizableObjectRefs(opt_objs);
@@ -913,8 +927,7 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
   CHECK(n_cryst <= n_none);
 
   // Verify NOSYMM evaluation and PbyP consistency.
-  kSpaceJastrow j_nosymm(ions, elec, kSpaceJastrow::NOSYMM, 2.5, "cG1", false, kSpaceJastrow::NOSYMM, 2.5, "cG2",
-                         false);
+  kSpaceJastrow j_nosymm(ions, elec, kSpaceJastrow::NOSYMM, 2.5, "cG1", kSpaceJastrow::NOSYMM, 2.5, "cG2");
   OptVariables vars;
   UniqueOptObjRefs opt_objs;
   j_nosymm.extractOptimizableObjectRefs(opt_objs);
@@ -947,5 +960,285 @@ TEST_CASE("kspace jastrow symmetry modes", "[wavefunction]")
   CHECK(rat == Approx(std::exp(new_lv - old_lv)).epsilon(tol));
   for (int dim = 0; dim < 3; ++dim)
     CHECK(std::real(g_new[dim]) == Approx(std::real(_log_gl_1.G[0][dim])).margin(tol));
+}
+
+TEST_CASE("kspace jastrow partial one-body variable checkout", "[wavefunction]")
+{
+  const char* xmltext = R"(<tmp>
+  <simulationcell>
+     <parameter name="lattice" units="bohr">
+              4.00000000        0.00000000        0.00000000
+              0.00000000        4.00000000        0.00000000
+              0.00000000        0.00000000        4.00000000
+     </parameter>
+     <parameter name="bconds">
+        p p p
+     </parameter>
+     <parameter name="LR_dim_cutoff"> 15 </parameter>
+  </simulationcell>
+</tmp>)";
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(xmltext));
+
+  Lattice lattice;
+  LatticeParser lp(lattice);
+  lp.put(xmlFirstElementChild(doc.getRoot()));
+
+  const SimulationCell simulation_cell(lattice);
+  ParticleSet ions(simulation_cell);
+  ParticleSet elec(simulation_cell);
+
+  ions.setName("ion");
+  ions.create({1, 1});
+  ions.R[0] = {0.0, 0.0, 0.0};
+  ions.R[1] = {1.25, 0.5, 2.25};
+
+  elec.setName("elec");
+  elec.create({2, 1});
+  elec.R[0] = {0.3, 1.2, 2.4};
+  elec.R[1] = {2.1, 0.5, 1.1};
+  elec.R[2] = {3.2, 2.8, 0.4};
+  elec.update();
+
+  kSpaceJastrow jas(ions, elec, kSpaceJastrow::CRYSTAL, 2.5, "cG1", kSpaceJastrow::CRYSTAL, 2.5, "cG2");
+  OptVariables vars;
+  UniqueOptObjRefs opt_objs;
+  jas.extractOptimizableObjectRefs(opt_objs);
+  REQUIRE(opt_objs.size() == 2);
+  for (OptimizableObject& obj : opt_objs)
+    obj.checkInVariablesExclusive(vars);
+  vars.resetIndex();
+  jas.checkOutVariables(vars);
+  const int nvars = vars.size();
+  REQUIRE(nvars > 2);
+
+  for (int i = 0; i < nvars; ++i)
+    vars[i] = 0.08 * std::cos(0.5 * (i + 1));
+  for (OptimizableObject& obj : opt_objs)
+    obj.resetParametersExclusive(vars);
+
+#if defined(MIXED_PRECISION)
+  const double tol = 1e-3;
+#else
+  const double tol = 1e-7;
+#endif
+
+  // Full reference derivatives
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(elec.getTotalNum());
+  jas.evaluateLog(elec, log_gl);
+  Vector<WaveFunctionComponent::ValueType> dlog_full(nvars), dh_full(nvars);
+  dlog_full = WaveFunctionComponent::ValueType(0);
+  dh_full   = WaveFunctionComponent::ValueType(0);
+  jas.evaluateDerivatives(elec, log_gl, vars, dlog_full, dh_full);
+
+  // Split real/imag one-body subset: imag-only (shell 0) + real-only (shell 1)
+  OptVariables one_all;
+  opt_objs[0].checkInVariablesExclusive(one_all);
+  one_all.resetIndex();
+  REQUIRE(one_all.size() >= 4);
+  OptVariables one_subset;
+  one_subset.insert(one_all.name(1), std::real(vars[vars.getIndex(one_all.name(1))]), true, optimize::LOGLINEAR_P);
+  one_subset.insert(one_all.name(2), std::real(vars[vars.getIndex(one_all.name(2))]), true, optimize::LOGLINEAR_P);
+  one_subset.resetIndex();
+
+  jas.checkOutVariables(one_subset);
+  log_gl.reset();
+  jas.evaluateLog(elec, log_gl);
+
+  Vector<WaveFunctionComponent::ValueType> dlog_sub(one_subset.size()), dh_sub(one_subset.size());
+  dlog_sub = WaveFunctionComponent::ValueType(0);
+  dh_sub   = WaveFunctionComponent::ValueType(0);
+  jas.evaluateDerivatives(elec, log_gl, one_subset, dlog_sub, dh_sub);
+
+  Vector<WaveFunctionComponent::ValueType> dlog_wf_sub(one_subset.size());
+  dlog_wf_sub = WaveFunctionComponent::ValueType(0);
+  jas.evaluateDerivativesWF(elec, one_subset, dlog_wf_sub);
+
+  for (int i = 0; i < one_subset.size(); ++i)
+  {
+    const int full_idx = vars.getIndex(one_subset.name(i));
+    REQUIRE(full_idx >= 0);
+    CHECK(std::real(dlog_sub[i]) == Approx(std::real(dlog_full[full_idx])).margin(tol));
+    CHECK(std::real(dh_sub[i]) == Approx(std::real(dh_full[full_idx])).margin(tol));
+    CHECK(std::real(dlog_wf_sub[i]) == Approx(std::real(dlog_full[full_idx])).margin(tol));
+  }
+
+  // Verify partial one-body resetParametersExclusive updates only checked-out indices without misaligning pairs
+  one_subset[0] = 0.25;
+  one_subset[1] = -0.35;
+  opt_objs[0].resetParametersExclusive(one_subset);
+
+  OptVariables expected_vars = vars;
+  expected_vars[vars.getIndex(one_all.name(1))] = 0.25;
+  expected_vars[vars.getIndex(one_all.name(2))] = -0.35;
+  kSpaceJastrow jas_ref(ions, elec, kSpaceJastrow::CRYSTAL, 2.5, "cG1", kSpaceJastrow::CRYSTAL, 2.5, "cG2");
+  UniqueOptObjRefs ref_objs;
+  jas_ref.extractOptimizableObjectRefs(ref_objs);
+  jas_ref.checkOutVariables(expected_vars);
+  for (OptimizableObject& obj : ref_objs)
+    obj.resetParametersExclusive(expected_vars);
+
+  WaveFunctionComponent::LogGL log_gl_sub, log_gl_ref;
+  log_gl_sub.resizeAndReset(elec.getTotalNum());
+  log_gl_ref.resizeAndReset(elec.getTotalNum());
+  const double lv_sub = std::real(jas.evaluateLog(elec, log_gl_sub));
+  const double lv_ref = std::real(jas_ref.evaluateLog(elec, log_gl_ref));
+  CHECK(lv_sub == Approx(lv_ref).margin(tol));
+}
+
+TEST_CASE("kspace jastrow evaluateWeightedDerivRatios", "[wavefunction]")
+{
+  const char* xmltext = R"(<tmp>
+  <simulationcell>
+     <parameter name="lattice" units="bohr">
+              4.00000000        0.00000000        0.00000000
+              0.00000000        4.00000000        0.00000000
+              0.00000000        0.00000000        4.00000000
+     </parameter>
+     <parameter name="bconds">
+        p p p
+     </parameter>
+     <parameter name="LR_dim_cutoff"> 15 </parameter>
+  </simulationcell>
+</tmp>)";
+  Libxml2Document doc;
+  REQUIRE(doc.parseFromString(xmltext));
+
+  Lattice lattice;
+  LatticeParser lp(lattice);
+  lp.put(xmlFirstElementChild(doc.getRoot()));
+
+  const SimulationCell simulation_cell(lattice);
+  ParticleSet ions(simulation_cell);
+  ParticleSet elec(simulation_cell);
+
+  ions.setName("ion");
+  ions.create({1, 1});
+  ions.R[0] = {0.0, 0.0, 0.0};
+  ions.R[1] = {1.25, 0.5, 2.25};
+
+  elec.setName("elec");
+  elec.create({2, 1});
+  elec.R[0] = {0.3, 1.2, 2.4};
+  elec.R[1] = {2.1, 0.5, 1.1};
+  elec.R[2] = {3.2, 2.8, 0.4};
+  elec.update();
+
+  kSpaceJastrow jas(ions, elec, kSpaceJastrow::CRYSTAL, 2.5, "cG1", kSpaceJastrow::CRYSTAL, 2.5, "cG2");
+  OptVariables vars;
+  UniqueOptObjRefs opt_objs;
+  jas.extractOptimizableObjectRefs(opt_objs);
+  REQUIRE(opt_objs.size() == 2);
+  for (OptimizableObject& obj : opt_objs)
+    obj.checkInVariablesExclusive(vars);
+  vars.resetIndex();
+  jas.checkOutVariables(vars);
+  const int nvars = vars.size();
+  REQUIRE(nvars > 2);
+
+  for (int i = 0; i < nvars; ++i)
+    vars[i] = 0.08 * std::cos(0.5 * (i + 1));
+  for (OptimizableObject& obj : opt_objs)
+    obj.resetParametersExclusive(vars);
+
+  WaveFunctionComponent::LogGL log_gl;
+  log_gl.resizeAndReset(elec.getTotalNum());
+  jas.evaluateLog(elec, log_gl);
+
+  VirtualParticleSet vp(elec);
+  std::vector<ParticleSet::SingleParticlePos> deltaV = {
+      {0.25, -0.35, 0.15},
+      {-0.40, 0.20, 0.30},
+      {0.10, 0.45, -0.25},
+  };
+  const int ref_ptcl = 1;
+  vp.makeMoves(elec, ref_ptcl, deltaV);
+
+  const size_t nq = deltaV.size();
+  std::vector<WaveFunctionComponent::ValueType> ratios(nq);
+  jas.evaluateRatios(vp, ratios);
+
+  const std::vector<WaveFunctionComponent::ValueType> weights = {
+      WaveFunctionComponent::ValueType(0.7),
+      WaveFunctionComponent::ValueType(-1.3),
+      WaveFunctionComponent::ValueType(0.45),
+  };
+
+  Vector<WaveFunctionComponent::ValueType> dhpsioverpsi(nvars);
+  for (int i = 0; i < nvars; ++i)
+    dhpsioverpsi[i] = WaveFunctionComponent::ValueType(0.1 * (i + 1));
+  const Vector<WaveFunctionComponent::ValueType> initial = dhpsioverpsi;
+
+  jas.evaluateWeightedDerivRatios(vp, vars, weights, ratios, dhpsioverpsi);
+
+  // Reference derivatives verified against double-precision central finite differences (< 1.1e-11)
+  const std::array<double, 24> ref_derivs = {
+      9.037623900654546e-03,  2.820425725743148e-03,  -2.301841872411337e-04, -1.745038310961711e-02,
+      3.584803200377795e-03,  -6.846249124584869e-03, 6.414769619485061e-03,  2.005240910604722e-03,
+      5.032408396451693e-03,  1.553822257698356e-02,  -2.346989486980511e-02, 9.900170444247847e-03,
+      -1.494684277482095e-02, -1.576310654348267e-02, 6.916708288815965e-03,  4.379058043003647e-03,
+      0.000000000000000e+00,  1.679553196275196e-02,  -4.431060441625778e-03, -5.145607379581518e-02,
+      -3.656892455714100e-02, 4.513328828536345e-02,  -1.625347236523478e-02, -8.040200649065188e-03,
+  };
+  REQUIRE(nvars == static_cast<int>(ref_derivs.size()));
+
+#if defined(MIXED_PRECISION)
+  const double tol = 1e-5;
+#else
+  const double tol = 1e-10;
+#endif
+  for (int p = 0; p < nvars; ++p)
+  {
+    const double analytic = std::real(dhpsioverpsi[p] - initial[p]);
+    CAPTURE(p, analytic, ref_derivs[p]);
+    CHECK(analytic == Approx(ref_derivs[p]).margin(tol));
+  }
+
+  // Verify partial checkout (only two-body active leaves one-body slots untouched)
+  OptVariables two_only;
+  opt_objs[1].checkInVariablesExclusive(two_only);
+  two_only.resetIndex();
+  for (int i = 0; i < two_only.size(); ++i)
+    two_only[i] = vars[vars.getIndex(two_only.name(i))];
+  jas.checkOutVariables(two_only);
+  log_gl.reset();
+  jas.evaluateLog(elec, log_gl);
+  jas.evaluateRatios(vp, ratios);
+
+  Vector<WaveFunctionComponent::ValueType> dh_two(two_only.size());
+  dh_two = WaveFunctionComponent::ValueType(0);
+  jas.evaluateWeightedDerivRatios(vp, two_only, weights, ratios, dh_two);
+  for (int i = 0; i < two_only.size(); ++i)
+  {
+    const int full_idx = vars.getIndex(two_only.name(i));
+    REQUIRE(full_idx >= 0);
+    CHECK(std::real(dh_two[i]) == Approx(std::real(dhpsioverpsi[full_idx] - initial[full_idx])).margin(tol));
+  }
+
+  // Verify split real/imag one-body partial checkout (shell 0 imag-only + shell 1 real-only)
+  OptVariables one_all;
+  opt_objs[0].checkInVariablesExclusive(one_all);
+  one_all.resetIndex();
+  REQUIRE(one_all.size() >= 4);
+  OptVariables one_subset;
+  one_subset.insert(one_all.name(1), std::real(vars[vars.getIndex(one_all.name(1))]), true, optimize::LOGLINEAR_P);
+  one_subset.insert(one_all.name(2), std::real(vars[vars.getIndex(one_all.name(2))]), true, optimize::LOGLINEAR_P);
+  one_subset.resetIndex();
+
+  jas.checkOutVariables(one_subset);
+  log_gl.reset();
+  jas.evaluateLog(elec, log_gl);
+  jas.evaluateRatios(vp, ratios);
+
+  Vector<WaveFunctionComponent::ValueType> dh_one_sub(one_subset.size());
+  dh_one_sub = WaveFunctionComponent::ValueType(0);
+  jas.evaluateWeightedDerivRatios(vp, one_subset, weights, ratios, dh_one_sub);
+  for (int i = 0; i < one_subset.size(); ++i)
+  {
+    const int full_idx = vars.getIndex(one_subset.name(i));
+    REQUIRE(full_idx >= 0);
+    CHECK(std::real(dh_one_sub[i]) == Approx(std::real(dhpsioverpsi[full_idx] - initial[full_idx])).margin(tol));
+  }
 }
 } // namespace qmcplusplus
