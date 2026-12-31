@@ -510,52 +510,24 @@ More complicated workflows or scans over parameters of interest can be created w
 Workflow execution
 ------------------
 
-Simulation jobs are actually executed when the corresponding simulation
-objects are passed to the ``run_project`` function. Within the
-``run_project`` function, most of the workflow management operations
-unique to Nexus are actually performed. The details of the management
-process is not the purpose of this section. This process is discussed in
-context in the :ref:`examples` walkthroughs.
+Start workflow management after creating the simulations:
 
-The ``run_project`` function can be invoked in a couple of ways. The
-most straightforward is simply to provide all simulation objects
-directly as arguments to this function:
-
-::
-
-  run_project(relax,scf,nscf,opt,dmc)
-
-When complex workflows are being created (*e.g.* when the ``generate``
-function appear in ``for`` loops and ``if`` statements), it is generally
-more convenient to accumulate a list of simulation objects and then pass
-the list to ``run_project`` as follows:
-
-::
-
-  sims = []
+.. code-block:: python
 
   relax = generate_pwscf(...)
-  sims.append(relax)
-
   scf   = generate_pwscf(...)
-  sims.append(scf)
-
-  nscf  = generate_pwscf(...)
-  sims.append(nscf)
-
-  conv  = generate_pw2qmcpack(...)
-  sims.append(conv)
-
-  opt   = generate_qmcpack(...)
-  sims.append(opt)
-
   dmc   = generate_qmcpack(...)
-  sims.append(dmc)
 
-  run_project(sims)
+  run_project()
 
-When the ``run_project`` function returns, all simulation runs should be
-finished.
+``run_project()`` considers all simulations created by the script. Passing
+individual simulations or a list, such as ``run_project(sims)``, is deprecated:
+it emits a warning and still considers all created simulations. The arguments
+do not select a subset of the workflow.
+
+With monitoring enabled, Nexus manages the workflow until no further progress
+is possible. Check the final status for failed or blocked simulations. See
+:ref:`nexus_execution_behavior` for interruption and resume behavior.
 
 .. _user-limit-queue:
 
@@ -911,7 +883,7 @@ the generated workflows during development (``--generate_only``).
 
 - ``--status_only`` : Report status of all simulations and then exit.
 - ``--status`` : Controls displayed simulation status information.  May be set to one of 'standard', 'active', 'failed', or 'ready'.
-- ``--generate_only`` : Write inputs to all simulations and then exit.  Note that no dependencies are processed, e.g., if one simulation depends on another for an orbital file location or for a relaxed structure, this information will not be present in the generated input file for that simulation since no simulations are actually run with this option.
+- ``--generate_only`` : Write inputs and then exit without running calculations. Inputs may be incomplete where they need results from an earlier calculation. Normal execution fills in those dependencies when the results become available.
 - ``--graph_sims`` : Display a graph of simulation workflows, then exit.
 - ``--progress_tty`` : Print abbreviated polling messages. The polling message normally written to a newline every polling period will instead be overwritten in place, greatly shortening the output.
 - ``--sleep`` : Number of seconds between polls.  At each poll, new simulations are run once all simulations they depend on have successfully completed. A status line is printed every poll.

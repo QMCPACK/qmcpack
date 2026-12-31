@@ -20,7 +20,7 @@ krogeljt@ornl.gov to discuss the possibilities.
 To perform the example calculations yourself, consult the ``examples``
 directory in your Nexus installation:
 
-.. code-block: rest
+.. code-block:: text
 
   /your_download_path/nexus/nexus/examples
 
@@ -75,11 +75,9 @@ Bulk Diamond Excited States VMC
 Example 1: Bulk Diamond VMC
 ---------------------------
 
-The files for this example are found in:
-
-.. code-block:: rest
-
-  /your_download_path/nexus/nexus/examples/qmcpack/diamond
+In a writable copy of ``examples/qmcpack``, create a ``diamond`` directory
+beside ``pseudopotentials``. Save the script below as ``diamond.py`` in
+that directory and run the commands there.
 
 By following the instructions contained in this section the reader can
 execute a simple workflow with Nexus. The workflow presented here is
@@ -195,183 +193,36 @@ QMCPACK.
       )
 
   # nexus monitors all runs
-  run_project(scf,conv,qmc)
+  run_project()
 
-To fully execute the usage example provided here, copies of PWSCF,
-QMCPACK, and the orbital converter pw2qmcpack will need to be installed
-on the local machine. The example assumes that the executables are in
-the user’s ``PATH`` and are named ``pw.x``, ``qmcpack``, and
-``pw2qmcpack.x``. See :ref:`install-code` for download and
-installation instructions for these codes. A test of Nexus including the
-generation of input files, but without actual job submission, can be
-performed without installing these codes. However, Python itself and
-NumPy are required to run Nexus (see :ref:`install-python`). The
-example also assumes the local machine is a workstation with 16
-available cores (“``ws16``”). If fewer than 16 cores are available,
-*e.g.* 4, change the example files to reflect this:
-``ws16``\ :math:`\rightarrow`\ ``ws4``,
-``Job(cores=16,\ldots)``\ :math:`\rightarrow`\ ``Job(cores=4,\ldots)``.
+Adjust ``ws16`` and the job core counts to suit your workstation.
+You can prepare inputs without installing the simulation programs.
+On a fresh run, the first status check shows ``000000`` for each simulation.
 
-In this example, we will run Nexus in three different modes:
+.. code-block:: bash
 
-#. status mode: print the status of each simulation and then exit
-   (``status_only=1``).
+   python diamond.py --status-only
+   python diamond.py --generate-only
+   python diamond.py --status-only
 
-#. generate mode: generate input files but do not execute workflows
-   (``generate_only=1``).
+The second status check shows ``110000``. Nexus wrote the inputs and
+staged the required files. No jobs have been submitted. Inspect ``scf.in``
+and ``conv.in`` in ``runs/diamond/scf`` and ``vmc.in.xml`` in
+``runs/diamond/vmc``. Inputs that depend on earlier results may still
+be incomplete.
 
-#. execute mode: execute workflows by submitting jobs and monitoring
-   simulation progress (``status_only=0, generate_only=0``).
+To run the calculations, make sure ``pw.x``, ``pw2qmcpack.x`` and
+``qmcpack`` are in your ``PATH`` (see :ref:`install-code`). Keep the run
+directories and their ``sim.p`` files. Run the same script without
+``--generate-only``.
 
-Only the last mode requires executables for PWSCF and QMCPACK.
+.. code-block:: bash
 
-First, run Nexus in status mode. Enter the ``examples/qmcpack/diamond``
-directory, open ``diamond.py`` with a text editor and set
-“``status_only``\ =1”. Run the script by typing “``./diamond.py``” at
-the command line and inspect the output. The output should be similar to
-the text below (without the comments):
+   python diamond.py
 
-.. code:: rest
-
-  Pseudopotentials
-    reading pp:  ../pseudopotentials/C.BFD.upf  # dft PP found
-    reading pp:  ../pseudopotentials/C.BFD.xml  # qmc PP found
-
-  Project starting
-  checking for file collisions        # files do not overlap
-  loading cascade images              # load saved workflow state
-    cascade 0 checking in             # only one workflow/cascade
-  checking cascade dependencies       # match producers/consumers
-    all simulation dependencies satisfied
-  cascade status
-    setup, sent_files, submitted, finished, got_output, analyzed
-    000000  scf  ./runs/diamond/scf   # no work has been done yet
-    000000  conv  ./runs/diamond/scf  # for any of the
-    000000  vmc  ./runs/diamond/vmc   # three simulations
-    setup, sent_files, submitted, finished, got_output, analyzed
-
-
-The binary string “000000” indicates that none of the six stages of
-simulation progression have been completed. These stages correspond to
-the following actions/states: writing input files (“``setup``”), copying
-pseudopotential files (“``sent_files``”), submitting simulation jobs for
-execution (“``submitted``”), the completion of a simulation job
-(“``finished``”), collecting output files (“``got_output``”), and
-preprocessing output files for later analysis (“``analyzed``”) . In a
-production setting, this mode is useful for checking the status of
-current workflows/cascades prior to adding new ones. It is also useful
-in general for detecting any problems with the Nexus input script
-itself.
-
-Next, run the example in generate mode. Set “``status_only`` =0” and
-“``generate_only`` =1”, then run the example script again. Instead of
-showing workflow status, Nexus will now perform a dry run of the
-workflows by generating all the run directories and input files. The
-output should contain text similar to what is shown below:
-
-.. code:: rest
-
-  starting runs:                      # start submitting jobs
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  poll 0  memory 60.45 MB             # first poll cycle
-    Entering ./runs/diamond/scf 0     # scf job
-      writing input files  0 scf      # input file written
-    Entering ./runs/diamond/scf 0
-      sending required files  0 scf   # PP files copied
-      submitting job  0 scf           # job is in virtual queue
-    Entering ./runs/diamond/scf 0
-      Would have executed:            # shows submission command
-        export OMP_NUM_THREADS=1      # does not execute
-        mpirun -np 16 pw.x -input scf.in
-
-  poll 1  memory 60.72 MB
-    Entering ./runs/diamond/scf 0
-      copying results  0 scf          # output file copying stage
-    Entering ./runs/diamond/scf 0
-      analyzing  0 scf                # output analysis stage
-
-  poll 2  memory 60.73 MB             # third poll cycle
-    Entering ./runs/diamond/scf 1     # similar for conv job
-      writing input files  1 conv
-    Entering ./runs/diamond/scf 1
-      sending required files  1 conv
-      submitting job  1 conv
-    Entering ./runs/diamond/scf 1
-      Would have executed:
-        export OMP_NUM_THREADS=1
-        mpirun -np 1 pw2qmcpack.x<conv.in
-
-  poll 3  memory 60.73 MB
-    Entering ./runs/diamond/scf 1
-      copying results  1 conv
-    Entering ./runs/diamond/scf 1
-      analyzing  1 conv
-
-  poll 4  memory 60.73 MB             # fifth poll cycle
-    Entering ./runs/diamond/vmc 2     # similar for vmc job
-      writing input files  2 vmc
-    Entering ./runs/diamond/vmc 2
-      sending required files  2 vmc
-      submitting job  2 vmc
-    Entering ./runs/diamond/vmc 2
-      Would have executed:
-        export OMP_NUM_THREADS=4
-        mpirun -np 4 qmcpack vmc.in.xml
-
-  poll 5  memory 60.78 MB
-    Entering ./runs/diamond/vmc 2
-      copying results  2 vmc
-    Entering ./runs/diamond/vmc 2
-      analyzing  2 vmc
-
-  Project finished                      # jobs finished
-
-The output describes the progress of each simulation. The run submission
-commands are also clearly shown as well as the amount of memory used by
-Nexus. There should now be a “``runs``” directory containing the
-generated input files with the following structure:
-
-.. code:: rest
-
-  runs/
-  \-- diamond               # main diamond directory
-      |-- scf               #  scf directory
-      |-- |-- C.BFD.upf     #   pwscf PP file
-      |-- |-- conv.in       #   conv job input file
-      |-- |-- pwscf_output  #   pwscf output directory
-      |-- |-- scf.in        #   scf job input file
-      |-- |-- sim_conv      #   nexus directory for conv
-      |-- |-- |-- input.p   #    stored input object
-      |-- |-- \-- sim.p     #    simulation status file
-      |-- \-- sim_scf       #   nexus directory for scf
-      |--     |-- input.p   #    stored input object
-      |--     \-- sim.p     #    simulation status file
-      \-- vmc               #  vmc directory
-          |-- C.BFD.xml     #   qmcpack PP file
-          |-- sim_vmc       #   nexus directory for vmc
-          |-- |-- input.p   #    stored input object
-          |-- \-- sim.p     #    simulation status file
-          \-- vmc.in.xml    #   vmc job input file
-
-The “``sim.p``” files record the state of each simulation. Inspect the
-input files generated by Nexus (``scf.in``, ``conv.in``, and
-``vmc.in.xml``). Compare the files with the input provided to Nexus in
-``diamond.py``.
-
-Finally, run the example in execute mode. Remove the “``runs``” and
-“``results``” directories, set “``status_only`` =0” and
-“``generate_only`` =0”, and rerun the script. The output shown should
-be similar to what was seen for generate mode, only now there may be
-multiple workflow polls while a particular simulation is running. The
-“``sleep``” keyword controls how often the polls occur (every 3 seconds
-in this example). Note that the Nexus host process sleeps in between
-polls so that a minimum of computational resources are occupied. Once
-“``Project finished``” is displayed, all the simulation runs should be
-complete. Confirm the success of the runs by checking the output files.
-The text “``JOB DONE.``” should appear near the end of the PWSCF output
-file ``scf.out``. QMCPACK has completed successfully if
-“``Total Execution time``” appears near the end of the output in
-``vmc.out``.
+Nexus fills in the missing inputs as results become available. Check
+``python diamond.py --status-only`` for failures. Look for ``JOB DONE.``
+in ``scf.out`` and ``Total Execution time`` in ``vmc.out``.
 
 .. _graphene-dmc:
 
@@ -600,7 +451,7 @@ attendant comments (prefixed with #).
 
 
   # nexus monitors all runs
-  run_project(sims)
+  run_project()
 
 
   # print out the total energy
@@ -988,7 +839,7 @@ and the workflow involved.
 
 
   # nexus monitors all runs
-  run_project(sims)
+  run_project()
 
 
 
@@ -1157,17 +1008,9 @@ order of execution of the simulations is ``scf``, ``opt``, then ``qmc``.
 Example 4 Automated oxygen dimer binding curve
 ----------------------------------------------
 
-The files for this example are found in:
-
-.. code:: rest
-
-  /your_download_path/nexus/nexus/examples/qmcpack/oxygen_dimer
-
-Enter the ``examples/qmcpack/oxygen_dimer`` directory. Open
-``oxygen_dimer.py`` with a text editor. The overall format is similar to
-the example file shown in the prior sections. The header material,
-including Nexus imports, settings, and the job parameters for QMC are
-nearly identical.
+Open ``oxygen_dimer.py`` in a writable copy of
+``examples/qmcpack/rsqmc_misc/oxygen_dimer``. Keep the relative path to
+``../../pseudopotentials`` and run the commands from the script directory.
 
 Following the job parameters, inputs for the optimization method are
 given. The keywords are identical to the parameters of QMCPACK’s XML
@@ -1265,16 +1108,12 @@ functions.
       identifier   = 'scf',
       ...
       )
-  sims.append(scf)
 
   p2q = generate_pw2qmcpack(
       identifier   = 'p2q',
       ...
       dependencies = (scf,'orbitals')
       )
-  sims.append(p2q)
-
-Finally, objects representing QMCPACK simulations are constructed with the ``generate_qmcpack`` function:
 
 Finally, objects representing QMCPACK simulations are constructed with
 the ``generate_qmcpack`` function:
@@ -1289,7 +1128,6 @@ the ``generate_qmcpack`` function:
       calculations = opt_calcs,
       dependencies = (p2q,'orbitals')
       )
-  sims.append(opt)
 
   qmc = generate_qmcpack(
       identifier   = 'qmc',
@@ -1299,7 +1137,6 @@ the ``generate_qmcpack`` function:
       dependencies = [(p2q,'orbitals'),
                       (opt,'jastrow')]
       )
-  sims.append(qmc)
 
 Shared details such as the run directory, job, pseudopotentials, and
 orbital file have been omitted (``...``). The “``opt``” run will
@@ -1315,179 +1152,47 @@ submit the DMC job. Independent job workflows are submitted in parallel
 when permitted. No input files are written or job submissions made until
 the “``run_project``” function is reached.
 
-As written, ``oxygen_dimer.py`` will only perform calculations at the
-equilibrium separation distance of 1.2074 Angstrom. Modify the file now
-to perform DMC calculations across a range of separation distances with
-each DMC run using the Jastrow factor optimized at the equilibrium
-separation distance. The necessary Python ``for`` loop syntax should
-look something like this:
+The script starts with the equilibrium bond length of 1.2074 Angstrom.
+To scan five distances, replace ``scale = 1.00`` with the loop below.
+Indent the existing code from ``directory = ...`` through the DMC
+calculation inside the loop. Put only the optimization inside the
+``if`` block. Keep ``run_project()`` outside the loop.
 
-::
+.. code-block:: python
 
-  sims = []
-  for scale in [1.00,0.90,0.95,1.05,1.10]:
-      ...
-      dimer = ...
-      if scale==1.00:
-          opt = ...
-          ...
-      #end if
-      qmc = ...
-      ...
-  #end for
-  run_project(sims)
+   for scale in [1.00, 0.90, 0.95, 1.05, 1.10]:
+       directory = 'scale_'+str(scale)
+       dimer = generate_physical_system(...)
+       scf = generate_pwscf(...)
+       p2q = generate_pw2qmcpack(...)
+       if scale==1.00:
+           opt = generate_qmcpack(...)
+       qmc = generate_qmcpack(...)
 
-Note that the text inside the ``for`` loop and the ``if`` block must be
-indented by precisely four spaces. If you use Emacs, changes in
-indentation can be performed easily with ``Cntrl-C >`` and ``Cntrl-C <``
-after highlighting a block of text (other editors should have similar
-functionality).
+   run_project()
 
-Change the “``status_only``” parameter in the “``settings``” function to
-``1`` and type “./oxygen_dimer.py” at the command line. This will print
-the status of all simulations:
+Keep ``1.00`` first so all five DMC calculations can use the Jastrow
+factor from the same optimization. Prepare the scan and check its status.
 
-.. code:: rest
+.. code-block:: bash
 
-  Project starting
-    checking for file collisions
-    loading cascade images
-      cascade 0 checking in
-    checking cascade dependencies
-      all simulation dependencies satisfied
-    cascade status
-      setup, sent_files, submitted, finished, got_output, analyzed
-      000000  scf  ./scale_1.0
-      000000  scf  ./scale_0.9
-      000000  scf  ./scale_0.95
-      000000  scf  ./scale_1.05
-      000000  scf  ./scale_1.1
-      000000  p2q  ./scale_1.0
-      000000  p2q  ./scale_0.9
-      000000  p2q  ./scale_0.95
-      000000  p2q  ./scale_1.05
-      000000  p2q  ./scale_1.1
-      000000  opt  ./scale_1.0
-      000000  qmc  ./scale_1.0
-      000000  qmc  ./scale_0.9
-      000000  qmc  ./scale_0.95
-      000000  qmc  ./scale_1.05
-      000000  qmc  ./scale_1.1
-      setup, sent_files, submitted, finished, got_output, analyzed
+   python oxygen_dimer.py --generate-only
+   python oxygen_dimer.py --status-only
 
-In this case, a single independent simulation “cascade” (workflow) has
-been identified, containing one “``opt``” and five dependent “``qmc``”
-runs. The six status flags (``setup``, ``sent_files``, ``submitted``,
-``finished``, ``got_output``, ``analyzed``) each show ``0``, indicating
-that no work has been done yet.
+You should see ``110000`` for 16 simulations. Each distance has an
+``scf``, ``p2q`` and ``qmc`` simulation. Only ``scale_1.0`` has an ``opt``
+simulation. The calculations have yet to run.
 
-Now change “``status_only``” back to ``0``, set “``generate_only``” to
-``1``, and run ``oxygen_dimer.py`` again. This will perform a dry-run of
-all simulations. The dry-run should finish in about 20 seconds:
+Keep the ``scale_*`` directories and their saved state. When you are ready
+to run the scan, use the same script without the generation flag.
 
-.. code:: rest
+.. code-block:: bash
 
-  Project starting
-    checking for file collisions
-    loading cascade images
-      cascade 0 checking in
-    checking cascade dependencies
-      all simulation dependencies satisfied
+   python oxygen_dimer.py
 
-    starting runs:
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    poll 0  memory 88.54 MB
-      Entering ./scale_1.0 0
-        writing input files  0 opt
-      Entering ./scale_1.0 0
-        sending required files  0 opt
-        submitting job  0 opt
-      Entering ./scale_1.0 1
-        Would have executed:  qsub --mode script --env BG_SHAREDMEMSIZE=32 opt.qsub.in
-
-    poll 1  memory 88.54 MB
-      Entering ./scale_1.0 0
-        copying results  0 opt
-      Entering ./scale_1.0 0
-        analyzing  0 opt
-
-    poll 2  memory 88.87 MB
-      Entering ./scale_1.0 1
-        writing input files  1 qmc
-      Entering ./scale_1.0 1
-        sending required files  1 qmc
-        submitting job  1 qmc
-      ...
-      Entering ./scale_1.0 2
-        Would have executed:  qsub --mode script --env BG_SHAREDMEMSIZE=32 qmc.qsub.in
-      ...
-
-  Project finished
-
-Nexus polls the simulation status every 3 seconds and sleeps in between.
-The ``scale_`` directories should now contain several files:
-
-.. code:: rest
-
-  scale_1.0
-  ├── O2.pwscf.h5
-  ├── O.BFD.xml
-  ├── opt.in.xml
-  ├── opt.qsub.in
-  ├── qmc.in.xml
-  ├── qmc.qsub.in
-  ├── sim_opt
-  │   ├── analyzer.p
-  │   ├── input.p
-  │   └── sim.p
-  └── sim_qmc
-      ├── analyzer.p
-      ├── input.p
-      └── sim.p
-
-Take a minute to inspect the generated input (``opt.in.xml``,
-``qmc.in.xml``) and submission (``opt.qsub.in``, ``qmc.qsub.in``) files.
-The pseudopotential file ``O.BFD.xml`` has been copied into each local
-directory. Two additional directories have been created: ``sim_opt`` and
-``sim_qmc``. The ``sim.p`` files in each directory contain the current
-status of each simulation. If you run ``oxygen_dimer.py`` again, it
-should not attempt to rerun any of the simulations:
-
-.. code:: rest
-
-  Project starting
-    checking for file collisions
-    loading cascade images
-      cascade 0 checking in
-      cascade 8 checking in
-      cascade 2 checking in
-      cascade 4 checking in
-      cascade 6 checking in
-    checking cascade dependencies
-      all simulation dependencies satisfied
-
-    starting runs:
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    poll 0  memory 60.10 MB
-  Project finished
-
-This way one can continue to add to the ``oxygen_dimer.py`` file (*e.g.*
-adding more separation distances) without worrying about duplicate job
-submissions.
-
-Now actually submit the optimization and DMC jobs. Reset the state of
-the simulations by removing the ``sim.p`` files
-(“``rm ./scale*/sim*/sim.p``”), set “``generate_only``” to ``0``, and
-rerun ``oxygen_dimer.py``. It should take about 15 minutes for all the
-jobs to complete. You may wish to open another terminal to monitor the
-progress of the individual jobs while the current terminal runs
-``oxygen_dimer.py`` in the foreground.
-
-After completion, try expanding to the full set of “``scale``”
-values:``[0.90,0.925,0.95,0.975,1.00,1.025,1.05,1.075,1.10]``. Nexus
-should only run the workflows that correspond to new values. In this
-way, Nexus scripts can be expanded over time to include new aspects of
-growing projects.
+After completion, try adding ``0.925`` and ``1.075`` to the list. Keep
+the existing paths and identifiers so Nexus runs only the new distances
+and reuses the completed optimization.
 
 .. _excited:
 
@@ -1703,7 +1408,7 @@ k-point grid density in one dimension.
       dependencies = (conv,'orbitals'),
       )
 
-  run_project(scf,nscf,conv,qmc)
+  run_project()
 
 .. _custom-simulations:
 
@@ -1778,7 +1483,7 @@ a script file. Here's a simplified version of the actual examples:
   )
 
   # Run the simulation
-  run_project(data_generator)
+  run_project()
 
 **Job Configuration Options**:
 
@@ -1817,7 +1522,7 @@ Assuming a suitable script is provided in ``generate_simulation`` function, foll
       outfiles=['list_directory_complete.txt']
   )
 
-  run_project(bash_executor)
+  run_project()
 
 **Input Types**:
 
@@ -2037,4 +1742,3 @@ Two early examples are provided:
 2. A sequence of planewave energy cutoff and k-poing grid size based on a total energy tolerance.  
 
 See the ``README.rst`` file in the directory noted above and the descriptions at the top of the example `.py` files.
-

@@ -18,6 +18,7 @@
 
 import datetime as dt
 import gc
+from graphlib import CycleError, TopologicalSorter
 import os
 import sys
 import time
@@ -26,7 +27,9 @@ from typing import ClassVar, Literal, TextIO
 from . import memory
 from .developer import NexusError, obj
 from .machines import Job, Machine
-from .nexus_base import NexusCore, ShowStatusMode, dynamic_storage, nexus_config
+from .nexus_base import (
+    NexusCore, ShowStatusMode, dynamic_storage, is_terminal, nexus_config,
+)
 from .simulation import Simulation, sim_err_handler, sim_log_handler
 
 
@@ -38,7 +41,7 @@ def color_status_result(result: Literal['SUCCESS','FAILURE'] | str,logfile: Text
     if 'NO_COLOR' in os.environ:
         return result
     #end if
-    if not hasattr(logfile,'isatty') or not logfile.isatty():
+    if not is_terminal(logfile):
         return result
     #end if
     if result=='SUCCESS':
@@ -68,6 +71,7 @@ class ProjectManager(NexusCore):
         self.simulations = obj()
         self.cascades = obj()
         self.progressing_cascades = obj()
+        self.report_memory = True
     #end def __init__
 
 
@@ -111,17 +115,16 @@ class ProjectManager(NexusCore):
             #end if
         #end if
         self.nxs_print('\nStarting runs:\n'+30*'~',n=1)
-        if nexus_config.dependent_modes in nexus_config.stages:
+        if nexus_config.dependent_modes in nexus_config.effective_stages:
             if nexus_config.monitor:
-                ipoll = 0
                 while len(self.progressing_cascades)>0:
-                    self.nxs_print(
-                        self.progress_line(start_time),
-                        n=1,
-                        progress=True,
-                        )
+                    if not nexus_config.quiet:
+                        self.nxs_print(
+                            self.progress_line(start_time),
+                            n        = 1,
+                            progress = True,
+                            )
                     NexusCore.wrote_something = False
-                    ipoll+=1
                     self.machine.query_queue()
                     self.progress_cascades()
                     self.machine.submit_jobs()
@@ -151,6 +154,7 @@ class ProjectManager(NexusCore):
 
 
     def init_cascades(self):
+        self.validate_cascades()
         self.screen_fake_sims()
         self.resolve_file_collisions()
         self.propagate_blockages()
@@ -158,6 +162,9 @@ class ProjectManager(NexusCore):
         if nexus_config.load_images:
             self.load_cascades()
         else:
+            # Reusing a manager for another stage starts from its graph roots,
+            # while retaining the simulation objects.
+            self.progressing_cascades = self.cascades.copy()
             self.nxs_print('Cascades',n=1)
         #end if
         for c in self.progressing_cascades.values():
@@ -166,6 +173,33 @@ class ProjectManager(NexusCore):
         self.nxs_print()
         self.check_dependencies()
     #end def init_cascades
+
+
+    def validate_cascades(self):
+        """Reject cycles before any recursive traversal or filesystem changes."""
+        # A cycle can have no root, so walking from roots alone can miss it.
+        simulations = dict(self.simulations)
+        simulations.update(self.cascades)
+        pending = list(simulations.values())
+        graph = {}
+        while len(pending)>0:
+            sim = pending.pop()
+            if sim.simid in graph:
+                continue
+            #end if
+            simulations[sim.simid] = sim
+            graph[sim.simid] = {dep.sim.simid for dep in sim.dependencies.values()}
+            pending.extend(dep.sim for dep in sim.dependencies.values())
+            pending.extend(sim.dependents.values())
+        #end while
+        try:
+            TopologicalSorter(graph).prepare()
+        except CycleError as error:
+            cycle = error.args[1]
+            path = ' -> '.join(f'{simulations[sid].identifier} ({sid})' for sid in cycle)
+            raise NexusError(f'Cyclic simulation dependencies: {path}') from error
+        #end try
+    #end def validate_cascades
 
 
     def screen_fake_sims(self):
@@ -361,9 +395,11 @@ class ProjectManager(NexusCore):
             pid = sim.process_id
         #end if
         result = ''
-        if sim.finished:
-            result = 'FAILURE' if sim.failed else 'SUCCESS'
-        #end if
+        # Analysis can still reveal a scientific failure after the job finishes.
+        if sim.failed:
+            result = 'FAILURE'
+        elif sim.completed():
+            result = 'SUCCESS'
         result = color_status_result(result,sys.stdout)
         sline = f'{status}  {result:<7}  {pid:<8}  {sim.identifier:<6}  {sim.locdir}'
         self.nxs_print(sline,extra,n=2)
@@ -371,15 +407,19 @@ class ProjectManager(NexusCore):
 
 
     def progress_line(self, start_time: dt.datetime) -> str:
-        self_mem, child_mem = memory.resident(children=True)
         now = dt.datetime.now().astimezone()
         elapsed_time = (now - start_time).total_seconds()
-        msg = (
-            f"{now.strftime('%b %d %H:%M')} - "
-            f"Elapsed time {elapsed_time:.1f} s - "
-            f"Memory {self_mem / 1024.0**2:3.2f} MB (Nexus) - "
-            f"{child_mem / 1024.0**2:3.2f} MB (Subprocesses)"
-        )
+        msg = f"{now.strftime('%b %d %H:%M')} - Elapsed time {elapsed_time:.1f} s"
+        if self.report_memory:
+            try:
+                self_mem, child_mem = memory.resident(children=True)
+            except (OSError, ValueError, RecursionError):
+                # Progress reporting must not interrupt job monitoring.
+                self.report_memory = False
+                msg += " - Memory unavailable"
+            else:
+                msg += (f" - Memory {self_mem / 1024.0**2:3.2f} MB (Nexus) - "
+                        f"{child_mem / 1024.0**2:3.2f} MB (Subprocesses)")
         return msg
     #end def progress_line
 
@@ -399,7 +439,11 @@ class ProjectManager(NexusCore):
                 if not cascade.bundled or cascade.bundler.finished:
                     cascade.progress()
 
-                cascade.check_subcascade()
+        # A shared consumer can become unreachable when a different root fails.
+        inactive_simids = self.failed_dependency_closure()
+        for cid,cascade in progressing_cascades.items():
+            with sim_err_handler(sim=cascade), sim_log_handler(sim=cascade):
+                cascade.check_subcascade(inactive_simids)
                 if cascade.subcascade_finished:
                     finished.append(cid)
         #end for
@@ -407,6 +451,38 @@ class ProjectManager(NexusCore):
             del progressing_cascades[cid]
         #end for
     #end def progress_cascades
+
+
+    def failed_dependency_closure(self):
+        """Return failed nodes and their descendants without changing controls."""
+        pending = list(self.simulations.values()) + list(self.cascades.values())
+        visited = set()
+        failed = []
+        while len(pending)>0:
+            sim = pending.pop()
+            if sim.simid in visited:
+                continue
+            visited.add(sim.simid)
+            if sim.failed:
+                failed.append(sim)
+            pending.extend(sim.dependents.values())
+            if sim.is_bundle:
+                pending.extend(sim.sims)
+        # A failed input leaves a join waiting forever. Keep this decision local
+        # to this run so a repaired input can unblock the join on resume.
+        inactive = set()
+        while len(failed)>0:
+            sim = failed.pop()
+            if sim.simid in inactive:
+                continue
+            inactive.add(sim.simid)
+            failed.extend(sim.dependents.values())
+            if sim.bundled:
+                # A dependency on the entire bundle needs all members. Keep
+                # the owner active to finish the healthy members' branches.
+                failed.extend(sim.bundler.dependents.values())
+        return inactive
+    #end def failed_dependency_closure
 
 
     def update_process_ids(self):

@@ -20,6 +20,7 @@
 import os
 import shutil
 from copy import deepcopy
+from pathlib import Path
 
 import numpy as np
 
@@ -235,28 +236,29 @@ class Pwscf(Simulation):
                     with open(sync_record,'w') as f:
                         f.write('\n')
                 #end if
-            else: # attempt to use symbolic links instead
-                link_loc = os.path.join(self.locdir,c.outdir,c.prefix+'.save')
-                cd_loc = result.location
-                cd_rel = os.path.relpath(cd_loc,link_loc)
-                sp_loc = result.spin_location
-
-                cwd = os.getcwd()
-                if not os.path.exists(link_loc):
-                    os.makedirs(link_loc)
+            else: # use relative symbolic links without changing directory
+                link_loc = Path(self.locdir) / c.outdir / (c.prefix+'.save')
+                density = Path(result.location).absolute()
+                if (density.name not in ('charge-density.hdf5','charge-density.dat')
+                        or not density.is_file()):
+                    raise FileNotFoundError(f'Charge density not found at {density}')
                 #end if
-
-                os.chdir(link_loc)
-                if cd_rel.endswith('charge-density.hdf5'):
-                    os.system('ln -s '+cd_rel+' charge-density.hdf5')
-                elif cd_rel.endswith('charge-density.dat'):
-                    sp_rel = os.path.relpath(sp_loc,link_loc)
-                    os.system('ln -s '+cd_rel+' charge-density.dat')
-                    os.system('ln -s '+sp_rel+' spin-polarization.dat')
-                else:
-                    raise FileNotFoundError(f'charge-density.dat or charge-density.hdf5 not found in {result_save_outdir}')
-                os.chdir(cwd)
-
+                sources = [density]
+                if density.name=='charge-density.dat':
+                    # Older binary layouts may omit a separate spin file.
+                    sources.append(Path(result.spin_location).absolute())
+                #end if
+                link_loc.mkdir(parents=True,exist_ok=True)
+                for source in sources:
+                    destination = link_loc / source.name
+                    if (destination.is_symlink()
+                            and destination.resolve()==source.resolve()):
+                        continue
+                    #end if
+                    # An existing file or different link is an error, never
+                    # silently reuse or overwrite another calculation's data.
+                    destination.symlink_to(os.path.relpath(source,link_loc))
+                #end for
             #end if
         elif result_name=='structure':
             relstruct = deepcopy(result.structure)
