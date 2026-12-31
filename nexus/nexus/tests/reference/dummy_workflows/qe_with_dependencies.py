@@ -78,7 +78,7 @@ scf = generate_pwscf(
     kshift          = (0,0,0),
 )
 
-run_project()
+run_project(new_sim_cascade=False)
 
 for sim in (relax, scf):
     if sim.failed or not sim.finished:
