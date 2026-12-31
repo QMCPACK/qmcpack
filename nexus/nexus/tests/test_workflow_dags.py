@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 from ..developer import NexusError
+from ..machines import job
 from ..project_manager import ProjectManager
 from ..simulation import Simulation
 from . import NexusTestOrder
-from ..machines import job
 from .workflow_support import (
     WorkflowInput, WorkflowSimulation, exercise_graph, make_sim, read_starts, run_project,
 )
@@ -397,11 +397,11 @@ def test_failed_join(workflow_context):
 def test_blocked_join(workflow_context):
     """A blocked input must not leave a healthy root polling forever."""
     context = workflow_context
-    blocked = make_sim(context, 'blocked', 1); blocked.block = True
+    blocked = make_sim(context, 'blocked', 1)
+    blocked.block = True
     healthy = make_sim(context, 'healthy', 3)
     joined = make_sim(context, 'joined', 11, [(blocked, 'artifact'), (healthy, 'artifact')])
-    manager = ProjectManager(); manager.add_simulations(blocked, healthy, joined)
-    manager.run_project()
+    manager = run_project(context, [blocked, healthy, joined])
     assert healthy.completed()
     assert not blocked.submitted and not joined.submitted
     assert len(manager.progressing_cascades) == 0, \

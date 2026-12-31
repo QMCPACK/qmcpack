@@ -430,26 +430,28 @@ class Simulation(NexusCore):
                 )
             raise TypeError(msg)
 
-        self.created_directories = False
-        self.got_dependencies = False
-        self.setup      = False
-        self.sent_files = False
-        self.submitted  = False
-        self.finished   = False
-        self.failed     = False
-        self.got_output = False
-        self.analyzed   = False
-        self.exited_queue = False
-        self.timed_out = False
-        self.timestamps = obj()
-        self.timeout_started = False
-        self.subcascade_finished = False
-        self.block            = block
-        self.block_subcascade = block_subcascade
-        self.skip_submit    = skip_submit if skip_submit is not None else nexus_config.skip_submit
-        self.force_write    = force_write
-        self.loaded         = False
-        self.process_id     = None
+        self.created_directories    = False
+        self.got_dependencies       = False
+        self.setup                  = False
+        self.sent_files             = False
+        self.submitted              = False
+        self.finished               = False
+        self.failed                 = False
+        self.got_output             = False
+        self.analyzed               = False
+        self.exited_queue           = False
+        self.timed_out              = False
+        self.timestamps             = obj()
+        self.timeout_started        = False
+        self.subcascade_finished    = False
+        self.block                  = block
+        self.block_subcascade       = block_subcascade
+        self.skip_submit            = (
+            skip_submit if skip_submit is not None else nexus_config.skip_submit
+            )
+        self.force_write            = force_write
+        self.loaded                 = False
+        self.process_id             = None
         self._dependencies_deferred = False
 
         if infile is None:
@@ -645,16 +647,16 @@ class Simulation(NexusCore):
 
 
     def reset_indicators(self):
-        #this is needed to support restarts
+        # A fresh attempt must reconsider all dependencies.
         self._dependencies_deferred = False
-        self.got_dependencies = False
-        self.setup          = False
-        self.sent_files     = False
-        self.submitted      = False
-        self.finished       = False
-        self.failed         = False
-        self.got_output     = False
-        self.analyzed       = False
+        self.got_dependencies       = False
+        self.setup                  = False
+        self.sent_files             = False
+        self.submitted              = False
+        self.finished               = False
+        self.failed                 = False
+        self.got_output             = False
+        self.analyzed               = False
     #end def reset_indicators
 
 
