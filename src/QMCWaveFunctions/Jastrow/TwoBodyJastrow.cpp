@@ -80,7 +80,8 @@ void TwoBodyJastrow<T>::acquireResource(ResourceCollection& collection,
     VectorSoaContainer<valT, DIM, aligned_allocator<valT>> dUat_view(mw_allUat.data() + nw * N_padded +
                                                                          iw * N_padded * DIM,
                                                                      N, N_padded);
-    dUat_view = wfc.dUat;
+    for (int idim = 0; idim < DIM; ++idim)
+      std::copy_n(wfc.dUat.data(idim), N, dUat_view.data(idim));
     wfc.dUat.free();
     wfc.dUat.attachReference(N, N_padded, mw_allUat.data() + nw * N_padded + iw * N_padded * DIM);
 
@@ -118,7 +119,8 @@ void TwoBodyJastrow<T>::releaseResource(ResourceCollection& collection,
                                                                      N, N_padded);
     wfc.dUat.free();
     wfc.dUat.resize(N);
-    wfc.dUat = dUat_view;
+    for (int idim = 0; idim < DIM; ++idim)
+      std::copy_n(dUat_view.data(idim), N, wfc.dUat.data(idim));
 
     Vector<valT, aligned_allocator<valT>> d2Uat_view(mw_allUat.data() + nw * N_padded * (DIM + 1) + iw * N_padded, N);
     wfc.d2Uat.free();
