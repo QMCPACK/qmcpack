@@ -1,0 +1,91 @@
+<simulation>
+  <!--
+    Batched particle-by-particle VMC for two noninteracting same-spin particles
+    in a 3D isotropic harmonic trap. In atomic units, the trap potential is
+    V = (m*omega^2/2) * sum_i |r_i - c|^2. Here m = 2, omega = 2,
+    c = (7.5, 8.0, 8.5) bohr, and the oscillator length is
+    ell = 1/sqrt(m*omega) = 0.5 bohr.
+
+    The Slater determinant occupies the ground orbital and one first excited
+    orbital. The latter is the ground-state Gaussian times a factor
+    proportional to (r_a - c_a) for some Cartesian axis a. The first particle
+    starts at c, where that orbital vanishes. The second is displaced by ell
+    along each axis, so the determinant is nonzero regardless of the choice of
+    a. This tests that the orbital gradient stays finite at an orbital node.
+
+    Analytic references (DET_SHO_SPO_VMCBATCH_SCALARS in ../CMakeLists.txt):
+
+      totenergy = 8 Ha. A single-particle level has energy
+        omega * (n + 3/2), where n = n_x + n_y + n_z. The two occupied levels
+        have n = 0 and n = 1. Their energies sum to (3/2 + 5/2) * 2 = 8 Ha.
+        The determinant is an eigenstate, so E_L = (H Psi)/Psi = 8 Ha at every
+        sampled configuration where Psi is nonzero.
+
+      variance = 0 Ha^2. In each block, LocalEnergy_sq is the mean of E_L^2.
+        Subtracting the square of the block mean LocalEnergy gives 64 - 64 = 0.
+
+      kinetic = potential = 4 Ha. For a quadratic trap, the virial theorem gives
+        <T> = <V> = E/2. These are sampled means, unlike the constant total
+        energy. If the walkers stayed at the input positions, they would give
+        V = 4 * (3 * 0.5^2) = 3 Ha and T_L = 8 - 3 = 5 Ha, failing both checks.
+
+      samples = 1024. On one MPI rank, 16 walkers contribute one sample per
+        step for 8 steps in each of 8 production blocks. The sample check
+        sums BlockWeight over all production blocks, excluding warmup. The
+        energy and variance checks discard the first two production blocks,
+        leaving 6 * 8 * 16 = 768 samples for these checks.
+
+    The scalar checker allows 3e-6 Ha and 3e-6 Ha^2 for numerical noise in
+    the total energy and variance, respectively, and 0.51 Ha for statistical
+    fluctuations in each of the kinetic and potential means.
+  -->
+  <project id="det_vmcbatch_sho_spo" series="0">
+    <parameter name="driver_version">batched</parameter>
+  </project>
+  <random seed="1776"/>
+  <qmcsystem>
+    <simulationcell>
+      <parameter name="lattice" units="bohr">
+        16  0  0
+         0 16  0
+         0  0 16
+      </parameter>
+      <parameter name="bconds">n n n</parameter>
+    </simulationcell>
+
+    <particleset name="e" gpu="no">
+      <group name="u" size="2">
+        <parameter name="mass">2.0</parameter>
+        <attrib name="position" datatype="posArray" condition="0">
+          7.5 8.0 8.5
+          8.0 8.5 9.0
+        </attrib>
+      </group>
+    </particleset>
+
+    <wavefunction target="e" id="psi0">
+      <sposet_collection type="sho">
+        <sposet name="spo" size="2" mass="2.0" frequency="2.0" center="7.5 8.0 8.5"/>
+      </sposet_collection>
+      <determinantset>
+        <slaterdeterminant batch="no" gpu="no">
+          <determinant id="updet" group="u" sposet="spo"/>
+        </slaterdeterminant>
+      </determinantset>
+    </wavefunction>
+
+    <hamiltonian name="h0" type="generic" target="e">
+      <extpot type="HarmonicExt" mass="2.0" frequency="2.0" center="7.5 8.0 8.5"/>
+    </hamiltonian>
+  </qmcsystem>
+
+  <qmc method="vmc" move="pbyp" checkpoint="-1">
+    <parameter name="crowds">1</parameter>
+    <parameter name="walkers_per_rank">16</parameter>
+    <parameter name="warmupsteps">64</parameter>
+    <parameter name="blocks">8</parameter>
+    <parameter name="steps">8</parameter>
+    <parameter name="timestep">0.4</parameter>
+    <parameter name="usedrift">yes</parameter>
+  </qmc>
+</simulation>
