@@ -17,6 +17,7 @@
 
 #ifndef QMCPLUSPLUS_COULOMBPBCAA_H
 #define QMCPLUSPLUS_COULOMBPBCAA_H
+#include <optional>
 #include <ResourceHandle.h>
 #include "QMCHamiltonians/OperatorBase.h"
 #include "QMCHamiltonians/ForceBase.h"
@@ -111,7 +112,12 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
    *  When is_activate == false
    *
    */
-  CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bool use_offload, size_t offload_dist_rows = 64);
+  CoulombPBCAA(ParticleSet& ref,
+               bool active,
+               bool computeForces,
+               bool use_offload,
+               size_t offload_dist_rows          = 64,
+               std::optional<bool> use_fp32_dist = std::nullopt);
 
   ~CoulombPBCAA() override;
 
@@ -224,6 +230,8 @@ private:
 
   /// if true use offload
   const bool use_offload_;
+  /// if true use FP32 distance buffer and eval in offload SR evaluation
+  const bool use_fp32_dist_;
   /// number of AA distance rows evaluated per chunk in multi-walker offload short-range evaluation
   const size_t offload_dist_rows_;
   /// AA table ID

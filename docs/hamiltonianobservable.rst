@@ -201,6 +201,8 @@ attributes:
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``offload_dist_rows``   | integer      | > 0                  | 64                     | AA offload distance row chunk   |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
+  | ``precision``:math:`^o` | text         | float/double         | depend                 | AA offload distance precision   |
+  +-------------------------+--------------+----------------------+------------------------+---------------------------------+
   | ``forces``              | boolean      | yes/no               | no                     | *Deprecated*                    |
   +-------------------------+--------------+----------------------+------------------------+---------------------------------+
 
@@ -237,6 +239,15 @@ Additional information:
    summation (used only for periodic AA interactions with ``gpu=yes``).
    Larger values reduce kernel launch overhead at the cost of more
    temporary device memory.
+
+-  **precision**: Precision used for the AA pair distance buffer and
+   minimum-image distance evaluation during OpenMP offload short-range
+   Ewald summation (used only for periodic AA interactions with
+   ``gpu=yes``). Valid values are ``float`` and ``double``. Defaults to
+   ``float`` when OpenMP offload is selected and ``double`` otherwise.
+   In mixed-precision builds, distances are always evaluated in ``float``.
+   The short-range spline evaluation and energy reduction remain in full
+   precision.
 
 .. code-block:: xml
   :caption: QMCPXML element for Coulomb interaction between electrons.
