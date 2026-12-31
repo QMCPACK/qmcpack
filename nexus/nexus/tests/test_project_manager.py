@@ -298,10 +298,20 @@ def test_write_simulation_status(capsys):
     pm.status_line(sim)
     assert(capsys.readouterr().out.strip()=='111000           ------    test_sim_s11  ./runs/')
 
-    sim.finished  = True
-    sim.got_output = True
-    sim.analyzed   = True
+    sim.failed = True
+    pm.status_line(sim)
+    assert 'FAILURE' in capsys.readouterr().out, \
+        'A failure before application completion must still be visible'
 
+    sim.failed     = False
+    sim.finished   = True
+    sim.got_output = True
+    pm.status_line(sim)
+    expected = '111110           ------    test_sim_s11  ./runs/'
+    assert capsys.readouterr().out.strip() == expected, \
+        'An interruption before analysis must not look like scientific success'
+
+    sim.analyzed = True
     pm.status_line(sim)
     assert(capsys.readouterr().out.strip()=='111111  SUCCESS  ------    test_sim_s11  ./runs/')
 

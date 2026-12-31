@@ -97,3 +97,30 @@ def test_setup_then_run(workflow_context, monkeypatch, stage_spelling):
     assert json.loads(b.result_path().read_text())['value'] == 13, \
         'The prepared input must be updated with the producer result before B runs'
 #end def test_setup_then_run
+
+
+@pytest.mark.parametrize('field', ['block', 'block_subcascade'])
+@pytest.mark.parametrize('saved,current', [(False, True), (True, False)])
+@pytest.mark.parametrize('image_format', ['dictionary', 'legacy_object'])
+def test_saved_controls(workflow_context, field, saved, current, image_format):
+    """The current script decides which nodes are blocked on resume."""
+    import pickle
+    from types import SimpleNamespace
+
+    simulation = make_sim(workflow_context, 'A', 5)
+    simulation.create_directories()
+    simulation[field] = saved
+    simulation.save_image()
+    image = Path(simulation.imlocdir) / simulation.sim_image
+    if image_format == 'legacy_object':
+        with image.open('rb') as stream:
+            fields = pickle.load(stream)
+        with image.open('wb') as stream:
+            pickle.dump(SimpleNamespace(**fields), stream)
+    simulation[field] = current
+    simulation.finished = True
+    simulation.load_image()
+    assert simulation[field] is current, \
+        f"The current script's {field} setting must override the saved value"
+    assert simulation.finished is False, 'Execution state must still load normally'
+#end def test_saved_controls

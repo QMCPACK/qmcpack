@@ -1079,6 +1079,9 @@ class Simulation(NexusCore):
         # Older images predate setup with deferred dependencies.
         sim_img.setdefault('_dependencies_deferred', False)
         for key in Simulation.save_fields:
+            # A new script can block or unblock a previously prepared branch.
+            if key in ('block','block_subcascade') and key in self:
+                continue
             if key == "timestamps":
                 if key in sim_img:
                     self[key] = obj(sim_img[key])
@@ -1429,7 +1432,10 @@ class Simulation(NexusCore):
     #end def reset_wait_ids
 
 
-    def check_subcascade(self):
+    def check_subcascade(self,inactive_simids=None):
+        if inactive_simids is not None and self.simid in inactive_simids:
+            self.subcascade_finished = True
+            return True
         stages = nexus_config.effective_stages
         if nexus_config.preparation_only:
             finished = ((SimStage.write_input not in stages or self.setup)
@@ -1439,7 +1445,7 @@ class Simulation(NexusCore):
             finished = self.finished or self.block
         if not self.block and not self.block_subcascade and not self.failed:
             for sim in self.dependents.values():
-                finished &= sim.check_subcascade()
+                finished &= sim.check_subcascade(inactive_simids)
             #end for
         #end if
         self.subcascade_finished = finished

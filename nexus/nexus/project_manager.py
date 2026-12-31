@@ -393,9 +393,11 @@ class ProjectManager(NexusCore):
             pid = sim.process_id
         #end if
         result = ''
-        if sim.finished:
-            result = 'FAILURE' if sim.failed else 'SUCCESS'
-        #end if
+        # Analysis can still reveal a scientific failure after the job finishes.
+        if sim.failed:
+            result = 'FAILURE'
+        elif sim.completed():
+            result = 'SUCCESS'
         result = color_status_result(result,sys.stdout)
         sline = f'{status}  {result:<7}  {pid:<8}  {sim.identifier:<6}  {sim.locdir}'
         self.nxs_print(sline,extra,n=2)
@@ -431,7 +433,11 @@ class ProjectManager(NexusCore):
                 if not cascade.bundled or cascade.bundler.finished:
                     cascade.progress()
 
-                cascade.check_subcascade()
+        # A shared consumer can become unreachable when a different root fails.
+        inactive_simids = self.failed_dependency_closure()
+        for cid,cascade in progressing_cascades.items():
+            with sim_err_handler(sim=cascade), sim_log_handler(sim=cascade):
+                cascade.check_subcascade(inactive_simids)
                 if cascade.subcascade_finished:
                     finished.append(cid)
         #end for
@@ -439,6 +445,38 @@ class ProjectManager(NexusCore):
             del progressing_cascades[cid]
         #end for
     #end def progress_cascades
+
+
+    def failed_dependency_closure(self):
+        """Return failed nodes and their descendants without changing controls."""
+        pending = list(self.simulations.values()) + list(self.cascades.values())
+        visited = set()
+        failed = []
+        while len(pending)>0:
+            sim = pending.pop()
+            if sim.simid in visited:
+                continue
+            visited.add(sim.simid)
+            if sim.failed:
+                failed.append(sim)
+            pending.extend(sim.dependents.values())
+            if sim.is_bundle:
+                pending.extend(sim.sims)
+        # A failed input leaves a join waiting forever. Keep this decision local
+        # to this run so a repaired input can unblock the join on resume.
+        inactive = set()
+        while len(failed)>0:
+            sim = failed.pop()
+            if sim.simid in inactive:
+                continue
+            inactive.add(sim.simid)
+            failed.extend(sim.dependents.values())
+            if sim.bundled:
+                # A dependency on the entire bundle needs all members. Keep
+                # the owner active to finish the healthy members' branches.
+                failed.extend(sim.bundler.dependents.values())
+        return inactive
+    #end def failed_dependency_closure
 
 
     def update_process_ids(self):

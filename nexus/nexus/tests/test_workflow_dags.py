@@ -63,6 +63,24 @@ def combined_graph():
 #end def combined_graph
 
 
+def test_independent_failure(workflow_context):
+    """Only consumers of the failed node should stop."""
+    context = workflow_context
+    bad = make_sim(context, 'bad', 1, fail=True)
+    blocked = make_sim(context, 'blocked', 2, [(bad, 'value')])
+    good = make_sim(context, 'good', 3)
+    consumer = make_sim(context, 'consumer', 4, [(good, 'artifact')])
+    run_project(context, [bad, blocked, good, consumer])
+    assert bad.failed and bad.finished
+    assert not blocked.submitted and not blocked.setup, \
+        'A failed producer must keep its consumer from running on missing data'
+    assert good.completed() and consumer.completed(), \
+        'Healthy work in a separate graph must finish despite a failure elsewhere'
+    assert json.loads(consumer.result_path().read_text())['value'] == 7
+    assert read_starts(context) == Counter(bad=1, good=1, consumer=1)
+#end def test_independent_failure
+
+
 def test_graph_overlap(workflow_context):
     """Independent components should run concurrently on available cores."""
     context = workflow_context
@@ -310,6 +328,24 @@ def test_public_selection(workflow_context, call_style):
 #end def test_public_selection
 
 
+def test_input_exception(workflow_context, monkeypatch):
+    """Report the node that failed to write its input, even during upstream progress."""
+    a = make_sim(workflow_context, 'A', 2)
+    b = make_sim(workflow_context, 'B', 3, [(a, 'artifact')])
+    independent = make_sim(workflow_context, 'independent', 11)
+    def fail_input(filepath=None):
+        raise RuntimeError('Injected failure while writing B input')
+    monkeypatch.setattr(b.input, 'write_text', fail_input)
+    run_project(workflow_context, [a, b, independent])
+    assert independent.completed() and not independent.failed, \
+        'An input error in B must leave the independent graph free to finish'
+    assert a.finished and a.result_path().exists()
+    assert b.failed, 'The failing downstream node was not marked failed'
+    assert not a.failed, 'A healthy completed ancestor inherited its consumer error'
+    assert read_starts(workflow_context) == {'A': 1, 'independent': 1}
+#end def test_input_exception
+
+
 def test_descendant_cycle(workflow_context):
     """Checking only the explicitly registered nodes can miss a cycle reached during
     recursive traversal.
@@ -326,3 +362,49 @@ def test_descendant_cycle(workflow_context):
     assert not workflow_context.event_log.exists()
     assert len(workflow_context.machine.waiting) == 0
 #end def test_descendant_cycle
+
+
+def test_failed_join(workflow_context):
+    """A failed input must not strand the join or leave a permanent block."""
+    context = workflow_context
+    def graph(fail):
+        bad = make_sim(context, 'bad', 1, fail=fail)
+        healthy = make_sim(context, 'healthy', 3)
+        independent = make_sim(context, 'independent', 7)
+        joined = make_sim(context, 'joined', 11, [(bad, 'artifact'), (healthy, 'artifact')])
+        return bad, healthy, independent, joined
+
+    bad, healthy, independent, joined = graph(True)
+    manager = run_project(context, [bad, healthy, independent, joined])
+    assert bad.failed and not joined.submitted
+    assert healthy.completed() and independent.completed()
+    assert len(manager.progressing_cascades) == 0, 'The failed join kept Nexus polling'
+    assert not joined.block and not joined.block_subcascade
+    assert read_starts(context) == Counter(bad=1, healthy=1, independent=1)
+
+    # Remove only the failed checkpoint, then rebuild the script with a corrected input.
+    (Path(bad.imlocdir)/bad.sim_image).unlink()
+    Simulation.clear_all_sims()
+    simulations = graph(False)
+    run_project(context, simulations)
+    assert all(sim.completed() for sim in simulations)
+    assert json.loads(simulations[-1].result_path().read_text())['value'] == 15
+    assert read_starts(context) == Counter(bad=2, healthy=1, independent=1, joined=1), \
+        'Only the repaired producer and its waiting consumer should run on resume'
+#end def test_failed_join
+
+
+def test_blocked_join(workflow_context):
+    """A blocked input must not leave a healthy root polling forever."""
+    context = workflow_context
+    blocked = make_sim(context, 'blocked', 1); blocked.block = True
+    healthy = make_sim(context, 'healthy', 3)
+    joined = make_sim(context, 'joined', 11, [(blocked, 'artifact'), (healthy, 'artifact')])
+    manager = ProjectManager(); manager.add_simulations(blocked, healthy, joined)
+    manager.run_project()
+    assert healthy.completed()
+    assert not blocked.submitted and not joined.submitted
+    assert len(manager.progressing_cascades) == 0, \
+        'Nexus must stop polling once the remaining work is blocked'
+    assert read_starts(context) == Counter(healthy=1)
+#end def test_blocked_join
