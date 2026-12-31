@@ -79,12 +79,6 @@ public:
   ///Particle density in G-space for MPC interaction
   std::vector<TinyVector<int, OHMMS_DIM>> DensityReducedGvecs;
   std::vector<ComplexType> Density_G;
-  Array<RealType, OHMMS_DIM> Density_r;
-
-  /// DFT potential
-  std::vector<TinyVector<int, OHMMS_DIM>> VHXCReducedGvecs;
-  std::vector<ComplexType> VHXC_G[2];
-  Array<RealType, OHMMS_DIM> VHXC_r[2];
 
   /** name-value map of Walker Properties
    *
@@ -399,7 +393,6 @@ public:
   void convert2Cart(const ParticlePos& pin, ParticlePos& pout);
   void convert2Unit(ParticlePos& pout);
   void convert2Cart(ParticlePos& pout);
-  void convert2UnitInBox(const ParticlePos& pint, ParticlePos& pout);
 
 
   void applyBC(const ParticlePos& pin, ParticlePos& pout);
