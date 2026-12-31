@@ -708,7 +708,7 @@ static void evalSR_offload_chunks(const size_t nw,
   const auto r_min       = rVs_offload.get_r_min();
   const auto r_max       = rVs_offload.get_r_max();
   const auto X           = rVs_offload.get_X().data();
-  const auto delta_inv   = rVs_offload.get_delta_inv();
+  const auto delta_inv   = static_cast<SplineT>(rVs_offload.get_delta_inv());
 
   if (mw_distances_subset.size() < required_size)
     mw_distances_subset.resize(required_size);

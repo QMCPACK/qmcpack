@@ -35,7 +35,7 @@ public:
     auto& grid = dynamic_cast<const LinearGrid<U>&>(cublis_spliner.grid());
     r_min_     = static_cast<T>(grid.rmin());
     r_max_     = static_cast<T>(grid.rmax());
-    delta_inv_ = static_cast<T>(grid.DeltaInv);
+    delta_inv_ = grid.DeltaInv;
 
     const size_t num_points = grid.size();
     X_.resize(num_points);
@@ -60,7 +60,8 @@ public:
    */
   T splint(T r) const
   {
-    return splint(r_min_, r_max_, X_.data(), delta_inv_, m_Y_.data(), m_Y2_.data(), first_deriv_, const_value_, r);
+    return splint(r_min_, r_max_, X_.data(), static_cast<T>(delta_inv_), m_Y_.data(), m_Y2_.data(), first_deriv_,
+                  const_value_, r);
   }
 
   /** compute the function value at r.
@@ -100,7 +101,7 @@ public:
   T get_r_min() const { return r_min_; }
   T get_r_max() const { return r_max_; }
   const auto& get_X() const { return X_; }
-  T get_delta_inv() const { return delta_inv_; }
+  double get_delta_inv() const { return delta_inv_; }
 
 private:
   // spline related
@@ -121,7 +122,7 @@ private:
   /// the location of grid points
   Vector<T, OffloadAllocator<T>> X_;
   /// 1/grid space
-  T delta_inv_;
+  double delta_inv_;
 };
 
 template<class U>

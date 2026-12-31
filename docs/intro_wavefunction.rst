@@ -1370,6 +1370,20 @@ Jastrow element:
     |          |              |            |              | external       |
     |          |              |            |              | file?          |
     +----------+--------------+------------+--------------+----------------+
+    | gpu      | text         | yes / no / | depend       | Offload Bspline|
+    |          |              | omptarget /|              | Jastrow to GPU |
+    |          |              | cpu        |              |                |
+    +----------+--------------+------------+--------------+----------------+
+    | precision| text         | float /    | depend       | Evaluation     |
+    |          |              | double     |              | precision for  |
+    |          |              |            |              | Bspline J1     |
+    |          |              |            |              | (``spin=no``). |
+    |          |              |            |              | Defaults to    |
+    |          |              |            |              | ``float`` on   |
+    |          |              |            |              | offload and    |
+    |          |              |            |              | ``double``     |
+    |          |              |            |              | otherwise.     |
+    +----------+--------------+------------+--------------+----------------+
 
     +----------+--------------+------------+--------------+--------------+
     | elements |              |            |              |              |
@@ -1761,6 +1775,19 @@ Jastrow element:
     |          |              |            |              | printed in      |
     |          |              |            |              | external        |
     |          |              |            |              | file?           |
+    +----------+--------------+------------+--------------+-----------------+
+    | gpu      | text         | yes / no / | depend       | Offload Bspline |
+    |          |              | omptarget /|              | Jastrow to GPU  |
+    |          |              | cpu        |              |                 |
+    +----------+--------------+------------+--------------+-----------------+
+    | precision| text         | float /    | depend       | Evaluation      |
+    |          |              | double     |              | precision for   |
+    |          |              |            |              | Bspline J2.     |
+    |          |              |            |              | Defaults to     |
+    |          |              |            |              | ``float`` on    |
+    |          |              |            |              | offload and     |
+    |          |              |            |              | ``double``      |
+    |          |              |            |              | otherwise.      |
     +----------+--------------+------------+--------------+-----------------+
     +----------+--------------+------------+--------------+-----------------+
     | elements |              |            |              |                 |
