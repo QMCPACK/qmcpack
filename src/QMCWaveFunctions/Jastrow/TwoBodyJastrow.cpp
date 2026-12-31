@@ -43,7 +43,7 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
   /// device buffer for multi-walker new and old distances & displacements [2][Nw][DIM+1][N_padded]
   Vector<T, OffloadAllocator<T>> mw_new_old_dist_displ;
   /// device buffer for multi-walker VP distances [nVPs][N_padded]
-  DistanceTable::OffloadVector mw_vp_dists;
+  DistanceTable::OffloadVectorT<T> mw_vp_dists;
   /// pinned scratch buffer for mw_evalDists H2D inputs
   DistanceTable::OffloadPinnedBuffer mw_dist_input;
 
@@ -56,14 +56,14 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
 
 template<typename T>
 void TwoBodyJastrow<T>::createResource(ResourceCollection& collection) const
-{ collection.addResource(std::make_unique<TwoBodyJastrowMultiWalkerMem<RealType>>()); }
+{ collection.addResource(std::make_unique<TwoBodyJastrowMultiWalkerMem<T>>()); }
 
 template<typename T>
 void TwoBodyJastrow<T>::acquireResource(ResourceCollection& collection,
                                          const RefVectorWithLeader<WaveFunctionComponent>& wfc_list) const
 {
   auto& wfc_leader          = wfc_list.getCastedLeader<TwoBodyJastrow<T>>();
-  wfc_leader.mw_mem_handle_ = collection.lendResource<TwoBodyJastrowMultiWalkerMem<RealType>>();
+  wfc_leader.mw_mem_handle_ = collection.lendResource<TwoBodyJastrowMultiWalkerMem<T>>();
   const size_t nw           = wfc_list.size();
   auto& mw_allUat           = wfc_leader.mw_mem_handle_.getResource().mw_allUat;
   mw_allUat.resize(N_padded * (DIM + 2) * nw);
@@ -275,14 +275,16 @@ typename TwoBodyJastrow<T>::valT TwoBodyJastrow<T>::computeU(const ParticleSet& 
 {
   valT curUat(0);
   const int igt = P.GroupID[iat] * NumGroups;
-  for (int jg = 0; jg < NumGroups; ++jg)
-    if (F[igt + jg])
-    {
-      const RadialFunctor<T>& f2(*F[igt + jg]);
-      int iStart = P.first(jg);
-      int iEnd   = P.last(jg);
-      curUat += f2.evaluateV(iat, iStart, iEnd, dist.data(), DistCompressed.data());
-    }
+  callWithDist<valT>(dist, dist_scratch_, [&](const valT* dist_ptr) {
+    for (int jg = 0; jg < NumGroups; ++jg)
+      if (F[igt + jg])
+      {
+        const RadialFunctor<T>& f2(*F[igt + jg]);
+        int iStart = P.first(jg);
+        int iEnd   = P.last(jg);
+        curUat += f2.evaluateV(iat, iStart, iEnd, dist_ptr, DistCompressed.data());
+      }
+  });
   return curUat;
 }
 
@@ -292,12 +294,12 @@ typename TwoBodyJastrow<T>::posT TwoBodyJastrow<T>::accumulateG(const valT* rest
   posT grad;
   for (int idim = 0; idim < ndim; ++idim)
   {
-    const valT* restrict dX = displ.data(idim);
+    const auto* restrict dX = displ.data(idim);
     valT s                  = valT();
 
 #pragma omp simd reduction(+ : s) aligned(du, dX : QMC_SIMD_ALIGNMENT)
     for (int jat = 0; jat < N; ++jat)
-      s += du[jat] * dX[jat];
+      s += du[jat] * static_cast<valT>(dX[jat]);
     grad[idim] = s;
   }
   return grad;
@@ -311,7 +313,7 @@ TwoBodyJastrow<T>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, b
       ndim(p.getLattice().ndim),
       lapfac(ndim - RealType(1)),
       use_offload_(use_offload),
-      N_padded(getAlignedSize<valT>(N)),
+      N_padded(getAlignedSize<RealType>(N)),
       my_table_ID_(p.addTable(
           p, use_offload ? DTModes::ALL_OFF : (DTModes::NEED_TEMP_DATA_ON_HOST | DTModes::NEED_VP_FULL_TABLE_ON_HOST))),
       j2_ke_corr_helper(p, F)
@@ -438,9 +440,9 @@ template<typename T>
 void TwoBodyJastrow<T>::computeU3(const ParticleSet& P,
                                    int iat,
                                    const DistRow& dist,
-                                   RealType* restrict u,
-                                   RealType* restrict du,
-                                   RealType* restrict d2u,
+                                   valT* restrict u,
+                                   valT* restrict du,
+                                   valT* restrict d2u,
                                    bool triangle)
 {
   const int jelmax = triangle ? iat : N;
@@ -450,14 +452,16 @@ void TwoBodyJastrow<T>::computeU3(const ParticleSet& P,
   std::fill_n(d2u, jelmax, czero);
 
   const int igt = P.GroupID[iat] * NumGroups;
-  for (int jg = 0; jg < NumGroups; ++jg)
-    if (F[igt + jg])
-    {
-      const RadialFunctor<T>& f2(*F[igt + jg]);
-      int iStart = P.first(jg);
-      int iEnd   = std::min(jelmax, P.last(jg));
-      f2.evaluateVGL(iat, iStart, iEnd, dist.data(), u, du, d2u, DistCompressed.data(), DistIndice.data());
-    }
+  callWithDist<valT>(dist, dist_scratch_, [&](const valT* dist_ptr) {
+    for (int jg = 0; jg < NumGroups; ++jg)
+      if (F[igt + jg])
+      {
+        const RadialFunctor<T>& f2(*F[igt + jg]);
+        int iStart = P.first(jg);
+        int iEnd   = std::min(jelmax, P.last(jg));
+        f2.evaluateVGL(iat, iStart, iEnd, dist_ptr, u, du, d2u, DistCompressed.data(), DistIndice.data());
+      }
+  });
   //u[iat]=czero;
   //du[iat]=czero;
   //d2u[iat]=czero;
@@ -526,14 +530,16 @@ void TwoBodyJastrow<T>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<Value
   {
     const int igt = ig * NumGroups;
     valT sumU(0);
-    for (int jg = 0; jg < NumGroups; ++jg)
-      if (F[igt + jg])
-      {
-        const RadialFunctor<T>& f2(*F[igt + jg]);
-        int iStart = P.first(jg);
-        int iEnd   = P.last(jg);
-        sumU += f2.evaluateV(-1, iStart, iEnd, dist.data(), DistCompressed.data());
-      }
+    callWithDist<valT>(dist, dist_scratch_, [&](const valT* dist_ptr) {
+      for (int jg = 0; jg < NumGroups; ++jg)
+        if (F[igt + jg])
+        {
+          const RadialFunctor<T>& f2(*F[igt + jg]);
+          int iStart = P.first(jg);
+          int iEnd   = P.last(jg);
+          sumU += f2.evaluateV(-1, iStart, iEnd, dist_ptr, DistCompressed.data());
+        }
+    });
 
     for (int i = P.first(ig); i < P.last(ig); ++i)
     {
@@ -633,8 +639,8 @@ void TwoBodyJastrow<T>::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
   posT cur_dUat;
   for (int idim = 0; idim < ndim; ++idim)
   {
-    const valT* restrict new_dX    = new_dr.data(idim);
-    const valT* restrict old_dX    = old_dr.data(idim);
+    const auto* restrict new_dX    = new_dr.data(idim);
+    const auto* restrict old_dX    = old_dr.data(idim);
     const valT* restrict cur_du_pt = cur_du.data();
     const valT* restrict old_du_pt = old_du.data();
     valT* restrict save_g          = dUat.data(idim);
@@ -642,8 +648,8 @@ void TwoBodyJastrow<T>::acceptMove(ParticleSet& P, int iat, bool safe_to_delay)
 #pragma omp simd reduction(+ : cur_g) aligned(old_dX, new_dX, save_g, cur_du_pt, old_du_pt : QMC_SIMD_ALIGNMENT)
     for (int jat = 0; jat < N; jat++)
     {
-      const valT newg = cur_du_pt[jat] * new_dX[jat];
-      const valT dg   = newg - old_du_pt[jat] * old_dX[jat];
+      const valT newg = cur_du_pt[jat] * static_cast<valT>(new_dX[jat]);
+      const valT dg   = newg - old_du_pt[jat] * static_cast<valT>(old_dX[jat]);
       save_g[jat] -= dg;
       cur_g += newg;
     }
@@ -716,11 +722,11 @@ void TwoBodyJastrow<T>::recompute(const ParticleSet& P)
         lap += d2u[jat] + lapfac * du[jat];
       for (int idim = 0; idim < ndim; ++idim)
       {
-        const valT* restrict dX = displ.data(idim);
+        const auto* restrict dX = displ.data(idim);
         valT s                  = valT();
 #pragma omp simd reduction(+ : s) aligned(du, dX : QMC_SIMD_ALIGNMENT)
         for (int jat = 0; jat < iat; ++jat)
-          s += du[jat] * dX[jat];
+          s += du[jat] * static_cast<valT>(dX[jat]);
         grad[idim] = s;
       }
       dUat(iat)  = grad;
@@ -735,10 +741,10 @@ void TwoBodyJastrow<T>::recompute(const ParticleSet& P)
       for (int idim = 0; idim < ndim; ++idim)
       {
         valT* restrict save_g   = dUat.data(idim);
-        const valT* restrict dX = displ.data(idim);
+        const auto* restrict dX = displ.data(idim);
 #pragma omp simd aligned(save_g, du, dX : QMC_SIMD_ALIGNMENT)
         for (int jat = 0; jat < iat; jat++)
-          save_g[jat] -= du[jat] * dX[jat];
+          save_g[jat] -= du[jat] * static_cast<valT>(dX[jat]);
       }
     }
   }
@@ -948,9 +954,9 @@ void TwoBodyJastrow<T>::evaluateDerivativesWF(ParticleSet& P, const OptVariables
       gradLogPsi[p] = 0.0;
       lapLogPsi[p]  = 0.0;
     }
-    std::vector<TinyVector<RealType, 3>> derivs(NumVars);
+    std::vector<TinyVector<T, 3>> derivs(NumVars);
     const auto& d_table = P.getDistTableAA(my_table_ID_);
-    constexpr RealType cone(1);
+    constexpr T cone(1);
     const size_t n  = d_table.sources();
     const size_t ng = P.groups();
     DistanceTable::DistRow dist(n);
@@ -1044,7 +1050,7 @@ void TwoBodyJastrow<T>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP
       }
     }
     const size_t NumVars = myVars.size();
-    std::vector<RealType> derivs(NumVars);
+    std::vector<T> derivs(NumVars);
     const auto& d_table = VP.getDistTableAB(my_table_ID_);
     const size_t n      = d_table.sources();
     std::vector<ValueType> w_eff(nt);
@@ -1322,4 +1328,7 @@ void TwoBodyJastrow<T>::evaluateStrainDerivRatiosAll(
 }
 
 template class TwoBodyJastrow<QMCTraits::RealType>;
+#ifndef MIXED_PRECISION
+template class TwoBodyJastrow<float>;
+#endif
 } // namespace qmcplusplus
