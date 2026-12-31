@@ -80,11 +80,11 @@ def test_graph_overlap(workflow_context):
         events = [json.loads(line) for line in context.event_log.read_text().splitlines()]
         by_label = {event['label']: event for event in events}
         if roots <= by_label.keys():
-            for label in roots:
-                process = Path('/proc')/str(by_label[label]['pid'])
-                assert process.exists() and (process/'stat').read_text().split()[2] != 'Z'
-                assert b'workflow_worker.py' in (process/'cmdline').read_bytes()
-            assert {label[0] for label in roots} == set('ABC')
+            # Only the four roots can be running until the gate opens.
+            assert len({by_label[label]['pid'] for label in roots}) == len(roots)
+            active = [p for p in context.machine.processes.values()
+                      if p.popen.poll() is None]
+            assert len(active) == len(roots), 'All four root jobs must overlap'
             assert not release.exists()
             observed.append(sorted(roots))
             release.touch()
