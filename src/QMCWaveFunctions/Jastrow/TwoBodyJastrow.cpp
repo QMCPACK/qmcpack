@@ -1075,14 +1075,14 @@ void TwoBodyJastrow<T>::evaluateWeightedDerivRatios(const VirtualParticleSet& VP
       std::fill(derivs.begin(), derivs.end(), 0.0);
       F[ptype]->evaluateDerivatives(dist_ref, derivs);
       for (int ip = 0, p = F[ptype]->myVars.Index.front(); ip < F[ptype]->myVars.Index.size(); ++ip, ++p)
-        dhpsioverpsi[p] += w_sum * derivs[ip];
+        dhpsioverpsi[p] += w_sum * static_cast<RealType>(derivs[ip]);
       for (size_t j = 0; j < nt; ++j)
       {
         const ValueType wj = w_eff[j];
         std::fill(derivs.begin(), derivs.end(), 0.0);
         F[ptype]->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
         for (int ip = 0, p = F[ptype]->myVars.Index.front(); ip < F[ptype]->myVars.Index.size(); ++ip, ++p)
-          dhpsioverpsi[p] -= wj * derivs[ip];
+          dhpsioverpsi[p] -= wj * static_cast<RealType>(derivs[ip]);
       }
     }
   }

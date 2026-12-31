@@ -607,7 +607,7 @@ public:
           std::fill(derivs.begin(), derivs.end(), 0);
           func->evaluateDerivatives(dist_ref[i], derivs);
           for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
-            dhpsioverpsi[p] += w_sum * derivs[ip];
+            dhpsioverpsi[p] += w_sum * static_cast<RealType>(derivs[ip]);
           for (size_t j = 0; j < nt; ++j)
           {
             const ValueType wj = w_eff[j];
@@ -615,7 +615,7 @@ public:
             //calculate the new derivatives
             func->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
             for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
-              dhpsioverpsi[p] -= wj * derivs[ip];
+              dhpsioverpsi[p] -= wj * static_cast<RealType>(derivs[ip]);
           }
         }
       }
@@ -784,7 +784,7 @@ public:
 
       // moved-point scalar J1 contribution
       const ValueType J_q = computeU(dist);
-      ratios[k]           = std::exp(Vat[refPtcl] - J_q);
+      ratios[k]           = std::exp(ValueType(Vat[refPtcl]) - J_q);
 
       // scalar strain derivative at the virtual point
       ValueType dJ_q = ValueType(0.0);
@@ -848,7 +848,7 @@ public:
 
       // moved-point scalar J1 contribution
       const ValueType J_q = computeU(dist);
-      ratios[k]           = std::exp(Vat[refPtcl] - J_q);
+      ratios[k]           = std::exp(ValueType(Vat[refPtcl]) - J_q);
 
       // scalar strain derivative at the virtual point
       std::array<ValueType, OHMMS_DIM * OHMMS_DIM> dJ_q;
