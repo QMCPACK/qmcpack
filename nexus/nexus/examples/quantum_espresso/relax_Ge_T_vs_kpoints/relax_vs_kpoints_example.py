@@ -70,8 +70,7 @@ if performed_runs:
         kgrid = supercell_kgrids[ik]
         relax = relaxations[ik]
         pa = relax.load_analyzer_image()
-        forces      = pa.forces('Ry/B')
-        total_force = (forces**2).sum(axis=(1,2))**0.5
+        total_force = pa.results_out.tot_forces  # one per cycle, in Ry/B
         start_force = total_force[0]
         max_force   = total_force.max()
         ncycles     = len(total_force)
