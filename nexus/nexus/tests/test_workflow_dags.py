@@ -408,3 +408,81 @@ def test_blocked_join(workflow_context):
         'Nexus must stop polling once the remaining work is blocked'
     assert read_starts(context) == Counter(healthy=1)
 #end def test_blocked_join
+
+
+def test_missing_log_directory(workflow_context, capsys):
+    """Keep the original error when the log directory does not exist yet."""
+    context = workflow_context
+    simulation = make_sim(context, 'A', 5)
+    directory = Path(simulation.locdir)
+    directory.parent.mkdir(parents=True)
+    directory.write_text('existing user file\n')
+    manager = ProjectManager()
+    manager.add_simulations(simulation)
+    error = None
+    try:
+        manager.run_project()
+    except OSError as caught:
+        error = caught
+    assert directory.read_text() == 'existing user file\n', \
+        'Reporting a directory creation error must preserve the existing user file'
+    assert not context.event_log.exists()
+    assert len(context.machine.processes) == 0 and len(context.machine.waiting) == 0
+    if error is not None:
+        assert isinstance(error, FileExistsError), 'Log creation replaced the original directory error'
+        assert 'cannot create directory' in str(error)
+    else:
+        output = capsys.readouterr()
+        assert simulation.failed and simulation.finished
+        assert 'cannot create directory' in output.out + output.err
+#end def test_missing_log_directory
+
+
+@pytest.mark.parametrize('failure', ['open', 'write'])
+def test_log_failure(workflow_context, monkeypatch, capsys, failure):
+    """An error writing the log can mask the exception the user needs to fix."""
+    from unittest.mock import mock_open
+
+    from ..simulation import sim_err_handler
+    simulation = make_sim(workflow_context, 'A', 5)
+    unavailable_log = mock_open()
+    if failure == 'open':
+        unavailable_log.side_effect = PermissionError('log permission denied')
+    else:
+        unavailable_log.return_value.write.side_effect = OSError('log disk full')
+    monkeypatch.setattr('builtins.open', unavailable_log)
+    with sim_err_handler(simulation):
+        raise RuntimeError('original simulation failure')
+    captured = capsys.readouterr()
+    assert 'RuntimeError: original simulation failure' in captured.err
+    assert 'Unable to write simulation log' in captured.err
+    assert simulation.failed and simulation.finished
+#end def test_log_failure
+
+
+def test_optional_files(workflow_context, capsys):
+    """Unwritable logs and snapshots must leave the dependency chain runnable."""
+    root = workflow_context.root/'runs'
+    (root/'A/A.nexus.log').mkdir(parents=True)
+    (root/'B/sim_B/input.p').mkdir(parents=True)
+    exercise_graph(workflow_context, SHAPES['chain'])
+    errors = capsys.readouterr().err
+    assert 'A.nexus.log' in errors and 'input.p' in errors
+    assert (root/'C/C.nexus.log').stat().st_size > 0, \
+        'Losing one log must not disable reporting for other simulations'
+#end def test_optional_files
+
+
+def test_lost_console(workflow_context, monkeypatch):
+    """Disconnecting a progress display must not stop the workflow monitor."""
+    import sys
+    from unittest.mock import Mock
+
+    from ..nexus_base import nexus_config
+    nexus_config.quiet = False
+    stream = Mock()
+    stream.flush.side_effect = BrokenPipeError('reader exited')
+    monkeypatch.setattr(sys, 'stdout', stream)
+    exercise_graph(workflow_context, {'A': [], 'B': ['A']})
+    assert stream.flush.call_count == 1, 'Stop writing to the disconnected display'
+#end def test_lost_console

@@ -1,6 +1,7 @@
 """Preparation and execution of local workflows."""
 
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -124,3 +125,27 @@ def test_saved_controls(workflow_context, field, saved, current, image_format):
         f"The current script's {field} setting must override the saved value"
     assert simulation.finished is False, 'Execution state must still load normally'
 #end def test_saved_controls
+
+
+@pytest.mark.parametrize('disabled', [True, False])
+def test_startup_reports(workflow_context, monkeypatch, disabled):
+    """Shared scripts and missing package metadata must not block startup."""
+    from importlib import metadata
+    from logging.handlers import RotatingFileHandler
+    from unittest.mock import Mock
+
+    from .. import settings
+    root = workflow_context.root
+    monkeypatch.setattr(sys, 'argv', [str(root/'example.py')])
+    (root/'example.nexus.log').write_text('previous run\n')
+    rotate = Mock(side_effect=PermissionError('read-only script directory'))
+    monkeypatch.setattr(RotatingFileHandler, 'doRollover', rotate)
+    monkeypatch.setattr(metadata, 'version', Mock(side_effect=metadata.PackageNotFoundError))
+    settings(
+        machine         = workflow_context.machine.name,
+        disable_logging = disabled,
+        command_line    = False,
+        )
+    assert rotate.call_count == (0 if disabled else 1), \
+        'Disabled logging must not touch existing logs'
+#end def test_startup_reports

@@ -35,7 +35,9 @@ from .developer_tools import unset
 from .debug         import ci
 from .utilities     import path_string
 
-from .nexus_base      import NexusCore, NexusConfig, SimStage, ShowStatusMode, nexus_config, write_splash
+from .nexus_base      import (
+    NexusCore, NexusConfig, NexusLog, SimStage, ShowStatusMode, nexus_config, write_splash
+)
 from .machines        import Job,                    job,            Machine, Supercomputer, get_machine, get_cpu_cores, Workstation
 from .simulation      import Simulation, generate_simulation, input_template, multi_input_template, generate_template_input, generate_multi_template_input, graph_sims, DynamicProcess
 from .project_manager import ProjectManager,     DynamicWorkflowManager,     workflow_manager
@@ -619,6 +621,8 @@ class Settings(NexusCore):
 
         try:
             nxs_requirements = importlib.metadata.requires("nexus")
+            if nxs_requirements is None or len(nxs_requirements)==0:
+                raise PackageNotFoundError("nexus")
             nxs_deps = {}
             for req in nxs_requirements:
                 pkg_name = req.split("=")[0][:-1]
@@ -630,7 +634,7 @@ class Settings(NexusCore):
                     status = "required"
 
                 nxs_deps[pkg_name] = {"min_ver": pkg_ver_min, "status": status}
-        except PackageNotFoundError:
+        except (PackageNotFoundError, OSError, ValueError):
             nxs_deps = {
                 "numpy":      {"min_ver": "x.x.x", "status": "required"},
                 "scipy":      {"min_ver": "x.x.x", "status": "optional"},
@@ -646,10 +650,15 @@ class Settings(NexusCore):
 
         available_pkgs = {}
         for module in nxs_deps:
-            if importlib.util.find_spec(module) is not None:
-                available_pkgs[module] = importlib.metadata.version(module)
-            else:
-                available_pkgs[module] = "Unavailable"
+            # Source installs and site modules may have no package metadata.
+            # The startup report must not prevent running a usable installation.
+            try:
+                if importlib.util.find_spec(module) is None:
+                    available_pkgs[module] = "Unavailable"
+                else:
+                    available_pkgs[module] = importlib.metadata.version(module)
+            except (ImportError, OSError, ValueError):
+                available_pkgs[module] = "Unknown"
 
         version_text = ""
 
@@ -1234,15 +1243,18 @@ class Settings(NexusCore):
             if (cfg_val := kw.pop(cfg_var, None)) is not None:
                 setattr(nexus_config, cfg_var, cfg_val)
 
-        # Set up logger after all settings have been set, so we don't accidentally
-        # overwrite a user's logs.
-        nexus_config.main_log_handler.backupCount = nexus_config.logfile_num_backups
-        logfile = Path(f"{nexus_config.logger_name}.nexus.log").resolve()
-        if (
-            logfile.exists()
-            and os.path.getsize(logfile) > 0
-        ): # Rollover when the file exists and has something in it.
-            nexus_config.main_log_handler.doRollover()
+        # Rotate only Nexus-managed files. A user-supplied handler can have
+        # a different rotation policy or no file at all.
+        handler = nexus_config.main_log_handler
+        if not nexus_config.disable_logging and isinstance(handler, NexusLog):
+            handler.backupCount = nexus_config.logfile_num_backups
+            logfile = Path(handler.baseFilename)
+            try:
+                if logfile.is_file() and logfile.stat().st_size>0:
+                    handler.doRollover()
+            except (OSError, ValueError) as error:
+                # A shared script directory may be read-only on a compute host.
+                handler.disable(error)
     #end def process_config_settings
 #end class Settings
 

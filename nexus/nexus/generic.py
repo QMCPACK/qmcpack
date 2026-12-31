@@ -19,11 +19,14 @@
 #====================================================================#
 
 
+import atexit
 import functools
 import os
 import sys
 import traceback
 import warnings
+from contextlib import suppress
+from io import TextIOWrapper
 from typing import NoReturn, TextIO, TypeAlias
 
 VersionStr: TypeAlias = str
@@ -57,6 +60,39 @@ class NexusUserWarning(NexusDevWarning):
 #end class NexusUserWarning
 
 
+# A closed terminal or pipe must not interrupt a running project. Suppress
+# further writes only to the failed stream, so redirection still works.
+_failed_stdout = None
+_failed_stderr = None
+
+
+def write_report(text, stream):
+    """Write a diagnostic without depending on a working console."""
+    global _failed_stdout, _failed_stderr
+    if stream is None or stream is _failed_stdout or stream is _failed_stderr:
+        return
+    try:
+        stream.write(text)
+        stream.flush()
+    except (OSError, ValueError) as error:
+        if stream is sys.stdout:
+            _failed_stdout = stream
+            write_report(f"Nexus console output disabled: {error}\n", sys.stderr)
+        elif stream is sys.stderr:
+            _failed_stderr = stream
+        else:
+            raise
+        if isinstance(error, OSError) and isinstance(stream, TextIOWrapper):
+            # Python retries a buffered write at shutdown and exits with 120
+            # on failure. Leave the caller's streams alone during the run.
+            @atexit.register
+            def close_failed_stream():
+                if stream is sys.stdout or stream is sys.stderr:
+                    with suppress(OSError, ValueError):
+                        stream.close()
+#end def write_report
+
+
 # Hook for replacing `warnings.showwarning`
 def __nexus_showwarning(message, category, filename, lineno, file=None, line=None):  # noqa: ARG001
     if file is None:
@@ -88,9 +124,9 @@ def __nexus_showwarning(message, category, filename, lineno, file=None, line=Non
 
     msg = (indent*2)+msg.strip().replace("\n", "\n"+(indent*2))
 
-    file.write(
+    write_report(
         f"{indent}{filename}:{lineno}:{cls} {category.__name__}:\n"
-        f"{msg}\n"
+        f"{msg}\n", file
         )
 
 warnings.showwarning = __nexus_showwarning
@@ -131,7 +167,10 @@ def nxs_print(
         #end if
         s += '\n'
     #end if
-    logfile.write(s)
+    if logfile is sys.stdout or logfile is sys.stderr:
+        write_report(s, logfile)
+    else:
+        logfile.write(s)
 #end def log
 
 
