@@ -12,7 +12,10 @@ from ..developer import NexusError
 from ..project_manager import ProjectManager
 from ..simulation import Simulation
 from . import NexusTestOrder
-from .workflow_support import exercise_graph, make_sim, read_starts, run_project
+from ..machines import job
+from .workflow_support import (
+    WorkflowInput, WorkflowSimulation, exercise_graph, make_sim, read_starts, run_project,
+)
 
 
 pytestmark = pytest.mark.order(NexusTestOrder.PROJECT_MANAGER)
@@ -133,6 +136,35 @@ def test_ordering_edge(workflow_context):
     finally:
         release.touch()
 #end def test_ordering_edge
+
+
+class CommandWorkflowSimulation(WorkflowSimulation):
+    renew_app_command = True
+
+    def app_command(self):
+        received = sum(self.input.scalar_inputs.values())
+        return 'env NEXUS_COMMAND_PAYLOAD=' + str(received) + ' ' + super().app_command()
+
+
+def test_command_refresh(workflow_context):
+    """Use the command generated after incorporating the dependency."""
+    context = workflow_context
+    producer = make_sim(context, 'A', 17)
+    consumer = CommandWorkflowSimulation(
+        identifier   = 'B',
+        path         = 'B',
+        job          = job(machine=context.machine.name, cores=1, serial=True),
+        input        = WorkflowInput('B', 3, context.event_log),
+        dependencies = [(producer, 'value')]
+        )
+    assert 'NEXUS_COMMAND_PAYLOAD=0 ' in consumer.job.app_command
+    run_project(context, [producer, consumer])
+    actual = json.loads(consumer.result_path().read_text())
+    assert actual['value'] == 20
+    assert actual['command_value'] == '17', \
+        'Refresh the launch command after incorporating the producer result'
+    assert read_starts(context) == Counter(A=1, B=1)
+#end def test_command_refresh
 
 
 def test_default_selection(workflow_context):

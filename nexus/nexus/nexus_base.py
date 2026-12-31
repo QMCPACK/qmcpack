@@ -282,6 +282,17 @@ class NexusConfig:
     def __init__(self):
         self.restore_defaults()
 
+    @property
+    def effective_stages(self) -> SimStage:
+        """Generation prepares files without simulating execution completion."""
+        return self.stages & SimStage.setup if self.generate_only else self.stages
+
+    @property
+    def preparation_only(self) -> bool:
+        return not self.effective_stages & (
+            SimStage.submit | SimStage.get_output | SimStage.analyze
+            )
+
     def restore_defaults(self) -> None:
         """Restore all config variables to their default values."""
         self.status_only      = False

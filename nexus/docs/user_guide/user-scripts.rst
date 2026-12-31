@@ -883,7 +883,7 @@ the generated workflows during development (``--generate_only``).
 
 - ``--status_only`` : Report status of all simulations and then exit.
 - ``--status`` : Controls displayed simulation status information.  May be set to one of 'standard', 'active', 'failed', or 'ready'.
-- ``--generate_only`` : Write inputs to all simulations and then exit.  Note that no dependencies are processed, e.g., if one simulation depends on another for an orbital file location or for a relaxed structure, this information will not be present in the generated input file for that simulation since no simulations are actually run with this option.
+- ``--generate_only`` : Write inputs and then exit without running calculations. Inputs may be incomplete where they need results from an earlier calculation. Normal execution fills in those dependencies when the results become available.
 - ``--graph_sims`` : Display a graph of simulation workflows, then exit.
 - ``--progress_tty`` : Print abbreviated polling messages. The polling message normally written to a newline every polling period will instead be overwritten in place, greatly shortening the output.
 - ``--sleep`` : Number of seconds between polls.  At each poll, new simulations are run once all simulations they depend on have successfully completed. A status line is printed every poll.
