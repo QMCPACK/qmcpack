@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "CPU/math.hpp"
 #include "EstimatorInputDelegates.h"
 #include "Host/OutputManager.h"
 #include "Message/Communicate.h"
@@ -614,8 +615,10 @@ TEST_CASE("WFOpt subspace skips update when all parameters are frozen", "[driver
     // Rejected step or invalid weight preserves current threshold
     CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), 0.05, false) == Approx(0.25));
     CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), 0.0, true) == Approx(0.25));
-    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), std::numeric_limits<double>::quiet_NaN(), true) ==
-          Approx(0.25));
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), qmcplusplus::numeric_limits<double>::quiet_NaN(),
+                                                       true) == Approx(0.25));
+    CHECK(testing::WFOptTest::updateAdaptiveMinWalkers(Real(0.25), qmcplusplus::numeric_limits<double>::infinity(),
+                                                       true) == Approx(0.25));
 
     const QMCTraits::FullPrecRealType min_overlap_neff = 0.5;
     // Omitted minwalkers under both inverse and subspace starts at 1e-3, updates on accepted step, and persists across <loop>

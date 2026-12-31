@@ -17,6 +17,7 @@
 
 
 #include "WFOpt.h"
+#include "CPU/math.hpp"
 #include "Host/ScopedStreamFormat.h"
 #include "Particle/HDFWalkerIO.h"
 #include "OhmmsData/AttributeSet.h"
@@ -193,7 +194,7 @@ WFOpt::RealType WFOpt::updateAdaptiveMinWalkers(RealType current_minwalkers,
                                                 FullPrecRealType effective_weight,
                                                 bool step_valid)
 {
-  if (!step_valid || qmcplusplus::isnan(effective_weight) || effective_weight <= FullPrecRealType(0))
+  if (!step_valid || !qmcplusplus::isfinite(effective_weight) || effective_weight <= FullPrecRealType(0))
     return current_minwalkers;
   const RealType scaled = static_cast<RealType>(default_minwalkers_scale_ * effective_weight);
   return std::clamp(scaled, default_minwalkers_init_, default_minwalkers_cap_);
