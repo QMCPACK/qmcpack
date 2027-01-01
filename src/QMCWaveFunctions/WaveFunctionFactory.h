@@ -52,7 +52,10 @@ public:
 
 private:
   /** add Fermion wavefunction term */
-  bool addFermionTerm(TrialWaveFunction& psi, SPOSetBuilderFactory& spo_factory, xmlNodePtr cur);
+  bool addFermionTerm(TrialWaveFunction& psi,
+                      SPOSetBuilderFactory& spo_factory,
+                      const RuntimeOptions& runtime_options,
+                      xmlNodePtr cur);
 
   ///many-body wavefunction object
   ///target ParticleSet

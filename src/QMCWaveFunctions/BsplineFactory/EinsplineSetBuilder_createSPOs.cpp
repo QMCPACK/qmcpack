@@ -159,7 +159,7 @@ std::unique_ptr<SPOSet> EinsplineSetBuilder::createSPOSetFromXML(const xmlNodePt
   TinyVector<double, OHMMS_DIM> twist_inp(TWIST_NO_INPUT);
 
   std::string sourceName;
-  std::string spo_prec("double");
+  std::string spo_prec;
   std::string truncate("no");
   std::string hybrid_rep;
   std::string skip_checks("no");
@@ -242,10 +242,6 @@ std::unique_ptr<SPOSet> EinsplineSetBuilder::createSPOSetFromXML(const xmlNodePt
     throw UniformCommunicateError(
         "spindataset must be non-negative and smaller than number of groups in target particleset.");
 
-#if defined(MIXED_PRECISION)
-  app_log() << "\t  MIXED_PRECISION=1 Overwriting the einspline storage to single precision.\n";
-  spo_prec = "single"; //overwrite
-#endif
   H5OrbSet aset(H5FileName, spinSet, numOrbs);
   const auto iter = SPOSetMap.find(aset);
   if ((iter != SPOSetMap.end()) && (Occ == last_occ))
@@ -277,8 +273,8 @@ std::unique_ptr<SPOSet> EinsplineSetBuilder::createSPOSetFromXML(const xmlNodePt
   if (!ReadGvectors_ESHDF())
     throw UniformCommunicateError("Failed to load g-vectors.");
 
-  const bool use_single = (spo_prec == "single" || spo_prec == "float");
-  app_summary() << "    Using " << (use_single ? "single" : "double") << " precision B-spline coefficients."
+  const bool use_single = runtime_options_.useFP32(spo_prec, "EinsplineSetBuilder", true);
+  app_summary() << "    Using " << (use_single ? "fp32" : "fp64") << " precision B-spline coefficients."
                 << std::endl;
 
   const bool use_hybridrep = hybrid_rep == "yes";

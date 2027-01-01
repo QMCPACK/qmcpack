@@ -26,8 +26,11 @@
 
 namespace qmcplusplus
 {
-JastrowBuilder::JastrowBuilder(Communicate& comm, ParticleSet& p, const PSetMap& psets)
-    : WaveFunctionComponentBuilder(comm, p, "JastrowBuilder"), ptclPool(psets)
+JastrowBuilder::JastrowBuilder(Communicate& comm,
+                               ParticleSet& p,
+                               const PSetMap& psets,
+                               const RuntimeOptions& runtime_options)
+    : WaveFunctionComponentBuilder(comm, p, "JastrowBuilder"), ptclPool(psets), runtime_options_(runtime_options)
 { resetOptions(); }
 
 void JastrowBuilder::resetOptions()
@@ -121,7 +124,7 @@ std::unique_ptr<WaveFunctionComponent> JastrowBuilder::buildOneBody(xmlNodePtr c
     return nullptr;
   }
   //use lowercase, to be handled by parser later
-  RadialJastrowBuilder rb(myComm, targetPtcl, *pa_it->second);
+  RadialJastrowBuilder rb(myComm, targetPtcl, *pa_it->second, runtime_options_);
   return rb.buildComponent(cur);
 }
 
@@ -150,7 +153,7 @@ std::unique_ptr<WaveFunctionComponent> JastrowBuilder::build_eeI(xmlNodePtr cur)
 std::unique_ptr<WaveFunctionComponent> JastrowBuilder::buildTwoBody(xmlNodePtr cur)
 {
   ReportEngine PRE(class_name_, "addTwoBody(xmlNodePtr)");
-  RadialJastrowBuilder rb(myComm, targetPtcl);
+  RadialJastrowBuilder rb(myComm, targetPtcl, runtime_options_);
   return rb.buildComponent(cur);
 }
 

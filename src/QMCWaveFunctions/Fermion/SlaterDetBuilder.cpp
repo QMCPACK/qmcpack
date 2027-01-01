@@ -45,11 +45,13 @@ SlaterDetBuilder::SlaterDetBuilder(Communicate& comm,
                                    SPOSetBuilderFactory& factory,
                                    ParticleSet& els,
                                    TrialWaveFunction& psi,
-                                   const PSetMap& psets)
+                                   const PSetMap& psets,
+                                   const RuntimeOptions& runtime_options)
     : WaveFunctionComponentBuilder(comm, els, "SlaterDetBuilder"),
       sposet_builder_factory_(factory),
       targetPsi(psi),
-      ptclPool(psets)
+      ptclPool(psets),
+      runtime_options_(runtime_options)
 {}
 
 /** process <determinantset>
@@ -305,11 +307,7 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
   OhmmsAttributeSet sdAttrib;
   sdAttrib.add(delay_rank, "delay_rank");
   sdAttrib.add(matrix_inverter, "matrix_inverter", {"gpu", "host"});
-#if defined(MIXED_PRECISION)
-  sdAttrib.add(precision, "precision", {"fp32", "fp64"});
-#else
-  sdAttrib.add(precision, "precision", {"fp64", "fp32"});
-#endif
+  sdAttrib.add(precision, "precision");
 #if defined(ENABLE_OFFLOAD)
   sdAttrib.add(use_batch, "batch", {"yes", "no"});
 #else
@@ -428,13 +426,7 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
     if (matrix_inverter_kind == DetMatInvertor::HOST)
       app_summary() << "      Matrix inversion running on host." << std::endl;
 
-#if defined(MIXED_PRECISION)
-    if (precision == "fp64")
-      app_log() << "      MIXED_PRECISION=1 Overwriting determinant precision to fp32." << std::endl;
-    const bool use_single = true;
-#else
-    const bool use_single = (precision == "fp32");
-#endif
+    const bool use_single = runtime_options_.useFP32(precision, "SlaterDetBuilder");
     app_summary() << "      Using " << (use_single ? "fp32" : "fp64") << " precision determinant." << std::endl;
 
     auto make_det_with_precision = [&](auto tag) -> std::unique_ptr<DiracDeterminantBase> {

@@ -25,6 +25,7 @@
 
 #include "QMCWaveFunctions/SPOSetBuilder.h"
 #include "QMCWaveFunctions/BandInfo.h"
+#include "Utilities/RuntimeOptions.h"
 #include <filesystem>
 #include <map>
 
@@ -147,8 +148,15 @@ public:
 
   std::map<H5OrbSet, SPOSet*, H5OrbSet> SPOSetMap;
 
+  /// runtime options (e.g., global precision)
+  RuntimeOptions runtime_options_;
+
   ///constructor
-  EinsplineSetBuilder(ParticleSet& p, const PSetMap& psets, Communicate& comm, xmlNodePtr cur);
+  EinsplineSetBuilder(ParticleSet& p,
+                      const PSetMap& psets,
+                      Communicate& comm,
+                      xmlNodePtr cur,
+                      const RuntimeOptions& runtime_options = RuntimeOptions());
 
   ///destructor
   ~EinsplineSetBuilder() override;

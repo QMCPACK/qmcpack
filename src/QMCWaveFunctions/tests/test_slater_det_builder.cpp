@@ -401,6 +401,48 @@ TEST_CASE("SlaterDetBuilder precision dispatch", "[wavefunction]")
       CHECK(g_new_sp[d] == ValueApprox(g_new_dp[d]).epsilon(1e-4));
     elec_.rejectMove(0);
   }
+
+  // Global RuntimeOptions::is_mixed_precision = true propagates when local precision is omitted,
+  // and local precision="fp64" overrides the global setting in full-precision builds.
+  RuntimeOptions global_fp32_opts;
+  global_fp32_opts.is_mixed_precision = true;
+  auto build_wf_with_opts             = [&](const std::string& batch_str, const std::string& prec_attr,
+                                const RuntimeOptions& opts) {
+    WaveFunctionFactory wf_factory(elec_, ptcl.getPool(), c);
+    std::string wf_xml = "<wavefunction name=\"psi0\" target=\"elec\">" + base_spo_xml +
+        "<determinantset><slaterdeterminant batch=\"" + batch_str + "\"" + prec_attr +
+        "><determinant sposet=\"spo-up\"/><determinant sposet=\"spo-dn\"/></slaterdeterminant>"
+        "</determinantset></wavefunction>";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(wf_xml));
+    return wf_factory.buildTWF(doc.getRoot(), opts);
+  };
+
+#if !defined(ENABLE_CUDA) && !defined(ENABLE_SYCL)
+  for (const std::string& batch_str : {"no", "yes"})
+  {
+    auto wf_global_sp = build_wf_with_opts(batch_str, "", global_fp32_opts);
+    auto wf_local_dp  = build_wf_with_opts(batch_str, " precision=\"fp64\"", global_fp32_opts);
+    auto* sd_global   = dynamic_cast<SlaterDet*>(wf_global_sp->getOrbitals()[0].get());
+    auto* sd_override = dynamic_cast<SlaterDet*>(wf_local_dp->getOrbitals()[0].get());
+    REQUIRE(sd_global != nullptr);
+    REQUIRE(sd_override != nullptr);
+    if (batch_str == "no")
+    {
+      CHECK(dynamic_cast<DiracDeterminant<PlatformKind::CPU, SPValue, QMCTraits::QTFull::ValueType>*>(
+                &sd_global->getDet(0)) != nullptr);
+      CHECK(dynamic_cast<DiracDeterminant<PlatformKind::CPU, Value, QMCTraits::QTFull::ValueType>*>(
+                &sd_override->getDet(0)) != nullptr);
+    }
+    else
+    {
+      CHECK(dynamic_cast<DiracDeterminantBatched<PlatformKind::OMPTARGET, SPValue, QMCTraits::QTFull::ValueType>*>(
+                &sd_global->getDet(0)) != nullptr);
+      CHECK(dynamic_cast<DiracDeterminantBatched<PlatformKind::OMPTARGET, Value, QMCTraits::QTFull::ValueType>*>(
+                &sd_override->getDet(0)) != nullptr);
+    }
+  }
+#endif
 }
 
 } // namespace qmcplusplus

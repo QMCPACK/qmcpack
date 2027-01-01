@@ -18,6 +18,7 @@
 
 #include "QMCWaveFunctions/WaveFunctionComponentBuilder.h"
 #include "QMCWaveFunctions/SPOSetBuilder.h"
+#include "Utilities/RuntimeOptions.h"
 #include "type_traits/template_types.hpp"
 
 namespace qmcplusplus
@@ -33,7 +34,10 @@ public:
    * \param els reference to the electrons
    * \param ions reference to the ions
    */
-  SPOSetBuilderFactory(Communicate& comm, ParticleSet& els, const PSetMap& psets);
+  SPOSetBuilderFactory(Communicate& comm,
+                       ParticleSet& els,
+                       const PSetMap& psets,
+                       const RuntimeOptions& runtime_options = RuntimeOptions());
 
   ~SPOSetBuilderFactory();
 
@@ -62,6 +66,9 @@ private:
 
   ///reference to the particle pool
   const PSetMap& ptclPool;
+
+  /// runtime options (e.g., global precision)
+  RuntimeOptions runtime_options_;
 
   /// list of all sposets created by the builders of this factory
   SPOMap sposets;

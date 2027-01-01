@@ -32,8 +32,12 @@ class EinsplineSpinorSetBuilder : public EinsplineSetBuilder
 
 public:
   ///constructor
-  EinsplineSpinorSetBuilder(ParticleSet& p, const PSetMap& psets, Communicate& comm, xmlNodePtr cur)
-      : EinsplineSetBuilder(p, psets, comm, cur) {};
+  EinsplineSpinorSetBuilder(ParticleSet& p,
+                            const PSetMap& psets,
+                            Communicate& comm,
+                            xmlNodePtr cur,
+                            const RuntimeOptions& runtime_options = RuntimeOptions())
+      : EinsplineSetBuilder(p, psets, comm, cur, runtime_options) {};
 
   ///destructor
   ~EinsplineSpinorSetBuilder() override {};

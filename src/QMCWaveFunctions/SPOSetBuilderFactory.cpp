@@ -61,8 +61,11 @@ const SPOSet* SPOSetBuilderFactory::getSPOSet(const std::string& name) const
  * \param psi reference to the wavefunction
  * \param ions reference to the ions
  */
-SPOSetBuilderFactory::SPOSetBuilderFactory(Communicate& comm, ParticleSet& els, const PSetMap& psets)
-    : MPIObjectBase(comm), targetPtcl(els), ptclPool(psets)
+SPOSetBuilderFactory::SPOSetBuilderFactory(Communicate& comm,
+                                           ParticleSet& els,
+                                           const PSetMap& psets,
+                                           const RuntimeOptions& runtime_options)
+    : MPIObjectBase(comm), targetPtcl(els), ptclPool(psets), runtime_options_(runtime_options)
 {}
 
 SPOSetBuilderFactory::~SPOSetBuilderFactory() { DEBUG_MEMORY("SPOSetBuilderFactory::~SPOSetBuilderFactory"); }
@@ -117,7 +120,7 @@ std::unique_ptr<SPOSetBuilder> SPOSetBuilderFactory::createSPOSetBuilder(xmlNode
     {
 #ifdef QMC_COMPLEX
       app_log() << "Einspline Spinor Set\n";
-      bb = std::make_unique<EinsplineSpinorSetBuilder>(targetPtcl, ptclPool, myComm, rootNode);
+      bb = std::make_unique<EinsplineSpinorSetBuilder>(targetPtcl, ptclPool, myComm, rootNode, runtime_options_);
 #else
       PRE.error("Use of einspline spinors requires QMC_COMPLEX=1.  Rebuild with this option");
 #endif
@@ -126,7 +129,7 @@ std::unique_ptr<SPOSetBuilder> SPOSetBuilderFactory::createSPOSetBuilder(xmlNode
     {
 #if defined(HAVE_EINSPLINE)
       PRE << "EinsplineSetBuilder:  using libeinspline for B-spline orbitals.\n";
-      bb = std::make_unique<EinsplineSetBuilder>(targetPtcl, ptclPool, myComm, rootNode);
+      bb = std::make_unique<EinsplineSetBuilder>(targetPtcl, ptclPool, myComm, rootNode, runtime_options_);
 #else
       PRE.error("Einspline is missing for B-spline orbitals", true);
 #endif

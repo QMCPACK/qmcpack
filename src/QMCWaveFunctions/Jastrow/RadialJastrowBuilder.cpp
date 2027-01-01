@@ -39,8 +39,13 @@ namespace qmcplusplus
 class RPAFunctor
 {};
 
-RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& target, ParticleSet& source)
-    : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"), SourcePtcl(&source)
+RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm,
+                                           ParticleSet& target,
+                                           ParticleSet& source,
+                                           const RuntimeOptions& runtime_options)
+    : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"),
+      SourcePtcl(&source),
+      runtime_options_(runtime_options)
 {
   NameOpt      = "0";
   TypeOpt      = "unknown";
@@ -48,8 +53,12 @@ RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& targe
   SpinOpt      = "no";
 }
 
-RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm, ParticleSet& target)
-    : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"), SourcePtcl(NULL)
+RadialJastrowBuilder::RadialJastrowBuilder(Communicate& comm,
+                                           ParticleSet& target,
+                                           const RuntimeOptions& runtime_options)
+    : WaveFunctionComponentBuilder(comm, target, "RadialJastrowBuilder"),
+      SourcePtcl(NULL),
+      runtime_options_(runtime_options)
 {
   NameOpt      = "0";
   TypeOpt      = "unknown";
@@ -497,9 +506,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
   TypeOpt      = lowerCase(TypeOpt);
   Jastfunction = lowerCase(Jastfunction);
   SpinOpt      = lowerCase(SpinOpt);
-  precision    = lowerCase(precision);
-  if (!precision.empty() && precision != "fp32" && precision != "fp64")
-    throw UniformCommunicateError("RadialJastrowBuilder precision must be 'fp32' or 'fp64'.");
+  const bool use_fp32 = runtime_options_.useFP32(precision, "RadialJastrowBuilder");
 
   SpeciesSet& species(targetPtcl.getSpeciesSet());
   int chargeInd = species.addAttribute("charge");
@@ -514,8 +521,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       else
       {
 #ifndef MIXED_PRECISION
-        const std::string resolved_prec = precision.empty() ? "fp64" : precision;
-        if (resolved_prec == "fp32")
+        if (use_fp32)
           return createJ1<BsplineFunctor<float>>(cur);
 #endif
         return createJ1<BsplineFunctor<RealType>>(cur);
@@ -578,10 +584,10 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
               << "\" particleset" << std::endl;
           throw UniformCommunicateError(msg.str());
         }
-        const std::string resolved_prec = precision.empty() ? "fp64" : precision;
-        app_summary() << "    Running OpenMP offload code path (precision = " << resolved_prec << ")." << std::endl;
+        app_summary() << "    Running OpenMP offload code path (precision = " << (use_fp32 ? "fp32" : "fp64") << ")."
+                      << std::endl;
 #ifndef MIXED_PRECISION
-        if (resolved_prec == "fp32")
+        if (use_fp32)
           return createJ2<BsplineFunctor<float>>(cur, true);
 #endif
         return createJ2<BsplineFunctor<RealType>>(cur, true);
@@ -589,7 +595,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       else
       {
 #ifndef MIXED_PRECISION
-        if (precision == "fp32")
+        if (use_fp32)
           return createJ2<BsplineFunctor<float>>(cur);
 #endif
         return createJ2<BsplineFunctor<RealType>>(cur);
