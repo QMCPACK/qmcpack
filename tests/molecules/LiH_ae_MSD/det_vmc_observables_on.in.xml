@@ -7,7 +7,15 @@
   <include href="LiH.structure.xml"/>
   <include href="LiH.wfj.xml"/>
   <include href="det_vmc_observables.qmcsystem.xml"/>
-  <qmcsystem>
+  <qmc method="vmc" move="pbyp">
+    <parameter name="usedrift">yes</parameter>
+    <parameter name="total_walkers">2</parameter>
+    <parameter name="crowds">1</parameter>
+    <parameter name="blocks">3</parameter>
+    <parameter name="steps">2</parameter>
+    <parameter name="subSteps">2</parameter>
+    <parameter name="timestep">0.4</parameter>
+    <parameter name="warmupSteps">2</parameter>
     <estimators>
       <estimator type="SelfHealingOverlap" name="sh_overlap"/>
       <estimator type="SpinDensity" name="spin_density">
@@ -34,5 +42,5 @@
       </estimator>
       <estimator type="PerParticleHamiltonianLogger" name="particle_energy" to_stdout="false"/>
     </estimators>
-  </qmcsystem>
+  </qmc>
 </simulation>

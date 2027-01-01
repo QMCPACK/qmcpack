@@ -55,13 +55,4 @@
     <constant name="IonIon" type="coulomb" source="i" target="i"/>
     <pairpot name="ElecElec" type="coulomb" source="e" target="e" physical="true"/>
   </hamiltonian>
-
-  <qmc method="vmc" move="pbyp">
-    <estimator name="LocalEnergy" hdf5="no"/>
-    <parameter name="total_walkers">4</parameter>
-    <parameter name="usedrift">yes</parameter>
-    <parameter name="blocks">3</parameter>
-    <parameter name="steps">1</parameter>
-    <parameter name="timestep">0.15</parameter>
-  </qmc>
 </qmcsystem>
