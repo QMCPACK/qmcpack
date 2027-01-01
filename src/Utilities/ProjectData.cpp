@@ -113,13 +113,21 @@ bool ProjectData::put(xmlNodePtr cur)
     series_ = std::stoi(series_str);
 
   std::string driver_version_str;
+  std::string precision_str;
   ParameterSet m_param;
   m_param.add(max_cpu_secs_, "max_seconds");
   m_param.add(driver_version_str, "driver_version");
+  m_param.add(precision_str, "precision");
   m_param.put(cur);
 
   if (!driver_version_str.empty())
     driver_version_ = lookupDriverVersion(driver_version_str);
+  if (!precision_str.empty())
+  {
+    runtime_options_.is_mixed_precision = runtime_options_.useFP32(precision_str, "ProjectData");
+    app_summary() << "  Global runtime precision = " << (runtime_options_.is_mixed_precision ? "fp32" : "fp64")
+                  << std::endl;
+  }
 
   ///first, overwrite the existing xml nodes
   cur = cur->xmlChildrenNode;

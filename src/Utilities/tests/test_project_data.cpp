@@ -172,6 +172,55 @@ TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")
 
     REQUIRE_THROWS(proj.put(root));
   }
+  SECTION("global precision fp32")
+  {
+    ProjectData proj;
+    const char* xml_input = R"(
+      <project id="test1" series="1">
+        <parameter name="precision">fp32</parameter>
+      </project>)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml_input));
+    proj.put(doc.getRoot());
+    CHECK(proj.getRuntimeOptions().is_mixed_precision);
+    CHECK(proj.getRuntimeOptions().useFP32("") == true);
+    CHECK(proj.getRuntimeOptions().useFP32("fp32") == true);
+#ifdef MIXED_PRECISION
+    CHECK(proj.getRuntimeOptions().useFP32("fp64") == true);
+#else
+    CHECK(proj.getRuntimeOptions().useFP32("fp64") == false);
+#endif
+  }
+  SECTION("global precision fp64")
+  {
+    ProjectData proj;
+    const char* xml_input = R"(
+      <project id="test1" series="1">
+        <parameter name="precision">fp64</parameter>
+      </project>)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml_input));
+    proj.put(doc.getRoot());
+#ifdef MIXED_PRECISION
+    CHECK(proj.getRuntimeOptions().is_mixed_precision);
+    CHECK(proj.getRuntimeOptions().useFP32("") == true);
+#else
+    CHECK(!proj.getRuntimeOptions().is_mixed_precision);
+    CHECK(proj.getRuntimeOptions().useFP32("") == false);
+#endif
+    CHECK(proj.getRuntimeOptions().useFP32("fp32") == true);
+  }
+  SECTION("global precision bad value")
+  {
+    ProjectData proj;
+    const char* xml_input = R"(
+      <project id="test1" series="1">
+        <parameter name="precision">fp16</parameter>
+      </project>)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml_input));
+    REQUIRE_THROWS(proj.put(doc.getRoot()));
+  }
 
   // host and date nodes get added for output to the .cont.xml file
 }
