@@ -306,9 +306,9 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
   sdAttrib.add(delay_rank, "delay_rank");
   sdAttrib.add(matrix_inverter, "matrix_inverter", {"gpu", "host"});
 #if defined(MIXED_PRECISION)
-  sdAttrib.add(precision, "precision", {"float", "single", "double"});
+  sdAttrib.add(precision, "precision", {"fp32", "fp64"});
 #else
-  sdAttrib.add(precision, "precision", {"double", "float", "single"});
+  sdAttrib.add(precision, "precision", {"fp64", "fp32"});
 #endif
 #if defined(ENABLE_OFFLOAD)
   sdAttrib.add(use_batch, "batch", {"yes", "no"});
@@ -429,13 +429,13 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
       app_summary() << "      Matrix inversion running on host." << std::endl;
 
 #if defined(MIXED_PRECISION)
-    if (precision == "double")
-      app_log() << "      MIXED_PRECISION=1 Overwriting determinant precision to single precision." << std::endl;
+    if (precision == "fp64")
+      app_log() << "      MIXED_PRECISION=1 Overwriting determinant precision to fp32." << std::endl;
     const bool use_single = true;
 #else
-    const bool use_single = (precision == "float" || precision == "single");
+    const bool use_single = (precision == "fp32");
 #endif
-    app_summary() << "      Using " << (use_single ? "single" : "double") << " precision determinant." << std::endl;
+    app_summary() << "      Using " << (use_single ? "fp32" : "fp64") << " precision determinant." << std::endl;
 
     auto make_det_with_precision = [&](auto tag) -> std::unique_ptr<DiracDeterminantBase> {
       using DetVT = decltype(tag);

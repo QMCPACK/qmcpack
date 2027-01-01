@@ -355,16 +355,13 @@ TEST_CASE("SlaterDetBuilder precision dispatch", "[wavefunction]")
 
   for (const std::string& batch_str : {"no", "yes"})
   {
-    auto wf_dp = build_wf(batch_str, "double");
-    auto wf_sp = build_wf(batch_str, "float");
-    auto wf_sg = build_wf(batch_str, "single");
+    auto wf_dp = build_wf(batch_str, "fp64");
+    auto wf_sp = build_wf(batch_str, "fp32");
 
     auto* sd_dp = dynamic_cast<SlaterDet*>(wf_dp->getOrbitals()[0].get());
     auto* sd_sp = dynamic_cast<SlaterDet*>(wf_sp->getOrbitals()[0].get());
-    auto* sd_sg = dynamic_cast<SlaterDet*>(wf_sg->getOrbitals()[0].get());
     REQUIRE(sd_dp != nullptr);
     REQUIRE(sd_sp != nullptr);
-    REQUIRE(sd_sg != nullptr);
 
 #if !defined(ENABLE_CUDA) && !defined(ENABLE_SYCL)
     if (batch_str == "no")
@@ -373,8 +370,6 @@ TEST_CASE("SlaterDetBuilder precision dispatch", "[wavefunction]")
             nullptr);
       CHECK(dynamic_cast<DiracDeterminant<PlatformKind::CPU, SPValue, QMCTraits::QTFull::ValueType>*>(
                 &sd_sp->getDet(0)) != nullptr);
-      CHECK(dynamic_cast<DiracDeterminant<PlatformKind::CPU, SPValue, QMCTraits::QTFull::ValueType>*>(
-                &sd_sg->getDet(0)) != nullptr);
     }
     else
     {
@@ -382,8 +377,6 @@ TEST_CASE("SlaterDetBuilder precision dispatch", "[wavefunction]")
                 &sd_dp->getDet(0)) != nullptr);
       CHECK(dynamic_cast<DiracDeterminantBatched<PlatformKind::OMPTARGET, SPValue, QMCTraits::QTFull::ValueType>*>(
                 &sd_sp->getDet(0)) != nullptr);
-      CHECK(dynamic_cast<DiracDeterminantBatched<PlatformKind::OMPTARGET, SPValue, QMCTraits::QTFull::ValueType>*>(
-                &sd_sg->getDet(0)) != nullptr);
     }
 #endif
 
@@ -392,9 +385,7 @@ TEST_CASE("SlaterDetBuilder precision dispatch", "[wavefunction]")
 
     const LogValue log_dp = wf_dp->evaluateLog(elec_);
     const LogValue log_sp = wf_sp->evaluateLog(elec_);
-    const LogValue log_sg = wf_sg->evaluateLog(elec_);
     CHECK(log_sp == LogComplexApprox(log_dp).epsilon(1e-4));
-    CHECK(log_sg == LogComplexApprox(log_dp).epsilon(1e-4));
 
     const Grad g_dp = wf_dp->evalGrad(elec_, 0);
     const Grad g_sp = wf_sp->evalGrad(elec_, 0);

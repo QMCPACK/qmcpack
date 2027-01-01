@@ -869,19 +869,21 @@ The input XML block for ``slaterdeterminant`` is given in :numref:`Listing 1`. A
 
 Attribute:
 
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| Name                  | Datatype | Values   | Default | Description                               |
-+=======================+==========+==========+=========+===========================================+
-| ``delay_rank``        | Integer  | >=0      | 1       | Number of delayed updates.                |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``optimize``          | Text     | yes/no   | yes     | Enable orbital optimization.              |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``gpu``               | Text     | yes/no   | yes     | Use the GPU acceleration implementation.  |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``batch``             | Text     | yes/no   | dep.    | Select the batched walker implementation. |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``matrix_inverter``   | Text     | gpu/host | gpu     | Slater matrix inversion scheme.           |
-+-----------------------+----------+----------+---------+-------------------------------------------+
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| Name                  | Datatype | Values    | Default | Description                                  |
++=======================+==========+===========+=========+==============================================+
+| ``delay_rank``        | Integer  | >=0       | 1       | Number of delayed updates.                   |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``optimize``          | Text     | yes/no    | yes     | Enable orbital optimization.                 |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``gpu``               | Text     | yes/no    | yes     | Use the GPU acceleration implementation.     |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``batch``             | Text     | yes/no    | dep.    | Select the batched walker implementation.    |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``matrix_inverter``   | Text     | gpu/host  | gpu     | Slater matrix inversion scheme.              |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``precision``         | Text     | fp64/fp32 | dep.    | Floating-point precision of the determinant. |
++-----------------------+----------+-----------+---------+----------------------------------------------+
 
 
 .. code-block:: xml
@@ -920,6 +922,10 @@ Additional information:
 - ``gpu`` This option is only effective when GPU features are built. Default to using GPU. "omptarget", "cuda", "sycl", "cpu" can be set to target a specific implementation, "yes", "no" can be used to toggle on or off GPU acceleration.
 
 - ``batch`` The default value is ``yes`` if ``gpu=yes`` and ``no`` otherwise.
+
+- ``precision`` Selects the working floating-point precision for Slater determinant matrices, delayed updates, and SPO evaluations.
+  The default value is ``fp64`` in full-precision builds (``QMC_MIXED_PRECISION=OFF``) and ``fp32`` in mixed-precision builds (``QMC_MIXED_PRECISION=ON``, where ``fp64`` is overridden to ``fp32``).
+  Setting ``precision="fp32"`` in a full-precision build uses single precision (``float`` or ``std::complex<float>``) for determinant storage and updates while keeping full-precision matrix inversion and wavefunction ratios.
 
 - ``matrix_inverter``. When the inversion happens on the GPU, additional GPU memory is needed. Support matrix:
 
