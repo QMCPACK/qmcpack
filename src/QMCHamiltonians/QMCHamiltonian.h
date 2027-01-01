@@ -31,9 +31,6 @@
 #include "QMCHamiltonians/OperatorBase.h"
 #include "QMCWaveFunctions/TWFFastDerivWrapper.h"
 #include "Utilities/Resource.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#endif
 #include "QMCWaveFunctions/OrbitalSetTraits.h"
 
 namespace qmcplusplus
@@ -101,17 +98,6 @@ public:
   /** return auxH components depending on TWF, filtered by property/collectable mode.
    */
   RefVector<OperatorBase> getAuxTWFDependentComponents(bool do_properties = true, bool do_collectables = true) const;
-
-#if !defined(REMOVE_TRACEMANAGER)
-  ///initialize trace data
-  void initialize_traces(TraceManager& tm, ParticleSet& P);
-
-  ///collect walker trace data
-  void collect_walker_traces(Walker_t& walker, int step);
-
-  ///finalize trace data
-  void finalize_traces();
-#endif
 
   /**
    * \defgroup Functions to get/put observables
@@ -210,7 +196,6 @@ public:
                     Walker_t& ThisWalker,
                     bool do_properties,
                     bool do_collectables);
-  void rejectedMove(ParticleSet& P, Walker_t& ThisWalker);
 
   /** set PRIMARY bit of all the components
    */
@@ -495,19 +480,6 @@ private:
   // helper function for extracting a list of Hamiltonian components from a list of QMCHamiltonian::H.
   static RefVectorWithLeader<OperatorBase> extract_HC_list(const RefVectorWithLeader<QMCHamiltonian>& ham_list, int id);
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///traces variables
-  TraceRequest request;
-  bool streaming_position;
-  Array<TraceInt, 1>* id_sample;
-  Array<TraceInt, 1>* pid_sample;
-  Array<TraceInt, 1>* step_sample;
-  Array<TraceInt, 1>* gen_sample;
-  Array<TraceInt, 1>* age_sample;
-  Array<TraceInt, 1>* mult_sample;
-  Array<TraceReal, 1>* weight_sample;
-  Array<TraceReal, 2>* position_sample;
-#endif
 
   /// multiwalker shared resource
   struct QMCHamiltonianMultiWalkerResource;

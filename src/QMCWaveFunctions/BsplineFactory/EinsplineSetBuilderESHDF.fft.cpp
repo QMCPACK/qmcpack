@@ -245,8 +245,6 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
       // FIXME:  add support for more than one spin density
       if (TargetPtcl.Density_G.empty())
       {
-        Array<double, OHMMS_DIM> Density_r_DP;
-        TinyVector<int, 3> mesh;
         H5File.read(TargetPtcl.DensityReducedGvecs, "/electrons/density/gvectors");
         int numG = TargetPtcl.DensityReducedGvecs.size();
 // Convert primitive G-vectors to supercell G-vectors
@@ -257,11 +255,8 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
         app_log() << "  Read " << numG << " density G-vectors.\n";
         for (int ispin = 0; ispin < NumSpins; ispin++)
         {
-          std::ostringstream density_r_path, density_g_path;
-          density_r_path << "/electrons/density/spin_" << ispin << "/density_r";
+          std::ostringstream density_g_path;
           density_g_path << "/electrons/density/spin_" << ispin << "/density_g";
-          H5File.readEntry(Density_r_DP, density_r_path.str());
-          TargetPtcl.Density_r = Density_r_DP;
           if (TargetPtcl.DensityReducedGvecs.size())
           {
             app_log() << "  EinsplineSetBuilder found density in the HDF5 file.\n";
@@ -282,48 +277,6 @@ void EinsplineSetBuilder::ReadOrbitalInfo_ESHDF(bool skipChecks)
                 for (int iG = 0; iG < density_G.size(); iG++)
                   TargetPtcl.Density_G[iG] += density_G[iG];
             }
-          }
-        }
-      }
-      //////////////////////////////////////////////////////////
-      // If the density has not been set in TargetPtcl, and   //
-      // the density is available, read it in and save it     //
-      // in TargetPtcl.                                       //
-      //////////////////////////////////////////////////////////
-      // FIXME:  add support for more than one spin potential
-      if (!TargetPtcl.VHXC_r[0].size())
-      {
-        TinyVector<int, 3> mesh;
-        H5File.readEntry(TargetPtcl.VHXCReducedGvecs, "/electrons/VHXC/gvectors");
-        int numG = TargetPtcl.VHXCReducedGvecs.size();
-// Convert primitive G-vectors to supercell G-vectors
-// Also, flip sign since ESHDF format uses opposite sign convention
-#pragma omp parallel for
-        for (int iG = 0; iG < numG; iG++)
-          TargetPtcl.VHXCReducedGvecs[iG] = -1 * dot(TileMatrix, TargetPtcl.VHXCReducedGvecs[iG]);
-        app_log() << "  Read " << numG << " VHXC G-vectors.\n";
-        for (int ispin = 0; ispin < NumSpins; ispin++)
-        {
-          Array<double, OHMMS_DIM> VHXC_r_DP;
-          std::ostringstream VHXC_r_path, VHXC_g_path;
-          VHXC_r_path << "/electrons/VHXC/spin_" << ispin << "/VHXC_r";
-          VHXC_g_path << "/electrons/VHXC/spin_" << ispin << "/VHXC_g";
-          H5File.readEntry(VHXC_r_DP, VHXC_r_path.str());
-          TargetPtcl.VHXC_r[ispin] = VHXC_r_DP;
-          if (TargetPtcl.VHXCReducedGvecs.size())
-          {
-            app_log() << "  EinsplineSetBuilder found VHXC in the HDF5 file.\n";
-            std::vector<std::complex<double>> VHXC_G_DP;
-            std::vector<ComplexType> VHXC_G;
-            H5File.read(VHXC_G_DP, VHXC_g_path.str());
-            VHXC_G.assign(VHXC_G_DP.begin(), VHXC_G_DP.end());
-            if (!VHXC_G.size())
-            {
-              app_error() << "  VHXC reduced G-vectors defined, but not the" << " VHXC.\n";
-              abort();
-            }
-            else
-              TargetPtcl.VHXC_G[ispin] = VHXC_G;
           }
         }
       }

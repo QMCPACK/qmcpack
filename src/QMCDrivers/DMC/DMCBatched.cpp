@@ -49,7 +49,7 @@ using PsiValue = TrialWaveFunction::PsiValue;
 DMCBatched::DMCBatched(const ProjectData& project_data,
                        QMCDriverInput&& qmcdriver_input,
                        UPtr<EstimatorManagerNew>&& estimator_manager,
-                       DMCDriverInput&& input,
+                       DMCInput&& input,
                        WalkerConfigurations& wc,
                        MCPopulation&& pop,
                        const RefVector<RandomBase<FullPrecRealType>>& rng_refs,

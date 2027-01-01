@@ -30,7 +30,6 @@
 
 namespace qmcplusplus
 {
-class TraceManager;
 class WalkerLogManager;
 /** @ingroup QMC
  * @brief Base class for update methods for each step
@@ -97,16 +96,12 @@ public:
    *
    * Update time-step variables to move walkers
    */
-  void resetRun(BranchEngineType* brancher,
-                EstimatorManagerBase* est,
-                TraceManager* traces,
-                const DriftModifierBase* driftmodifer);
+  void resetRun(BranchEngineType* brancher, EstimatorManagerBase* est, const DriftModifierBase* driftmodifer);
 
   void resetRun2(BranchEngineType* brancher,
-                EstimatorManagerBase* est,
-                TraceManager* traces,
-                WalkerLogCollector* wlog_collector_,
-                const DriftModifierBase* driftmodifer);
+                 EstimatorManagerBase* est,
+                 WalkerLogCollector* wlog_collector_,
+                 const DriftModifierBase* driftmodifer);
 
   inline RealType getTau()
   {
@@ -243,8 +238,6 @@ public:
   }
 
 public:
-  ///traces
-  TraceManager* Traces;
   WalkerLogCollector* wlog_collector;
 
 protected:

@@ -35,10 +35,10 @@ set(QMCDRIVERS
     WFOpt/LinearMethod.cpp
     WFOpt/ConjugateGradient.cpp
     WFOpt/Eigensolver.cpp
-    WFOpt/WFOptDriver.cpp
+    WFOpt/WFOpt.cpp
     WFOpt/NRCOptimization.cpp
     WFOpt/OutputMatrix.cpp
-    WFOpt/WFOptDriverInput.cpp
+    WFOpt/WFOptInput.cpp
     WFOpt/GradientTestInput.cpp
     WFOpt/GradientTest.cpp
     Optimizers/DescentEngine.cpp
@@ -52,7 +52,7 @@ set(QMCDRIVERS
     GreenFunctionModifiers/DriftModifierUNR.cpp
     VMC/VMCUpdatePbyP.cpp
     VMC/VMCUpdateAll.cpp
-    VMC/VMCDriverInput.cpp
+    VMC/VMCInput.cpp
     VMC/SOVMCUpdatePbyP.cpp
     VMC/SOVMCUpdateAll.cpp
     DMC/DMC.cpp
@@ -62,7 +62,7 @@ set(QMCDRIVERS
     DMC/DMCFactory.cpp
     DMC/DMCBatched.cpp
     DMC/L2Diffusion.cpp
-    DMC/DMCDriverInput.cpp
+    DMC/DMCInput.cpp
     DMC/DMCRefEnergy.cpp
     DMC/WalkerControlFactory.cpp
     DMC/WalkerReconfiguration.cpp

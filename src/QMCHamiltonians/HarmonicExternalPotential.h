@@ -26,19 +26,10 @@ struct HarmonicExternalPotential : public OperatorDependsOnlyOnParticleSet
   RealType energy;
   RealType length;
   PosType center;
-  const ParticleSet& Ps;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  ///single particle trace sample array
-  Array<TraceReal, 1>* V_sample;
-#endif
 
   //construction/destruction
-  HarmonicExternalPotential(ParticleSet& P) : Ps(P)
-  {
-    setEnergyDomain(POTENTIAL);
-    oneBodyQuantumDomain(P);
-  }
+  HarmonicExternalPotential(ParticleSet& P) {}
 
   ~HarmonicExternalPotential() override {}
 
@@ -51,26 +42,6 @@ struct HarmonicExternalPotential : public OperatorDependsOnlyOnParticleSet
   //functions for physical (hamiltonian component) estimator
   Return_t evaluate(ParticleSet& P) override;
 
-#if !defined(REMOVE_TRACEMANAGER)
-  //traces interface
-  void contributeParticleQuantities() override { request_.contribute_array(name_); }
-
-  void checkoutParticleQuantities(TraceManager& tm) override
-  {
-    streaming_particles_ = request_.streaming_array(name_);
-    if (streaming_particles_)
-      V_sample = tm.checkout_real<1>(name_, Ps);
-  }
-
-  void deleteParticleQuantities() override
-  {
-    if (streaming_particles_)
-      delete V_sample;
-  }
-
-  //  not really for interface, just collects traces
-  inline Return_t evaluate_sp(ParticleSet& P);
-#endif
 };
 } // namespace qmcplusplus
 #endif

@@ -30,7 +30,7 @@
 #include "QMCDrivers/GreenFunctionModifiers/DriftModifierUNR.h"
 #include "QMCDrivers/MCPopulation.h"
 #include "QMCDrivers/VMC/VMCBatched.h"
-#include "QMCDrivers/VMC/VMCDriverInput.h"
+#include "QMCDrivers/VMC/VMCInput.h"
 #include "QMCHamiltonians/BareKineticEnergy.h"
 #include "Utilities/FakeRandom.h"
 #include "Utilities/RandomGenerator.h"
@@ -72,7 +72,7 @@ VMCBatchedSummary VMCBatchedTest::runAllParticleNoDrift(int walkers_per_crowd)
   xmlNodePtr node = doc.getRoot();
   QMCDriverInput qmcdriver_input;
   qmcdriver_input.readXML(node);
-  VMCDriverInput vmcdriver_input;
+  VMCInput vmcdriver_input;
   vmcdriver_input.readXML(node);
   // The pool randomizes initial electron positions with the global RNG, before any crowd tasks run.
   Random.init(7919 + comm.rank());
@@ -232,7 +232,7 @@ void VMCBatchedTest::checkAllParticleBoundaryRejection(int invalid_particle)
     <parameter name="usedrift">no</parameter></qmc>)"));
   QMCDriverInput qmc_input;
   qmc_input.readXML(doc.getRoot());
-  VMCDriverInput vmc_input;
+  VMCInput vmc_input;
   vmc_input.readXML(doc.getRoot());
 
   Lattice lattice;

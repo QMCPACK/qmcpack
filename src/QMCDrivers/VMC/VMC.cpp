@@ -27,11 +27,6 @@
 #include "Utilities/qmc_common.h"
 //#define ENABLE_VMC_OMP_MASTER
 #include "Utilities/FairDivide.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 #include "WalkerLogManager.h"
 
 namespace qmcplusplus
@@ -64,9 +59,6 @@ void VMC::run()
   Estimators->start(nBlocks, RootName);
   for (int ip = 0; ip < NumThreads; ++ip)
     Movers[ip]->startRun(nBlocks, false);
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->startRun(nBlocks, traceClones);
-#endif
   wlog_manager_->startRun(getWalkerLogCollectorRefs());
 
   LoopTimer<> vmc_loop;
@@ -107,18 +99,12 @@ void VMC::run()
     //Estimators->accumulateCollectables(wClones,nSteps);
     CurrentStep += nSteps;
     Estimators->stopBlock(estimatorClones);
-#if !defined(REMOVE_TRACEMANAGER)
-    Traces->write_buffers(traceClones, block);
-#endif
     wlog_manager_->writeBuffers();
     recordBlock(block);
   } //block
   Estimators->stop(estimatorClones);
   for (int ip = 0; ip < NumThreads; ++ip)
     Movers[ip]->stopRun2();
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->stopRun();
-#endif
   wlog_manager_->stopRun();
   ///write samples to a file
   const bool dump_config = Period4CheckPoint >= 0;
@@ -151,7 +137,6 @@ void VMC::resetRun()
     movers_created = true;
     Movers.resize(NumThreads, nullptr);
     estimatorClones.resize(NumThreads, nullptr);
-    traceClones.resize(NumThreads, nullptr);
     wlog_collectors.resize(NumThreads);
 
     // hdf_archive::hdf_archive() is not thread-safe
@@ -163,9 +148,6 @@ void VMC::resetRun()
     {
       std::ostringstream os;
       estimatorClones[ip]->setCollectionMode(false);
-#if !defined(REMOVE_TRACEMANAGER)
-      traceClones[ip] = Traces->makeClone();
-#endif
       wlog_collectors[ip] = wlog_manager_->makeCollector();
       hClones[ip]->setRandomGenerator(rngs_[ip].get());
       if (W.isSpinor())
@@ -196,14 +178,6 @@ void VMC::resetRun()
         app_log() << os.str() << std::endl;
     }
   }
-#if !defined(REMOVE_TRACEMANAGER)
-  else
-  {
-#pragma omp parallel for
-    for (int ip = 0; ip < NumThreads; ++ip)
-      traceClones[ip]->transfer_state_from(*Traces);
-  }
-#endif
   if (qmc_driver_mode[QMC_UPDATE_MODE])
   {
     app_log() << "  Using Particle by Particle moves" << std::endl;
@@ -246,8 +220,7 @@ void VMC::resetRun()
   {
     //int ip=omp_get_thread_num();
     Movers[ip]->put(qmcNode);
-    //Movers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
-    Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], traceClones[ip], wlog_collectors[ip].get(),
+    Movers[ip]->resetRun2(branchEngine.get(), estimatorClones[ip], wlog_collectors[ip].get(),
                           DriftModifier);
     if (qmc_driver_mode[QMC_UPDATE_MODE])
       Movers[ip]->initWalkersForPbyP(W.begin() + wPerRank[ip], W.begin() + wPerRank[ip + 1]);

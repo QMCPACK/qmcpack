@@ -161,12 +161,5 @@ void ParticleSet::applyMinimumImage(ParticlePos& pinout) const
     getLattice().applyMinimumImage(pinout[i]);
 }
 
-void ParticleSet::convert2UnitInBox(const ParticlePos& pin, ParticlePos& pout)
-{
-  pout.setUnit(PosUnit::Lattice);
-  convert2Unit(pin, pout); // convert to crystalline unit
-  put2box(pout);
-}
-
 
 } // namespace qmcplusplus

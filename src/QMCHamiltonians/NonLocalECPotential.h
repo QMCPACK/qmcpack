@@ -50,11 +50,6 @@ public:
 
   std::string getClassName() const override { return "NonLocalECPotential"; }
 
-#if !defined(REMOVE_TRACEMANAGER)
-  void contributeParticleQuantities() override;
-  void checkoutParticleQuantities(TraceManager& tm) override;
-  void deleteParticleQuantities() override;
-#endif
 
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
   Return_t evaluateDeterministic(TrialWaveFunction& psi, ParticleSet& P) override;
@@ -195,11 +190,6 @@ private:
   const std::unique_ptr<VirtualParticleSet> vp_;
   ///index of distance table for the ion-el pair
   int myTableIndex;
-#if !defined(REMOVE_TRACEMANAGER)
-  ///target particle set metadata for trace checkout
-  const std::string peln_parent_name_;
-  const int num_elns_;
-#endif
   ///neighbor lists for marking electrons touched by T-moves
   NeighborListsForPseudo neighbor_lists;
   ///ture if an electron is affected by other electrons moved by T-moves
@@ -208,12 +198,6 @@ private:
   ParticleSet::ParticlePos PulayTerm;
   /// Tmove data collected for all the electrons
   std::vector<NonLocalData> tmove_xy_all_;
-#if !defined(REMOVE_TRACEMANAGER)
-  ///single particle trace samples
-
-  Array<TraceReal, 1>* Ve_sample;
-  Array<TraceReal, 1>* Vi_sample;
-#endif
   ///NLPP job list of ion-electron pairs by spin group
   std::vector<std::vector<NLPPJob<Real>>> nlpp_jobs;
   /// mult walker shared resource

@@ -62,10 +62,6 @@ QMCMain::QMCMain(Communicate& c)
       qmc_system_(nullptr),
       first_qmc_(true),
       walker_logs_xml_(NULL)
-#if !defined(REMOVE_TRACEMANAGER)
-      ,
-      traces_xml_(NULL)
-#endif
 {
   app_summary() << "================================================================\n"
                 << "                        QMCPACK " << QMCPACK_VERSION_MAJOR << "." << QMCPACK_VERSION_MINOR << "."
@@ -443,12 +439,6 @@ bool QMCMain::validateXML()
       InitMolecularSystem moinit(*particle_set_pool_);
       moinit.put(cur);
     }
-#if !defined(REMOVE_TRACEMANAGER)
-    else if (cname == "traces")
-    {
-      traces_xml_ = cur;
-    }
-#endif
     else if (cname == "walkerlogs")
     {
       walker_logs_xml_ = cur;
@@ -581,9 +571,6 @@ bool QMCMain::runQMC(xmlNodePtr cur, bool reuse)
     // So put walkers is an exceptional call. This code does not tell a useful
     // story of a QMCDriver's life.
     qmc_driver->putWalkers(walker_set_in_);
-#if !defined(REMOVE_TRACEMANAGER)
-    qmc_driver->putTraces(traces_xml_);
-#endif
     qmc_driver->putWalkerLogs(walker_logs_xml_);
     {
       ScopedTimer qmc_run_timer(createGlobalTimer(qmc_driver->getEngineName(), timer_level_coarse));

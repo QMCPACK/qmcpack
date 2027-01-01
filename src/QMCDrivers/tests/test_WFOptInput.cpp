@@ -11,36 +11,36 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include <catch2/catch_test_macros.hpp>
 
-#include "QMCDrivers/WFOpt/WFOptDriverInput.h"
+#include "QMCDrivers/WFOpt/WFOptInput.h"
 #include "QMCDrivers/tests/ValidQMCInputSections.h"
 #include "OhmmsData/Libxml2Doc.h"
 
 namespace qmcplusplus
 {
-TEST_CASE("WFOptDriverInput Instantiation", "[drivers]") { WFOptDriverInput driver_input; }
+TEST_CASE("WFOptInput Instantiation", "[drivers]") { WFOptInput driver_input; }
 
-TEST_CASE("WFOptDriverInput readXML", "[drivers]")
+TEST_CASE("WFOptInput readXML", "[drivers]")
 {
   auto xml_test = [](const char* driver_xml) {
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(driver_xml));
     xmlNodePtr node = doc.getRoot();
-    WFOptDriverInput wfoptdriver_input;
-    wfoptdriver_input.readXML(node);
+    WFOptInput wfopt_input;
+    wfopt_input.readXML(node);
 
-    if (wfoptdriver_input.get_opt_method() == "")
+    if (wfopt_input.get_opt_method() == "")
     {
-      REQUIRE(wfoptdriver_input.get_opt_num_crowds() == 0);
-      REQUIRE(wfoptdriver_input.get_opt_crowd_size() == 1);
+      REQUIRE(wfopt_input.get_opt_num_crowds() == 0);
+      REQUIRE(wfopt_input.get_opt_crowd_size() == 1);
     }
-    else if (wfoptdriver_input.get_opt_method() == "test")
+    else if (wfopt_input.get_opt_method() == "test")
     {
-      REQUIRE(wfoptdriver_input.get_opt_num_crowds() == 4);
-      REQUIRE(wfoptdriver_input.get_opt_crowd_size() == 8);
+      REQUIRE(wfopt_input.get_opt_num_crowds() == 4);
+      REQUIRE(wfopt_input.get_opt_crowd_size() == 8);
     }
     else
     {
-      app_log() << "Unknown opt method: " << wfoptdriver_input.get_opt_method() << std::endl;
+      app_log() << "Unknown opt method: " << wfopt_input.get_opt_method() << std::endl;
       REQUIRE(false); // optimizer method name not one of the two options
     }
   };

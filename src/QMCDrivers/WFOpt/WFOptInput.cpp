@@ -10,13 +10,13 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-#include "WFOptDriverInput.h"
+#include "WFOptInput.h"
 #include "io/OhmmsData/libxmldefs.h"
 
 
 namespace qmcplusplus
 {
-void WFOptDriverInput::readXML(xmlNodePtr xml_input)
+void WFOptInput::readXML(xmlNodePtr xml_input)
 {
   ParameterSet parameter_set;
   parameter_set.add(opt_crowd_size_, "opt_crowd_size");

@@ -48,11 +48,7 @@ void CSVMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
   RealType tau_over_mass = std::sqrt(Tau * MassInvS[0]);
 
   if (!W.makeMoveAllParticles(thisWalker, deltaR, tau_over_mass))
-  {
-    for (int ipsi = 0; ipsi < nPsi; ipsi++)
-      H1[ipsi]->rejectedMove(W, thisWalker);
     return;
-  }
 
   //Evaluate Psi and graidients and laplacians
   //\f$\sum_i \ln(|psi_i|)\f$ and catching the sign separately
@@ -88,8 +84,6 @@ void CSVMCUpdateAll::advanceWalker(Walker_t& thisWalker, bool recompute)
   {
     thisWalker.Age++;
     ++nReject;
-    for (int ipsi = 0; ipsi < nPsi; ipsi++)
-      H1[ipsi]->rejectedMove(W, thisWalker);
   }
   else
   {
@@ -136,11 +130,7 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
   RealType tau_over_mass = std::sqrt(Tau * MassInvS[0]);
 
   if (!W.makeMoveAllParticlesWithDrift(thisWalker, drift, deltaR, SqrtTauOverMass))
-  {
-    for (int ipsi = 1; ipsi < nPsi; ipsi++)
-      H1[ipsi]->rejectedMove(W, thisWalker);
     return;
-  }
 
 
   RealType logGf = -0.5 * Dot(deltaR, deltaR);
@@ -186,8 +176,6 @@ void CSVMCUpdateAllWithDrift::advanceWalker(Walker_t& thisWalker, bool recompute
   {
     thisWalker.Age++;
     ++nReject;
-    for (int ipsi = 1; ipsi < nPsi; ipsi++)
-      H1[ipsi]->rejectedMove(W, thisWalker);
   }
   else
   {

@@ -9,13 +9,13 @@
 // File created by: Peter Doak, doakpw@ornl.gov, Oak Ridge National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
 
-#include "DMCDriverInput.h"
+#include "DMCInput.h"
 
 namespace qmcplusplus
 {
-DMCDriverInput::DMCDriverInput(int walkers_per_rank) {}
+DMCInput::DMCInput(int walkers_per_rank) {}
 
-void DMCDriverInput::readXML(xmlNodePtr node)
+void DMCInput::readXML(xmlNodePtr node)
 {
   ParameterSet parameter_set_;
   std::string reconfig_str;
@@ -71,6 +71,6 @@ void DMCDriverInput::readXML(xmlNodePtr node)
     refenergy_update_scheme_ = DMCRefEnergyScheme::LIMITED_HISTORY;
 }
 
-std::ostream& operator<<(std::ostream& o_stream, const DMCDriverInput& dmci) { return o_stream; }
+std::ostream& operator<<(std::ostream& o_stream, const DMCInput& dmci) { return o_stream; }
 
 } // namespace qmcplusplus

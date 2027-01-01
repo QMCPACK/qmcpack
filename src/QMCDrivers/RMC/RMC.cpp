@@ -25,11 +25,6 @@
 #include "Particle/Reptile.h"
 #include "Utilities/FairDivide.h"
 #include "Utilities/RunTimeManager.h"
-#if !defined(REMOVE_TRACEMANAGER)
-#include "Estimators/TraceManager.h"
-#else
-using TraceManager = int;
-#endif
 
 
 namespace qmcplusplus
@@ -72,9 +67,6 @@ void RMC::run()
   Estimators->start(nBlocks, RootName);
   for (int ip = 0; ip < NumThreads; ++ip)
     Movers[ip]->startRun(nBlocks, false);
-#if !defined(REMOVE_TRACEMANAGER)
-  Traces->startRun(nBlocks, traceClones);
-#endif
   const bool has_collectables = W.Collectables.size();
 
   LoopTimer<> rmc_loop;
@@ -199,7 +191,6 @@ void RMC::resetRun()
   {
     Movers.resize(NumThreads, nullptr);
     estimatorClones.resize(NumThreads, nullptr);
-    traceClones.resize(NumThreads, nullptr);
     Rng.resize(NumThreads);
     branchEngine->initReptile(W);
 
@@ -213,9 +204,6 @@ void RMC::resetRun()
       std::ostringstream os;
       estimatorClones[ip]->setCollectionMode(false);
       Rng[ip] = RandomNumberControl::Children[ip]->makeClone();
-#if !defined(REMOVE_TRACEMANAGER)
-      traceClones[ip] = Traces->makeClone();
-#endif
       hClones[ip]->setRandomGenerator(Rng[ip].get());
       if (qmc_driver_mode[QMC_UPDATE_MODE])
       {
@@ -233,22 +221,12 @@ void RMC::resetRun()
         app_log() << os.str() << std::endl;
     }
   }
-#if !defined(REMOVE_TRACEMANAGER)
-  else
-  {
-#pragma omp parallel for
-    for (int ip = 0; ip < NumThreads; ++ip)
-    {
-      traceClones[ip]->transfer_state_from(*Traces);
-    }
-  }
-#endif
   app_log().flush();
 #pragma omp parallel for
   for (int ip = 0; ip < NumThreads; ++ip)
   {
     Movers[ip]->put(qmcNode);
-    Movers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], traceClones[ip], DriftModifier);
+    Movers[ip]->resetRun(branchEngine.get(), estimatorClones[ip], DriftModifier);
 
     wClones[ip]->reptile    = W.ReptileList[ip].get();
     wClones[ip]->activeBead = 0;

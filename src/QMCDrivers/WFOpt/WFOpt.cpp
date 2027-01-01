@@ -16,7 +16,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 
-#include "WFOptDriver.h"
+#include "WFOpt.h"
 #include "Host/ScopedStreamFormat.h"
 #include "Particle/HDFWalkerIO.h"
 #include "OhmmsData/AttributeSet.h"
@@ -49,9 +49,9 @@ namespace qmcplusplus
 using MatrixOperators::product;
 
 
-WFOptDriver::WFOptDriver(const ProjectData& project_data,
+WFOpt::WFOpt(const ProjectData& project_data,
                          QMCDriverInput&& qmcdriver_input,
-                         VMCDriverInput&& vmcdriver_input,
+                         VMCInput&& vmcdriver_input,
                          WalkerConfigurations& wc,
                          MCPopulation&& population,
                          TrialWaveFunction& trial_wf,
@@ -65,9 +65,9 @@ WFOptDriver::WFOptDriver(const ProjectData& project_data,
           wc,
           std::move(population),
           rng_refs,
-          "WFOptDriver::",
+          "WFOpt::",
           comm,
-          "WFOptDriver"),
+          "WFOpt"),
       Max_iterations(1),
       param_tol(1e-4),
       svd_tol_(1e-8),
@@ -92,14 +92,14 @@ WFOptDriver::WFOptDriver(const ProjectData& project_data,
       output_matrices_initialized_(false),
       freeze_parameters_(false),
       use_line_search_(false),
-      initialize_timer_(createGlobalTimer("WFOptDriver::Initialize", timer_level_medium)),
-      generate_samples_timer_(createGlobalTimer("WFOptDriver::generateSamples", timer_level_medium)),
-      build_olv_ham_timer_(createGlobalTimer("WFOptDriver::build_ovl_ham_matrix", timer_level_medium)),
-      invert_olvmat_timer_(createGlobalTimer("WFOptDriver::invert_ovlMat", timer_level_medium)),
-      eigenvalue_timer_(createGlobalTimer("WFOptDriver::Eigenvalue", timer_level_medium)),
-      line_min_timer_(createGlobalTimer("WFOptDriver::Line_Minimization", timer_level_medium)),
-      cost_function_timer_(createGlobalTimer("WFOptDriver::CostFunction", timer_level_medium)),
-      sr_solver_timer_(createGlobalTimer("WFOptDriver::StochasticReconfiguration", timer_level_medium)),
+      initialize_timer_(createGlobalTimer("WFOpt::Initialize", timer_level_medium)),
+      generate_samples_timer_(createGlobalTimer("WFOpt::generateSamples", timer_level_medium)),
+      build_olv_ham_timer_(createGlobalTimer("WFOpt::build_ovl_ham_matrix", timer_level_medium)),
+      invert_olvmat_timer_(createGlobalTimer("WFOpt::invert_ovlMat", timer_level_medium)),
+      eigenvalue_timer_(createGlobalTimer("WFOpt::Eigenvalue", timer_level_medium)),
+      line_min_timer_(createGlobalTimer("WFOpt::Line_Minimization", timer_level_medium)),
+      cost_function_timer_(createGlobalTimer("WFOpt::CostFunction", timer_level_medium)),
+      sr_solver_timer_(createGlobalTimer("WFOpt::StochasticReconfiguration", timer_level_medium)),
       wfNode(NULL),
       trial_wf_(trial_wf),
       vmcdriver_input_(vmcdriver_input),
@@ -126,9 +126,9 @@ WFOptDriver::WFOptDriver(const ProjectData& project_data,
 }
 
 /** Clean up the vector */
-WFOptDriver::~WFOptDriver() = default;
+WFOpt::~WFOpt() = default;
 
-void WFOptDriver::start()
+void WFOpt::start()
 {
   generateSamples();
 
@@ -153,7 +153,7 @@ void WFOptDriver::start()
   }
 }
 
-void WFOptDriver::descent_start()
+void WFOpt::descent_start()
 {
   app_log() << "entering descent_start function" << std::endl;
   DescentEngineHandle handle(*descentEngineObj);
@@ -186,14 +186,14 @@ void WFOptDriver::descent_start()
 }
 
 
-void WFOptDriver::finish()
+void WFOpt::finish()
 {
   if (optTarget->reportH5)
     optTarget->reportParametersH5();
   optTarget->reportParameters();
 }
 
-void WFOptDriver::generateSamples()
+void WFOpt::generateSamples()
 {
   ScopedTimer local(generate_samples_timer_);
   app_log() << std::endl
@@ -212,7 +212,7 @@ void WFOptDriver::generateSamples()
   optTarget->setRootName(get_root_name());
 }
 
-void WFOptDriver::run()
+void WFOpt::run()
 {
   if (do_output_matrices_csv_ && !output_matrices_initialized_)
   {
@@ -238,7 +238,7 @@ void WFOptDriver::run()
     previous_linear_methods_run();
 }
 
-void WFOptDriver::test_run()
+void WFOpt::test_run()
 {
   // generate samples and compute weights, local energies, and derivative vectors
   start();
@@ -248,7 +248,7 @@ void WFOptDriver::test_run()
   finish();
 }
 
-void WFOptDriver::previous_linear_methods_run()
+void WFOpt::previous_linear_methods_run()
 {
   start();
   bool Valid(true);
@@ -275,7 +275,7 @@ void WFOptDriver::previous_linear_methods_run()
   };
 
   LoopTimer<> cycle_timer;
-  LoopRunTimeControl<> runtime_control(run_time_manager, project_data_, "WFOptDriver",
+  LoopRunTimeControl<> runtime_control(run_time_manager, project_data_, "WFOpt",
                                        "optimization iteration", myComm);
   while (Total_iterations < Max_iterations)
   {
@@ -467,7 +467,7 @@ void WFOptDriver::previous_linear_methods_run()
       app_log().flush();
       if (failedTries > 20)
         break;
-      //APP_ABORT("WFOptDriver::run TOO MANY FAILURES");
+      //APP_ABORT("WFOpt::run TOO MANY FAILURES");
     }
 
     if (acceptedOneMove)
@@ -493,7 +493,7 @@ void WFOptDriver::previous_linear_methods_run()
 * @param q current xmlNode
 * @return true if successful
 */
-void WFOptDriver::process(xmlNodePtr q)
+void WFOpt::process(xmlNodePtr q)
 {
   std::string vmcMove("pbyp");
   std::string ReportToH5("no");
@@ -565,7 +565,7 @@ void WFOptDriver::process(xmlNodePtr q)
   processOptXML(q, vmcMove, ReportToH5 == "yes");
 }
 
-bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
+bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
 {
   m_param.put(opt_xml);
 
@@ -583,25 +583,25 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
   if (use_subspace)
   {
     if (shift_i_input < 0.0)
-      throw std::runtime_error("shift_i must be non-negative for eigensolver=\"subspace\" in WFOptDriver::put");
+      throw std::runtime_error("shift_i must be non-negative for eigensolver=\"subspace\" in WFOpt::put");
   }
   else if (shift_i_input <= 0.0)
-    throw std::runtime_error("shift_i must be positive in WFOptDriver::put");
+    throw std::runtime_error("shift_i must be positive in WFOpt::put");
   if (shift_s_input <= 0.0)
-    throw std::runtime_error("shift_s must be positive in WFOptDriver::put");
+    throw std::runtime_error("shift_s must be positive in WFOpt::put");
   if (svd_tol_ < 0.0)
-    throw std::runtime_error("svd_tol must be non-negative in WFOptDriver::put");
+    throw std::runtime_error("svd_tol must be non-negative in WFOpt::put");
   if (use_subspace && svd_tol_ >= 1.0)
   {
     ScopedStreamFormat fmt_guard(app_log());
-    app_warning() << std::scientific << std::setprecision(1) << "WFOptDriver: svd_tol = " << svd_tol_
+    app_warning() << std::scientific << std::setprecision(1) << "WFOpt: svd_tol = " << svd_tol_
                   << " >= 1.0 will truncate most or all overlap eigenmodes in eigensolver=\"subspace\"."
                   << std::endl;
   }
   if (min_c0_ < 0.0 || min_c0_ > 1.0)
-    throw std::runtime_error("min_c0 must be in [0, 1] in WFOptDriver::put");
+    throw std::runtime_error("min_c0 must be in [0, 1] in WFOpt::put");
   if (min_overlap_neff_ <= 0.0)
-    throw std::runtime_error("min_overlap_neff must be positive in WFOptDriver::put");
+    throw std::runtime_error("min_overlap_neff must be positive in WFOpt::put");
 
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
@@ -628,7 +628,7 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
 
   // Explicitly copy the driver input objects since they will be used to instantiate the VMCEngine repeatedly.
   QMCDriverInput qmcdriver_input_copy = qmcdriver_input_;
-  VMCDriverInput vmcdriver_input_copy = vmcdriver_input_;
+  VMCInput vmcdriver_input_copy = vmcdriver_input_;
   qmcdriver_input_copy.readXML(opt_xml);
   vmcdriver_input_copy.readXML(opt_xml);
 
@@ -657,7 +657,7 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
     if (min_overlap_neff_ >= static_cast<FullPrecRealType>(total_samples))
     {
       std::ostringstream msg;
-      msg << "WFOptDriver: min_overlap_neff (" << min_overlap_neff_ << ") must be less than total samples ("
+      msg << "WFOpt: min_overlap_neff (" << min_overlap_neff_ << ") must be less than total samples ("
           << total_samples << ") for eigensolver=\"subspace\". Increase samples or reduce min_overlap_neff.";
       throw UniformCommunicateError(msg.str());
     }
@@ -682,7 +682,7 @@ bool WFOptDriver::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, 
 
   return success;
 }
-void WFOptDriver::one_shift_run()
+void WFOpt::one_shift_run()
 {
   // ensure the cost function is set to compute derivative vectors
   optTarget->setneedGrads(true);
@@ -966,7 +966,7 @@ void WFOptDriver::one_shift_run()
   finish();
 }
 
-void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
+void WFOpt::stochastic_reconfiguration_conjugate_gradient()
 {
   app_log() << std::endl
             << "*****************************************************************************" << std::endl
@@ -1119,7 +1119,7 @@ void WFOptDriver::stochastic_reconfiguration_conjugate_gradient()
 }
 
 //Function for optimizing using gradient descent
-void WFOptDriver::descent_run()
+void WFOpt::descent_run()
 {
   descent_start();
 

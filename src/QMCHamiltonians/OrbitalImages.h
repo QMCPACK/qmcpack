@@ -224,9 +224,6 @@ public:
   ///hijack estimator evaluate to evaluate and write all orbitals
   Return_t evaluate(TrialWaveFunction& psi, ParticleSet& P) override;
 
-  //optional standard interface
-  //void getRequiredTraces(TraceManager& tm);
-
   //required for Collectables interface
   void addObservables(PropertySetType& plist, BufferType& olist) override {}
   void registerCollectables(std::vector<ObservableHelper>& h5desc, hdf_archive& file) const override {}
@@ -234,11 +231,6 @@ public:
   //should be empty for Collectables interface
   void setObservables(PropertySetType& plist) override {}
   void setParticlePropertyList(PropertySetType& plist, int offset) override {}
-#if !defined(REMOVE_TRACEMANAGER)
-  void checkout_scalar_arrays(TraceManager& tm) {}
-  void collect_scalar_samples() {}
-  void delete_scalar_arrays() {}
-#endif
 
   //obsolete?
   bool get(std::ostream& os) const override { return false; }

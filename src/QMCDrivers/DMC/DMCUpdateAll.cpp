@@ -162,10 +162,7 @@ void DMCUpdateAllWithKill::advanceWalker(Walker_t& thisWalker, bool recompute)
   makeGaussRandomWithEngine(deltaR, RandomGen);
   //if(!W.makeMoveAllParticlesWithDrift(thisWalker,drift,deltaR, m_sqrttau))
   if (!W.makeMoveAllParticlesWithDrift(thisWalker, drift, deltaR, SqrtTauOverMass))
-  {
-    H.rejectedMove(W, thisWalker);
     return;
-  }
   //save old local energy
   RealType eold = thisWalker.Properties(WP::LOCALENERGY);
   RealType enew = eold;
@@ -197,7 +194,6 @@ void DMCUpdateAllWithKill::advanceWalker(Walker_t& thisWalker, bool recompute)
       thisWalker.Age++;
       thisWalker.Properties(WP::R2ACCEPTED) = 0.0;
       thisWalker.Properties(WP::R2PROPOSED) = rr_proposed;
-      H.rejectedMove(W, thisWalker);
     }
     else
     {
