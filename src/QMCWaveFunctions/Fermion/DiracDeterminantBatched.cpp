@@ -112,7 +112,7 @@ struct DiracDeterminantBatched<PL, VT, FPVT>::DiracDeterminantBatchedMultiWalker
   /// multi walker of spingrads
   std::vector<Value> spingrad_new_local;
   /// mw spin gradients of orbitals, matrix is [nw][norb]
-  OffloadMatrix<ComplexType> mw_dspin;
+  OffloadMatrix<Complex> mw_dspin;
   /// reference to per DDB psiMinvs in a crowd
   RefVector<DualMatrix<Value>> psiMinv_refs;
   /// delayed update engine, crowd scope, holds the data of all the walkers.
@@ -141,7 +141,8 @@ DiracDeterminantBatched<PL, VT, FPVT>::DiracDeterminantBatched(SPOSet& phi,
       D2HTimer(createGlobalTimer("DiracDeterminantBatched::D2H", timer_level_fine)),
       H2DTimer(createGlobalTimer("DiracDeterminantBatched::H2D", timer_level_fine))
 {
-  static_assert(std::is_same<SPOSet::ValueType, typename UpdateEngineSelector<PL, VT>::Engine::Value>::value);
+  static_assert(std::is_same_v<SPOSet::SPValue, typename UpdateEngineSelector<PL, VT>::Engine::Value> ||
+                std::is_same_v<SPOSet::DPValue, typename UpdateEngineSelector<PL, VT>::Engine::Value>);
   resize(NumPtcls, NumPtcls);
 
 #ifndef QMC_COMPLEX
@@ -222,12 +223,16 @@ void DiracDeterminantBatched<PL, VT, FPVT>::resize(int nel, int morb)
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL, VT, FPVT>::evalGrad(ParticleSet& P,
-                                                                                                     int iat)
+typename DiracDeterminantBatched<PL, VT, FPVT>::GradType DiracDeterminantBatched<PL, VT, FPVT>::evalGrad(
+    ParticleSet& P,
+    int iat)
 {
   ScopedTimer local_timer(RatioTimer);
   const int WorkingIndex = iat - FirstIndex;
-  Grad g                 = simd::dot(psiMinv_[WorkingIndex], dpsiM[WorkingIndex], NumOrbitals);
+  Grad g_vt              = simd::dot(psiMinv_[WorkingIndex], dpsiM[WorkingIndex], NumOrbitals);
+  GradType g;
+  for (int d = 0; d < DIM; ++d)
+    g[d] = static_cast<ValueType>(g_vt[d]);
   return g;
 }
 
@@ -235,7 +240,7 @@ template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminantBatched<PL, VT, FPVT>::mw_evalGrad(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                                         const RefVectorWithLeader<ParticleSet>& p_list,
                                                         int iat,
-                                                        std::vector<Grad>& grad_now) const
+                                                        std::vector<GradType>& grad_now) const
 {
   assert(this == &wfc_list.getLeader());
   auto& wfc_leader = wfc_list.getCastedLeader<DiracDeterminantBatched<PL, VT, FPVT>>();
@@ -259,7 +264,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evalGrad(const RefVectorWithLeade
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL, VT, FPVT>::evalGradWithSpin(
+typename DiracDeterminantBatched<PL, VT, FPVT>::GradType DiracDeterminantBatched<PL, VT, FPVT>::evalGradWithSpin(
     ParticleSet& P,
     int iat,
     ComplexType& spingrad)
@@ -267,8 +272,11 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL,
   phi_.evaluate_spin(P, iat, psiV_host_view, dspin_psiV_host_view);
   ScopedTimer local_timer(RatioTimer);
   const int WorkingIndex = iat - FirstIndex;
-  Grad g                 = simd::dot(psiMinv_[WorkingIndex], dpsiM[WorkingIndex], NumOrbitals);
-  ComplexType spin_g     = simd::dot(psiMinv_[WorkingIndex], dspin_psiV.data(), NumOrbitals);
+  Grad g_vt              = simd::dot(psiMinv_[WorkingIndex], dpsiM[WorkingIndex], NumOrbitals);
+  GradType g;
+  for (int d = 0; d < DIM; ++d)
+    g[d] = static_cast<ValueType>(g_vt[d]);
+  ComplexType spin_g = static_cast<ComplexType>(simd::dot(psiMinv_[WorkingIndex], dspin_psiV.data(), NumOrbitals));
   spingrad += spin_g;
   return g;
 }
@@ -278,7 +286,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evalGradWithSpin(
     const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
     const RefVectorWithLeader<ParticleSet>& p_list,
     int iat,
-    std::vector<Grad>& grad_now,
+    std::vector<GradType>& grad_now,
     std::vector<ComplexType>& spingrad_now) const
 {
   assert(this == &wfc_list.getLeader());
@@ -296,8 +304,8 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evalGradWithSpin(
   //mw_evaluateVGLWithSpin call below and just use the stored spin gradients.
   //May revisit this in the future.
   RefVectorWithLeader<SPOSet> phi_list(phi_);
-  RefVector<SPOSet::ValueVector> psi_v_list, lap_v_list;
-  RefVector<SPOSet::GradVector> grad_v_list;
+  RefVector<Vector<Value>> psi_v_list, lap_v_list;
+  RefVector<Vector<Grad>> grad_v_list;
   for (int iw = 0; iw < wfc_list.size(); iw++)
   {
     auto& det = wfc_list.getCastedElement<DiracDeterminantBatched<PL, VT, FPVT>>(iw);
@@ -321,15 +329,24 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evalGradWithSpin(
     dpsiM_row_list[iw] = det.psiM_vgl.device_data() + psiM_vgl.capacity() + NumOrbitals * WorkingIndex * DIM;
   }
 
-  mw_res.det_engine.mw_evalGradWithSpin(mw_res.psiMinv_refs, dpsiM_row_list, mw_dspin, WorkingIndex, grad_now,
-                                    spingrad_now);
+  if constexpr (std::is_same_v<Complex, ComplexType>)
+    mw_res.det_engine.mw_evalGradWithSpin(mw_res.psiMinv_refs, dpsiM_row_list, mw_dspin, WorkingIndex, grad_now,
+                                          spingrad_now);
+  else
+  {
+    std::vector<Complex> spingrad_local(nw);
+    mw_res.det_engine.mw_evalGradWithSpin(mw_res.psiMinv_refs, dpsiM_row_list, mw_dspin, WorkingIndex, grad_now,
+                                          spingrad_local);
+    for (int iw = 0; iw < nw; ++iw)
+      spingrad_now[iw] = static_cast<ComplexType>(spingrad_local[iw]);
+  }
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
 typename DiracDeterminantBatched<PL, VT, FPVT>::PsiValue DiracDeterminantBatched<PL, VT, FPVT>::ratioGrad(
     ParticleSet& P,
     int iat,
-    Grad& grad_iat)
+    GradType& grad_iat)
 {
   UpdateMode = ORB_PBYP_PARTIAL;
 
@@ -340,10 +357,12 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::PsiValue DiracDeterminantBatched
 
   {
     ScopedTimer local_timer(RatioTimer);
-    const int WorkingIndex = iat - FirstIndex;
-    curRatio               = simd::dot(psiMinv_[WorkingIndex], psiV.data(), NumOrbitals);
-    grad_iat += static_cast<Value>(static_cast<PsiValue>(1.0) / curRatio) *
-        simd::dot(psiMinv_[WorkingIndex], dpsiV.data(), NumOrbitals);
+    const int WorkingIndex    = iat - FirstIndex;
+    curRatio                  = static_cast<PsiValue>(simd::dot(psiMinv_[WorkingIndex], psiV.data(), NumOrbitals));
+    const ValueType inv_ratio = static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio);
+    const Grad dg             = simd::dot(psiMinv_[WorkingIndex], dpsiV.data(), NumOrbitals);
+    for (int d = 0; d < DIM; ++d)
+      grad_iat[d] += inv_ratio * static_cast<ValueType>(dg[d]);
   }
   return curRatio;
 }
@@ -353,7 +372,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_ratioGrad(const RefVectorWithLead
                                                          const RefVectorWithLeader<ParticleSet>& p_list,
                                                          int iat,
                                                          std::vector<PsiValue>& ratios,
-                                                         std::vector<Grad>& grad_new) const
+                                                         std::vector<GradType>& grad_new) const
 {
   assert(this == &wfc_list.getLeader());
   auto& wfc_leader     = wfc_list.getCastedLeader<DiracDeterminantBatched<PL, VT, FPVT>>();
@@ -389,8 +408,9 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_ratioGrad(const RefVectorWithLead
   {
     auto& det      = wfc_list.getCastedElement<DiracDeterminantBatched<PL, VT, FPVT>>(iw);
     det.UpdateMode = ORB_PBYP_PARTIAL;
-    ratios[iw] = det.curRatio = ratios_local[iw];
-    grad_new[iw] += grad_new_local[iw];
+    ratios[iw] = det.curRatio = static_cast<PsiValue>(ratios_local[iw]);
+    for (int d = 0; d < DIM; ++d)
+      grad_new[iw][d] += static_cast<ValueType>(grad_new_local[iw][d]);
   }
 }
 
@@ -400,7 +420,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_ratioGradWithSpin(
     const RefVectorWithLeader<ParticleSet>& p_list,
     int iat,
     std::vector<PsiValue>& ratios,
-    std::vector<Grad>& grad_new,
+    std::vector<GradType>& grad_new,
     std::vector<ComplexType>& spingrad_new) const
 {
   assert(this == &wfc_list.getLeader());
@@ -439,9 +459,10 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_ratioGradWithSpin(
   {
     auto& det      = wfc_list.getCastedElement<DiracDeterminantBatched<PL, VT, FPVT>>(iw);
     det.UpdateMode = ORB_PBYP_PARTIAL;
-    ratios[iw] = det.curRatio = ratios_local[iw];
-    grad_new[iw] += grad_new_local[iw];
-    spingrad_new[iw] += spingrad_new_local[iw];
+    ratios[iw] = det.curRatio = static_cast<PsiValue>(ratios_local[iw]);
+    for (int d = 0; d < DIM; ++d)
+      grad_new[iw][d] += static_cast<ValueType>(grad_new_local[iw][d]);
+    spingrad_new[iw] += static_cast<ComplexType>(spingrad_new_local[iw]);
   }
 }
 
@@ -449,7 +470,7 @@ template<PlatformKind PL, typename VT, typename FPVT>
 typename DiracDeterminantBatched<PL, VT, FPVT>::PsiValue DiracDeterminantBatched<PL, VT, FPVT>::ratioGradWithSpin(
     ParticleSet& P,
     int iat,
-    Grad& grad_iat,
+    GradType& grad_iat,
     ComplexType& spingrad_iat)
 {
   UpdateMode = ORB_PBYP_PARTIAL;
@@ -461,12 +482,13 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::PsiValue DiracDeterminantBatched
 
   {
     ScopedTimer local_timer(RatioTimer);
-    const int WorkingIndex = iat - FirstIndex;
-    curRatio               = simd::dot(psiMinv_[WorkingIndex], psiV.data(), NumOrbitals);
-    grad_iat += static_cast<Value>(static_cast<PsiValue>(1.0) / curRatio) *
-        simd::dot(psiMinv_[WorkingIndex], dpsiV.data(), NumOrbitals);
-    spingrad_iat += static_cast<Value>(static_cast<PsiValue>(1.0) / curRatio) *
-        simd::dot(psiMinv_[WorkingIndex], dspin_psiV.data(), NumOrbitals);
+    const int WorkingIndex    = iat - FirstIndex;
+    curRatio                  = static_cast<PsiValue>(simd::dot(psiMinv_[WorkingIndex], psiV.data(), NumOrbitals));
+    const ValueType inv_ratio = static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio);
+    const Grad dg             = simd::dot(psiMinv_[WorkingIndex], dpsiV.data(), NumOrbitals);
+    for (int d = 0; d < DIM; ++d)
+      grad_iat[d] += inv_ratio * static_cast<ValueType>(dg[d]);
+    spingrad_iat += inv_ratio * static_cast<ValueType>(simd::dot(psiMinv_[WorkingIndex], dspin_psiV.data(), NumOrbitals));
   }
   return curRatio;
 }
@@ -849,29 +871,51 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_calcRatio(const RefVectorWithLead
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-void DiracDeterminantBatched<PL, VT, FPVT>::evaluateRatios(const VirtualParticleSet& VP, std::vector<Value>& ratios)
+void DiracDeterminantBatched<PL, VT, FPVT>::evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios)
 {
   ScopedTimer local_timer(SPOVTimer);
-  Vector<ValueType> inv_row(psiMinv_[VP.refPtcl - FirstIndex], psiV.size());
-  phi_.evaluateDetRatios(VP, psiV_host_view, inv_row, ratios);
+  Vector<Value> inv_row(psiMinv_[VP.refPtcl - FirstIndex], psiV.size());
+  if constexpr (std::is_same_v<Value, ValueType>)
+    phi_.evaluateDetRatios(VP, psiV_host_view, inv_row, ratios);
+  else
+  {
+    std::vector<Value> ratios_vt(ratios.size());
+    phi_.evaluateDetRatios(VP, psiV_host_view, inv_row, ratios_vt);
+    for (size_t i = 0; i < ratios.size(); ++i)
+      ratios[i] = static_cast<ValueType>(ratios_vt[i]);
+  }
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminantBatched<PL, VT, FPVT>::evaluateSpinorRatios(
     const VirtualParticleSet& VP,
     const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-    std::vector<Value>& ratios)
+    std::vector<ValueType>& ratios)
 {
   ScopedTimer local_timer(SPOVTimer);
-  Vector<ValueType> inv_row(psiMinv_[VP.refPtcl - FirstIndex], psiV.size());
-  phi_.evaluateDetSpinorRatios(VP, psiV_host_view, spinor_multiplier, inv_row, ratios);
+  Vector<Value> inv_row(psiMinv_[VP.refPtcl - FirstIndex], psiV.size());
+  if constexpr (std::is_same_v<Value, ValueType>)
+    phi_.evaluateDetSpinorRatios(VP, psiV_host_view, spinor_multiplier, inv_row, ratios);
+  else
+  {
+    std::pair<Vector<Value>, Vector<Value>> mult_vt{Vector<Value>(spinor_multiplier.first.size()),
+                                                    Vector<Value>(spinor_multiplier.second.size())};
+    for (size_t i = 0; i < spinor_multiplier.first.size(); ++i)
+      mult_vt.first[i] = static_cast<Value>(spinor_multiplier.first[i]);
+    for (size_t i = 0; i < spinor_multiplier.second.size(); ++i)
+      mult_vt.second[i] = static_cast<Value>(spinor_multiplier.second[i]);
+    std::vector<Value> ratios_vt(ratios.size());
+    phi_.evaluateDetSpinorRatios(VP, psiV_host_view, mult_vt, inv_row, ratios_vt);
+    for (size_t i = 0; i < ratios.size(); ++i)
+      ratios[i] = static_cast<ValueType>(ratios_vt[i]);
+  }
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateRatios(
     const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-    std::vector<std::vector<Value>>& ratios) const
+    std::vector<std::vector<ValueType>>& ratios) const
 {
   assert(this == &wfc_list.getLeader());
   const size_t nw = wfc_list.size();
@@ -902,7 +946,18 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateRatios(
 
   {
     ScopedTimer local_timer(SPOVTimer);
-    phi_.mw_evaluateDetRatios(phi_list, vp_list, psiV_list, invRow_ptr_list, ratios);
+    if constexpr (std::is_same_v<Value, ValueType>)
+      phi_.mw_evaluateDetRatios(phi_list, vp_list, psiV_list, invRow_ptr_list, ratios);
+    else
+    {
+      std::vector<std::vector<Value>> ratios_vt(nw);
+      for (size_t iw = 0; iw < nw; ++iw)
+        ratios_vt[iw].resize(ratios[iw].size());
+      phi_.mw_evaluateDetRatios(phi_list, vp_list, psiV_list, invRow_ptr_list, ratios_vt);
+      for (size_t iw = 0; iw < nw; ++iw)
+        for (size_t q = 0; q < ratios[iw].size(); ++q)
+          ratios[iw][q] = static_cast<ValueType>(ratios_vt[iw][q]);
+    }
   }
 }
 
@@ -911,7 +966,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateSpinorRatios(
     const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
     const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
-    std::vector<std::vector<Value>>& ratios) const
+    std::vector<std::vector<ValueType>>& ratios) const
 {
   assert(this == &wfc_list.getLeader());
   const size_t nw = wfc_list.size();
@@ -942,7 +997,31 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateSpinorRatios(
 
   {
     ScopedTimer local_timer(SPOVTimer);
-    phi_.mw_evaluateDetSpinorRatios(phi_list, vp_list, psiV_list, spinor_multiplier_list, invRow_ptr_list, ratios);
+    if constexpr (std::is_same_v<Value, ValueType>)
+      phi_.mw_evaluateDetSpinorRatios(phi_list, vp_list, psiV_list, spinor_multiplier_list, invRow_ptr_list, ratios);
+    else
+    {
+      std::vector<std::pair<Vector<Value>, Vector<Value>>> mult_vt_storage;
+      mult_vt_storage.reserve(nw);
+      RefVector<std::pair<Vector<Value>, Vector<Value>>> mult_vt_list;
+      mult_vt_list.reserve(nw);
+      std::vector<std::vector<Value>> ratios_vt(nw);
+      for (size_t iw = 0; iw < nw; ++iw)
+      {
+        const auto& src = spinor_multiplier_list[iw].get();
+        mult_vt_storage.emplace_back(Vector<Value>(src.first.size()), Vector<Value>(src.second.size()));
+        for (size_t i = 0; i < src.first.size(); ++i)
+          mult_vt_storage.back().first[i] = static_cast<Value>(src.first[i]);
+        for (size_t i = 0; i < src.second.size(); ++i)
+          mult_vt_storage.back().second[i] = static_cast<Value>(src.second[i]);
+        mult_vt_list.push_back(mult_vt_storage.back());
+        ratios_vt[iw].resize(ratios[iw].size());
+      }
+      phi_.mw_evaluateDetSpinorRatios(phi_list, vp_list, psiV_list, mult_vt_list, invRow_ptr_list, ratios_vt);
+      for (size_t iw = 0; iw < nw; ++iw)
+        for (size_t q = 0; q < ratios[iw].size(); ++q)
+          ratios[iw][q] = static_cast<ValueType>(ratios_vt[iw][q]);
+    }
   }
 }
 
@@ -968,20 +1047,32 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateWeightedSpinorDerivRatios(
 {
   const int WorkingIndex = VP.refPtcl - FirstIndex;
   assert(WorkingIndex >= 0);
-  std::copy_n(psiMinv_[WorkingIndex], d2psiV.size(), d2psiV.data());
-  phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV_host_view, d2psiV_host_view, weights,
-                                         comp_ratios, dhpsioverpsi, FirstIndex, LastIndex);
+  if constexpr (std::is_same_v<Value, ValueType>)
+  {
+    std::copy_n(psiMinv_[WorkingIndex], d2psiV.size(), d2psiV.data());
+    phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV_host_view, d2psiV_host_view, weights,
+                                           comp_ratios, dhpsioverpsi, FirstIndex, LastIndex);
+  }
+  else
+  {
+    ValueVector psiV_fp(psiV.size());
+    ValueVector invRow_fp(d2psiV.size());
+    for (size_t i = 0; i < d2psiV.size(); ++i)
+      invRow_fp[i] = static_cast<ValueType>(psiMinv_[WorkingIndex][i]);
+    phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV_fp, invRow_fp, weights, comp_ratios,
+                                           dhpsioverpsi, FirstIndex, LastIndex);
+  }
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-void DiracDeterminantBatched<PL, VT, FPVT>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<Value>& ratios)
+void DiracDeterminantBatched<PL, VT, FPVT>::evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios)
 {
   {
     ScopedTimer local_timer(SPOVTimer);
     phi_.evaluateValue(P, -1, psiV_host_view);
   }
   for (int i = 0; i < psiMinv_.rows(); i++)
-    ratios[FirstIndex + i] = simd::dot(psiMinv_[i], psiV.data(), NumOrbitals);
+    ratios[FirstIndex + i] = static_cast<ValueType>(simd::dot(psiMinv_[i], psiV.data(), NumOrbitals));
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
@@ -997,19 +1088,20 @@ void DiracDeterminantBatched<PL, VT, FPVT>::resizeScratchObjectsForIonDerivs()
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL, VT, FPVT>::evalGradSource(
+typename DiracDeterminantBatched<PL, VT, FPVT>::GradType DiracDeterminantBatched<PL, VT, FPVT>::evalGradSource(
     ParticleSet& P,
     ParticleSet& source,
     int iat)
 {
-  Grad g(0.0);
+  GradType g(0.0);
   if (phi_.hasIonDerivs())
   {
     resizeScratchObjectsForIonDerivs();
     phi_.evaluateGradSource(P, FirstIndex, LastIndex, source, iat, grad_source_psiM);
     // psiMinv columns have padding but grad_source_psiM ones don't
     for (int i = 0; i < psiMinv_.rows(); i++)
-      g += simd::dot(psiMinv_[i], grad_source_psiM[i], NumOrbitals);
+      for (int j = 0; j < NumOrbitals; ++j)
+        g += static_cast<ValueType>(psiMinv_(i, j)) * grad_source_psiM(i, j);
   }
 
   return g;
@@ -1021,9 +1113,25 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateHessian(ParticleSet& P, Hess
   // Hessian is not often used, so only resize/allocate if used
   grad_grad_source_psiM.resize(psiMinv_.rows(), NumOrbitals);
   //IM A HACK.  Assumes evaluateLog has already been executed.
-  Matrix<Value> psiM_temp_host(psiM_temp.data(), psiM_temp.rows(), psiM_temp.cols());
-  phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_temp_host, dpsiM, grad_grad_source_psiM);
-  invertPsiM(psiM_temp, psiMinv_);
+  if constexpr (std::is_same_v<Value, ValueType>)
+  {
+    Matrix<Value> psiM_temp_host(psiM_temp.data(), psiM_temp.rows(), psiM_temp.cols());
+    phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_temp_host, dpsiM, grad_grad_source_psiM);
+    invertPsiM(psiM_temp, psiMinv_);
+  }
+  else
+  {
+    ValueMatrix psiM_temp_fp(psiM_temp.rows(), psiM_temp.cols());
+    GradMatrix dpsiM_fp(dpsiM.rows(), dpsiM.cols());
+    phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_temp_fp, dpsiM_fp, grad_grad_source_psiM);
+    for (size_t i = 0; i < psiM_temp.size(); ++i)
+    {
+      psiM_temp.data()[i] = static_cast<Value>(psiM_temp_fp.data()[i]);
+      for (int d = 0; d < DIM; ++d)
+        dpsiM.data()[i][d] = static_cast<Value>(dpsiM_fp.data()[i][d]);
+    }
+    invertPsiM(psiM_temp, psiMinv_);
+  }
 
   phi_alpha_Minv      = 0.0;
   grad_phi_Minv       = 0.0;
@@ -1033,24 +1141,26 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateHessian(ParticleSet& P, Hess
 
   for (int i = 0, iat = FirstIndex; i < NumPtcls; i++, iat++)
   {
-    Grad rv = simd::dot(psiMinv_[i], dpsiM[i], NumOrbitals);
-    //  HessType hess_tmp=simd::dot(psiMinv_[i],grad_grad_source_psiM[i],NumOrbitals);
-    Hess hess_tmp;
-    hess_tmp           = 0.0;
-    hess_tmp           = simd::dot(psiMinv_[i], grad_grad_source_psiM[i], NumOrbitals);
+    Grad rv_vt = simd::dot(psiMinv_[i], dpsiM[i], NumOrbitals);
+    GradType rv;
+    for (int d = 0; d < DIM; ++d)
+      rv[d] = static_cast<ValueType>(rv_vt[d]);
+    HessType hess_tmp(0.0);
+    for (int j = 0; j < NumOrbitals; ++j)
+      hess_tmp += static_cast<ValueType>(psiMinv_(i, j)) * grad_grad_source_psiM(i, j);
     grad_grad_psi[iat] = hess_tmp - outerProduct(rv, rv);
   }
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL, VT, FPVT>::evalGradSource(
+typename DiracDeterminantBatched<PL, VT, FPVT>::GradType DiracDeterminantBatched<PL, VT, FPVT>::evalGradSource(
     ParticleSet& P,
     ParticleSet& source,
     int iat,
     TinyVector<ParticleSet::ParticleGradient, OHMMS_DIM>& grad_grad,
     TinyVector<ParticleSet::ParticleLaplacian, OHMMS_DIM>& lapl_grad)
 {
-  Grad gradPsi(0.0);
+  GradType gradPsi(0.0);
   if (phi_.hasIonDerivs())
   {
     resizeScratchObjectsForIonDerivs();
@@ -1067,7 +1177,7 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL,
       {
         lapl_phi_Minv(i, j) = 0.0;
         for (int k = 0; k < NumOrbitals; k++)
-          lapl_phi_Minv(i, j) += d2psiM(i, k) * psiMinv_(j, k);
+          lapl_phi_Minv(i, j) += static_cast<ValueType>(d2psiM(i, k)) * static_cast<ValueType>(psiMinv_(j, k));
       }
     for (int dim = 0; dim < OHMMS_DIM; dim++)
     {
@@ -1076,23 +1186,24 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL,
         {
           for (int k = 0; k < NumOrbitals; k++)
           {
-            phi_alpha_Minv(i, j)[dim] += grad_source_psiM(i, k)[dim] * psiMinv_(j, k);
-            grad_phi_Minv(i, j)[dim] += dpsiM(i, k)[dim] * psiMinv_(j, k);
+            const ValueType psiMinv_jk = static_cast<ValueType>(psiMinv_(j, k));
+            phi_alpha_Minv(i, j)[dim] += grad_source_psiM(i, k)[dim] * psiMinv_jk;
+            grad_phi_Minv(i, j)[dim] += static_cast<ValueType>(dpsiM(i, k)[dim]) * psiMinv_jk;
             for (int dim_el = 0; dim_el < OHMMS_DIM; dim_el++)
-              grad_phi_alpha_Minv(i, j)(dim, dim_el) += grad_grad_source_psiM(i, k)(dim, dim_el) * psiMinv_(j, k);
+              grad_phi_alpha_Minv(i, j)(dim, dim_el) += grad_grad_source_psiM(i, k)(dim, dim_el) * psiMinv_jk;
           }
         }
     }
     for (int i = 0, iel = FirstIndex; i < NumPtcls; i++, iel++)
     {
-      Hess dval(0.0);
-      Grad d2val(0.0);
+      HessType dval(0.0);
+      GradType d2val(0.0);
       for (int dim = 0; dim < OHMMS_DIM; dim++)
         for (int dim_el = 0; dim_el < OHMMS_DIM; dim_el++)
           dval(dim, dim_el) = grad_phi_alpha_Minv(i, i)(dim, dim_el);
       for (int j = 0; j < NumOrbitals; j++)
       {
-        gradPsi += grad_source_psiM(i, j) * psiMinv_(i, j);
+        gradPsi += grad_source_psiM(i, j) * static_cast<ValueType>(psiMinv_(i, j));
         for (int dim = 0; dim < OHMMS_DIM; dim++)
           for (int k = 0; k < OHMMS_DIM; k++)
             dval(dim, k) -= phi_alpha_Minv(j, i)[dim] * grad_phi_Minv(i, j)[k];
@@ -1104,18 +1215,19 @@ typename DiracDeterminantBatched<PL, VT, FPVT>::Grad DiracDeterminantBatched<PL,
         for (int j = 0; j < NumOrbitals; j++)
         {
           // First term, eq 9
-          lapl_grad[dim][iel] += grad_lapl_source_psiM(i, j)[dim] * psiMinv_(i, j);
+          lapl_grad[dim][iel] += grad_lapl_source_psiM(i, j)[dim] * static_cast<ValueType>(psiMinv_(i, j));
           // Second term, eq 9
           if (j == i)
             for (int dim_el = 0; dim_el < OHMMS_DIM; dim_el++)
-              lapl_grad[dim][iel] -= (Real)2.0 * grad_phi_alpha_Minv(j, i)(dim, dim_el) * grad_phi_Minv(i, j)[dim_el];
+              lapl_grad[dim][iel] -=
+                  (RealType)2.0 * grad_phi_alpha_Minv(j, i)(dim, dim_el) * grad_phi_Minv(i, j)[dim_el];
           // Third term, eq 9
           // First term, eq 10
           lapl_grad[dim][iel] -= phi_alpha_Minv(j, i)[dim] * lapl_phi_Minv(i, j);
           // Second term, eq 11
           for (int dim_el = 0; dim_el < OHMMS_DIM; dim_el++)
-            lapl_grad[dim][iel] +=
-                (Real)2.0 * phi_alpha_Minv(j, i)[dim] * grad_phi_Minv(i, i)[dim_el] * grad_phi_Minv(i, j)[dim_el];
+            lapl_grad[dim][iel] += (RealType)2.0 * phi_alpha_Minv(j, i)[dim] * grad_phi_Minv(i, i)[dim_el] *
+                grad_phi_Minv(i, j)[dim_el];
         }
       }
     }
@@ -1258,8 +1370,8 @@ template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminantBatched<PL, VT, FPVT>::evaluateDerivatives(ParticleSet& P,
                                                                 const LogGL& log_gl,
                                                                 const OptVariables& active,
-                                                                Vector<Value>& dlogpsi,
-                                                                Vector<Value>& dhpsioverpsi)
+                                                                Vector<ValueType>& dlogpsi,
+                                                                Vector<ValueType>& dhpsioverpsi)
 { phi_.evaluateDerivatives(P, log_gl.G, log_gl.L, active, dlogpsi, dhpsioverpsi, FirstIndex, LastIndex); }
 
 template<PlatformKind PL, typename VT, typename FPVT>
@@ -1312,11 +1424,26 @@ void DiracDeterminantBatched<PL, VT, FPVT>::releaseResource(
 }
 
 template class DiracDeterminantBatched<PlatformKind::OMPTARGET, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+template class DiracDeterminantBatched<PlatformKind::OMPTARGET,
+                                       ValueAlias<float, QMCTraits::ValueType>,
+                                       QMCTraits::QTFull::ValueType>;
+#endif
 #if defined(ENABLE_CUDA) && defined(ENABLE_OFFLOAD)
 template class DiracDeterminantBatched<PlatformKind::CUDA, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+template class DiracDeterminantBatched<PlatformKind::CUDA,
+                                       ValueAlias<float, QMCTraits::ValueType>,
+                                       QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 #if defined(ENABLE_SYCL) && defined(ENABLE_OFFLOAD)
 template class DiracDeterminantBatched<PlatformKind::SYCL, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+template class DiracDeterminantBatched<PlatformKind::SYCL,
+                                       ValueAlias<float, QMCTraits::ValueType>,
+                                       QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 
 } // namespace qmcplusplus

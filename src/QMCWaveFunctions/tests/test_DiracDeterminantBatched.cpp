@@ -889,4 +889,114 @@ TEST_CASE("DiracDeterminantBatched_spinor_update", "[wavefunction][fermion]")
   }
 }
 #endif
+
+TEST_CASE("DiracDeterminantBatched_FP32_vs_FP64", "[wavefunction][fermion]")
+{
+  using SPValue = ValueAlias<float, Value>;
+  using DetDP   = DiracDeterminantBatched<PlatformKind::OMPTARGET, Value, QMCTraits::QTFull::ValueType>;
+  using DetSP   = DiracDeterminantBatched<PlatformKind::OMPTARGET, SPValue, QMCTraits::QTFull::ValueType>;
+
+  const int norb = 3;
+  for (const int delay_rank : {1, 2})
+  {
+    auto spo_dp = std::make_unique<FakeSPO<Value>>(norb);
+    auto spo_sp = std::make_unique<FakeSPO<Value>>(norb);
+    DetDP det_dp0(*spo_dp, 0, norb, delay_rank);
+    DetDP det_dp1(*spo_dp, 0, norb, delay_rank);
+    DetSP det_sp0(*spo_sp, 0, norb, delay_rank);
+    DetSP det_sp1(*spo_sp, 0, norb, delay_rank);
+
+    const SimulationCell simulation_cell;
+    ParticleSet elec_dp0(simulation_cell), elec_dp1(simulation_cell);
+    ParticleSet elec_sp0(simulation_cell), elec_sp1(simulation_cell);
+    elec_dp0.create({norb});
+    elec_dp1.create({norb});
+    elec_sp0.create({norb});
+    elec_sp1.create({norb});
+
+    // Multi-walker evaluation with ResourceCollection
+    ResourceCollection res_dp("det_dp_res"), res_sp("det_sp_res");
+    det_dp0.createResource(res_dp);
+    det_sp0.createResource(res_sp);
+
+    RefVectorWithLeader<WaveFunctionComponent> wfc_dp(det_dp0, {det_dp0, det_dp1});
+    RefVectorWithLeader<WaveFunctionComponent> wfc_sp(det_sp0, {det_sp0, det_sp1});
+    RefVectorWithLeader<ParticleSet> p_dp(elec_dp0, {elec_dp0, elec_dp1});
+    RefVectorWithLeader<ParticleSet> p_sp(elec_sp0, {elec_sp0, elec_sp1});
+
+    ResourceCollectionTeamLock<WaveFunctionComponent> lock_dp(res_dp, wfc_dp);
+    ResourceCollectionTeamLock<WaveFunctionComponent> lock_sp(res_sp, wfc_sp);
+
+    WaveFunctionComponent::LogGL gl_dp0, gl_dp1;
+    WaveFunctionComponent::LogGL gl_sp0, gl_sp1;
+    gl_dp0.resize(norb);
+    gl_dp1.resize(norb);
+    gl_sp0.resize(norb);
+    gl_sp1.resize(norb);
+    gl_dp0.reset();
+    gl_dp1.reset();
+    gl_sp0.reset();
+    gl_sp1.reset();
+    RefVector<WaveFunctionComponent::LogGL> gl_dp_list = {gl_dp0, gl_dp1};
+    RefVector<WaveFunctionComponent::LogGL> gl_sp_list = {gl_sp0, gl_sp1};
+
+    det_dp0.mw_evaluateLog(wfc_dp, p_dp, gl_dp_list);
+    det_sp0.mw_evaluateLog(wfc_sp, p_sp, gl_sp_list);
+    for (int iw = 0; iw < 2; ++iw)
+    {
+      CHECK(wfc_sp[iw].get_log_value() == LogComplexApprox(wfc_dp[iw].get_log_value()).epsilon(1e-4));
+      for (int i = 0; i < norb; ++i)
+      {
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          CHECK(gl_sp_list[iw].get().G[i][d] == ValueApprox(gl_dp_list[iw].get().G[i][d]).epsilon(1e-4));
+        CHECK(gl_sp_list[iw].get().L[i] == ValueApprox(gl_dp_list[iw].get().L[i]).epsilon(1e-4));
+      }
+    }
+
+    // mw_evalGrad
+    std::vector<Grad> g_dp(2), g_sp(2);
+    det_dp0.mw_evalGrad(wfc_dp, p_dp, 0, g_dp);
+    det_sp0.mw_evalGrad(wfc_sp, p_sp, 0, g_sp);
+    for (int iw = 0; iw < 2; ++iw)
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(g_sp[iw][d] == ValueApprox(g_dp[iw][d]).epsilon(1e-4));
+
+    // mw_ratioGrad + mw_accept_rejectMove + mw_completeUpdates
+    std::vector<PsiValue> ratios_dp(2), ratios_sp(2);
+    det_dp0.mw_ratioGrad(wfc_dp, p_dp, 0, ratios_dp, g_dp);
+    det_sp0.mw_ratioGrad(wfc_sp, p_sp, 0, ratios_sp, g_sp);
+    for (int iw = 0; iw < 2; ++iw)
+    {
+      CHECK(ratios_sp[iw] == ValueApprox(ratios_dp[iw]).epsilon(1e-4));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(g_sp[iw][d] == ValueApprox(g_dp[iw][d]).epsilon(1e-4));
+    }
+
+    det_dp0.mw_accept_rejectMove(wfc_dp, p_dp, 0, {true, false}, true);
+    det_sp0.mw_accept_rejectMove(wfc_sp, p_sp, 0, {true, false}, true);
+    det_dp0.mw_completeUpdates(wfc_dp);
+    det_sp0.mw_completeUpdates(wfc_sp);
+    for (int iw = 0; iw < 2; ++iw)
+      CHECK(wfc_sp[iw].get_log_value() == LogComplexApprox(wfc_dp[iw].get_log_value()).epsilon(1e-4));
+
+    // mw_evaluateRatios
+    VirtualParticleSet vp_dp0(elec_dp0), vp_dp1(elec_dp1);
+    VirtualParticleSet vp_sp0(elec_sp0), vp_sp1(elec_sp1);
+    Pos newpos(0.3, 0.2, 0.5);
+    std::vector<Pos> deltas = {newpos - elec_dp0.R[1], Pos(0.2, 0.5, 0.3) - elec_dp0.R[1]};
+    vp_dp0.makeMoves(elec_dp0, 1, deltas);
+    vp_dp1.makeMoves(elec_dp1, 1, deltas);
+    vp_sp0.makeMoves(elec_sp0, 1, deltas);
+    vp_sp1.makeMoves(elec_sp1, 1, deltas);
+    RefVectorWithLeader<const VirtualParticleSet> vp_dp(vp_dp0, {vp_dp0, vp_dp1});
+    RefVectorWithLeader<const VirtualParticleSet> vp_sp(vp_sp0, {vp_sp0, vp_sp1});
+    std::vector<std::vector<Value>> vp_ratios_dp(2, std::vector<Value>(2));
+    std::vector<std::vector<Value>> vp_ratios_sp(2, std::vector<Value>(2));
+    det_dp0.mw_evaluateRatios(wfc_dp, vp_dp, vp_ratios_dp);
+    det_sp0.mw_evaluateRatios(wfc_sp, vp_sp, vp_ratios_sp);
+    for (int iw = 0; iw < 2; ++iw)
+      for (size_t q = 0; q < 2; ++q)
+        CHECK(vp_ratios_sp[iw][q] == ValueApprox(vp_ratios_dp[iw][q]).epsilon(1e-4));
+  }
+}
 } // namespace qmcplusplus
