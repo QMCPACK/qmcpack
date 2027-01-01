@@ -19,10 +19,11 @@ MockGoldWalkerElements::MockGoldWalkerElements(Communicate& comm,
                                                RuntimeOptions& runtime_opt,
                                                WaveFunctionPoolFactoryFunc wavefunction_pool_fac_func,
                                                HamPoolFactoryFunc ham_pool_fac_func)
-    : particle_pool(MinimalParticlePool::make_diamondC_1x1x1(comm)),
+    : runtime_options(runtime_opt),
+      particle_pool(MinimalParticlePool::make_diamondC_1x1x1(comm)),
       pset_elec(*(particle_pool.getParticleSet("e"))),
       pset_ions(*(particle_pool.getParticleSet("ion"))),
-      wavefunction_pool(wavefunction_pool_fac_func(runtime_opt, comm, particle_pool)),
+      wavefunction_pool(wavefunction_pool_fac_func(runtime_options, comm, particle_pool)),
       hamiltonian_pool(ham_pool_fac_func(comm, particle_pool, wavefunction_pool)),
       twf(wavefunction_pool.getWaveFunction().value()),
       ham(hamiltonian_pool.getHamiltonian().value())
