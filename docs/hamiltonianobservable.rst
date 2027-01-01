@@ -244,9 +244,11 @@ Additional information:
    minimum-image distance evaluation, and short-range spline evaluation
    during OpenMP offload short-range Ewald summation (used only for
    periodic AA interactions with ``gpu=yes``). Valid values are ``fp32``
-   and ``fp64``. Defaults to ``fp64`` in full-precision builds. In
-   mixed-precision builds, these quantities are always evaluated in
-   ``fp32``. The energy reduction remains in full precision.
+   and ``fp64``. When omitted, inherits the global ``<project>``
+   ``precision`` parameter (see :ref:`precision-parameter`), which
+   defaults to ``fp64`` in full-precision builds. In mixed-precision
+   builds, these quantities are always evaluated in ``fp32``. The energy
+   reduction remains in full precision.
 
 .. code-block:: xml
   :caption: QMCPXML element for Coulomb interaction between electrons.
