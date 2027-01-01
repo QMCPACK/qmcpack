@@ -498,8 +498,8 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
   Jastfunction = lowerCase(Jastfunction);
   SpinOpt      = lowerCase(SpinOpt);
   precision    = lowerCase(precision);
-  if (!precision.empty() && precision != "float" && precision != "double")
-    throw UniformCommunicateError("RadialJastrowBuilder precision must be 'float' or 'double'.");
+  if (!precision.empty() && precision != "fp32" && precision != "fp64")
+    throw UniformCommunicateError("RadialJastrowBuilder precision must be 'fp32' or 'fp64'.");
 
   SpeciesSet& species(targetPtcl.getSpeciesSet());
   int chargeInd = species.addAttribute("charge");
@@ -514,8 +514,8 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       else
       {
 #ifndef MIXED_PRECISION
-        const std::string resolved_prec = precision.empty() ? "double" : precision;
-        if (resolved_prec == "float")
+        const std::string resolved_prec = precision.empty() ? "fp64" : precision;
+        if (resolved_prec == "fp32")
           return createJ1<BsplineFunctor<float>>(cur);
 #endif
         return createJ1<BsplineFunctor<RealType>>(cur);
@@ -578,10 +578,10 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
               << "\" particleset" << std::endl;
           throw UniformCommunicateError(msg.str());
         }
-        const std::string resolved_prec = precision.empty() ? "double" : precision;
+        const std::string resolved_prec = precision.empty() ? "fp64" : precision;
         app_summary() << "    Running OpenMP offload code path (precision = " << resolved_prec << ")." << std::endl;
 #ifndef MIXED_PRECISION
-        if (resolved_prec == "float")
+        if (resolved_prec == "fp32")
           return createJ2<BsplineFunctor<float>>(cur, true);
 #endif
         return createJ2<BsplineFunctor<RealType>>(cur, true);
@@ -589,7 +589,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       else
       {
 #ifndef MIXED_PRECISION
-        if (precision == "float")
+        if (precision == "fp32")
           return createJ2<BsplineFunctor<float>>(cur);
 #endif
         return createJ2<BsplineFunctor<RealType>>(cur);

@@ -1374,12 +1374,12 @@ Jastrow element:
     |          |              | omptarget /|              | Jastrow to GPU |
     |          |              | cpu        |              |                |
     +----------+--------------+------------+--------------+----------------+
-    | precision| text         | float /    | double       | Evaluation     |
-    |          |              | double     |              | precision for  |
+    | precision| text         | fp32 /     | fp64         | Evaluation     |
+    |          |              | fp64       |              | precision for  |
     |          |              |            |              | Bspline J1     |
     |          |              |            |              | (``spin=no``). |
     |          |              |            |              | Defaults to    |
-    |          |              |            |              | ``double`` in  |
+    |          |              |            |              | ``fp64`` in    |
     |          |              |            |              | full-precision |
     |          |              |            |              | builds.        |
     +----------+--------------+------------+--------------+----------------+
@@ -1779,11 +1779,11 @@ Jastrow element:
     |          |              | omptarget /|              | Jastrow to GPU  |
     |          |              | cpu        |              |                 |
     +----------+--------------+------------+--------------+-----------------+
-    | precision| text         | float /    | double       | Evaluation      |
-    |          |              | double     |              | precision for   |
+    | precision| text         | fp32 /     | fp64         | Evaluation      |
+    |          |              | fp64       |              | precision for   |
     |          |              |            |              | Bspline J2.     |
     |          |              |            |              | Defaults to     |
-    |          |              |            |              | ``double`` in   |
+    |          |              |            |              | ``fp64`` in     |
     |          |              |            |              | full-precision  |
     |          |              |            |              | builds.         |
     +----------+--------------+------------+--------------+-----------------+

@@ -101,7 +101,7 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
 </tmp>)XML";
 
   const char* j1_omptarget_xml_char = R"XML(<tmp>
-   <jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget" precision="double">
+   <jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget" precision="fp64">
        <correlation elementType="C" rcut="10" size="8" cusp="0.0">
                <coefficients id="eC" type="Array">
 -0.2032153051 -0.1625595974 -0.143124599 -0.1216434956 -0.09919771951 -0.07111729038 -0.04445345869 -0.02135082917
@@ -321,7 +321,7 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
 </tmp>)XML";
 
   const char* j1_omptarget_xml_char_2 = R"XML(<tmp>
-<jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget" precision="double">
+<jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget" precision="fp64">
     <correlation elementType="C" rcut="10" size="8" cusp="2.0">
         <coefficients id="eC" type="Array">
  -0.2032153051 -0.1625595974 -0.143124599 -0.1216434956 -0.09919771951 -0.07111729038 -0.04445345869 -0.02135082917
