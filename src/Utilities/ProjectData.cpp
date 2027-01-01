@@ -124,8 +124,21 @@ bool ProjectData::put(xmlNodePtr cur)
     driver_version_ = lookupDriverVersion(driver_version_str);
   if (!precision_str.empty())
   {
-    runtime_options_.is_mixed_precision = runtime_options_.useFP32(precision_str, "ProjectData");
-    app_summary() << "  Global runtime precision = " << (runtime_options_.is_mixed_precision ? "fp32" : "fp64")
+    const std::string prec = lowerCase(precision_str);
+    if (prec == "fp32")
+      runtime_options_.precision = Precision::FP32;
+    else if (prec == "fp64")
+    {
+#if defined(MIXED_PRECISION)
+      app_log() << "  MIXED_PRECISION=1: overwriting global precision from 'fp64' to 'fp32'." << std::endl;
+      runtime_options_.precision = Precision::FP32;
+#else
+      runtime_options_.precision = Precision::FP64;
+#endif
+    }
+    else
+      throw UniformCommunicateError("ProjectData: precision must be 'fp32' or 'fp64', got '" + precision_str + "'.");
+    app_summary() << "  Global runtime precision = " << (runtime_options_.precision == Precision::FP32 ? "fp32" : "fp64")
                   << std::endl;
   }
 

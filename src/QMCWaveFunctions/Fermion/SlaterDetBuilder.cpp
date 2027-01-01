@@ -426,7 +426,25 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
     if (matrix_inverter_kind == DetMatInvertor::HOST)
       app_summary() << "      Matrix inversion running on host." << std::endl;
 
-    const bool use_single = runtime_options_.useFP32(precision, "SlaterDetBuilder");
+    Precision det_prec = runtime_options_.precision;
+    if (!precision.empty())
+    {
+      const std::string prec = lowerCase(precision);
+      if (prec == "fp32")
+        det_prec = Precision::FP32;
+      else if (prec == "fp64")
+        det_prec = Precision::FP64;
+      else
+        throw UniformCommunicateError("SlaterDetBuilder precision must be 'fp32' or 'fp64', got '" + precision + "'.");
+    }
+#if defined(MIXED_PRECISION)
+    if (det_prec == Precision::FP64)
+    {
+      app_log() << "      MIXED_PRECISION=1 Overwriting determinant precision to fp32." << std::endl;
+      det_prec = Precision::FP32;
+    }
+#endif
+    const bool use_single = (det_prec == Precision::FP32);
     app_summary() << "      Using " << (use_single ? "fp32" : "fp64") << " precision determinant." << std::endl;
 
     auto make_det_with_precision = [&](auto tag) -> std::unique_ptr<DiracDeterminantBase> {

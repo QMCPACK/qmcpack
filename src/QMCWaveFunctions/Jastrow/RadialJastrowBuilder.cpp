@@ -505,8 +505,22 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
   NameOpt      = lowerCase(NameOpt);
   TypeOpt      = lowerCase(TypeOpt);
   Jastfunction = lowerCase(Jastfunction);
-  SpinOpt      = lowerCase(SpinOpt);
-  const bool use_fp32 = runtime_options_.useFP32(precision, "RadialJastrowBuilder");
+  SpinOpt   = lowerCase(SpinOpt);
+  precision = lowerCase(precision);
+  Precision jastrow_prec = runtime_options_.precision;
+  if (!precision.empty())
+  {
+    if (precision == "fp32")
+      jastrow_prec = Precision::FP32;
+    else if (precision == "fp64")
+      jastrow_prec = Precision::FP64;
+    else
+      throw UniformCommunicateError("RadialJastrowBuilder precision must be 'fp32' or 'fp64'.");
+  }
+#if defined(MIXED_PRECISION)
+  jastrow_prec = Precision::FP32;
+#endif
+  const bool use_fp32 = (jastrow_prec == Precision::FP32);
 
   SpeciesSet& species(targetPtcl.getSpeciesSet());
   int chargeInd = species.addAttribute("charge");

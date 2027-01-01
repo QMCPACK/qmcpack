@@ -150,8 +150,21 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
       if (use_gpu.empty())
         use_gpu = ptclA->getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD ? "yes" : "no";
 
-      const bool use_offload   = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
-      const bool use_fp32_dist = runtime_options_.useFP32(precision, "CoulombPBCAA");
+      const bool use_offload = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
+      Precision dist_prec    = runtime_options_.precision;
+      if (!precision.empty())
+      {
+        if (precision == "fp32")
+          dist_prec = Precision::FP32;
+        else if (precision == "fp64")
+          dist_prec = Precision::FP64;
+        else
+          throw UniformCommunicateError("CoulombPBCAA precision must be 'fp32' or 'fp64'.");
+      }
+#if defined(MIXED_PRECISION)
+      dist_prec = Precision::FP32;
+#endif
+      const bool use_fp32_dist = (dist_prec == Precision::FP32);
 
       if (use_offload)
         app_summary() << "    Running OpenMP offload code path (offload_dist_rows = " << offload_dist_rows

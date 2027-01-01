@@ -182,14 +182,7 @@ TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(xml_input));
     proj.put(doc.getRoot());
-    CHECK(proj.getRuntimeOptions().is_mixed_precision);
-    CHECK(proj.getRuntimeOptions().useFP32("") == true);
-    CHECK(proj.getRuntimeOptions().useFP32("fp32") == true);
-#ifdef MIXED_PRECISION
-    CHECK(proj.getRuntimeOptions().useFP32("fp64") == true);
-#else
-    CHECK(proj.getRuntimeOptions().useFP32("fp64") == false);
-#endif
+    CHECK(proj.getRuntimeOptions().precision == Precision::FP32);
   }
   SECTION("global precision fp64")
   {
@@ -202,13 +195,10 @@ TEST_CASE("ProjectData::TestDriverVersion", "[ohmmsapp]")
     REQUIRE(doc.parseFromString(xml_input));
     proj.put(doc.getRoot());
 #ifdef MIXED_PRECISION
-    CHECK(proj.getRuntimeOptions().is_mixed_precision);
-    CHECK(proj.getRuntimeOptions().useFP32("") == true);
+    CHECK(proj.getRuntimeOptions().precision == Precision::FP32);
 #else
-    CHECK(!proj.getRuntimeOptions().is_mixed_precision);
-    CHECK(proj.getRuntimeOptions().useFP32("") == false);
+    CHECK(proj.getRuntimeOptions().precision == Precision::FP64);
 #endif
-    CHECK(proj.getRuntimeOptions().useFP32("fp32") == true);
   }
   SECTION("global precision bad value")
   {
@@ -234,9 +224,9 @@ TEST_CASE("ProjectData::TestIsComplex", "[ohmmsapp]")
   REQUIRE(!proj.isComplex());
 #endif
 #ifdef MIXED_PRECISION
-  REQUIRE(proj.getRuntimeOptions().is_mixed_precision);
+  REQUIRE(proj.getRuntimeOptions().precision == Precision::FP32);
 #else
-  REQUIRE(!proj.getRuntimeOptions().is_mixed_precision);
+  REQUIRE(proj.getRuntimeOptions().precision == Precision::FP64);
 #endif
 }
 

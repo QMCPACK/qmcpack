@@ -402,10 +402,10 @@ TEST_CASE("SlaterDetBuilder precision dispatch", "[wavefunction]")
     elec_.rejectMove(0);
   }
 
-  // Global RuntimeOptions::is_mixed_precision = true propagates when local precision is omitted,
+  // Global RuntimeOptions::precision = Precision::FP32 propagates when local precision is omitted,
   // and local precision="fp64" overrides the global setting in full-precision builds.
   RuntimeOptions global_fp32_opts;
-  global_fp32_opts.is_mixed_precision = true;
+  global_fp32_opts.precision = Precision::FP32;
   auto build_wf_with_opts             = [&](const std::string& batch_str, const std::string& prec_attr,
                                 const RuntimeOptions& opts) {
     WaveFunctionFactory wf_factory(elec_, ptcl.getPool(), c);
