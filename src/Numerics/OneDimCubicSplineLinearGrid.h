@@ -29,26 +29,27 @@ template<class T>
 class OneDimCubicSplineLinearGrid
 {
 public:
-  OneDimCubicSplineLinearGrid(const OneDimCubicSpline<T>& cublis_spliner)
+  template<class U>
+  explicit OneDimCubicSplineLinearGrid(const OneDimCubicSpline<U>& cublis_spliner)
   {
-    auto& grid = dynamic_cast<const LinearGrid<T>&>(cublis_spliner.grid());
-    r_min_     = grid.rmin();
-    r_max_     = grid.rmax();
+    auto& grid = dynamic_cast<const LinearGrid<U>&>(cublis_spliner.grid());
+    r_min_     = static_cast<T>(grid.rmin());
+    r_max_     = static_cast<T>(grid.rmax());
     delta_inv_ = grid.DeltaInv;
 
     const size_t num_points = grid.size();
     X_.resize(num_points);
     for (size_t i = 0; i < num_points; i++)
-      X_[i] = *(grid.data() + i);
+      X_[i] = static_cast<T>(*(grid.data() + i));
 
-    first_deriv_ = cublis_spliner.first_deriv;
-    const_value_ = cublis_spliner.ConstValue;
+    first_deriv_ = static_cast<T>(cublis_spliner.first_deriv);
+    const_value_ = static_cast<T>(cublis_spliner.ConstValue);
     m_Y_.resize(num_points);
     m_Y2_.resize(num_points);
     for (size_t i = 0; i < num_points; i++)
     {
-      m_Y_[i]  = cublis_spliner.m_Y[i];
-      m_Y2_[i] = cublis_spliner.m_Y2[i];
+      m_Y_[i]  = static_cast<T>(cublis_spliner.m_Y[i]);
+      m_Y2_[i] = static_cast<T>(cublis_spliner.m_Y2[i]);
     }
     X_.updateTo();
     m_Y_.updateTo();
@@ -59,7 +60,8 @@ public:
    */
   T splint(T r) const
   {
-    return splint(r_min_, r_max_, X_.data(), delta_inv_, m_Y_.data(), m_Y2_.data(), first_deriv_, const_value_, r);
+    return splint(r_min_, r_max_, X_.data(), static_cast<T>(delta_inv_), m_Y_.data(), m_Y2_.data(), first_deriv_,
+                  const_value_, r);
   }
 
   /** compute the function value at r.
@@ -122,6 +124,9 @@ private:
   /// 1/grid space
   double delta_inv_;
 };
+
+template<class U>
+OneDimCubicSplineLinearGrid(const OneDimCubicSpline<U>&) -> OneDimCubicSplineLinearGrid<U>;
 
 } // namespace qmcplusplus
 #endif

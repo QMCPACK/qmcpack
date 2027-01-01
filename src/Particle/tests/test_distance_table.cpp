@@ -880,27 +880,34 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
   const auto& dt_leader = electrons.getDistTableAA(ee_tid);
 
   // 1. Verify mw_evalNewOldDists against host NEED_TEMP_DATA_ON_HOST results
-  DistanceTableAA::OffloadVector mw_new_old;
+  auto check_mw_new_old = [&](auto tag) {
+    using OutT = decltype(tag);
+    DistanceTableAA::OffloadVectorT<OutT> mw_new_old;
 
-  dt_leader.mw_evalNewOldDists(p_list, 0, mw_new_old);
-  mw_new_old.updateFrom();
+    dt_leader.mw_evalNewOldDists(p_list, 0, mw_new_old);
+    mw_new_old.updateFrom();
 
-  for (size_t iw = 0; iw < nw; ++iw)
-  {
-    const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
-    const auto* r_new = mw_new_old.data() + iw * stride_size;
-    const auto* r_old = mw_new_old.data() + (iw + nw) * stride_size;
-    for (size_t j = 1; j < n; ++j)
+    for (size_t iw = 0; iw < nw; ++iw)
     {
-      CHECK(r_new[j] == Approx(dt_iw.getTempDists()[j]));
-      CHECK(r_old[j] == Approx(dt_iw.getOldDists()[j]));
-      for (int d = 0; d < OHMMS_DIM; ++d)
+      const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
+      const auto* r_new = mw_new_old.data() + iw * stride_size;
+      const auto* r_old = mw_new_old.data() + (iw + nw) * stride_size;
+      for (size_t j = 1; j < n; ++j)
       {
-        CHECK(r_new[(d + 1) * n_padded + j] == Approx(dt_iw.getTempDispls()[j][d]));
-        CHECK(r_old[(d + 1) * n_padded + j] == Approx(dt_iw.getOldDispls()[j][d]));
+        CHECK(r_new[j] == Approx(static_cast<OutT>(dt_iw.getTempDists()[j])));
+        CHECK(r_old[j] == Approx(static_cast<OutT>(dt_iw.getOldDists()[j])));
+        for (int d = 0; d < OHMMS_DIM; ++d)
+        {
+          CHECK(r_new[(d + 1) * n_padded + j] == Approx(static_cast<OutT>(dt_iw.getTempDispls()[j][d])));
+          CHECK(r_old[(d + 1) * n_padded + j] == Approx(static_cast<OutT>(dt_iw.getOldDispls()[j][d])));
+        }
       }
     }
-  }
+  };
+  check_mw_new_old(DistanceTable::RealType{});
+#ifndef MIXED_PRECISION
+  check_mw_new_old(float{});
+#endif
 
   // 2. Verify mw_evalDistsInRange against host evalRow
   RefVectorWithLeader<DistanceTable> dt_list(p_list.getLeader().getDistTable(ee_tid));
@@ -908,37 +915,45 @@ TEST_CASE("distance_table_AA_offload_mw_apis", "[distance_table][xml]")
     dt_list.push_back(p.getDistTable(ee_tid));
 
   const size_t total_num_half = (n + 1) / 2;
-  DistanceTableAA::OffloadVector mw_range;
-  dt_leader.mw_evalDistsInRange(dt_list, p_list, 0, total_num_half, mw_range);
-  mw_range.updateFrom();
+  auto check_mw_range = [&](auto tag) {
+    using OutT = decltype(tag);
+    DistanceTableAA::OffloadVectorT<OutT> mw_range;
+    dt_leader.mw_evalDistsInRange(dt_list, p_list, 0, total_num_half, mw_range);
+    mw_range.updateFrom();
 
-  DistanceTable::DistRow host_r(n);
-  DistanceTable::DisplRow host_dr(n);
-  for (size_t iw = 0; iw < nw; ++iw)
-  {
-    const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
-    for (size_t irow = 0; irow < total_num_half; ++irow)
+    DistanceTable::DistRow host_r(n);
+    DistanceTable::DisplRow host_dr(n);
+    for (size_t iw = 0; iw < nw; ++iw)
     {
-      const auto* dev_row = mw_range.data() + (irow + total_num_half * iw) * n_padded;
-      for (size_t jcol = 0; jcol < n; ++jcol)
+      const auto& dt_iw = p_list[iw].getDistTableAA(ee_tid);
+      for (size_t irow = 0; irow < total_num_half; ++irow)
       {
-        if (irow == jcol || (irow * 2 + 1 == n && jcol > irow))
-          continue;
-        const size_t i = irow < jcol ? jcol : n - 1 - jcol;
-        const size_t j = irow < jcol ? irow : n - 1 - irow;
-        dt_iw.evalRow(p_list[iw], i, host_r, host_dr, 0, i);
-        CHECK(dev_row[jcol] == Approx(host_r[j]));
+        const auto* dev_row = mw_range.data() + (irow + total_num_half * iw) * n_padded;
+        for (size_t jcol = 0; jcol < n; ++jcol)
+        {
+          if (irow == jcol || (irow * 2 + 1 == n && jcol > irow))
+            continue;
+          const size_t i = irow < jcol ? jcol : n - 1 - jcol;
+          const size_t j = irow < jcol ? irow : n - 1 - irow;
+          dt_iw.evalRow(p_list[iw], i, host_r, host_dr, 0, i);
+          CHECK(dev_row[jcol] == Approx(static_cast<OutT>(host_r[j])));
+        }
       }
     }
-  }
+  };
+  check_mw_range(DistanceTable::RealType{});
+#ifndef MIXED_PRECISION
+  check_mw_range(float{});
+#endif
 }
 
 TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
 {
   auto check_mw_evalDists = [](const std::vector<const DistanceTableAB*>& dts,
                                const std::vector<const DynamicCoordinates*>& coords_ptrs,
-                               DistanceTable::OffloadVector& mw_dist,
+                               auto& mw_dist,
                                DistanceTable::OffloadPinnedBuffer& offload_input) {
+    using OutT = typename std::remove_reference_t<decltype(mw_dist)>::value_type;
     RefVectorWithLeader<const DistanceTableAB> dt_list(*dts[0]);
     RefVectorWithLeader<const DynamicCoordinates> coords_list(*coords_ptrs[0]);
     for (size_t iw = 0; iw < dts.size(); ++iw)
@@ -962,12 +977,15 @@ TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
       {
         const auto* dev_row = mw_dist.data() + flat_target * num_padded;
         for (size_t j = 0; j < n_src; ++j)
-          CHECK(dev_row[j] == Approx(ref_dt->getDistRow(iat)[j]));
+          CHECK(dev_row[j] == Approx(static_cast<OutT>(ref_dt->getDistRow(iat)[j])));
       }
     }
   };
 
   DistanceTable::OffloadVector mw_dist;
+#ifndef MIXED_PRECISION
+  DistanceTable::OffloadVectorT<float> mw_dist_fp32;
+#endif
   DistanceTable::OffloadPinnedBuffer offload_input;
   std::ostream null_out(nullptr);
 
@@ -1000,6 +1018,9 @@ TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
     auto dt_ion0 = createDistanceTableAB(ions, "virtual", null_out);
     auto dt_ion1 = createDistanceTableAB(ions, "virtual", null_out);
     check_mw_evalDists({dt_ion0.get(), dt_ion1.get()}, {&vp_coords0, &vp_coords1}, mw_dist, offload_input);
+#ifndef MIXED_PRECISION
+    check_mw_evalDists({dt_ion0.get(), dt_ion1.get()}, {&vp_coords0, &vp_coords1}, mw_dist_fp32, offload_input);
+#endif
 
     // Zero total targets should be a safe no-op
     RefVectorWithLeader<const DistanceTableAB> empty_dt_list(*dt_ion0, {*dt_ion0, *dt_ion1});
@@ -1010,6 +1031,9 @@ TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
     auto dt_elec0 = createDistanceTableAB(elecs0, "virtual", null_out);
     auto dt_elec1 = createDistanceTableAB(elecs1, "virtual", null_out);
     check_mw_evalDists({dt_elec0.get(), dt_elec1.get()}, {&vp_coords0, &vp_coords1}, mw_dist, offload_input);
+#ifndef MIXED_PRECISION
+    check_mw_evalDists({dt_elec0.get(), dt_elec1.get()}, {&vp_coords0, &vp_coords1}, mw_dist_fp32, offload_input);
+#endif
   }
 
   // 2. Open BC with per-walker offload sources
@@ -1043,6 +1067,9 @@ TEST_CASE("distance_table_AB_offload_mw_evalDists", "[distance_table][xml]")
     auto dt0 = createDistanceTableAB(src0, "virtual", null_out);
     auto dt1 = createDistanceTableAB(src1, "virtual", null_out);
     check_mw_evalDists({dt0.get(), dt1.get()}, {&tgt0, &tgt1}, mw_dist, offload_input);
+#ifndef MIXED_PRECISION
+    check_mw_evalDists({dt0.get(), dt1.get()}, {&tgt0, &tgt1}, mw_dist_fp32, offload_input);
+#endif
   }
 }
 

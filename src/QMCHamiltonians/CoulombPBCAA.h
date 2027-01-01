@@ -40,6 +40,9 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
   using RadFunctorType = LRCoulombSingleton::RadFunctorType;
   using mRealType      = LRHandlerType::mRealType;
   using OffloadSpline  = OneDimCubicSplineLinearGrid<LRCoulombSingleton::pRealType>;
+#ifndef MIXED_PRECISION
+  using OffloadSplineFP32 = OneDimCubicSplineLinearGrid<float>;
+#endif
 
   /// energy-optimized long range handle
   std::shared_ptr<const LRHandlerType> lr_aa_;
@@ -47,6 +50,10 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
   std::shared_ptr<const RadFunctorType> rVs;
   /// the same as rVs but can be used inside OpenMP offload regions
   std::shared_ptr<const OffloadSpline> rVs_offload;
+#ifndef MIXED_PRECISION
+  /// FP32 version of rVs_offload for OpenMP offload regions
+  std::shared_ptr<const OffloadSplineFP32> rVs_offload_fp32;
+#endif
   /// force-optimized long range handle
   std::shared_ptr<const LRHandlerType> dAA;
   /// force-optimized short range pair potential
@@ -66,6 +73,9 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
 
   std::vector<RealType> Zat, Zspec;
   std::shared_ptr<Vector<RealType, OffloadPinnedAllocator<RealType>>> Zat_offload;
+#ifndef MIXED_PRECISION
+  std::shared_ptr<Vector<float, OffloadPinnedAllocator<float>>> Zat_offload_fp32;
+#endif
 
   std::vector<int> NofSpecies;
   std::vector<int> SpeciesID;
@@ -111,7 +121,12 @@ struct CoulombPBCAA : public OperatorDependsOnlyOnParticleSet, public ForceBase
    *  When is_activate == false
    *
    */
-  CoulombPBCAA(ParticleSet& ref, bool active, bool computeForces, bool use_offload, size_t offload_dist_rows = 64);
+  CoulombPBCAA(ParticleSet& ref,
+               bool active,
+               bool computeForces,
+               bool use_offload,
+               size_t offload_dist_rows = 64,
+               bool use_fp32_dist       = false);
 
   ~CoulombPBCAA() override;
 
@@ -224,6 +239,8 @@ private:
 
   /// if true use offload
   const bool use_offload_;
+  /// if true use FP32 distance buffer and eval in offload SR evaluation
+  const bool use_fp32_dist_;
   /// number of AA distance rows evaluated per chunk in multi-walker offload short-range evaluation
   const size_t offload_dist_rows_;
   /// AA table ID
