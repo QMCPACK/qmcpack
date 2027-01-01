@@ -150,16 +150,12 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
       if (use_gpu.empty())
         use_gpu = ptclA->getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD ? "yes" : "no";
 
-      const bool use_offload = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
-      if (precision.empty())
-        precision = "fp64";
-      if (precision != "fp32" && precision != "fp64")
-        throw UniformCommunicateError("CoulombPBCAA precision must be 'fp32' or 'fp64'.");
-      const bool use_fp32_dist = (precision == "fp32");
+      const bool use_offload   = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
+      const bool use_fp32_dist = runtime_options_.useFP32(precision, "CoulombPBCAA");
 
       if (use_offload)
         app_summary() << "    Running OpenMP offload code path (offload_dist_rows = " << offload_dist_rows
-                      << ", precision = " << precision << ")." << std::endl;
+                      << ", precision = " << (use_fp32_dist ? "fp32" : "fp64") << ")." << std::endl;
       if (use_offload && ptclA->getCoordinates().getKind() != DynamicCoordinateKind::DC_POS_OFFLOAD)
         throw std::runtime_error("Requested OpenMP offload in CoulombPBCAA but the particle set has gpu=no.");
 

@@ -53,12 +53,14 @@ HamiltonianFactory::HamiltonianFactory(const std::string& hName,
                                        ParticleSet& qp,
                                        const PSetMap& pset,
                                        OptionalRef<TrialWaveFunction>&& psi_optional,
-                                       Communicate& c)
+                                       Communicate& c,
+                                       const RuntimeOptions& runtime_options)
     : MPIObjectBase(c),
       targetH(std::make_unique<QMCHamiltonian>(hName)),
       targetPtcl(qp),
       ptclPool(pset),
-      psi_optional_(psi_optional)
+      psi_optional_(psi_optional),
+      runtime_options_(runtime_options)
 {
   //PBCType is zero or 1 but should be generalized
   PBCType = targetPtcl.getLattice().SuperCellEnum;

@@ -71,6 +71,8 @@ public:
    */
   inline const PoolType& getPool() const { return myPool; }
 
+  const RuntimeOptions& getRuntimeOptions() const { return runtime_options_; }
+
 private:
   /// @brief top-level runtime options from project data information
   const RuntimeOptions& runtime_options_;
