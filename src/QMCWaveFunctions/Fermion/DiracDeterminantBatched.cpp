@@ -875,15 +875,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateRatios(const VirtualParticle
 {
   ScopedTimer local_timer(SPOVTimer);
   Vector<Value> inv_row(psiMinv_[VP.refPtcl - FirstIndex], psiV.size());
-  if constexpr (std::is_same_v<Value, ValueType>)
-    phi_.evaluateDetRatios(VP, psiV_host_view, inv_row, ratios);
-  else
-  {
-    std::vector<Value> ratios_vt(ratios.size());
-    phi_.evaluateDetRatios(VP, psiV_host_view, inv_row, ratios_vt);
-    for (size_t i = 0; i < ratios.size(); ++i)
-      ratios[i] = static_cast<ValueType>(ratios_vt[i]);
-  }
+  phi_.evaluateDetRatios(VP, psiV_host_view, inv_row, ratios);
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
@@ -894,21 +886,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateSpinorRatios(
 {
   ScopedTimer local_timer(SPOVTimer);
   Vector<Value> inv_row(psiMinv_[VP.refPtcl - FirstIndex], psiV.size());
-  if constexpr (std::is_same_v<Value, ValueType>)
-    phi_.evaluateDetSpinorRatios(VP, psiV_host_view, spinor_multiplier, inv_row, ratios);
-  else
-  {
-    std::pair<Vector<Value>, Vector<Value>> mult_vt{Vector<Value>(spinor_multiplier.first.size()),
-                                                    Vector<Value>(spinor_multiplier.second.size())};
-    for (size_t i = 0; i < spinor_multiplier.first.size(); ++i)
-      mult_vt.first[i] = static_cast<Value>(spinor_multiplier.first[i]);
-    for (size_t i = 0; i < spinor_multiplier.second.size(); ++i)
-      mult_vt.second[i] = static_cast<Value>(spinor_multiplier.second[i]);
-    std::vector<Value> ratios_vt(ratios.size());
-    phi_.evaluateDetSpinorRatios(VP, psiV_host_view, mult_vt, inv_row, ratios_vt);
-    for (size_t i = 0; i < ratios.size(); ++i)
-      ratios[i] = static_cast<ValueType>(ratios_vt[i]);
-  }
+  phi_.evaluateDetSpinorRatios(VP, psiV_host_view, spinor_multiplier, inv_row, ratios);
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
@@ -946,18 +924,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateRatios(
 
   {
     ScopedTimer local_timer(SPOVTimer);
-    if constexpr (std::is_same_v<Value, ValueType>)
-      phi_.mw_evaluateDetRatios(phi_list, vp_list, psiV_list, invRow_ptr_list, ratios);
-    else
-    {
-      std::vector<std::vector<Value>> ratios_vt(nw);
-      for (size_t iw = 0; iw < nw; ++iw)
-        ratios_vt[iw].resize(ratios[iw].size());
-      phi_.mw_evaluateDetRatios(phi_list, vp_list, psiV_list, invRow_ptr_list, ratios_vt);
-      for (size_t iw = 0; iw < nw; ++iw)
-        for (size_t q = 0; q < ratios[iw].size(); ++q)
-          ratios[iw][q] = static_cast<ValueType>(ratios_vt[iw][q]);
-    }
+    phi_.mw_evaluateDetRatios(phi_list, vp_list, psiV_list, invRow_ptr_list, ratios);
   }
 }
 
@@ -997,31 +964,7 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_evaluateSpinorRatios(
 
   {
     ScopedTimer local_timer(SPOVTimer);
-    if constexpr (std::is_same_v<Value, ValueType>)
-      phi_.mw_evaluateDetSpinorRatios(phi_list, vp_list, psiV_list, spinor_multiplier_list, invRow_ptr_list, ratios);
-    else
-    {
-      std::vector<std::pair<Vector<Value>, Vector<Value>>> mult_vt_storage;
-      mult_vt_storage.reserve(nw);
-      RefVector<std::pair<Vector<Value>, Vector<Value>>> mult_vt_list;
-      mult_vt_list.reserve(nw);
-      std::vector<std::vector<Value>> ratios_vt(nw);
-      for (size_t iw = 0; iw < nw; ++iw)
-      {
-        const auto& src = spinor_multiplier_list[iw].get();
-        mult_vt_storage.emplace_back(Vector<Value>(src.first.size()), Vector<Value>(src.second.size()));
-        for (size_t i = 0; i < src.first.size(); ++i)
-          mult_vt_storage.back().first[i] = static_cast<Value>(src.first[i]);
-        for (size_t i = 0; i < src.second.size(); ++i)
-          mult_vt_storage.back().second[i] = static_cast<Value>(src.second[i]);
-        mult_vt_list.push_back(mult_vt_storage.back());
-        ratios_vt[iw].resize(ratios[iw].size());
-      }
-      phi_.mw_evaluateDetSpinorRatios(phi_list, vp_list, psiV_list, mult_vt_list, invRow_ptr_list, ratios_vt);
-      for (size_t iw = 0; iw < nw; ++iw)
-        for (size_t q = 0; q < ratios[iw].size(); ++q)
-          ratios[iw][q] = static_cast<ValueType>(ratios_vt[iw][q]);
-    }
+    phi_.mw_evaluateDetSpinorRatios(phi_list, vp_list, psiV_list, spinor_multiplier_list, invRow_ptr_list, ratios);
   }
 }
 
@@ -1047,21 +990,9 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateWeightedSpinorDerivRatios(
 {
   const int WorkingIndex = VP.refPtcl - FirstIndex;
   assert(WorkingIndex >= 0);
-  if constexpr (std::is_same_v<Value, ValueType>)
-  {
-    std::copy_n(psiMinv_[WorkingIndex], d2psiV.size(), d2psiV.data());
-    phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV_host_view, d2psiV_host_view, weights,
-                                           comp_ratios, dhpsioverpsi, FirstIndex, LastIndex);
-  }
-  else
-  {
-    ValueVector psiV_fp(psiV.size());
-    ValueVector invRow_fp(d2psiV.size());
-    for (size_t i = 0; i < d2psiV.size(); ++i)
-      invRow_fp[i] = static_cast<ValueType>(psiMinv_[WorkingIndex][i]);
-    phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV_fp, invRow_fp, weights, comp_ratios,
-                                           dhpsioverpsi, FirstIndex, LastIndex);
-  }
+  std::copy_n(psiMinv_[WorkingIndex], d2psiV.size(), d2psiV.data());
+  phi_.evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psiV_host_view, d2psiV_host_view, weights,
+                                         comp_ratios, dhpsioverpsi, FirstIndex, LastIndex);
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
@@ -1113,25 +1044,9 @@ void DiracDeterminantBatched<PL, VT, FPVT>::evaluateHessian(ParticleSet& P, Hess
   // Hessian is not often used, so only resize/allocate if used
   grad_grad_source_psiM.resize(psiMinv_.rows(), NumOrbitals);
   //IM A HACK.  Assumes evaluateLog has already been executed.
-  if constexpr (std::is_same_v<Value, ValueType>)
-  {
-    Matrix<Value> psiM_temp_host(psiM_temp.data(), psiM_temp.rows(), psiM_temp.cols());
-    phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_temp_host, dpsiM, grad_grad_source_psiM);
-    invertPsiM(psiM_temp, psiMinv_);
-  }
-  else
-  {
-    ValueMatrix psiM_temp_fp(psiM_temp.rows(), psiM_temp.cols());
-    GradMatrix dpsiM_fp(dpsiM.rows(), dpsiM.cols());
-    phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_temp_fp, dpsiM_fp, grad_grad_source_psiM);
-    for (size_t i = 0; i < psiM_temp.size(); ++i)
-    {
-      psiM_temp.data()[i] = static_cast<Value>(psiM_temp_fp.data()[i]);
-      for (int d = 0; d < DIM; ++d)
-        dpsiM.data()[i][d] = static_cast<Value>(dpsiM_fp.data()[i][d]);
-    }
-    invertPsiM(psiM_temp, psiMinv_);
-  }
+  Matrix<Value> psiM_temp_host(psiM_temp.data(), psiM_temp.rows(), psiM_temp.cols());
+  phi_.evaluate_notranspose(P, FirstIndex, LastIndex, psiM_temp_host, dpsiM, grad_grad_source_psiM);
+  invertPsiM(psiM_temp, psiMinv_);
 
   phi_alpha_Minv      = 0.0;
   grad_phi_Minv       = 0.0;

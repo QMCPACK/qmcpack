@@ -997,12 +997,12 @@ TEST_CASE("BsplineSet explicit SP/DP precision APIs", "[wavefunction]")
 
     SPOSet::ValueVectorT<SPValue> inv_sp_view(inv_sp.data(), norb);
     SPOSet::ValueVectorT<DPValue> inv_dp_view(inv_dp.data(), norb);
-    std::vector<SPValue> ratios_sp(2);
-    std::vector<DPValue> ratios_dp(2);
+    std::vector<SPOSet::ValueType> ratios_sp(2);
+    std::vector<SPOSet::ValueType> ratios_dp(2);
     spo0->evaluateDetRatios(vp0, psi_dp, inv_dp_view, ratios_dp);
     spo0->evaluateDetRatios(vp0, psi_sp, inv_sp_view, ratios_sp);
     for (int q = 0; q < 2; ++q)
-      CHECK(ratios_sp[q] == ValueApprox(static_cast<SPValue>(ratios_dp[q])).epsilon(1e-5));
+      CHECK(ratios_sp[q] == ValueApprox(ratios_dp[q]).epsilon(1e-5));
 
     // 5. Batched mw_* APIs (with resource collection for offload path)
     RefVectorWithLeader<SPOSet> spo_list(*spo0, {*spo0, *spo1});
@@ -1042,13 +1042,13 @@ TEST_CASE("BsplineSet explicit SP/DP precision APIs", "[wavefunction]")
     const auto* inv_dp_ptr = spo0->isOMPoffload() ? inv_dp.device_data() : inv_dp.data();
     const auto* inv_sp_ptr = spo0->isOMPoffload() ? inv_sp.device_data() : inv_sp.data();
     RefVectorWithLeader<const VirtualParticleSet> vp_list(vp0, {vp0, vp1});
-    std::vector<std::vector<SPValue>> mw_ratios_sp(2, std::vector<SPValue>(2));
-    std::vector<std::vector<DPValue>> mw_ratios_dp(2, std::vector<DPValue>(2));
+    std::vector<std::vector<SPOSet::ValueType>> mw_ratios_sp(2, std::vector<SPOSet::ValueType>(2));
+    std::vector<std::vector<SPOSet::ValueType>> mw_ratios_dp(2, std::vector<SPOSet::ValueType>(2));
     spo0->mw_evaluateDetRatios(spo_list, vp_list, {psi_dp, psi_dp1}, {inv_dp_ptr, inv_dp_ptr}, mw_ratios_dp);
     spo0->mw_evaluateDetRatios(spo_list, vp_list, {psi_sp, psi_sp1}, {inv_sp_ptr, inv_sp_ptr}, mw_ratios_sp);
     for (int iw = 0; iw < 2; ++iw)
       for (int q = 0; q < 2; ++q)
-        CHECK(mw_ratios_sp[iw][q] == ValueApprox(static_cast<SPValue>(mw_ratios_dp[iw][q])).epsilon(1e-5));
+        CHECK(mw_ratios_sp[iw][q] == ValueApprox(mw_ratios_dp[iw][q]).epsilon(1e-5));
 
     SPOSet::OffloadMWVGLArrayT<SPValue> phi_vgl_sp(SPOSet::DIM_VGL, 2, norb);
     SPOSet::OffloadMWVGLArrayT<DPValue> phi_vgl_dp(SPOSet::DIM_VGL, 2, norb);

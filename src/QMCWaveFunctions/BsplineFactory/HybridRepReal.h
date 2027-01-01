@@ -151,7 +151,7 @@ private:
   void evaluateDetRatiosImpl(const VirtualParticleSet& VP,
                              ValueVectorT<VT>& psi,
                              const ValueVectorT<VT>& psiinv,
-                             std::vector<VT>& ratios)
+                             std::vector<ValueType>& ratios)
   {
     if (VP.isOnSphere() && HYBRIDBASE::is_VP_batching_safe(VP))
     {
@@ -178,14 +178,14 @@ private:
           SPLINEBASE::evaluateValue(VP, iat, psi);
           HYBRIDBASE::interpolate_buffer_v(psi, psi_AO, info.f);
         }
-        ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
+        ratios[iat] = static_cast<ValueType>(simd::dot(psi.data(), psiinv.data(), psi.size()));
       }
     }
     else
       for (int iat = 0; iat < VP.getTotalNum(); ++iat)
       {
         evaluateValueImpl<VT>(VP, iat, psi);
-        ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
+        ratios[iat] = static_cast<ValueType>(simd::dot(psi.data(), psiinv.data(), psi.size()));
       }
   }
 
@@ -224,25 +224,25 @@ public:
   void evaluateDetRatios(const VirtualParticleSet& VP,
                          ValueVectorT<SPValue>& psi,
                          const ValueVectorT<SPValue>& psiinv,
-                         std::vector<SPValue>& ratios) override
+                         std::vector<ValueType>& ratios) override
   { evaluateDetRatiosImpl<SPValue>(VP, psi, psiinv, ratios); }
   void evaluateDetRatios(const VirtualParticleSet& VP,
                          ValueVectorT<DPValue>& psi,
                          const ValueVectorT<DPValue>& psiinv,
-                         std::vector<DPValue>& ratios) override
+                         std::vector<ValueType>& ratios) override
   { evaluateDetRatiosImpl<DPValue>(VP, psi, psiinv, ratios); }
 
   void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
                             const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                             const RefVector<ValueVectorT<SPValue>>& psi_list,
                             const std::vector<const SPValue*>& invRow_ptr_list,
-                            std::vector<std::vector<SPValue>>& ratios_list) const final
+                            std::vector<std::vector<ValueType>>& ratios_list) const final
   { BsplineSet::mw_evaluateDetRatios(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list); }
   void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
                             const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                             const RefVector<ValueVectorT<DPValue>>& psi_list,
                             const std::vector<const DPValue*>& invRow_ptr_list,
-                            std::vector<std::vector<DPValue>>& ratios_list) const final
+                            std::vector<std::vector<ValueType>>& ratios_list) const final
   { BsplineSet::mw_evaluateDetRatios(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list); }
 
   void evaluateVGL(const ParticleSet& P,

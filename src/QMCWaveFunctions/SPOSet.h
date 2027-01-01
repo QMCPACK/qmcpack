@@ -235,11 +235,11 @@ public:
   virtual void evaluateDetRatios(const VirtualParticleSet& VP,
                                  ValueVectorT<SPValue>& psi,
                                  const ValueVectorT<SPValue>& psiinv,
-                                 std::vector<SPValue>& ratios);
+                                 std::vector<ValueType>& ratios);
   virtual void evaluateDetRatios(const VirtualParticleSet& VP,
                                  ValueVectorT<DPValue>& psi,
                                  const ValueVectorT<DPValue>& psiinv,
-                                 std::vector<DPValue>& ratios);
+                                 std::vector<ValueType>& ratios);
 
   /** evaluate determinant ratios for virtual moves, specifically for Spinor SPOSets
    * @param VP virtual particle set
@@ -250,14 +250,14 @@ public:
    */
   virtual void evaluateDetSpinorRatios(const VirtualParticleSet& VP,
                                        ValueVectorT<SPValue>& psi,
-                                       const std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>& spinor_multiplier,
+                                       const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                        const ValueVectorT<SPValue>& invrow,
-                                       std::vector<SPValue>& ratios);
+                                       std::vector<ValueType>& ratios);
   virtual void evaluateDetSpinorRatios(const VirtualParticleSet& VP,
                                        ValueVectorT<DPValue>& psi,
-                                       const std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>& spinor_multiplier,
+                                       const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                        const ValueVectorT<DPValue>& invrow,
-                                       std::vector<DPValue>& ratios);
+                                       std::vector<ValueType>& ratios);
 
 
   /// Accumulate weighted parameter derivatives of the determinant for virtual moves
@@ -282,8 +282,18 @@ public:
   virtual void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
                                                  const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                                  const OptVariables& optvars,
-                                                 ValueVector& psi,
-                                                 const ValueVector& psiinv,
+                                                 ValueVectorT<SPValue>& psi,
+                                                 const ValueVectorT<SPValue>& psiinv,
+                                                 const std::vector<ValueType>& weights,
+                                                 const std::vector<ValueType>& comp_ratios,
+                                                 Vector<ValueType>& dhpsioverpsi,
+                                                 int FirstIndex,
+                                                 int LastIndex);
+  virtual void evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                 const OptVariables& optvars,
+                                                 ValueVectorT<DPValue>& psi,
+                                                 const ValueVectorT<DPValue>& psiinv,
                                                  const std::vector<ValueType>& weights,
                                                  const std::vector<ValueType>& comp_ratios,
                                                  Vector<ValueType>& dhpsioverpsi,
@@ -302,27 +312,25 @@ public:
                                     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                     const RefVector<ValueVectorT<SPValue>>& psi_list,
                                     const std::vector<const SPValue*>& invRow_ptr_list,
-                                    std::vector<std::vector<SPValue>>& ratios_list) const;
+                                    std::vector<std::vector<ValueType>>& ratios_list) const;
   virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
                                     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                     const RefVector<ValueVectorT<DPValue>>& psi_list,
                                     const std::vector<const DPValue*>& invRow_ptr_list,
-                                    std::vector<std::vector<DPValue>>& ratios_list) const;
+                                    std::vector<std::vector<ValueType>>& ratios_list) const;
 
-  virtual void mw_evaluateDetSpinorRatios(
-      const RefVectorWithLeader<SPOSetT>& spo_list,
-      const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-      const RefVector<ValueVectorT<SPValue>>& psi_list,
-      const RefVector<std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>>& spinor_multiplier_list,
-      const std::vector<const SPValue*>& invRow_ptr_list,
-      std::vector<std::vector<SPValue>>& ratios_list) const;
-  virtual void mw_evaluateDetSpinorRatios(
-      const RefVectorWithLeader<SPOSetT>& spo_list,
-      const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-      const RefVector<ValueVectorT<DPValue>>& psi_list,
-      const RefVector<std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>>& spinor_multiplier_list,
-      const std::vector<const DPValue*>& invRow_ptr_list,
-      std::vector<std::vector<DPValue>>& ratios_list) const;
+  virtual void mw_evaluateDetSpinorRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                          const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                          const RefVector<ValueVectorT<SPValue>>& psi_list,
+                                          const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
+                                          const std::vector<const SPValue*>& invRow_ptr_list,
+                                          std::vector<std::vector<ValueType>>& ratios_list) const;
+  virtual void mw_evaluateDetSpinorRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                          const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                          const RefVector<ValueVectorT<DPValue>>& psi_list,
+                                          const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
+                                          const std::vector<const DPValue*>& invRow_ptr_list,
+                                          std::vector<std::vector<ValueType>>& ratios_list) const;
 
   /** evaluate the values, gradients and laplacians of this single-particle orbital set
    * @param P current ParticleSet
@@ -597,8 +605,14 @@ public:
   virtual void evaluate_notranspose(const ParticleSet& P,
                                     int first,
                                     int last,
-                                    ValueMatrix& logdet,
-                                    GradMatrix& dlogdet,
+                                    ValueMatrixT<SPValue>& logdet,
+                                    GradMatrixT<SPValue>& dlogdet,
+                                    HessMatrix& grad_grad_logdet);
+  virtual void evaluate_notranspose(const ParticleSet& P,
+                                    int first,
+                                    int last,
+                                    ValueMatrixT<DPValue>& logdet,
+                                    GradMatrixT<DPValue>& dlogdet,
                                     HessMatrix& grad_grad_logdet);
 
   /** evaluate the values, gradients, hessians and third derivatives of this single-particle orbital for [first,last) particles

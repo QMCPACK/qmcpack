@@ -115,6 +115,7 @@ public:
   using SPOSet::mw_evaluateValue;
   using SPOSet::mw_evaluateVGL;
   using SPOSet::mw_evaluateVGLandDetRatioGrads;
+  using SPOSet::evaluate_notranspose;
   using SPOSet::mw_evaluate_notranspose;
 
   using SPOSet::acquireResource;

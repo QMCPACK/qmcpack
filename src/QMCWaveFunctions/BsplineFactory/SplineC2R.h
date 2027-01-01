@@ -109,14 +109,14 @@ private:
   void evaluateDetRatiosImpl(const VirtualParticleSet& VP,
                              ValueVectorT<VT>& psi,
                              const ValueVectorT<VT>& psiinv,
-                             std::vector<VT>& ratios);
+                             std::vector<ValueType>& ratios);
 
   template<typename VT>
   void mw_evaluateDetRatiosImpl(const RefVectorWithLeader<SPOSet>& spo_list,
                                 const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                 const RefVector<ValueVectorT<VT>>& psi_list,
                                 const std::vector<const VT*>& invRow_ptr_list,
-                                std::vector<std::vector<VT>>& ratios_list) const;
+                                std::vector<std::vector<ValueType>>& ratios_list) const;
 
   template<typename VT>
   void evaluateVGLImpl(const ParticleSet& P,
@@ -201,22 +201,22 @@ public:
   virtual void evaluateDetRatios(const VirtualParticleSet& VP,
                                  ValueVectorT<SPValue>& psi,
                                  const ValueVectorT<SPValue>& psiinv,
-                                 std::vector<SPValue>& ratios) override;
+                                 std::vector<ValueType>& ratios) override;
   virtual void evaluateDetRatios(const VirtualParticleSet& VP,
                                  ValueVectorT<DPValue>& psi,
                                  const ValueVectorT<DPValue>& psiinv,
-                                 std::vector<DPValue>& ratios) override;
+                                 std::vector<ValueType>& ratios) override;
 
   virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
                                     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                     const RefVector<ValueVectorT<SPValue>>& psi_list,
                                     const std::vector<const SPValue*>& invRow_ptr_list,
-                                    std::vector<std::vector<SPValue>>& ratios_list) const override;
+                                    std::vector<std::vector<ValueType>>& ratios_list) const override;
   virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
                                     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                     const RefVector<ValueVectorT<DPValue>>& psi_list,
                                     const std::vector<const DPValue*>& invRow_ptr_list,
-                                    std::vector<std::vector<DPValue>>& ratios_list) const override;
+                                    std::vector<std::vector<ValueType>>& ratios_list) const override;
 
   /** assign_vgl
    */

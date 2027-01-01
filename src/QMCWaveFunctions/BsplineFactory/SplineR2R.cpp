@@ -202,7 +202,7 @@ template<typename VT>
 void SplineR2R<ST>::evaluateDetRatiosImpl(const VirtualParticleSet& VP,
                                           ValueVectorT<VT>& psi,
                                           const ValueVectorT<VT>& psiinv,
-                                          std::vector<VT>& ratios)
+                                          std::vector<ValueType>& ratios)
 {
   for (int iat = 0; iat < VP.getTotalNum(); ++iat)
   {
@@ -211,7 +211,7 @@ void SplineR2R<ST>::evaluateDetRatiosImpl(const VirtualParticleSet& VP,
     int bc_sign = convertPos(r, ru);
     SplineInst->evaluate_v(ru, myV);
     assign_v<VT>(bc_sign, myV, psi, 0, psi.size());
-    ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
+    ratios[iat] = static_cast<ValueType>(simd::dot(psi.data(), psiinv.data(), psi.size()));
   }
 }
 
@@ -219,7 +219,7 @@ template<typename ST>
 void SplineR2R<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
                                       ValueVectorT<SPValue>& psi,
                                       const ValueVectorT<SPValue>& psiinv,
-                                      std::vector<SPValue>& ratios)
+                                      std::vector<ValueType>& ratios)
 {
   evaluateDetRatiosImpl<SPValue>(VP, psi, psiinv, ratios);
 }
@@ -228,7 +228,7 @@ template<typename ST>
 void SplineR2R<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
                                       ValueVectorT<DPValue>& psi,
                                       const ValueVectorT<DPValue>& psiinv,
-                                      std::vector<DPValue>& ratios)
+                                      std::vector<ValueType>& ratios)
 {
   evaluateDetRatiosImpl<DPValue>(VP, psi, psiinv, ratios);
 }
@@ -239,7 +239,7 @@ void SplineR2R<ST>::mw_evaluateDetRatiosImpl(const RefVectorWithLeader<SPOSet>& 
                                              const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                              const RefVector<ValueVectorT<VT>>& psi_list,
                                              const std::vector<const VT*>& invRow_ptr_list,
-                                             std::vector<std::vector<VT>>& ratios_list) const
+                                             std::vector<std::vector<ValueType>>& ratios_list) const
 {
   if (!offload_mapper_)
   {
@@ -349,7 +349,7 @@ void SplineR2R<ST>::mw_evaluateDetRatiosImpl(const RefVectorWithLeader<SPOSet>& 
       TT sum(0);
       for (int tid = 0; tid < NumTeams; ++tid)
         sum += mw_ratios_private[iVP][tid];
-      ratios[iat] = static_cast<VT>(sum);
+      ratios[iat] = static_cast<ValueType>(sum);
     }
   }
 }
@@ -359,7 +359,7 @@ void SplineR2R<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
                                          const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                          const RefVector<ValueVectorT<SPValue>>& psi_list,
                                          const std::vector<const SPValue*>& invRow_ptr_list,
-                                         std::vector<std::vector<SPValue>>& ratios_list) const
+                                         std::vector<std::vector<ValueType>>& ratios_list) const
 {
   mw_evaluateDetRatiosImpl<SPValue>(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
 }
@@ -369,7 +369,7 @@ void SplineR2R<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
                                          const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                          const RefVector<ValueVectorT<DPValue>>& psi_list,
                                          const std::vector<const DPValue*>& invRow_ptr_list,
-                                         std::vector<std::vector<DPValue>>& ratios_list) const
+                                         std::vector<std::vector<ValueType>>& ratios_list) const
 {
   mw_evaluateDetRatiosImpl<DPValue>(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
 }
