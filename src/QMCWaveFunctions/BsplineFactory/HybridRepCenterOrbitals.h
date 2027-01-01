@@ -677,9 +677,11 @@ public:
 
   // interpolate buffer region, value only
   template<typename VV>
-  inline void interpolate_buffer_v(VV& psi, const VV& psi_AO, const RealType f) const
+  inline void interpolate_buffer_v(VV& psi, const VV& psi_AO, const RealType f_in) const
   {
-    constexpr RealType cone(1);
+    using RT = RealAlias<typename VV::value_type>;
+    constexpr RT cone(1);
+    const RT f = static_cast<RT>(f_in);
     for (size_t i = 0; i < psi.size(); i++)
       psi[i] = psi_AO[i] * f + psi[i] * (cone - f);
   }
@@ -694,12 +696,15 @@ public:
                                      const VV& d2psi_AO,
                                      const LocationSmoothingInfo& info) const
   {
-    constexpr RealType cone(1), ctwo(2);
-    const RealType rinv(1.0 / info.dist_r);
-    auto& dist_dr = info.dist_dr;
-    auto& f       = info.f;
-    auto& df_dr   = info.df_dr;
-    auto& d2f_dr2 = info.d2f_dr2;
+    using RT = RealAlias<typename VV::value_type>;
+    constexpr RT cone(1), ctwo(2);
+    const RT rinv(static_cast<RT>(1.0 / info.dist_r));
+    TinyVector<RT, OHMMS_DIM> dist_dr;
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      dist_dr[d] = static_cast<RT>(info.dist_dr[d]);
+    const RT f       = static_cast<RT>(info.f);
+    const RT df_dr   = static_cast<RT>(info.df_dr);
+    const RT d2f_dr2 = static_cast<RT>(info.d2f_dr2);
     if (smooth_scheme == smoothing_schemes::CONSISTENT)
       for (size_t i = 0; i < psi.size(); i++)
       { // psi, dpsi, d2psi are all consistent

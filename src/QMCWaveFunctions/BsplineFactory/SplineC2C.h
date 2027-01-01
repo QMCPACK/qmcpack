@@ -90,12 +90,61 @@ private:
   ///position scratch space, used to avoid allocation on the fly and faster transfer
   Vector<ST, OffloadPinnedAllocator<ST>> multi_pos_copy;
 
+  template<typename VT>
   void evaluateVGLMultiPos(const Vector<ST, OffloadPinnedAllocator<ST>>& multi_pos_copy,
                            Vector<ST, OffloadPinnedAllocator<ST>>& offload_scratch,
                            Vector<ComplexT, OffloadPinnedAllocator<ComplexT>>& results_scratch,
-                           const RefVector<ValueVector>& psi_v_list,
-                           const RefVector<GradVector>& dpsi_v_list,
-                           const RefVector<ValueVector>& d2psi_v_list) const;
+                           const RefVector<ValueVectorT<VT>>& psi_v_list,
+                           const RefVector<GradVectorT<VT>>& dpsi_v_list,
+                           const RefVector<ValueVectorT<VT>>& d2psi_v_list) const;
+
+  template<typename VT>
+  void evaluateValueImpl(const ParticleSet& P, const int iat, ValueVectorT<VT>& psi);
+
+  template<typename VT>
+  void evaluateDetRatiosImpl(const VirtualParticleSet& VP,
+                             ValueVectorT<VT>& psi,
+                             const ValueVectorT<VT>& psiinv,
+                             std::vector<VT>& ratios);
+
+  template<typename VT>
+  void mw_evaluateDetRatiosImpl(const RefVectorWithLeader<SPOSet>& spo_list,
+                                const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                const RefVector<ValueVectorT<VT>>& psi_list,
+                                const std::vector<const VT*>& invRow_ptr_list,
+                                std::vector<std::vector<VT>>& ratios_list) const;
+
+  template<typename VT>
+  void evaluateVGLImpl(const ParticleSet& P,
+                       const int iat,
+                       ValueVectorT<VT>& psi,
+                       GradVectorT<VT>& dpsi,
+                       ValueVectorT<VT>& d2psi);
+
+  template<typename VT>
+  void mw_evaluateVGLImpl(const RefVectorWithLeader<SPOSet>& sa_list,
+                          const RefVectorWithLeader<ParticleSet>& P_list,
+                          int iat,
+                          const RefVector<ValueVectorT<VT>>& psi_v_list,
+                          const RefVector<GradVectorT<VT>>& dpsi_v_list,
+                          const RefVector<ValueVectorT<VT>>& d2psi_v_list) const;
+
+  template<typename VT>
+  void mw_evaluateVGLandDetRatioGradsImpl(const RefVectorWithLeader<SPOSet>& spo_list,
+                                          const RefVectorWithLeader<ParticleSet>& P_list,
+                                          int iat,
+                                          const std::vector<const VT*>& invRow_ptr_list,
+                                          OffloadMWVGLArrayT<VT>& phi_vgl_v,
+                                          std::vector<VT>& ratios,
+                                          std::vector<GradTypeT<VT>>& grads) const;
+
+  template<typename VT>
+  void evaluate_notranspose_impl(const ParticleSet& P,
+                                 int first,
+                                 int last,
+                                 ValueMatrixT<VT>& logdet,
+                                 GradMatrixT<VT>& dlogdet,
+                                 ValueMatrixT<VT>& d2logdet);
 
 protected:
   ///multi bspline set
@@ -146,50 +195,85 @@ public:
   /** remap kPoints to pack the double copy */
   void resize_kpoints() override;
 
-  void assign_v(const PointType& r, const vContainer_type& myV, ValueVector& psi, int first, int last) const;
+  template<typename VT>
+  void assign_v(const PointType& r, const vContainer_type& myV, ValueVectorT<VT>& psi, int first, int last) const;
 
-  virtual void evaluateValue(const ParticleSet& P, const int iat, ValueVector& psi) override;
+  virtual void evaluateValue(const ParticleSet& P, const int iat, ValueVectorT<SPValue>& psi) override;
+  virtual void evaluateValue(const ParticleSet& P, const int iat, ValueVectorT<DPValue>& psi) override;
 
   virtual void evaluateDetRatios(const VirtualParticleSet& VP,
-                                 ValueVector& psi,
-                                 const ValueVector& psiinv,
-                                 std::vector<ValueType>& ratios) override;
+                                 ValueVectorT<SPValue>& psi,
+                                 const ValueVectorT<SPValue>& psiinv,
+                                 std::vector<SPValue>& ratios) override;
+  virtual void evaluateDetRatios(const VirtualParticleSet& VP,
+                                 ValueVectorT<DPValue>& psi,
+                                 const ValueVectorT<DPValue>& psiinv,
+                                 std::vector<DPValue>& ratios) override;
 
   virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
                                     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                                    const RefVector<ValueVector>& psi_list,
-                                    const std::vector<const ValueType*>& invRow_ptr_list,
-                                    std::vector<std::vector<ValueType>>& ratios_list) const override;
+                                    const RefVector<ValueVectorT<SPValue>>& psi_list,
+                                    const std::vector<const SPValue*>& invRow_ptr_list,
+                                    std::vector<std::vector<SPValue>>& ratios_list) const override;
+  virtual void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
+                                    const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                    const RefVector<ValueVectorT<DPValue>>& psi_list,
+                                    const std::vector<const DPValue*>& invRow_ptr_list,
+                                    std::vector<std::vector<DPValue>>& ratios_list) const override;
 
   /** assign_vgl
    */
-  void assign_vgl(const PointType& r, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi, int first, int last)
-      const;
+  template<typename VT>
+  void assign_vgl(const PointType& r,
+                  ValueVectorT<VT>& psi,
+                  GradVectorT<VT>& dpsi,
+                  ValueVectorT<VT>& d2psi,
+                  int first,
+                  int last) const;
 
   /** assign_vgl_from_l can be used when myL is precomputed and myV,myG,myL in cartesian
    */
-  void assign_vgl_from_l(const PointType& r, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi);
+  template<typename VT>
+  void assign_vgl_from_l(const PointType& r, ValueVectorT<VT>& psi, GradVectorT<VT>& dpsi, ValueVectorT<VT>& d2psi);
 
   virtual void evaluateVGL(const ParticleSet& P,
                            const int iat,
-                           ValueVector& psi,
-                           GradVector& dpsi,
-                           ValueVector& d2psi) override;
+                           ValueVectorT<SPValue>& psi,
+                           GradVectorT<SPValue>& dpsi,
+                           ValueVectorT<SPValue>& d2psi) override;
+  virtual void evaluateVGL(const ParticleSet& P,
+                           const int iat,
+                           ValueVectorT<DPValue>& psi,
+                           GradVectorT<DPValue>& dpsi,
+                           ValueVectorT<DPValue>& d2psi) override;
 
   virtual void mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
                               const RefVectorWithLeader<ParticleSet>& P_list,
                               int iat,
-                              const RefVector<ValueVector>& psi_v_list,
-                              const RefVector<GradVector>& dpsi_v_list,
-                              const RefVector<ValueVector>& d2psi_v_list) const override;
+                              const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                              const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                              const RefVector<ValueVectorT<SPValue>>& d2psi_v_list) const override;
+  virtual void mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
+                              const RefVectorWithLeader<ParticleSet>& P_list,
+                              int iat,
+                              const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                              const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                              const RefVector<ValueVectorT<DPValue>>& d2psi_v_list) const override;
 
   virtual void mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
                                               const RefVectorWithLeader<ParticleSet>& P_list,
                                               int iat,
-                                              const std::vector<const ValueType*>& invRow_ptr_list,
-                                              OffloadMWVGLArray& phi_vgl_v,
-                                              std::vector<ValueType>& ratios,
-                                              std::vector<GradType>& grads) const override;
+                                              const std::vector<const SPValue*>& invRow_ptr_list,
+                                              OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                              std::vector<SPValue>& ratios,
+                                              std::vector<GradTypeT<SPValue>>& grads) const override;
+  virtual void mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
+                                              const RefVectorWithLeader<ParticleSet>& P_list,
+                                              int iat,
+                                              const std::vector<const DPValue*>& invRow_ptr_list,
+                                              OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                              std::vector<DPValue>& ratios,
+                                              std::vector<GradTypeT<DPValue>>& grads) const override;
 
   void assign_vgh(const PointType& r,
                   ValueVector& psi,
@@ -222,9 +306,15 @@ public:
   virtual void evaluate_notranspose(const ParticleSet& P,
                                     int first,
                                     int last,
-                                    ValueMatrix& logdet,
-                                    GradMatrix& dlogdet,
-                                    ValueMatrix& d2logdet) override;
+                                    ValueMatrixT<SPValue>& logdet,
+                                    GradMatrixT<SPValue>& dlogdet,
+                                    ValueMatrixT<SPValue>& d2logdet) override;
+  virtual void evaluate_notranspose(const ParticleSet& P,
+                                    int first,
+                                    int last,
+                                    ValueMatrixT<DPValue>& logdet,
+                                    GradMatrixT<DPValue>& dlogdet,
+                                    ValueMatrixT<DPValue>& d2logdet) override;
 
   friend class SplineSetReader<ST>;
   friend class BsplineReader;

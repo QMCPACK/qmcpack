@@ -41,21 +41,51 @@ public:
   using SingleSplineType = typename SPLINEBASE::SingleSplineType;
   using RealType         = typename SPLINEBASE::RealType;
   // types for evaluation results
+  using typename SPLINEBASE::DPValue;
   using typename SPLINEBASE::GGGVector;
   using typename SPLINEBASE::GradMatrix;
   using typename SPLINEBASE::GradType;
   using typename SPLINEBASE::GradVector;
   using typename SPLINEBASE::HessVector;
   using typename SPLINEBASE::OffloadMWVGLArray;
+  using typename SPLINEBASE::SPValue;
   using typename SPLINEBASE::ValueMatrix;
   using typename SPLINEBASE::ValueType;
   using typename SPLINEBASE::ValueVector;
+  template<typename DT>
+  using ValueVectorT = typename SPLINEBASE::template ValueVectorT<DT>;
+  template<typename DT>
+  using ValueMatrixT = typename SPLINEBASE::template ValueMatrixT<DT>;
+  template<typename DT>
+  using GradVectorT = typename SPLINEBASE::template GradVectorT<DT>;
+  template<typename DT>
+  using GradMatrixT = typename SPLINEBASE::template GradMatrixT<DT>;
+  template<typename DT>
+  using GradTypeT = typename SPLINEBASE::template GradTypeT<DT>;
+  template<typename DT>
+  using OffloadMWVGLArrayT = typename SPLINEBASE::template OffloadMWVGLArrayT<DT>;
 
 private:
   using typename HYBRIDBASE::Region;
 
-  ValueVector psi_AO, d2psi_AO;
-  GradVector dpsi_AO;
+  template<typename VT>
+  struct AOScratch
+  {
+    ValueVectorT<VT> psi_AO, d2psi_AO;
+    GradVectorT<VT> dpsi_AO;
+  };
+  AOScratch<SPValue> ao_scratch_sp_;
+  AOScratch<DPValue> ao_scratch_dp_;
+
+  template<typename VT>
+  AOScratch<VT>& getAOScratch()
+  {
+    if constexpr (std::is_same_v<VT, SPValue>)
+      return ao_scratch_sp_;
+    else
+      return ao_scratch_dp_;
+  }
+
   Matrix<ST, aligned_allocator<ST>> multi_myV;
   typename HYBRIDBASE::LocationSmoothingInfo info;
 
@@ -92,31 +122,35 @@ public:
 
   std::unique_ptr<SPOSet> makeClone() const override { return std::make_unique<HybridRepCplx>(*this); }
 
-  void evaluateValue(const ParticleSet& P, const int iat, ValueVector& psi) override
+private:
+  template<typename VT>
+  void evaluateValueImpl(const ParticleSet& P, const int iat, ValueVectorT<VT>& psi)
   {
     HYBRIDBASE::evaluate_v(P, iat, myV, info);
     if (info.region == Region::INTER)
       SPLINEBASE::evaluateValue(P, iat, psi);
     else if (info.region == Region::INSIDE)
-      SPLINEBASE::assign_v(P.activeR(iat), myV, psi, 0, myV.size() / 2);
+      SPLINEBASE::template assign_v<VT>(P.activeR(iat), myV, psi, 0, myV.size() / 2);
     else
     {
+      auto& psi_AO = getAOScratch<VT>().psi_AO;
       psi_AO.resize(psi.size());
-      SPLINEBASE::assign_v(P.activeR(iat), myV, psi_AO, 0, myV.size() / 2);
+      SPLINEBASE::template assign_v<VT>(P.activeR(iat), myV, psi_AO, 0, myV.size() / 2);
       SPLINEBASE::evaluateValue(P, iat, psi);
       HYBRIDBASE::interpolate_buffer_v(psi, psi_AO, info.f);
     }
   }
 
-
-  void evaluateDetRatios(const VirtualParticleSet& VP,
-                         ValueVector& psi,
-                         const ValueVector& psiinv,
-                         std::vector<ValueType>& ratios) override
+  template<typename VT>
+  void evaluateDetRatiosImpl(const VirtualParticleSet& VP,
+                             ValueVectorT<VT>& psi,
+                             const ValueVectorT<VT>& psiinv,
+                             std::vector<VT>& ratios)
   {
     if (VP.isOnSphere() && HYBRIDBASE::is_VP_batching_safe(VP))
     {
       // resize scratch space
+      auto& psi_AO = getAOScratch<VT>().psi_AO;
       psi_AO.resize(psi.size());
       if (multi_myV.rows() < VP.getTotalNum())
         multi_myV.resize(VP.getTotalNum(), myV.size());
@@ -128,12 +162,12 @@ public:
         else if (info.region == Region::INSIDE)
         {
           Vector<ST, aligned_allocator<ST>> myV_one(multi_myV[iat], myV.size());
-          SPLINEBASE::assign_v(VP.R[iat], myV_one, psi, 0, myV.size() / 2);
+          SPLINEBASE::template assign_v<VT>(VP.R[iat], myV_one, psi, 0, myV.size() / 2);
         }
         else
         {
           Vector<ST, aligned_allocator<ST>> myV_one(multi_myV[iat], myV.size());
-          SPLINEBASE::assign_v(VP.R[iat], myV_one, psi_AO, 0, myV.size() / 2);
+          SPLINEBASE::template assign_v<VT>(VP.R[iat], myV_one, psi_AO, 0, myV.size() / 2);
           SPLINEBASE::evaluateValue(VP, iat, psi);
           HYBRIDBASE::interpolate_buffer_v(psi, psi_AO, info.f);
         }
@@ -144,52 +178,109 @@ public:
     {
       for (int iat = 0; iat < VP.getTotalNum(); ++iat)
       {
-        evaluateValue(VP, iat, psi);
+        evaluateValueImpl<VT>(VP, iat, psi);
         ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
       }
     }
   }
 
-  void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
-                            const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                            const RefVector<ValueVector>& psi_list,
-                            const std::vector<const ValueType*>& invRow_ptr_list,
-                            std::vector<std::vector<ValueType>>& ratios_list) const final
-  { BsplineSet::mw_evaluateDetRatios(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list); }
-
-  void evaluateVGL(const ParticleSet& P, const int iat, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi) override
+  template<typename VT>
+  void evaluateVGLImpl(const ParticleSet& P,
+                       const int iat,
+                       ValueVectorT<VT>& psi,
+                       GradVectorT<VT>& dpsi,
+                       ValueVectorT<VT>& d2psi)
   {
     HYBRIDBASE::evaluate_vgl(P, iat, myV, myG, myL, info);
     if (info.region == Region::INTER)
       SPLINEBASE::evaluateVGL(P, iat, psi, dpsi, d2psi);
     else if (info.region == Region::INSIDE)
-      SPLINEBASE::assign_vgl_from_l(P.activeR(iat), psi, dpsi, d2psi);
+      SPLINEBASE::template assign_vgl_from_l<VT>(P.activeR(iat), psi, dpsi, d2psi);
     else
     {
-      psi_AO.resize(psi.size());
-      dpsi_AO.resize(psi.size());
-      d2psi_AO.resize(psi.size());
-      SPLINEBASE::assign_vgl_from_l(P.activeR(iat), psi_AO, dpsi_AO, d2psi_AO);
+      auto& scratch = getAOScratch<VT>();
+      scratch.psi_AO.resize(psi.size());
+      scratch.dpsi_AO.resize(psi.size());
+      scratch.d2psi_AO.resize(psi.size());
+      SPLINEBASE::template assign_vgl_from_l<VT>(P.activeR(iat), scratch.psi_AO, scratch.dpsi_AO, scratch.d2psi_AO);
       SPLINEBASE::evaluateVGL(P, iat, psi, dpsi, d2psi);
-      HYBRIDBASE::interpolate_buffer_vgl(psi, dpsi, d2psi, psi_AO, dpsi_AO, d2psi_AO, info);
+      HYBRIDBASE::interpolate_buffer_vgl(psi, dpsi, d2psi, scratch.psi_AO, scratch.dpsi_AO, scratch.d2psi_AO, info);
     }
   }
+
+public:
+  void evaluateValue(const ParticleSet& P, const int iat, ValueVectorT<SPValue>& psi) override
+  { evaluateValueImpl<SPValue>(P, iat, psi); }
+  void evaluateValue(const ParticleSet& P, const int iat, ValueVectorT<DPValue>& psi) override
+  { evaluateValueImpl<DPValue>(P, iat, psi); }
+
+  void evaluateDetRatios(const VirtualParticleSet& VP,
+                         ValueVectorT<SPValue>& psi,
+                         const ValueVectorT<SPValue>& psiinv,
+                         std::vector<SPValue>& ratios) override
+  { evaluateDetRatiosImpl<SPValue>(VP, psi, psiinv, ratios); }
+  void evaluateDetRatios(const VirtualParticleSet& VP,
+                         ValueVectorT<DPValue>& psi,
+                         const ValueVectorT<DPValue>& psiinv,
+                         std::vector<DPValue>& ratios) override
+  { evaluateDetRatiosImpl<DPValue>(VP, psi, psiinv, ratios); }
+
+  void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
+                            const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                            const RefVector<ValueVectorT<SPValue>>& psi_list,
+                            const std::vector<const SPValue*>& invRow_ptr_list,
+                            std::vector<std::vector<SPValue>>& ratios_list) const final
+  { BsplineSet::mw_evaluateDetRatios(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list); }
+  void mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
+                            const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                            const RefVector<ValueVectorT<DPValue>>& psi_list,
+                            const std::vector<const DPValue*>& invRow_ptr_list,
+                            std::vector<std::vector<DPValue>>& ratios_list) const final
+  { BsplineSet::mw_evaluateDetRatios(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list); }
+
+  void evaluateVGL(const ParticleSet& P,
+                   const int iat,
+                   ValueVectorT<SPValue>& psi,
+                   GradVectorT<SPValue>& dpsi,
+                   ValueVectorT<SPValue>& d2psi) override
+  { evaluateVGLImpl<SPValue>(P, iat, psi, dpsi, d2psi); }
+  void evaluateVGL(const ParticleSet& P,
+                   const int iat,
+                   ValueVectorT<DPValue>& psi,
+                   GradVectorT<DPValue>& dpsi,
+                   ValueVectorT<DPValue>& d2psi) override
+  { evaluateVGLImpl<DPValue>(P, iat, psi, dpsi, d2psi); }
 
   void mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
                       const RefVectorWithLeader<ParticleSet>& P_list,
                       int iat,
-                      const RefVector<ValueVector>& psi_v_list,
-                      const RefVector<GradVector>& dpsi_v_list,
-                      const RefVector<ValueVector>& d2psi_v_list) const final
+                      const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                      const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                      const RefVector<ValueVectorT<SPValue>>& d2psi_v_list) const final
+  { BsplineSet::mw_evaluateVGL(sa_list, P_list, iat, psi_v_list, dpsi_v_list, d2psi_v_list); }
+  void mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
+                      const RefVectorWithLeader<ParticleSet>& P_list,
+                      int iat,
+                      const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                      const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                      const RefVector<ValueVectorT<DPValue>>& d2psi_v_list) const final
   { BsplineSet::mw_evaluateVGL(sa_list, P_list, iat, psi_v_list, dpsi_v_list, d2psi_v_list); }
 
   void mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
                                       const RefVectorWithLeader<ParticleSet>& P_list,
                                       int iat,
-                                      const std::vector<const ValueType*>& invRow_ptr_list,
-                                      OffloadMWVGLArray& phi_vgl_v,
-                                      std::vector<ValueType>& ratios,
-                                      std::vector<GradType>& grads) const final
+                                      const std::vector<const SPValue*>& invRow_ptr_list,
+                                      OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                      std::vector<SPValue>& ratios,
+                                      std::vector<GradTypeT<SPValue>>& grads) const final
+  { BsplineSet::mw_evaluateVGLandDetRatioGrads(spo_list, P_list, iat, invRow_ptr_list, phi_vgl_v, ratios, grads); }
+  void mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
+                                      const RefVectorWithLeader<ParticleSet>& P_list,
+                                      int iat,
+                                      const std::vector<const DPValue*>& invRow_ptr_list,
+                                      OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                      std::vector<DPValue>& ratios,
+                                      std::vector<GradTypeT<DPValue>>& grads) const final
   { BsplineSet::mw_evaluateVGLandDetRatioGrads(spo_list, P_list, iat, invRow_ptr_list, phi_vgl_v, ratios, grads); }
 
   void evaluateVGH(const ParticleSet& P,
@@ -217,9 +308,19 @@ public:
   void evaluate_notranspose(const ParticleSet& P,
                             int first,
                             int last,
-                            ValueMatrix& logdet,
-                            GradMatrix& dlogdet,
-                            ValueMatrix& d2logdet) final
+                            ValueMatrixT<SPValue>& logdet,
+                            GradMatrixT<SPValue>& dlogdet,
+                            ValueMatrixT<SPValue>& d2logdet) final
+  {
+    // bypass SPLINEBASE::evaluate_notranspose
+    BsplineSet::evaluate_notranspose(P, first, last, logdet, dlogdet, d2logdet);
+  }
+  void evaluate_notranspose(const ParticleSet& P,
+                            int first,
+                            int last,
+                            ValueMatrixT<DPValue>& logdet,
+                            GradMatrixT<DPValue>& dlogdet,
+                            ValueMatrixT<DPValue>& d2logdet) final
   {
     // bypass SPLINEBASE::evaluate_notranspose
     BsplineSet::evaluate_notranspose(P, first, last, logdet, dlogdet, d2logdet);
