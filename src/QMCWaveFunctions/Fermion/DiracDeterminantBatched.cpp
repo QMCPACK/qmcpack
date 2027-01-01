@@ -162,7 +162,14 @@ void DiracDeterminantBatched<PL, VT, FPVT>::invertPsiM(const DualMatrix<Value>& 
 #ifndef NDEBUG
   // This is easily breakable in that it assumes this function gets psiMinv == psiMinv_
   auto& engine_psiMinv = psiMinv_;
-  dummy_vmt.attachReference(engine_psiMinv.data(), engine_psiMinv.rows(), engine_psiMinv.cols());
+  if constexpr (std::is_same_v<Value, ValueType>)
+    dummy_vmt.attachReference(engine_psiMinv.data(), engine_psiMinv.rows(), engine_psiMinv.cols());
+  else
+  {
+    dummy_vmt.resize(engine_psiMinv.rows(), engine_psiMinv.cols());
+    for (size_t i = 0; i < engine_psiMinv.size(); ++i)
+      dummy_vmt.data()[i] = static_cast<ValueType>(engine_psiMinv.data()[i]);
+  }
 #endif
 }
 
@@ -192,7 +199,14 @@ void DiracDeterminantBatched<PL, VT, FPVT>::mw_invertPsiM(const RefVectorWithLea
   {
     auto& det            = wfc_list.getCastedElement<DiracDeterminantBatched<PL, VT, FPVT>>(iw);
     auto& engine_psiMinv = det.psiMinv_;
-    det.dummy_vmt.attachReference(engine_psiMinv.data(), engine_psiMinv.rows(), engine_psiMinv.cols());
+    if constexpr (std::is_same_v<Value, ValueType>)
+      det.dummy_vmt.attachReference(engine_psiMinv.data(), engine_psiMinv.rows(), engine_psiMinv.cols());
+    else
+    {
+      det.dummy_vmt.resize(engine_psiMinv.rows(), engine_psiMinv.cols());
+      for (size_t i = 0; i < engine_psiMinv.size(); ++i)
+        det.dummy_vmt.data()[i] = static_cast<ValueType>(engine_psiMinv.data()[i]);
+    }
   }
 #endif
 }
