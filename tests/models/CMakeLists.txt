@@ -35,6 +35,15 @@ list(APPEND DET_SHO_VMCBATCH_SCALARS "kinetic" "0.3142864882 0.000001")
 list(APPEND DET_SHO_VMCBATCH_SCALARS "potential" "0.1357135118 0.000001")
 list(APPEND DET_SHO_VMCBATCH_SCALARS "latdev" "0.6031711637 0.000001")
 
+# The two occupied SHO orbitals give E = (3/2 + 5/2) * omega = 8 Ha at every sample.
+list(APPEND DET_SHO_SPO_VMCBATCH_SCALARS "totenergy" "8.0 0.000001")
+list(APPEND DET_SHO_SPO_VMCBATCH_SCALARS "variance" "0.0 0.000001")
+list(APPEND DET_SHO_SPO_VMCBATCH_SCALARS "samples" "1024 0.0") # 8 blocks * 8 steps * 16 walkers
+# The virial means <T> = <V> = E/2 have sampling error from the 768 retained samples.
+# Frozen walkers would give T = 5 Ha and V = 3 Ha and fail these checks.
+list(APPEND DET_SHO_SPO_VMCBATCH_SCALARS "kinetic" "4.0 0.17")
+list(APPEND DET_SHO_SPO_VMCBATCH_SCALARS "potential" "4.0 0.17")
+
 list(APPEND DET_GEP_VMC_SCALARS "totenergy" "0.4500000396 0.000001")
 list(APPEND DET_GEP_VMC_SCALARS "kinetic" "0.3142864882 0.000001")
 list(APPEND DET_GEP_VMC_SCALARS "potential" "0.1357135514 0.000001")
@@ -132,6 +141,13 @@ qmc_run_and_check(
   BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
   INPUT_FILE grad_lap.xml
   CHECK_SCRIPT check_grad_lap.py)
+
+qmc_run_and_check(
+  BASE_NAME deterministic-sho-spo-vmcbatch
+  BASE_DIR "${qmcpack_SOURCE_DIR}/tests/models/sho"
+  INPUT_FILE det_vmcbatch_sho_spo.xml
+  SERIES 0
+  SCALAR_VALUES DET_SHO_SPO_VMCBATCH_SCALARS)
 
 qmc_run_and_check(
   BASE_NAME short-grid_ext_pot-ionwf-vmc

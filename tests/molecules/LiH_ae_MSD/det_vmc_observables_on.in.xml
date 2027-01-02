@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<simulation>
+  <project id="det_vmc_observables_on" series="0">
+    <parameter name="driver_version">batched</parameter>
+  </project>
+  <random seed="17"/>
+  <include href="LiH.structure.xml"/>
+  <include href="LiH.wfj.xml"/>
+  <include href="det_vmc_observables.qmcsystem.xml"/>
+  <qmc method="vmc" move="pbyp">
+    <parameter name="usedrift">yes</parameter>
+    <parameter name="total_walkers">2</parameter>
+    <parameter name="crowds">1</parameter>
+    <parameter name="blocks">3</parameter>
+    <parameter name="steps">2</parameter>
+    <parameter name="subSteps">2</parameter>
+    <parameter name="timestep">0.4</parameter>
+    <parameter name="warmupSteps">2</parameter>
+    <estimators>
+      <estimator type="SelfHealingOverlap" name="sh_overlap"/>
+      <estimator type="SpinDensity" name="spin_density">
+        <parameter name="grid">2 2 2</parameter>
+        <parameter name="center">0 0 0</parameter>
+        <parameter name="cell">
+          20  0  0
+           0 20  0
+           0  0 20
+        </parameter>
+      </estimator>
+      <estimator type="PairCorrelation" name="pair_correlation" num_bin="8" rmax="10" sources="ion0"/>
+      <estimator type="EnergyDensity" name="energy_density" dynamic="e" static="ion0">
+        <reference_points coord="cartesian">
+          x 10  0  0
+          y  0 10  0
+          z  0  0 10
+        </reference_points>
+        <spacegrid coord="cartesian">
+          <axis p1="x" label="x" grid="-1 (1) 1"/>
+          <axis p1="y" label="y" grid="-1 (1) 1"/>
+          <axis p1="z" label="z" grid="-1 (1) 1"/>
+        </spacegrid>
+      </estimator>
+      <estimator type="PerParticleHamiltonianLogger" name="particle_energy" to_stdout="false"/>
+    </estimators>
+  </qmc>
+</simulation>
