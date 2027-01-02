@@ -145,8 +145,9 @@ struct RadialFunctor : public OptimizableObject
                               const int* grp_ids,
                               const int nw,
                               T* mw_vgl,
-                              const int n_padded,
+                              const int dist_n_padded,
                               const T* mw_dist,
+                              const int n_padded,
                               T* mw_cur_allu,
                               Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;
 
@@ -158,8 +159,9 @@ struct RadialFunctor : public OptimizableObject
                             const int* grp_ids,
                             const int nw,
                             T* mw_vgl,
-                            const int n_padded,
+                            const int dist_n_padded,
                             const T* mw_dist,
+                            const int n_padded,
                             T* mw_allUat,
                             T* mw_cur_allu,
                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;

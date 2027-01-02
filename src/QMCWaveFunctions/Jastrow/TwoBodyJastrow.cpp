@@ -40,9 +40,9 @@ struct TwoBodyJastrowMultiWalkerMem : public Resource
   Vector<T, OffloadPinnedAllocator<T>> mw_allUat;
   /// memory pool for cur_u, cur_du, cur_d2u [3][Nw][N_padded]. 3 is for value, first and second derivatives.
   Vector<T, OffloadPinnedAllocator<T>> mw_cur_allu;
-  /// device buffer for multi-walker new and old distances & displacements [2][Nw][DIM+1][N_padded]
+  /// device buffer for multi-walker new and old distances & displacements [2][Nw][DIM+1][N_dist_padded]
   Vector<T, OffloadAllocator<T>> mw_new_old_dist_displ;
-  /// device buffer for multi-walker VP distances [nVPs][N_padded]
+  /// device buffer for multi-walker VP distances [nVPs][N_dist_padded]
   DistanceTable::OffloadVectorT<T> mw_vp_dists;
   /// pinned scratch buffer for mw_evalDists H2D inputs
   DistanceTable::OffloadPinnedBuffer mw_dist_input;
@@ -92,7 +92,7 @@ void TwoBodyJastrow<T>::acquireResource(ResourceCollection& collection,
   }
   auto& mw_res = wfc_leader.mw_mem_handle_.getResource();
   mw_res.mw_cur_allu.resize(N_padded * 3 * nw);
-  const size_t required_dist_size = 2 * nw * N_padded * (DIM + 1);
+  const size_t required_dist_size = 2 * nw * N_dist_padded * (DIM + 1);
   if (mw_res.mw_new_old_dist_displ.size() < required_dist_size)
     mw_res.mw_new_old_dist_displ.resize(required_dist_size);
 }
@@ -218,7 +218,7 @@ void TwoBodyJastrow<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunction
     dt_list.getLeader().mw_evalDists(dt_list, coords_list, mw_res.mw_vp_dists, mw_res.mw_dist_input);
 
     (*it)->mw_evaluateV(NumGroups, func_row, wfc_leader.N, grp_ids.data(), nVPs, mw_refPctls.data(),
-                        mw_res.mw_vp_dists.data(), N_padded, mw_vals.data(), mw_res.transfer_buffer);
+                        mw_res.mw_vp_dists.data(), N_dist_padded, mw_vals.data(), mw_res.transfer_buffer);
   }
 
   size_t ivp = 0;
@@ -315,7 +315,8 @@ TwoBodyJastrow<T>::TwoBodyJastrow(const std::string& obj_name, ParticleSet& p, b
       ndim(p.getLattice().ndim),
       lapfac(ndim - RealType(1)),
       use_offload_(use_offload),
-      N_padded(getAlignedSize<RealType>(N)),
+      N_padded(getAlignedSize<valT>(N)),
+      N_dist_padded(getAlignedSize<RealType>(N)),
       my_table_ID_(p.addTable(
           p, use_offload ? DTModes::ALL_OFF : (DTModes::NEED_TEMP_DATA_ON_HOST | DTModes::NEED_VP_FULL_TABLE_ON_HOST))),
       j2_ke_corr_helper(p, F)
@@ -510,8 +511,8 @@ void TwoBodyJastrow<T>::mw_calcRatio(const RefVectorWithLeader<WaveFunctionCompo
   const auto* func_row = F.data() + p_leader.GroupID[iat] * NumGroups;
   if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
       it != func_row + NumGroups)
-    (*it)->mw_evaluateVGL(iat, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_padded,
-                          mw_new_old_dist_displ.data(), mw_cur_allu.data(), mw_res.mw_ratiograd_buffer);
+    (*it)->mw_evaluateVGL(iat, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_dist_padded,
+                          mw_new_old_dist_displ.data(), N_padded, mw_cur_allu.data(), mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
   {
@@ -600,8 +601,8 @@ void TwoBodyJastrow<T>::mw_ratioGrad(const RefVectorWithLeader<WaveFunctionCompo
   const auto* func_row = F.data() + p_leader.GroupID[iat] * NumGroups;
   if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
       it != func_row + NumGroups)
-    (*it)->mw_evaluateVGL(iat, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_padded,
-                          mw_new_old_dist_displ.data(), mw_cur_allu.data(), mw_res.mw_ratiograd_buffer);
+    (*it)->mw_evaluateVGL(iat, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_dist_padded,
+                          mw_new_old_dist_displ.data(), N_padded, mw_cur_allu.data(), mw_res.mw_ratiograd_buffer);
 
   for (int iw = 0; iw < nw; iw++)
   {
@@ -697,8 +698,9 @@ void TwoBodyJastrow<T>::mw_accept_rejectMove(const RefVectorWithLeader<WaveFunct
   const auto* func_row = F.data() + p_leader.GroupID[iat] * NumGroups;
   if (auto it = std::find_if(func_row, func_row + NumGroups, [](const auto* p) { return p != nullptr; });
       it != func_row + NumGroups)
-    (*it)->mw_updateVGL(iat, isAccepted, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(), N_padded,
-                        mw_new_old_dist_displ.data(), mw_allUat.data(), mw_cur_allu.data(), mw_res.mw_update_buffer);
+    (*it)->mw_updateVGL(iat, isAccepted, NumGroups, func_row, wfc_leader.N, grp_ids.data(), nw, mw_vgl.data(),
+                        N_dist_padded, mw_new_old_dist_displ.data(), N_padded, mw_allUat.data(), mw_cur_allu.data(),
+                        mw_res.mw_update_buffer);
 }
 
 template<typename T>

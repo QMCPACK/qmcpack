@@ -80,8 +80,10 @@ private:
   /** initialize storage Uat,dUat, d2Uat */
   void resizeInternalStorage();
 
-  ///number of particles + padded
+  ///number of particles + padded for J2 internal state (valT)
   const size_t N_padded;
+  ///number of particles + padded for distance table buffers (RealType)
+  const size_t N_dist_padded;
   /// the group_id of each particle
   Vector<int, OffloadPinnedAllocator<int>> grp_ids;
   ///diff value
