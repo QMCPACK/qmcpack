@@ -13,7 +13,8 @@
 #ifndef QMCPLUSPLUS_LINEAR_GRID_CUBIC_SPLINE_H
 #define QMCPLUSPLUS_LINEAR_GRID_CUBIC_SPLINE_H
 
-#include "OneDimCubicSpline.h"
+#include <algorithm>
+#include <cassert>
 #include "OneDimCubicSpline.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 
@@ -38,6 +39,7 @@ public:
     delta_inv_ = grid.DeltaInv;
 
     const size_t num_points = grid.size();
+    assert(num_points >= 2);
     X_.resize(num_points);
     for (size_t i = 0; i < num_points; i++)
       X_[i] = static_cast<T>(*(grid.data() + i));
@@ -60,8 +62,8 @@ public:
    */
   T splint(T r) const
   {
-    return splint(r_min_, r_max_, X_.data(), static_cast<T>(delta_inv_), m_Y_.data(), m_Y2_.data(), first_deriv_,
-                  const_value_, r);
+    return splint(r_min_, r_max_, X_.data(), X_.size(), static_cast<T>(delta_inv_), m_Y_.data(), m_Y2_.data(),
+                  first_deriv_, const_value_, r);
   }
 
   /** compute the function value at r.
@@ -70,6 +72,7 @@ public:
   static T splint(T r_min,
                   T r_max,
                   const T* X,
+                  size_t num_points,
                   T delta_inv,
                   const T* m_Y,
                   const T* m_Y2,
@@ -86,7 +89,7 @@ public:
       return const_value;
     }
 
-    const size_t loc = std::floor((r - r_min) * delta_inv);
+    const size_t loc = std::min(static_cast<size_t>(std::floor((r - r_min) * delta_inv)), num_points - 2);
     const T dist     = r - X[loc];
     const T delta    = X[loc + 1] - X[loc];
     CubicSplineEvaluator<T> eval(dist, delta);

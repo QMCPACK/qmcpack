@@ -8,6 +8,7 @@
 //
 // File created by: Ye Luo, yeluo@anl.gov, Argonne National Laboratory
 //////////////////////////////////////////////////////////////////////////////////////
+#include <cmath>
 #include <catch2/catch_test_macros.hpp>
 #include "Utilities/for_testing/Catch2Approx.h"
 #include "Numerics/OneDimCubicSplineLinearGrid.h"
@@ -53,6 +54,32 @@ TEST_CASE("test oneDimCubicSplineLinearGrid", "[numerics]")
   CHECK(check_yvals[4] == Approx(1.575851852));
   CHECK(check_yvals[5] == Approx(1.5));
   CHECK(check_yvals[6] == Approx(1.5));
+}
+
+TEST_CASE("test oneDimCubicSplineLinearGrid fp32 boundary clamp", "[numerics]")
+{
+  constexpr int n     = 1024;
+  constexpr double rc = 1.44;
+  std::vector<double> yvals(n);
+  auto grid = std::make_unique<LinearGrid<double>>();
+  grid->set(0.0, rc, n);
+  for (int i = 0; i < n; i++)
+    yvals[i] = 1.0 / (1.0 + (*grid)[i]);
+
+  OneDimCubicSpline<double> cubic_spline(std::move(grid), yvals);
+  cubic_spline.spline(0, 0.0, n - 1, 0.0);
+
+  OneDimCubicSplineLinearGrid<float> fp32_spline(cubic_spline);
+
+  const float r = std::nextafter(fp32_spline.get_r_max(), 0.0f);
+  REQUIRE(r < fp32_spline.get_r_max());
+  // Confirm this case exercises the FP32 rounding that maps r < r_max to the last grid point.
+  const float delta_inv = static_cast<float>(fp32_spline.get_delta_inv());
+  REQUIRE(static_cast<size_t>(std::floor((r - fp32_spline.get_r_min()) * delta_inv)) == n - 1);
+
+  const float val = fp32_spline.splint(r);
+  CHECK(std::isfinite(val));
+  CHECK(val == Approx(cubic_spline.splint(r)).epsilon(1e-5));
 }
 
 } // namespace qmcplusplus

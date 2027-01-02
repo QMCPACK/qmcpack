@@ -708,6 +708,7 @@ static void evalSR_offload_chunks(const size_t nw,
   const auto r_min       = rVs_offload.get_r_min();
   const auto r_max       = rVs_offload.get_r_max();
   const auto X           = rVs_offload.get_X().data();
+  const auto num_points  = rVs_offload.get_X().size();
   const auto delta_inv   = static_cast<SplineT>(rVs_offload.get_delta_inv());
 
   if (mw_distances_subset.size() < required_size)
@@ -741,8 +742,8 @@ static void evalSR_offload_chunks(const size_t nw,
 
           SR += static_cast<CoulombPBCAA::mRealType>(
               Zat[i] * Zat[j] *
-              OneDimCubicSplineLinearGrid<SplineT>::splint(r_min, r_max, X, delta_inv, m_Y, m_Y2, first_deriv,
-                                                           const_value, static_cast<SplineT>(dist)) /
+              OneDimCubicSplineLinearGrid<SplineT>::splint(r_min, r_max, X, num_points, delta_inv, m_Y, m_Y2,
+                                                           first_deriv, const_value, static_cast<SplineT>(dist)) /
               dist);
         }
       value_ptr[iw] += SR;
