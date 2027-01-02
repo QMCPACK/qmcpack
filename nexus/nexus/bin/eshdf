@@ -7,6 +7,8 @@ electron momentum distribution for each k-point to an HDF5 archive, and
 energy of the system.
 """
 
+from __future__ import annotations
+
 # Python standard library imports
 
 import sys
@@ -32,7 +34,7 @@ import numpy.typing as npt
 # Locate and import the closely coupled Nexus module
 search_basepath = Path(__file__).resolve().parent.parent
 nexus_library_search_path = search_basepath.parent
-def find_nexus_modules():  # pragma: no cover
+def find_nexus_modules() -> None:  # pragma: no cover
     import sys
 
     # "import nexus" will succeed if nexus directory exists without __init__.py in it.
@@ -130,11 +132,11 @@ class EshdfData:
 
 
 def read_eshdf_n_of_k_data(
-    filename: Path,
-    E_fermi: float,
-    ncore: int = 0,
-    nval: int = -1,
-) -> EshdfData:
+    filename : Path,
+    E_fermi  : float,
+    ncore    : int = 0,
+    nval     : int = -1,
+    ) -> EshdfData:
     """Read data from an ESHDF archive and calculate some critical information.
 
     Notes
@@ -216,14 +218,14 @@ def read_eshdf_n_of_k_data(
 
 
 def kinetic(
-    eshdf_filepath: Path,
+    eshdf_filepath : Path,
     *,
-    E_fermi: float,
-    ncore: int,
-    nval: int,
-    norm_tol: float,
-    orb_info: bool,
-):
+    E_fermi        : float,
+    ncore          : int,
+    nval           : int,
+    norm_tol       : float,
+    orb_info       : bool,
+    ) -> None:
 
     eshdf_data = read_eshdf_n_of_k_data(
         filename=eshdf_filepath,
@@ -277,7 +279,7 @@ def kinetic(
         eorb.append(esorb)
         kpidx.append(kpsidx)
 
-    def arr2str(a):
+    def arr2str(a: np.ndarray) -> str:
         return f'{a}'.strip().strip('[]')
 
     print()
@@ -323,14 +325,14 @@ def kinetic(
 
 
 def write_nk(
-    eshdf_filepath: Path,
+    eshdf_filepath : Path,
     *,
-    E_fermi: float,
-    ncore: int,
-    nval: int,
-    ispin0: int,
-    outfile: Path,
-):
+    E_fermi        : float,
+    ncore          : int,
+    nval           : int,
+    ispin0         : int,
+    outfile        : Path,
+    ) -> None:
     eshdf_data = read_eshdf_n_of_k_data(
         filename=eshdf_filepath,
         E_fermi=E_fermi,

@@ -19,16 +19,20 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 import traceback
+from collections.abc import Iterator
 from typing import NoReturn
 
 from .debug import ci, interact  # noqa: F401
-from .developer_tools import DevBase, _pp_repr, _pp_str, dotdict, load, obj, save  # noqa: F401
+from .developer_tools import DevBase as _DevBase
+from .developer_tools import _pp_repr, _pp_str, dotdict, load, obj, save  # noqa: F401
 from .developer_tools import sorted_py2 as sorted_generic  # noqa: F401
 from .generic import FileFormatError, NexusError, NotAnElementError, error, message, nxs_print, warn  # noqa: F401  # noqa: F401
 
 
-def deprecation_error():
+def deprecation_error() -> NoReturn:
     msg = (
         'A now-deprecated member function of obj has been called.\n'
         'Please report this issue to the Nexus developers immediately.\n'
@@ -44,19 +48,18 @@ def deprecation_error():
 #end def deprecation_error
 
 
-class DevBaseNexus(DevBase):
+class DevBaseNexus(_DevBase):
 
     # change from default iteration over values to keys, blow up
-    def __iter__(self): deprecation_error()
+    def __iter__(self) -> Iterator[str]: deprecation_error()
 
     # change from deepcopy to shallow copy, blow up
-    def copy(self): deprecation_error()
+    def copy(self) -> DevBaseNexus | None: deprecation_error()
 
-
-    def nxs_print(self,*a,**kw):
+    def nxs_print(self, *a: object, **kw: object) -> None:
         nxs_print(*a,**kw)
 
-    def warn(self,msg,indent='    '):
+    def warn(self, msg: str, indent: str = '    ') -> None:
         warn(
             msg,
             indent,
@@ -64,7 +67,12 @@ class DevBaseNexus(DevBase):
             cls       = type(self).__qualname__,
             )
 
-    def error(self, msg: str, *, header: str | None = None) -> NoReturn:
+    def error(
+        self,
+        msg    : str,
+        *,
+        header : str | None = None,
+        ) -> None:
         if header is None:
             header = type(self).__name__
         error(msg, header)
@@ -73,7 +81,7 @@ class DevBaseNexus(DevBase):
 
 
 
-def to_obj(d):
+def to_obj(d: dict | obj | _DevBase) -> obj:
     o = obj()
     for k,v in d.items():
         if hasattr(v,'__dict__'):

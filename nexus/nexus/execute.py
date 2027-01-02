@@ -15,12 +15,19 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 from subprocess import PIPE, Popen
 
 from .utilities import to_str
 
 
-def execute(command,*,verbose=False,skip=False):
+def execute(
+    command : str,
+    *,
+    verbose : bool = False,
+    skip    : bool = False,
+    ) -> tuple[str, str, int]:
     out,err = '',''
     returncode = 0
     if skip:

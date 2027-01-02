@@ -280,7 +280,7 @@ def test_job_serial_clone():
 
 @pytest.mark.parametrize('threads',[1,4])
 @pytest.mark.parametrize('serial_clone',[False,True])
-def test_eldorado_serial_job(threads,serial_clone):
+def test_eldorado_serial_job(threads: int, serial_clone: bool) -> None:
     serial_job = job(
         machine = 'eldorado',
         serial = not serial_clone,
@@ -301,7 +301,7 @@ def test_eldorado_serial_job(threads,serial_clone):
 
 
 @pytest.mark.parametrize('processes_per_node',[None,2])
-def test_eldorado_parallel_job(processes_per_node):
+def test_eldorado_parallel_job(processes_per_node: int | None) -> None:
     parallel_job = job(
         machine = 'eldorado',
         account = 'test',

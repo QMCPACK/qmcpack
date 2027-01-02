@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -104,7 +106,7 @@ def test_write_nk(tmp_path):
     np.testing.assert_allclose(ref_data, calc_data)
 
 
-def test_invalid_file(tmp_path):
+def test_invalid_file(tmp_path: Path) -> None:
     tmp_file = tmp_path / "not_a_real_hdf_file.bean"
     tmp_file.touch()
     command = f"{ESHDF_EXECUTABLE} kinetic {tmp_file} --Ef={E_FERMI}"

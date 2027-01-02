@@ -3,9 +3,12 @@
 ##################################################################
 
 
+from __future__ import annotations
+
 #python standard library imports
 import os
 from numbers import Integral
+from pathlib import Path
 
 import numpy as np
 
@@ -15,7 +18,7 @@ from .qmcpack_input import QIxml, QmcpackInput, collection, loop, project, simul
 
 
 class QmcpackScalarInfo(DevBase):
-    def __init__(self):
+    def __init__(self) -> None:
         self.aliases = obj(
             LocalEnergy    = 'E'  ,
             Kinetic        = 'T'  ,
@@ -163,31 +166,31 @@ class ReadScalarIssues(DevBase):
         'corrupt_end',      # trailing rows contain nonnumeric garbage
         )
 
-    def __init__(self,*,nrows_checked=False):
+    def __init__(self, *, nrows_checked: bool = False) -> None:
         for issue in self.issues:
             self[issue] = False
         if not nrows_checked:
             self.add('nrows_unchecked')
     #end def __init__
 
-    def add(self,issue):
+    def add(self, issue: str) -> None:
         if issue not in self.issues:
             msg = f'unrecognized scalar-read issue: {issue}'
             raise ValueError(msg)
         self[issue] = True
     #end def add
 
-    def issue_set(self):
+    def issue_set(self) -> set[str]:
         return {issue for issue in self.keys() if self[issue]}
     #end def issue_set
 
-    def failed(self):
+    def failed(self) -> bool:
         issues = self.issue_set()
         issues -= {'nan_vals','incomplete','nrows_unchecked','corrupt_end'}
         return len(issues)>0
     #end def failed
 
-    def complete(self,*,allow_nan=False):
+    def complete(self, *, allow_nan: bool = False) -> bool:
         """Return whether the requested number of usable rows is present.
 
         Parameters
@@ -232,15 +235,15 @@ class ReadScalarIssues(DevBase):
 
 
 def read_scalar_file(
-    filepath,
+    filepath     : str,
     *,
-    issues       = False,
-    add_variance = False,
-    remove_index = False,
-    trim_nan     = True,
-    nrows        = None,
-    dict_type    = dict,
-    ):
+    issues       : bool                              = False,
+    add_variance : bool                              = False,
+    remove_index : bool                              = False,
+    trim_nan     : bool                              = True,
+    nrows        : int | None                        = None,
+    dict_type    : type[dict[str, np.ndarray] | obj] = dict,
+    ) -> dict[str, np.ndarray] | tuple[dict[str, np.ndarray], ReadScalarIssues]:
     """Robustly read a QMCPACK scalar.dat or dmc.dat file.
 
     Parameters
@@ -443,7 +446,12 @@ def read_scalar_file(
 
 
 
-def qmcpack_analyzer_outfiles(qmc,prefix,series,group_index=None):
+def qmcpack_analyzer_outfiles(
+    qmc         : str,
+    prefix      : str,
+    series      : int,
+    group_index : int | None = None,
+    ) -> tuple[str, ...]:
     """Return expected output filenames for one QMCPACK calculation.
 
     Parameters
@@ -531,7 +539,7 @@ class QmcpackInputInfo(DevBase):
         is the valid state for an ungrouped calculation.
     """
 
-    def __init__(self,filepath):
+    def __init__(self, filepath: str | Path) -> None:
         self.filepath     = filepath
         self.qmc_type     = None
         self.prefix       = None
@@ -552,7 +560,7 @@ class QmcpackInputInfo(DevBase):
         self.incomplete = any(value is None for value in information)
     #end def __init__
 
-    def read(self,filepath):
+    def read(self, filepath: str | Path) -> None:
         # Construction can still raise if the file itself cannot be read as a
         # QMCPACK input.  All information extraction after this point is
         # best-effort and leaves affected attributes at their None defaults.
@@ -626,7 +634,7 @@ class QmcpackInputInfo(DevBase):
         elif len(calculations)>0 and self.series_start is None:
             self.series_start = 0
 
-        def qmc_from_loop(qmc_loop):
+        def qmc_from_loop(qmc_loop: loop) -> tuple[QIxml, ...] | None:
             """Expand a QMCPACK loop element."""
             if 'max' not in qmc_loop:
                 return None
@@ -649,7 +657,11 @@ class QmcpackInputInfo(DevBase):
             return tuple(loop_qmc)*int(loop_count)
         #end def qmc_from_loop
 
-        def qinfo_from_qmc(qmc,prefix,series):
+        def qinfo_from_qmc(
+            qmc    : QIxml,
+            prefix : str | None,
+            series : int,
+            ) -> obj | None:
             """Extract basic information from a QMC input section."""
             if not isinstance(qmc,QIxml) or 'method' not in qmc:
                 return None

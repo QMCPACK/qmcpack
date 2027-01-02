@@ -17,6 +17,8 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 import os
 from copy import deepcopy
 
@@ -25,18 +27,29 @@ from .hdfreader import HDFreader
 from .qmcpack_analyzer_base import Checks, QAanalyzer, QAHDFdata
 from .qmcpack_property_analyzers import WavefunctionAnalyzer
 from .qmcpack_quantity_analyzers import HDFAnalyzer
+from .qmcpack_input import QIxml, QmcpackInput
 
 
 class MethodAnalyzer(QAanalyzer):
-    def __init__(self,series=None,calc=None,input=None,nindent=0):
+    def __init__(
+        self,
+        series  : int | None          = None,
+        calc    : QIxml | None        = None,
+        input   : QmcpackInput | None = None,
+        nindent : int                 = 0,
+        ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         if series is not None and calc is not None and input is not None:
             self.init_sub_analyzers(series,calc,input)
         #end if
     #end def __init__
 
-
-    def init_sub_analyzers(self,series,calc,input):
+    def init_sub_analyzers(
+        self,
+        series : int,
+        calc   : QIxml,
+        input  : QmcpackInput,
+        ) -> None:
         request  = QAanalyzer.request
         run_info = QAanalyzer.run_info
 
@@ -212,7 +225,7 @@ class MethodAnalyzer(QAanalyzer):
     #end def init_sub_analyzers
 
 
-    def load_data_local(self):
+    def load_data_local(self) -> None:
         source_path = QAanalyzer.run_info.source_path
         data_sources = self.info.data_sources
         files  = self.info.files
@@ -243,16 +256,16 @@ class MethodAnalyzer(QAanalyzer):
 
 
 
-    def set_global_info(self):
+    def set_global_info(self) -> None:
         QAanalyzer.method_info = self.info
     #end def set_global_info
 
-    def unset_global_info(self):
+    def unset_global_info(self) -> None:
         QAanalyzer.method_info = None
     #end def unset_global_info
 
 
-    def check_traces(self,pad=None):
+    def check_traces(self, pad: str | None = None) -> bool | None:
         verbose = pad is not None
         method = self.info.method
         series = self.info.series
@@ -307,7 +320,12 @@ class MethodAnalyzer(QAanalyzer):
 
 
 class OptAnalyzer(MethodAnalyzer):
-    def init_sub_analyzers(self,series,calc,input):
+    def init_sub_analyzers(
+        self,
+        series : int,
+        calc   : QIxml,
+        input  : QmcpackInput,
+        ) -> None:
         MethodAnalyzer.init_sub_analyzers(self,series,calc,input)
 
         source_path = QAanalyzer.run_info.source_path

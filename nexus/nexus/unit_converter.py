@@ -37,7 +37,7 @@ class UnitEnum(Unit, Enum):
         return unit
 
     @classmethod
-    def _missing_(cls, value) -> Self:
+    def _missing_(cls, value: str) -> Self | None:
         value = value.replace(" ", "_")
         if (val := cls.__members__.get(value)) is not None:
             return val
@@ -404,9 +404,11 @@ type UnitStr = str
 """Any string that represents a unit."""
 
 
-def convert[V: Convertable, U: UnitStr | UnitEnum](
-    value: V, source_unit: U, target_unit: U
-) -> V:
+def convert(
+    value       : float | np.ndarray,
+    source_unit : str | UnitEnum,
+    target_unit : str | UnitEnum,
+    ) -> float | np.ndarray:
     """Convert a value from a source unit to a target unit.
 
     Examples

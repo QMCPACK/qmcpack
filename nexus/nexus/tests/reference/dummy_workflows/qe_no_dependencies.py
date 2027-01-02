@@ -26,7 +26,7 @@ pseudos = generate_pseudoset(
 structure = generate_structure(lattice="diamond", cell="prim")
 system = generate_physical_system(
     structure=structure,
-    **pseudos["espresso"].get_Zeff({"C"})
+    **pseudos.espresso.get_Zeff({"C"})
 )
 
 scf = generate_pwscf(

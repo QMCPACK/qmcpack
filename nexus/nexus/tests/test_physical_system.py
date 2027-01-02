@@ -1,4 +1,5 @@
 from copy import deepcopy
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -400,7 +401,7 @@ def test_kf_rpa():
 #end def test_kf_rpa
 
 
-def test_update_pseudos(tmp_path):
+def test_update_pseudos(tmp_path: Path) -> None:
     pseudo_names = (
         "C.BFD.xml",
         "H.BFD.xml",

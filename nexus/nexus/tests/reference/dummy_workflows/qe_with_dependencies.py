@@ -35,7 +35,7 @@ structure.center_molecule()
 
 mol = generate_physical_system(
     structure  = structure,
-    **pseudos["espresso"].get_Zeff({"H", "O"})
+    **pseudos.espresso.get_Zeff({"H", "O"})
 )
 
 relax = generate_pwscf(

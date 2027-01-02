@@ -1005,7 +1005,7 @@ def test_vasp_exclude(tmp_path):
 #end def test_vasp_exclude
 
 
-def test_pseudoset_collection(tmp_path):
+def test_pseudoset_collection(tmp_path: Path) -> None:
     pseudo_names = (
         "C.BFD.xml",
         "H.BFD.xml",
@@ -1110,7 +1110,7 @@ def test_pseudoset_collection(tmp_path):
 #end def test_pseudoset_collection
 
 
-def test_pseudoset_collection_Zeff(tmp_path):
+def test_pseudoset_collection_Zeff(tmp_path: Path) -> None:
     pseudo_names = (
         "C.BFD.xml",
         "H.BFD.xml",
@@ -2447,7 +2447,7 @@ def test_from_mixed_dir_does_not_mutate_extensions(tmp_path):
 
 
 def test_from_mixed_dir_accepts_immutable_extensions_mapping(tmp_path):
-    """Any object satisfying the annotated ``Mapping`` contract should work."""
+    """Check that read-only extension mappings are accepted."""
     extensions = MappingProxyType({"qmcpack": {".xml"}})
 
     pseudosets = PseudoSet.from_mixed_dir(

@@ -95,8 +95,8 @@ def run_example_script(script: Path, test_path: Path) -> tuple[bool, str]:
 
 
 def check_generated_files(
-    tmp_dir: Path,
-    filepath: str,
+    tmp_dir  : Path,
+    filepath : str,
     ) -> None:
     __tracebackhide__ = True
 
@@ -111,7 +111,7 @@ def check_generated_files(
     shutil.which("pw.x") is None,
     reason="Must have pw.x in your $PATH!"
 )
-def test_qe_no_dependencies(tmp_path):
+def test_qe_no_dependencies(tmp_path: Path) -> None:
     script_path = REFERENCE_DIR / "qe_no_dependencies.py"
     success, message = run_example_script(script_path, tmp_path)
     assert(success), message
@@ -170,7 +170,7 @@ def test_qe_no_dependencies(tmp_path):
     shutil.which("pw.x") is None,
     reason="Must have pw.x in your $PATH!"
 )
-def test_qe_with_dependencies(tmp_path):
+def test_qe_with_dependencies(tmp_path: Path) -> None:
     script_path = REFERENCE_DIR / "qe_with_dependencies.py"
     success, message = run_example_script(script_path, tmp_path)
     assert(success), message

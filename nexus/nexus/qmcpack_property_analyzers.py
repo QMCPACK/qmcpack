@@ -34,13 +34,17 @@
 #====================================================================#
 
 
+from __future__ import annotations
+
 import os
+from collections.abc import Callable
 
 import numpy as np
 
 from . import numpy_extensions as npe
 from .qmcpack_analyzer_base import QAanalyzer, QAobject
-from .qmcpack_input import QmcpackInput
+from .qmcpack_input import QIxml, QmcpackInput
+
 
 
 class Bspline(QAobject):
@@ -59,8 +63,12 @@ class Bspline(QAobject):
     npe.reshape_inplace(A, (4, 4))
     npe.reshape_inplace(dA, (4, 4))
     npe.reshape_inplace(d2A, (4, 4))
-
-    def __init__(self,params,cusp,rcut):
+    def __init__(
+        self,
+        params : list[float] | tuple[float, ...] | np.ndarray,
+        cusp   : float,
+        rcut   : float,
+        ) -> None:
         p = np.array(params)
         cusp = float(cusp)
         rcut = float(rcut)
@@ -85,8 +93,10 @@ class Bspline(QAobject):
         self.odr    = odr
         self.default_range = 0.,rcut
     #end def __init__
-
-    def evaluate(self,r):
+    def evaluate(
+        self,
+        r : np.ndarray,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         tp=np.zeros((4,1))
         ni  = self.nintervals
         odr = self.odr
@@ -123,7 +133,13 @@ class Bspline(QAobject):
 
 
 class RadialJastrow(QAobject):
-    def __init__(self,ftype,coeff,cusp,rcut):
+    def __init__(
+        self,
+        ftype : str,
+        coeff : list[float] | tuple[float, ...] | np.ndarray,
+        cusp  : float,
+        rcut  : float
+        ) -> None:
         self.coeff = coeff
         self.cusp  = cusp
         if ftype.lower()=='bspline':
@@ -131,12 +147,18 @@ class RadialJastrow(QAobject):
             self.rcut = rcut
         #end if
     #end def __init__
-
-    def evaluate(self,r):
+    def evaluate(
+        self,
+        r : np.ndarray,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         return self.function.evaluate(r)
     #end def evaluate
-
-    def interpolate(self,r1=None,r2=None,n=200):
+    def interpolate(
+        self,
+        r1 : float | None = None,
+        r2 : float | None = None,
+        n  : int          = 200,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         if r1 is None:
             r1,r2 = self.function.default_range
         #end if
@@ -144,8 +166,13 @@ class RadialJastrow(QAobject):
         d0,d1,d2 = self.function.evaluate(r)
         return r,d0,d1,d2
     #end def interpolate
-
-    def plot(self,r1=None,r2=None,color='b',ptype=None):
+    def plot(
+        self,
+        r1    : float | None                 = None,
+        r2    : float | None                 = None,
+        color : str                          = 'b',
+        ptype : Callable[..., object] | None = None,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         import matplotlib.pyplot as plt
         if ptype is None:
             ptype = plt.plot
@@ -159,14 +186,26 @@ class RadialJastrow(QAobject):
 #end class RadialJastrow
 
 class Jastrow1B(RadialJastrow):
-    def __init__(self,ftype,coeff,rcut):
+    def __init__(
+        self,
+        ftype : str,
+        coeff : list[float] | tuple[float, ...] | np.ndarray,
+        rcut  : float,
+        ) -> None:
         cusp = 0.0
         RadialJastrow.__init__(self,ftype,coeff,cusp,rcut)
     #end def __init__
 #end class Jastrow1B
 
 class Jastrow2B(RadialJastrow):
-    def __init__(self,ftype,coeff,species1,species2,rcut):
+    def __init__(
+        self,
+        ftype    : str,
+        coeff    : np.ndarray,
+        species1 : str,
+        species2 : str,
+        rcut     : float,
+        ) -> None:
         if species1==species2:
             cusp = -1./4
         else:
@@ -185,8 +224,13 @@ class PropertyAnalyzer(QAanalyzer):
 class WavefunctionAnalyzer(PropertyAnalyzer):
 
     jastrow_types = ('J1','J2','J3')
-
-    def __init__(self,arg0=None,*,load_jastrow=False,nindent=0):
+    def __init__(
+        self,
+        arg0         : str | QIxml | None = None,
+        *,
+        load_jastrow : bool               = False,
+        nindent      : int                = 0,
+        ) -> None:
         QAanalyzer.__init__(self,nindent=nindent)
         self.info.load_jastrow = load_jastrow
 
@@ -200,7 +244,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
     #end def __init__
 
 
-    def load_data_local(self):
+    def load_data_local(self) -> None:
         info = self.info
         if info.load_jastrow:
             self.load_jastrow_data()
@@ -221,7 +265,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
     #end def load_data_local
 
 
-    def analyze_local(self):
+    def analyze_local(self) -> None:
         structure = QAanalyzer.run_info.system.structure
 
         jnames = {'One-Body':'J1','Two-Body':'J2','Three-Body':'J3'}
@@ -279,7 +323,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
     #end def analyze_local
 
 
-    def load_jastrow_data(self):
+    def load_jastrow_data(self) -> None:
         ext = '.g'+str(self.batch_index).zfill(3)+'.dat'
         for jt in self.jastrow_types:
             for jn in self[jt].keys():
@@ -294,7 +338,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
     #end def load_jastrow_data
 
 
-    def plot_jastrow_data(self):
+    def plot_jastrow_data(self) -> None:
         import matplotlib.pyplot as plt
         for jt in self.jastrow_types:
             if len(self[jt])!=0:
@@ -320,8 +364,7 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
         plt.show()
     #end def plot_jastrow_data
 
-
-    def plot_jastrows(self,ptype=None):
+    def plot_jastrows(self, ptype: Callable[..., object] | None = None) -> None:
         import matplotlib.pyplot as plt
         if ptype is None:
             ptype = plt.plot
@@ -342,9 +385,3 @@ class WavefunctionAnalyzer(PropertyAnalyzer):
     #end def plot_jastrows
 
 #end class WavefunctionAnalyzer
-
-
-
-
-
-

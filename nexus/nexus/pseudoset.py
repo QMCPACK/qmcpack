@@ -12,11 +12,11 @@ from os import PathLike
 from pathlib import Path
 from textwrap import indent
 from types import MappingProxyType
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from .developer import DevBase, FileFormatError, warn
 from .generic import nxs_deprecate
-from .nexus_base import StrPath, nexus_config
+from .nexus_base import nexus_config
 from .periodic_table import Elements
 from .physical_system import PhysicalSystem
 from .structure import Structure
@@ -44,8 +44,10 @@ class CodeString(StrEnum):
 
 
 def pp_elem_label(
-    filename: PathLike, *, guard=False,
-    ) -> tuple[str, str] | tuple[str, str, bool]:
+    filename : str | Path,
+    *,
+    guard    : bool = False,
+    ) -> tuple:
     """Get the label and atomic symbol of an element from a pseudopotential file name.
 
     Parameters
@@ -131,7 +133,7 @@ def pp_elem_label(
 #end def pp_elem_label
 
 
-def read_upf_z_valence(file: PathLike) -> int | float:
+def read_upf_z_valence(file: Path) -> float:
     """Read Z-valence from a UPF-compliant pseudopotential file."""
     # Bind these to the function so we only compile them once.
     if not (
@@ -220,7 +222,7 @@ def read_upf_z_valence(file: PathLike) -> int | float:
 
 
 
-def read_qmcpack_xml_z_valence(file: PathLike) -> int | float:
+def read_qmcpack_xml_z_valence(file: Path) -> float:
     """Read the Z-valence from a QMCPACK-compatible XML pseudopotential file."""
         # Bind these to the function so we only compile them once.
     if not hasattr(read_qmcpack_xml_z_valence, "zval_pattern"):
@@ -271,7 +273,7 @@ def read_qmcpack_xml_z_valence(file: PathLike) -> int | float:
 
 
 
-def read_potcar_z_valence(file: PathLike) -> int | float:
+def read_potcar_z_valence(file: Path) -> float:
     """Read the Z-valence from a POTCAR file.
 
     This function uses the format specifications from the VASP wiki, and
@@ -326,7 +328,7 @@ def read_potcar_z_valence(file: PathLike) -> int | float:
 
 
 @nxs_deprecate(since="2.4.0", replacement="generate_pseudoset (https://nexus-workflows.readthedocs.io/en/latest/user_guide/pseudo-handling.html#migrating-from-ppset)")
-def ppset(label: str, **codes_pps: Collection[str]):
+def ppset(label: str, **codes_pps: object) -> None:
     """Register pseudopotentials for codes with a label.
 
     .. deprecated:: 2.4.0
@@ -464,12 +466,14 @@ class PseudoSet(DevBase):
 
     def __init__(
         self,
-        pseudos : Collection[PathLike] | Mapping[Elements | str, PathLike],
-        codes   : CodeString | Collection[CodeString] | Literal["detect"] = "detect",
-        Zeff_map: Mapping[PathLike, int] | None = None,
+        pseudos      : list[str] | dict[str, str | Path],
+        codes        : (
+            str | list[str] | tuple[str, ...] | set[str] | frozenset[str]
+            ) = "detect",
+        Zeff_map     : dict[str, int] | None = None,
         *,
-        skip_invalid: bool = False,
-        ):
+        skip_invalid : bool                  = False,
+        ) -> None:
         self.pseudos = {}
         if isinstance(pseudos, Mapping):
             for label, psp in pseudos.items():
@@ -568,10 +572,9 @@ class PseudoSet(DevBase):
                 self.pseudo_dirs.add(pseudo.parent)
     #end def __init__
 
-
     @staticmethod
     def _detect_pseudo_code(
-        pseudos: Mapping[str, PathLike] | Collection[PathLike]
+        pseudos : dict[str, str | Path] | list[str | Path],
         ) -> set[CodeString]:
         """Detect the code based on the suffix of the pseudos."""
         codes = set()
@@ -607,9 +610,8 @@ class PseudoSet(DevBase):
         return codes
     #end def _detect_pseudo_code
 
-
     @staticmethod
-    def _check_code_str(code: str | CodeString) -> CodeString:
+    def _check_code_str(code: str) -> CodeString:
         """Check to make sure a code string is in the set of known codes.
 
         Returns
@@ -631,12 +633,11 @@ class PseudoSet(DevBase):
             return CodeString[c_upper]
     #end def _check_code_str
 
-
     @staticmethod
     def _normalize_code_map_keys[T](
-        mapping: Mapping[str | CodeString, T]
-    ) -> dict[CodeString, T]:
-        """Take a dict with any code keys and normalize them to be :class:`CodeString` members."""
+        mapping : dict[str, T],
+        ) -> dict[CodeString, T]:
+        """Normalize the keys to :class:`CodeString` members."""
         mapping = deepcopy(dict(mapping))
         normalized_mapping = {}
         for code in mapping:
@@ -651,18 +652,19 @@ class PseudoSet(DevBase):
         return normalized_mapping
     #end def _normalize_code_map_keys
 
-
     @classmethod
     def from_dir(
         cls,
-        pseudo_dir: PathLike,
-        code      : str | CodeString | Literal["detect"] = "detect",
-        extension : str | Collection[str] | None = None,
-        include   : str | None = None,
-        exclude   : str | None = None,
-        Zeff_map  : Mapping[PathLike, int] | None = None,
+        pseudo_dir   : str | Path,
+        code         : str                              = "detect",
+        extension    : (
+            str | list[str] | tuple[str, ...] | set[str] | frozenset[str] | None
+            ) = None,
+        include      : str | None                       = None,
+        exclude      : str | None                       = None,
+        Zeff_map     : dict[str | Elements, int] | None = None,
         *,
-        skip_invalid: bool = False,
+        skip_invalid : bool                             = False,
         ) -> PseudoSet:
         """Read in pseudopotentials from a directory.
 
@@ -851,18 +853,23 @@ class PseudoSet(DevBase):
             )
     #end def from_dir
 
-
     @classmethod
     def from_mixed_dir(
         cls,
-        pseudo_dir   : PathLike,
-        codes        : str | CodeString | Collection[str | CodeString] | None = None,
-        extensions   : Mapping[str | CodeString, set[str]] | str | None = None,
-        include      : Mapping[str | CodeString, str] | str | None = None,
-        exclude      : Mapping[str | CodeString, str] | str | None = None,
-        code_Zeff_map: Mapping[str | CodeString, Mapping[str, int]] | Mapping[str, int] | None = None,
+        pseudo_dir    : str | Path,
+        codes         : str | list[str] | set[str] | None = None,
+        extensions    : (
+            str | dict[str, str | list[str] | set[str] | None] | None
+            ) = None,
+        include       : str | dict[str, str] | None       = None,
+        exclude       : str | dict[str, str] | None       = None,
+        code_Zeff_map : (
+            dict[str | Elements, int]
+            | dict[str, dict[str | Elements, int]]
+            | None
+            ) = None,
         *,
-        skip_invalid: bool = False,
+        skip_invalid  : bool                              = False,
         ) -> PseudoSetCollection:
         """Read in pseudos from a directory with pseudos for more than one code.
 
@@ -875,20 +882,19 @@ class PseudoSet(DevBase):
         codes : one or more code strings, optional
             The code(s) to use to separate the files in the directory
             into their respective groups. See :class:`CodeString`.
-        extensions : Map of codes to set of str or a single str, optional
-            A dictionary mapping codes to the file extensions corresponding to
-            those labels, or a single string that will be applied to all codes.
-            If this is not provided, then the filters are automatically
-            populated by the codes in ``codes``.
-        include : Map of codes to str or single str, optional
+        extensions : dict or str, optional
+            A dictionary mapping codes to an extension, a list or set of
+            extensions, or ``None`` for the code's default. A single string
+            applies to all selected codes.
+        include : dict or str, optional
             A dictionary mapping codes to a Unix shell-style wildcard.
             All files matched by this are **included** in the final
             :class:`PseudoSet`. By default this matches all files.
-        exclude : Map of codes to str or single str, optional
+        exclude : dict or str, optional
             A dictionary mapping codes to a Unix shell-style wildcard.
             All files matched by this are **excluded** in the final
             :class:`PseudoSet`. By default this matches all files.
-        code_Zeff_map : Map of codes to Map of str/Elements to int or Map of str/Elements to int, optional
+        code_Zeff_map : dict, optional
             A mapping for each code that maps elements to their effective
             nuclear charges (Z-valences), or a single mapping that will be
             applied to all codes. If this is supplied, it will override any
@@ -1111,9 +1117,9 @@ class PseudoSet(DevBase):
 
     def _get_pseudos(
         self,
-        system: PhysicalSystem | Structure | Collection[str],
-        code: CodeString,
-        ) -> dict[str, StrPath]:
+        system : list[str] | PhysicalSystem | None,
+        code   : str,
+        ) -> dict[str, str]:
         """Private helper function for getting the pseudo files for a given system."""
         code = PseudoSet._check_code_str(code)
         if code not in self.codes:
@@ -1148,31 +1154,26 @@ class PseudoSet(DevBase):
             }
     #end def _get_pseudos
 
-
     @staticmethod
     def get_pseudos(
-        pseudos: (
-            PseudoSet
-            | str
-            | Collection[str]
-            | dict[str, Path]
-            | PseudoSetCollection
-            | None
-        ),
-        system: PhysicalSystem | Collection[str],
-        code: CodeString,
-        ) -> dict[str, StrPath]:
+        pseudos : (
+            PseudoSet | PseudoSetCollection | str | list[str]
+            | dict[str, PseudoSet] | dict[str, str | Path] | None
+            ),
+        system  : PhysicalSystem | list[str] | None,
+        code    : str,
+        ) -> dict[str, float | str | Path]:
         """Get the pseudopotential files for the elements in a physical system.
 
         Parameters
         ----------
-        pseudos : PseudoSet or str or Collection of str or dict[str: PathLike] or PseudoSetCollection or None
+        pseudos : PseudoSet, PseudoSetCollection, str, list, dict, or None
             Either a :class:`PseudoSet` object, a string label from
-            :func:`ppset`, a list of pseudopotential file names, a dictionary
-            mapping file names to file paths, or ``None``.
-        system : PhysicalSystem or collection of str or None
-            The system to get pseudopotentials for, or a collection of element
-            labels, or ``None``.
+            :func:`ppset`, a :class:`PseudoSetCollection`, a list of file names,
+            a dictionary of pseudopotential files or sets, or ``None``.
+            Dictionary values must be all file paths or all pseudopotential sets.
+        system : PhysicalSystem, list of str, or None
+            The system or list of element labels to get pseudopotentials for.
         code : CodeString
             The name of the code requesting the pseudopotentials. This provides
             a way to ensure the user does not provide the wrong pseudos to a
@@ -1180,7 +1181,7 @@ class PseudoSet(DevBase):
 
         Returns
         -------
-        pseudos : dict[str: StrPath]
+        pseudos : dict[str, str | Path]
             A dictionary mapping pseudopotential file names to their full paths.
 
         Examples
@@ -1345,17 +1346,21 @@ class PseudoSet(DevBase):
 
     def get_Zeff(
         self,
-        elem_labels: Collection[Elements | str] | PhysicalSystem | Structure | None,
+        elem_labels   : (
+            list[Elements | str] | set[Elements | str]
+            | PhysicalSystem | Structure | None
+            ),
         *,
-        missing_as_ae: bool = False,
-        ) -> dict[str, int]:
+        missing_as_ae : bool = False,
+        ) -> dict[str, int | float]:
         """Get the Z-valences for each element in the list of elements.
 
         Parameters
         ----------
-        elem_labels : list of Elements or list of str or PhysicalSystem or Structure or None
-            The elements or system/structure to get Z-valences for. If ``None``,
-            then this will return the Z-valences for all elements.
+        elem_labels : list, set, PhysicalSystem, Structure, or None
+            The elements or system/structure to get Z-valences for. Lists and
+            sets may contain strings or :class:`Elements` members. If ``None``,
+            this will return the Z-valences for all elements.
         missing_as_ae : bool, default=False (keyword-only)
             Assume any elements for which a pseudopotential can not be found are
             all-electron, and use their atomic number as the value for the
@@ -1366,7 +1371,7 @@ class PseudoSet(DevBase):
 
         Returns
         -------
-        elem_Zeff : dict of str: int
+        elem_Zeff : dict[str, int | float]
             A dictionary mapping element labels to their effective nuclear
             charges.
 
@@ -1478,9 +1483,9 @@ class PseudoSetCollection:
     def __init__(
         self,
         *,
-        check_Zeff: bool = False,
-        **pseudos: PseudoSet,
-    ):
+        check_Zeff : bool = False,
+        **pseudos  : PseudoSet | None,
+        ) -> None:
         self.update_pseudos(check_Zeff=check_Zeff, **pseudos)
     #end def __init__
 
@@ -1514,12 +1519,16 @@ class PseudoSetCollection:
         return {code: pseudo for code, pseudo in all_pseudos.items() if pseudo is not None}
 
     @pseudos.setter
-    def pseudos(self, pseudos: dict[CodeString | str, PseudoSet]) -> None:
+    def pseudos(
+        self,
+        pseudos : dict[CodeString | str, PseudoSet | None],
+        ) -> None:
         self.update_pseudos(check_Zeff=True, **pseudos)
 
     def check_same_Zeff(
-        self, elements: Collection[str] | PhysicalSystem | Structure | None,
-    ) -> tuple[bool, str]:
+        self,
+        elements : list[str] | set[str] | PhysicalSystem | Structure | None,
+        ) -> tuple[bool, str]:
         """Check that pseudopotentials for the specified elements have the same Z-valence.
 
         If ``elements=None``, then all pseudopotentials are checked.
@@ -1582,8 +1591,11 @@ class PseudoSetCollection:
     #end def check_same_Zeff
 
     def update_pseudos(
-        self, *, check_Zeff: bool = True, **pseudos: PseudoSet | None,
-    ) -> None:
+        self,
+        *,
+        check_Zeff : bool = True,
+        **pseudos  : PseudoSet | None,
+        ) -> None:
         """Update the pseudopotentials for each code in the collection.
 
         Parameters
@@ -1624,10 +1636,12 @@ class PseudoSetCollection:
 
     def get_Zeff(
         self,
-        elements: Collection[Elements | str] | PhysicalSystem | Structure | None,
+        elements      : (
+            list[str] | set[str] | PhysicalSystem | Structure | None
+            ),
         *,
-        missing_as_ae: bool = False,
-    ) -> dict[str, int]:
+        missing_as_ae : bool = False,
+        ) -> dict[str, int | float]:
         if elements is None:
             elements = {elem for pseudos in self.pseudos.values() for elem in pseudos.pseudos}
         elif isinstance(elements, PhysicalSystem):
@@ -1677,14 +1691,18 @@ class PseudoSetCollection:
 
 
 def generate_pseudoset(
-    pseudo_dir: PathLike | None = None,
+    pseudo_dir   : str | Path | None                                   = None,
     *,
-    code     : str | Collection[str] | None = None,
-    extension: Mapping[str, str | Collection[str]] | None = None,
-    include  : Mapping[str, str] | str | None = None,
-    exclude  : Mapping[str, str] | str | None = None,
-    Zeff_map : Mapping[str, Mapping[str, int]] | Mapping[str, int] | None = None,
-    **codes_psps: Collection[PathLike] | PathLike,
+    code         : str | list[str] | set[str] | None                   = None,
+    extension    : dict[str, str | list[str] | set[str] | None] | None = None,
+    include      : dict[str, str] | str | None                         = None,
+    exclude      : dict[str, str] | str | None                         = None,
+    Zeff_map     : (
+        dict[str | Elements, int]
+        | dict[str, dict[str | Elements, int]]
+        | None
+        ) = None,
+    **codes_psps : str | Path | list[str | Path],
     ) -> PseudoSetCollection:
     """Generate a :class:`PseudoSetCollection`.
 
@@ -1699,19 +1717,18 @@ def generate_pseudoset(
         The code(s) to use to separate the files in the directory
         into their respective groups.
         Incompatible with ``codes_psps``.
-    extension : Map of codes to a str/set of str, optional
-        A dictionary mapping codes to the file extension(s) corresponding to
-        those labels. If this is not provided, then the filters are
-        automatically populated by the codes in ``code``.
-    include : Map of codes to str or single str, optional
+    extension : dict, optional
+        A dictionary mapping codes to an extension, a list or set of
+        extensions, or ``None`` for the code's default.
+    include : dict or str, optional
         A dictionary mapping codes to a Unix shell-style wildcard.
         All files matched by this are **included** in the final
         :class:`PseudoSet`. By default this matches all files.
-    exclude : Map of codes to str or single str, optional
+    exclude : dict or str, optional
         A dictionary mapping codes to a Unix shell-style wildcard.
         All files matched by this are **excluded** in the final
         :class:`PseudoSet`. By default this matches all files.
-    Zeff_map : Map of codes to Map of str/Elements to int or Map of str/Elements to int, optional
+    Zeff_map : dict, optional
         A mapping for each code that maps elements to their effective nuclear
         charges (Z-valences), or a single mapping that will be applied to all
         codes. If this is supplied, it will override any parts of the code that
