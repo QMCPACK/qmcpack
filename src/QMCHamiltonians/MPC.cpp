@@ -279,11 +279,6 @@ void MPC::init_spline(const ParticleSet& ptcl)
   VlongSpline =
       std::shared_ptr<UBspline_3d_d>(create_UBspline_3d_d(grid0, grid1, grid2, bc0, bc1, bc2, splineData.data()),
                                      destroy_Bspline);
-  //     grid0.num = ptcl.Density_r.size(0);
-  //     grid1.num = ptcl.Density_r.size(1);
-  //     grid2.num = ptcl.Density_r.size(2);
-  //     DensitySpline = create_UBspline_3d_d (grid0, grid1, grid2, bc0, bc1, bc2,
-  // 					  ptcl.Density_r.data());
 }
 
 void MPC::initBreakup(const ParticleSet& ptcl)

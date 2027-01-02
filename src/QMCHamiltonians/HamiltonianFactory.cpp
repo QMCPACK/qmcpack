@@ -62,7 +62,6 @@ HamiltonianFactory::HamiltonianFactory(const std::string& hName,
 {
   //PBCType is zero or 1 but should be generalized
   PBCType = targetPtcl.getLattice().SuperCellEnum;
-  targetPtcl.set_quantum();
 }
 
 /** main hamiltonian build function

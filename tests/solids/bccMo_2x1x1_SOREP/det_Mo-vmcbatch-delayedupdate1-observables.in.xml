@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<simulation>
+  <project id="det_Mo-vmcbatch-delayedupdate1-observables" series="0">
+    <application name="qmcapp" role="molecu" class="serial" version="0.2"/>
+    <parameter name="driver_version">batched</parameter>
+  </project>
+  <random seed="382"/>
+  <include href="det_Mo-vmcbatch-delayedupdate1.qmcsystem.xml"/>
+  <qmc method="vmc" move="pbyp">
+    <parameter name="total_walkers">4</parameter>
+    <parameter name="usedrift">yes</parameter>
+    <parameter name="blocks">3</parameter>
+    <parameter name="steps">1</parameter>
+    <parameter name="timestep">0.15</parameter>
+    <estimators>
+      <estimator name="LocalEnergy" hdf5="no"/>
+      <estimator type="StructureFactor" name="structure_factor" source="i" target="e"/>
+      <estimator type="MagnetizationDensity" name="magnetization">
+        <parameter name="grid">2 2 2</parameter>
+        <parameter name="samples">5</parameter>
+        <parameter name="integrator">simpsons</parameter>
+      </estimator>
+    </estimators>
+  </qmc>
+</simulation>
