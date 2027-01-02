@@ -28,7 +28,7 @@ struct J1OrbitalSoAMultiWalkerMem : public Resource
   // multi walker -1
   Vector<int, OffloadPinnedAllocator<int>> mw_minus_one;
   // caller-owned device buffer for VP distances [nVPs][Nions_padded]
-  DistanceTable::OffloadVector mw_vp_dists;
+  DistanceTable::OffloadVectorT<T> mw_vp_dists;
   // caller-owned pinned scratch buffer for mw_evalDists H2D inputs
   DistanceTable::OffloadPinnedBuffer mw_dist_input;
 
@@ -90,14 +90,14 @@ void J1OrbitalSoA<T>::checkSanity() const
 
 template<typename T>
 void J1OrbitalSoA<T>::createResource(ResourceCollection& collection) const
-{ collection.addResource(std::make_unique<J1OrbitalSoAMultiWalkerMem<RealType>>()); }
+{ collection.addResource(std::make_unique<J1OrbitalSoAMultiWalkerMem<T>>()); }
 
 template<typename T>
 void J1OrbitalSoA<T>::acquireResource(ResourceCollection& collection,
                                       const RefVectorWithLeader<WaveFunctionComponent>& wfc_list) const
 {
   auto& wfc_leader          = wfc_list.getCastedLeader<J1OrbitalSoA<T>>();
-  wfc_leader.mw_mem_handle_ = collection.lendResource<J1OrbitalSoAMultiWalkerMem<RealType>>();
+  wfc_leader.mw_mem_handle_ = collection.lendResource<J1OrbitalSoAMultiWalkerMem<T>>();
 }
 
 template<typename T>
@@ -158,4 +158,7 @@ void J1OrbitalSoA<T>::mw_evaluateRatios(const RefVectorWithLeader<WaveFunctionCo
 }
 
 template class J1OrbitalSoA<QMCTraits::RealType>;
+#ifndef MIXED_PRECISION
+template class J1OrbitalSoA<float>;
+#endif
 } // namespace qmcplusplus

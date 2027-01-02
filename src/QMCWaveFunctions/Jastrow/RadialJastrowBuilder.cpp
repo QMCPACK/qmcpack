@@ -122,7 +122,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ2(xmlNodePtr
   std::string j2name = input_name.empty() ? "J2_" + Jastfunction : input_name;
   const size_t ndim  = targetPtcl.getLattice().ndim;
   SpeciesSet& species(targetPtcl.getSpeciesSet());
-  auto J2 = std::make_unique<TwoBodyJastrow<RealType>>(j2name, targetPtcl, use_offload);
+  auto J2 = std::make_unique<TwoBodyJastrow<Real>>(j2name, targetPtcl, use_offload);
 
   std::string init_mode("0");
   {
@@ -300,7 +300,7 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::createJ1(xmlNodePtr
 {
   ReportEngine PRE(class_name_, "createJ1(xmlNodePtr)");
   using Real   = typename RadFuncType::real_type;
-  using J1Type = typename std::conditional<SPIN, J1Spin<RealType>, J1OrbitalSoA<RealType>>::type;
+  using J1Type = typename std::conditional<SPIN, J1Spin<RealType>, J1OrbitalSoA<Real>>::type;
 
   std::string input_name(getXMLAttributeValue(cur, "name"));
   std::string jname = input_name.empty() ? Jastfunction : input_name;
@@ -484,17 +484,22 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
 {
   ReportEngine PRE(class_name_, "put(xmlNodePtr)");
   std::string useGPU;
+  std::string precision;
   OhmmsAttributeSet aAttrib;
   aAttrib.add(NameOpt, "name");
   aAttrib.add(TypeOpt, "type");
   aAttrib.add(Jastfunction, "function");
   aAttrib.add(SpinOpt, "spin", {"no", "yes"});
   aAttrib.add(useGPU, "gpu", CPUOMPTargetSelector::candidate_values);
+  aAttrib.add(precision, "precision");
   aAttrib.put(cur);
   NameOpt      = lowerCase(NameOpt);
   TypeOpt      = lowerCase(TypeOpt);
   Jastfunction = lowerCase(Jastfunction);
   SpinOpt      = lowerCase(SpinOpt);
+  precision    = lowerCase(precision);
+  if (!precision.empty() && precision != "fp32" && precision != "fp64")
+    throw UniformCommunicateError("RadialJastrowBuilder precision must be 'fp32' or 'fp64'.");
 
   SpeciesSet& species(targetPtcl.getSpeciesSet());
   int chargeInd = species.addAttribute("charge");
@@ -507,7 +512,14 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
       if (SpinOpt == "yes")
         return createJ1<BsplineFunctor<RealType>, true>(cur);
       else
+      {
+#ifndef MIXED_PRECISION
+        const std::string resolved_prec = precision.empty() ? "fp64" : precision;
+        if (resolved_prec == "fp32")
+          return createJ1<BsplineFunctor<float>>(cur);
+#endif
         return createJ1<BsplineFunctor<RealType>>(cur);
+      }
     }
     else if (Jastfunction == "pade")
     {
@@ -566,11 +578,22 @@ std::unique_ptr<WaveFunctionComponent> RadialJastrowBuilder::buildComponent(xmlN
               << "\" particleset" << std::endl;
           throw UniformCommunicateError(msg.str());
         }
-        app_summary() << "    Running OpenMP offload code path." << std::endl;
+        const std::string resolved_prec = precision.empty() ? "fp64" : precision;
+        app_summary() << "    Running OpenMP offload code path (precision = " << resolved_prec << ")." << std::endl;
+#ifndef MIXED_PRECISION
+        if (resolved_prec == "fp32")
+          return createJ2<BsplineFunctor<float>>(cur, true);
+#endif
         return createJ2<BsplineFunctor<RealType>>(cur, true);
       }
       else
+      {
+#ifndef MIXED_PRECISION
+        if (precision == "fp32")
+          return createJ2<BsplineFunctor<float>>(cur);
+#endif
         return createJ2<BsplineFunctor<RealType>>(cur);
+      }
     }
     else if (Jastfunction == "pade")
     {

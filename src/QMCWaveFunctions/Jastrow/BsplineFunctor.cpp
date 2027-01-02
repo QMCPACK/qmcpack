@@ -30,14 +30,15 @@ void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
                                           const int* grp_ids,
                                           const int nw,
                                           REAL* mw_vgl, // [nw][DIM+2]
+                                          const int dist_n_padded,
+                                          const REAL* mw_dist, // [nw][DIM+1][dist_n_padded]
                                           const int n_padded,
-                                          const REAL* mw_dist, // [nw][DIM+1][n_padded]
-                                          REAL* mw_cur_allu,   // [nw][3][n_padded]
+                                          REAL* mw_cur_allu, // [nw][3][n_padded]
                                           Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
 {
   constexpr unsigned DIM = OHMMS_DIM;
   static_assert(DIM == 3, "only support 3D due to explicit x,y,z coded.");
-  const size_t dist_stride = n_padded * (DIM + 1);
+  const size_t dist_stride = dist_n_padded * (DIM + 1);
 
   /* transfer buffer used for
      * Bspline coefs device pointer sizeof(T*), DeltaRInv sizeof(T) and cutoff_radius sizeof(T)
@@ -82,9 +83,9 @@ void BsplineFunctor<REAL>::mw_evaluateVGL(const int iat,
     REAL lapl(0);
 
     const REAL* dist   = mw_dist + ip * dist_stride;
-    const REAL* dipl_x = dist + n_padded;
-    const REAL* dipl_y = dist + n_padded * 2;
-    const REAL* dipl_z = dist + n_padded * 3;
+    const REAL* dipl_x = dist + dist_n_padded;
+    const REAL* dipl_y = dist + dist_n_padded * 2;
+    const REAL* dipl_z = dist + dist_n_padded * 3;
 
     REAL** mw_coefs        = reinterpret_cast<REAL**>(transfer_buffer_ptr);
     REAL* mw_DeltaRInv     = reinterpret_cast<REAL*>(transfer_buffer_ptr + sizeof(REAL*) * num_groups);
@@ -212,15 +213,16 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
                                         const int* grp_ids,
                                         const int nw,
                                         REAL* mw_vgl, // [nw][DIM+2]
+                                        const int dist_n_padded,
+                                        const REAL* mw_dist, // [2][nw][DIM+1][dist_n_padded]
                                         const int n_padded,
-                                        const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
-                                        REAL* mw_allUat,     // [nw][DIM+2][n_padded]
-                                        REAL* mw_cur_allu,   // [nw][3][n_padded]
+                                        REAL* mw_allUat,   // [nw][DIM+2][n_padded]
+                                        REAL* mw_cur_allu, // [nw][3][n_padded]
                                         Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const
 {
   constexpr unsigned DIM = OHMMS_DIM;
   static_assert(DIM == 3, "only support 3D due to explicit x,y,z coded.");
-  const size_t dist_stride = n_padded * (DIM + 1);
+  const size_t dist_stride = dist_n_padded * (DIM + 1);
 
   /* transfer buffer used for
      * Bspline coefs device pointer sizeof(REAL*), DeltaRInv sizeof(REAL), cutoff_radius sizeof(REAL)
@@ -274,14 +276,14 @@ void BsplineFunctor<REAL>::mw_updateVGL(const int iat,
     const int ip          = accepted_indices[iw];
 
     const REAL* dist_new   = mw_dist + ip * dist_stride;
-    const REAL* dipl_x_new = dist_new + n_padded;
-    const REAL* dipl_y_new = dist_new + n_padded * 2;
-    const REAL* dipl_z_new = dist_new + n_padded * 3;
+    const REAL* dipl_x_new = dist_new + dist_n_padded;
+    const REAL* dipl_y_new = dist_new + dist_n_padded * 2;
+    const REAL* dipl_z_new = dist_new + dist_n_padded * 3;
 
     const REAL* dist_old   = mw_dist + (ip + nw) * dist_stride;
-    const REAL* dipl_x_old = dist_old + n_padded;
-    const REAL* dipl_y_old = dist_old + n_padded * 2;
-    const REAL* dipl_z_old = dist_old + n_padded * 3;
+    const REAL* dipl_x_old = dist_old + dist_n_padded;
+    const REAL* dipl_y_old = dist_old + dist_n_padded * 2;
+    const REAL* dipl_z_old = dist_old + dist_n_padded * 3;
 
     REAL* Uat    = mw_allUat + ip * n_padded;
     REAL* dUat_x = mw_allUat + n_padded * nw + ip * n_padded * DIM;

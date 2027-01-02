@@ -80,8 +80,10 @@ private:
   /** initialize storage Uat,dUat, d2Uat */
   void resizeInternalStorage();
 
-  ///number of particles + padded
+  ///number of particles + padded for J2 internal state (valT)
   const size_t N_padded;
+  ///number of particles + padded for distance table buffers (RealType)
+  const size_t N_dist_padded;
   /// the group_id of each particle
   Vector<int, OffloadPinnedAllocator<int>> grp_ids;
   ///diff value
@@ -98,6 +100,7 @@ private:
   aligned_vector<valT> cur_u, cur_du, cur_d2u;
   aligned_vector<valT> old_u, old_du, old_d2u;
   aligned_vector<valT> DistCompressed;
+  Vector<valT, aligned_allocator<valT>> dist_scratch_;
   aligned_vector<int> DistIndice;
   ///Uniquue J2 set for cleanup
   std::map<std::string, std::unique_ptr<RadialFunctor<T>>> J2Unique;
@@ -109,7 +112,7 @@ private:
   /// e-e table ID
   const int my_table_ID_;
   // helper for compute J2 Chiesa KE correction
-  J2KECorrection<RealType> j2_ke_corr_helper;
+  J2KECorrection<T> j2_ke_corr_helper;
 
   /// Map indices from subcomponent variables to component variables
   std::vector<std::pair<int, int>> OffSet;
@@ -118,7 +121,7 @@ private:
   std::vector<GradDerivVec> gradLogPsi;
   std::vector<ValueDerivVec> lapLogPsi;
 
-  ResourceHandle<TwoBodyJastrowMultiWalkerMem<RealType>> mw_mem_handle_;
+  ResourceHandle<TwoBodyJastrowMultiWalkerMem<T>> mw_mem_handle_;
 
   void resizeWFOptVectors()
   {
@@ -136,9 +139,9 @@ private:
   void computeU3(const ParticleSet& P,
                  int iat,
                  const DistRow& dist,
-                 RealType* restrict u,
-                 RealType* restrict du,
-                 RealType* restrict d2u,
+                 valT* restrict u,
+                 valT* restrict du,
+                 valT* restrict d2u,
                  bool triangle = false);
 
   /** compute gradient
@@ -276,5 +279,8 @@ public:
 };
 
 extern template class TwoBodyJastrow<QMCTraits::RealType>;
+#ifndef MIXED_PRECISION
+extern template class TwoBodyJastrow<float>;
+#endif
 } // namespace qmcplusplus
 #endif

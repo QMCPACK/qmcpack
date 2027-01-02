@@ -13,7 +13,8 @@
 #ifndef QMCPLUSPLUS_LINEAR_GRID_CUBIC_SPLINE_H
 #define QMCPLUSPLUS_LINEAR_GRID_CUBIC_SPLINE_H
 
-#include "OneDimCubicSpline.h"
+#include <algorithm>
+#include <cassert>
 #include "OneDimCubicSpline.h"
 #include "OMPTarget/OffloadAlignedAllocators.hpp"
 
@@ -29,26 +30,28 @@ template<class T>
 class OneDimCubicSplineLinearGrid
 {
 public:
-  OneDimCubicSplineLinearGrid(const OneDimCubicSpline<T>& cublis_spliner)
+  template<class U>
+  explicit OneDimCubicSplineLinearGrid(const OneDimCubicSpline<U>& cublis_spliner)
   {
-    auto& grid = dynamic_cast<const LinearGrid<T>&>(cublis_spliner.grid());
-    r_min_     = grid.rmin();
-    r_max_     = grid.rmax();
+    auto& grid = dynamic_cast<const LinearGrid<U>&>(cublis_spliner.grid());
+    r_min_     = static_cast<T>(grid.rmin());
+    r_max_     = static_cast<T>(grid.rmax());
     delta_inv_ = grid.DeltaInv;
 
     const size_t num_points = grid.size();
+    assert(num_points >= 2);
     X_.resize(num_points);
     for (size_t i = 0; i < num_points; i++)
-      X_[i] = *(grid.data() + i);
+      X_[i] = static_cast<T>(*(grid.data() + i));
 
-    first_deriv_ = cublis_spliner.first_deriv;
-    const_value_ = cublis_spliner.ConstValue;
+    first_deriv_ = static_cast<T>(cublis_spliner.first_deriv);
+    const_value_ = static_cast<T>(cublis_spliner.ConstValue);
     m_Y_.resize(num_points);
     m_Y2_.resize(num_points);
     for (size_t i = 0; i < num_points; i++)
     {
-      m_Y_[i]  = cublis_spliner.m_Y[i];
-      m_Y2_[i] = cublis_spliner.m_Y2[i];
+      m_Y_[i]  = static_cast<T>(cublis_spliner.m_Y[i]);
+      m_Y2_[i] = static_cast<T>(cublis_spliner.m_Y2[i]);
     }
     X_.updateTo();
     m_Y_.updateTo();
@@ -59,7 +62,8 @@ public:
    */
   T splint(T r) const
   {
-    return splint(r_min_, r_max_, X_.data(), delta_inv_, m_Y_.data(), m_Y2_.data(), first_deriv_, const_value_, r);
+    return splint(r_min_, r_max_, X_.data(), X_.size(), static_cast<T>(delta_inv_), m_Y_.data(), m_Y2_.data(),
+                  first_deriv_, const_value_, r);
   }
 
   /** compute the function value at r.
@@ -68,6 +72,7 @@ public:
   static T splint(T r_min,
                   T r_max,
                   const T* X,
+                  size_t num_points,
                   T delta_inv,
                   const T* m_Y,
                   const T* m_Y2,
@@ -84,7 +89,7 @@ public:
       return const_value;
     }
 
-    const size_t loc = std::floor((r - r_min) * delta_inv);
+    const size_t loc = std::min(static_cast<size_t>(std::floor((r - r_min) * delta_inv)), num_points - 2);
     const T dist     = r - X[loc];
     const T delta    = X[loc + 1] - X[loc];
     CubicSplineEvaluator<T> eval(dist, delta);
@@ -122,6 +127,9 @@ private:
   /// 1/grid space
   double delta_inv_;
 };
+
+template<class U>
+OneDimCubicSplineLinearGrid(const OneDimCubicSpline<U>&) -> OneDimCubicSplineLinearGrid<U>;
 
 } // namespace qmcplusplus
 #endif

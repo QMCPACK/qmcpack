@@ -101,7 +101,7 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
 </tmp>)XML";
 
   const char* j1_omptarget_xml_char = R"XML(<tmp>
-   <jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget">
+   <jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget" precision="fp64">
        <correlation elementType="C" rcut="10" size="8" cusp="0.0">
                <coefficients id="eC" type="Array">
 -0.2032153051 -0.1625595974 -0.143124599 -0.1216434956 -0.09919771951 -0.07111729038 -0.04445345869 -0.02135082917
@@ -321,7 +321,7 @@ void test_J1_spline(const DynamicCoordinateKind kind_selected)
 </tmp>)XML";
 
   const char* j1_omptarget_xml_char_2 = R"XML(<tmp>
-<jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget">
+<jastrow type="One-Body" name="J1" function="bspline" source="ion" print="yes" gpu="omptarget" precision="fp64">
     <correlation elementType="C" rcut="10" size="8" cusp="2.0">
         <coefficients id="eC" type="Array">
  -0.2032153051 -0.1625595974 -0.143124599 -0.1216434956 -0.09919771951 -0.07111729038 -0.04445345869 -0.02135082917
@@ -513,4 +513,152 @@ TEST_CASE("RadialJastrowBuilder throws", "[wavefunction]")
                          Catch::Matchers::Message("Offload enabled Jastrow needs the gpu=\"yes\" attribute in the \"elec\" particleset\n"));
   }
 }
+
+#ifndef MIXED_PRECISION
+TEST_CASE("BSpline builder Jastrow J1 fp32", "[wavefunction]")
+{
+  Communicate& c(*OHMMS::Controller);
+  using ValueType = QMCTraits::ValueType;
+  using PosType   = QMCTraits::PosType;
+
+  auto run_case = [&](DynamicCoordinateKind kind, bool use_offload) {
+    const SimulationCell simulation_cell;
+    ParticleSet ions(simulation_cell, kind);
+    ParticleSet elec(simulation_cell, kind);
+
+    ions.setName("ion");
+    ions.create({4});
+    ions.R[0]                  = {2.0, 0.0, 0.0};
+    ions.R[1]                  = {0.0, 2.0, 0.0};
+    ions.R[2]                  = {0.0, 0.0, 2.0};
+    ions.R[3]                  = {2.0, 2.0, 2.0};
+    SpeciesSet& ispecies       = ions.getSpeciesSet();
+    int CIdx                   = ispecies.addSpecies("C");
+    int ichargeIdx             = ispecies.addAttribute("charge");
+    ispecies(ichargeIdx, CIdx) = 4;
+    ions.resetGroups();
+    ions.update();
+
+    elec.setName("elec");
+    elec.create({2, 2});
+    elec.R[0]                    = {1.0, 0.2, -0.1};
+    elec.R[1]                    = {-0.3, 0.8, 0.4};
+    elec.R[2]                    = {0.1, 0.5, 0.2};
+    elec.R[3]                    = {0.6, -0.7, 0.9};
+    SpeciesSet& tspecies         = elec.getSpeciesSet();
+    int upIdx                    = tspecies.addSpecies("u");
+    int downIdx                  = tspecies.addSpecies("d");
+    int chargeIdx                = tspecies.addAttribute("charge");
+    tspecies(chargeIdx, upIdx)   = -1;
+    tspecies(chargeIdx, downIdx) = -1;
+    elec.resetGroups();
+
+    auto make_xml = [&](const std::string& precision) {
+      return std::string(R"(<tmp>
+<jastrow type="One-Body" name="J1" function="bspline" source="ion" gpu=")") +
+             (use_offload ? "omptarget" : "no") + R"(" precision=")" + precision + R"(">
+    <correlation elementType="C" rcut="10" size="8" cusp="0.0">
+        <coefficients id="eC" type="Array">
+ -0.2032153051 -0.1625595974 -0.143124599 -0.1216434956 -0.09919771951 -0.07111729038 -0.04445345869 -0.02135082917
+        </coefficients>
+    </correlation>
+</jastrow>
+</tmp>)";
+    };
+
+    Libxml2Document doc_fp32, doc_fp64;
+    REQUIRE(doc_fp32.parseFromString(make_xml("fp32")));
+    REQUIRE(doc_fp64.parseFromString(make_xml("fp64")));
+
+    RadialJastrowBuilder jastrow(c, elec, ions);
+    auto j1_fp32_uptr = jastrow.buildComponent(xmlFirstElementChild(doc_fp32.getRoot()));
+    auto j1_fp64_uptr = jastrow.buildComponent(xmlFirstElementChild(doc_fp64.getRoot()));
+    REQUIRE(j1_fp32_uptr);
+    REQUIRE(j1_fp64_uptr);
+    REQUIRE(dynamic_cast<J1OrbitalSoA<float>*>(j1_fp32_uptr.get()) != nullptr);
+    REQUIRE(dynamic_cast<J1OrbitalSoA<double>*>(j1_fp64_uptr.get()) != nullptr);
+
+    elec.update();
+
+    WaveFunctionComponent::LogGL log_gl_fp32, log_gl_fp64;
+    log_gl_fp32.resizeAndReset(elec.getTotalNum());
+    log_gl_fp64.resizeAndReset(elec.getTotalNum());
+    const auto log_fp32 = j1_fp32_uptr->evaluateLog(elec, log_gl_fp32);
+    const auto log_fp64 = j1_fp64_uptr->evaluateLog(elec, log_gl_fp64);
+    CHECK(std::real(log_fp32) == Approx(std::real(log_fp64)).epsilon(1e-5));
+    for (int i = 0; i < elec.getTotalNum(); ++i)
+    {
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(std::real(log_gl_fp32.G[i][d]) == Approx(std::real(log_gl_fp64.G[i][d])).epsilon(1e-5));
+      CHECK(std::real(log_gl_fp32.L[i]) == Approx(std::real(log_gl_fp64.L[i])).epsilon(1e-5));
+    }
+
+    // Check ratioGrad and acceptMove against FP64
+    const PosType disp(0.15, -0.2, 0.25);
+    elec.makeMove(0, disp);
+    QMCTraits::GradType grad_fp32(0), grad_fp64(0);
+    const PsiValue ratio_fp32 = j1_fp32_uptr->ratioGrad(elec, 0, grad_fp32);
+    const PsiValue ratio_fp64 = j1_fp64_uptr->ratioGrad(elec, 0, grad_fp64);
+    CHECK(std::real(ratio_fp32) == Approx(std::real(ratio_fp64)).epsilon(1e-5));
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      CHECK(std::real(grad_fp32[d]) == Approx(std::real(grad_fp64[d])).epsilon(1e-5));
+    j1_fp32_uptr->acceptMove(elec, 0);
+    j1_fp64_uptr->acceptMove(elec, 0);
+    elec.acceptMove(0);
+
+    // Check multi-walker VP mw_evaluateRatios
+    ParticleSet elec_clone(elec);
+    elec_clone.R[1] += PosType(0.2, -0.1, 0.15);
+    elec_clone.update();
+    auto j1_fp32_clone = j1_fp32_uptr->makeClone(elec_clone);
+    auto j1_fp64_clone = j1_fp64_uptr->makeClone(elec_clone);
+
+    RefVectorWithLeader<ParticleSet> p_list(elec, {elec, elec_clone});
+    RefVectorWithLeader<WaveFunctionComponent> wfc_fp32_list(*j1_fp32_uptr, {*j1_fp32_uptr, *j1_fp32_clone});
+    RefVectorWithLeader<WaveFunctionComponent> wfc_fp64_list(*j1_fp64_uptr, {*j1_fp64_uptr, *j1_fp64_clone});
+
+    ResourceCollection pset_res("test_j1_fp32_pset_res");
+    ResourceCollection fp32_res("test_j1_fp32_res");
+    ResourceCollection fp64_res("test_j1_fp64_res");
+    elec.createResource(pset_res);
+    j1_fp32_uptr->createResource(fp32_res);
+    j1_fp64_uptr->createResource(fp64_res);
+    ResourceCollectionTeamLock<ParticleSet> pset_lock(pset_res, p_list);
+    ResourceCollectionTeamLock<WaveFunctionComponent> fp32_lock(fp32_res, wfc_fp32_list);
+    ResourceCollectionTeamLock<WaveFunctionComponent> fp64_lock(fp64_res, wfc_fp64_list);
+
+    ParticleSet::mw_update(p_list);
+    j1_fp32_uptr->mw_recompute(wfc_fp32_list, p_list, {true, true});
+    j1_fp64_uptr->mw_recompute(wfc_fp64_list, p_list, {true, true});
+
+    VirtualParticleSet vp0(elec), vp1(elec_clone);
+    RefVectorWithLeader<VirtualParticleSet> vp_list(vp0, {vp0, vp1});
+    RefVectorWithLeader<const VirtualParticleSet> const_vp_list(vp0, {vp0, vp1});
+    ResourceCollection vp_res("test_j1_fp32_vp_res");
+    vp0.createResource(vp_res);
+    ResourceCollectionTeamLock<VirtualParticleSet> vp_lock(vp_res, vp_list);
+
+    const std::vector<PosType> deltaV0{{0.1, 0.2, -0.1}, {-0.2, 0.3, 0.4}};
+    const std::vector<PosType> deltaV1{{0.3, -0.1, 0.2}};
+    const NLPPJob<RealType> job0(1, 0, 0.0, PosType(0));
+    const NLPPJob<RealType> job1(3, 1, 0.0, PosType(0));
+    VirtualParticleSet::mw_makeMoves(vp_list, p_list, {deltaV0, deltaV1}, {job0, job1}, false);
+
+    std::vector<std::vector<ValueType>> ratios_fp32{std::vector<ValueType>(deltaV0.size()),
+                                                    std::vector<ValueType>(deltaV1.size())};
+    std::vector<std::vector<ValueType>> ratios_fp64{std::vector<ValueType>(deltaV0.size()),
+                                                    std::vector<ValueType>(deltaV1.size())};
+    j1_fp32_uptr->mw_evaluateRatios(wfc_fp32_list, const_vp_list, ratios_fp32);
+    j1_fp64_uptr->mw_evaluateRatios(wfc_fp64_list, const_vp_list, ratios_fp64);
+
+    for (size_t k = 0; k < deltaV0.size(); ++k)
+      CHECK(std::real(ratios_fp32[0][k]) == Approx(std::real(ratios_fp64[0][k])).epsilon(1e-5));
+    for (size_t k = 0; k < deltaV1.size(); ++k)
+      CHECK(std::real(ratios_fp32[1][k]) == Approx(std::real(ratios_fp64[1][k])).epsilon(1e-5));
+  };
+
+  run_case(DynamicCoordinateKind::DC_POS, false);
+  run_case(DynamicCoordinateKind::DC_POS_OFFLOAD, true);
+}
+#endif
 } // namespace qmcplusplus

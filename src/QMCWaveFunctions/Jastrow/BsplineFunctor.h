@@ -176,9 +176,10 @@ struct BsplineFunctor : public RadialFunctor<REAL>
                       const int* grp_ids,
                       const int nw,
                       REAL* mw_vgl, // [nw][DIM+2]
+                      const int dist_n_padded,
+                      const REAL* mw_dist, // [nw][DIM+1][dist_n_padded]
                       const int n_padded,
-                      const REAL* mw_dist, // [nw][DIM+1][n_padded]
-                      REAL* mw_cur_allu,   // [nw][3][n_padded]
+                      REAL* mw_cur_allu, // [nw][3][n_padded]
                       Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   /** evaluate sum of the pair potentials for [iStart,iEnd)
@@ -372,10 +373,11 @@ struct BsplineFunctor : public RadialFunctor<REAL>
                     const int* grp_ids,
                     const int nw,
                     REAL* mw_vgl, // [nw][DIM+2]
+                    const int dist_n_padded,
+                    const REAL* mw_dist, // [2][nw][DIM+1][dist_n_padded]
                     const int n_padded,
-                    const REAL* mw_dist, // [2][nw][DIM+1][n_padded]
-                    REAL* mw_allUat,     // [nw][DIM+2][n_padded]
-                    REAL* mw_cur_allu,   // [nw][3][n_padded]
+                    REAL* mw_allUat,   // [nw][DIM+2][n_padded]
+                    REAL* mw_cur_allu, // [nw][3][n_padded]
                     Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const override;
 
   inline bool evaluateDerivatives(Real r, std::vector<TinyVector<Real, 3>>& derivs) override

@@ -44,7 +44,9 @@ public:
   using PosType             = QMCTraits::PosType;
   using DistRow             = Vector<RealType, aligned_allocator<RealType>>;
   using DisplRow            = VectorSoaContainer<RealType, DIM>;
-  using OffloadVector       = Vector<RealType, OffloadAllocator<RealType>>;
+  template<typename T>
+  using OffloadVectorT      = Vector<T, OffloadAllocator<T>>;
+  using OffloadVector       = OffloadVectorT<RealType>;
   using OffloadPinnedBuffer = Vector<char, OffloadPinnedAllocator<char>>;
 
 protected:
@@ -252,6 +254,20 @@ public:
                                    size_t range_end,
                                    OffloadVector& mw_dist) const = 0;
 
+#ifndef MIXED_PRECISION
+  /// FP32 overload of mw_evalNewOldDists (periodic wrapping and distance computed in float; row stride remains getAlignedSize<RealType>(num_sources))
+  virtual void mw_evalNewOldDists(const RefVectorWithLeader<ParticleSet>& p_list,
+                                  IndexType iat,
+                                  OffloadVectorT<float>& mw_new_old_dist_displ) const = 0;
+
+  /// FP32 overload of mw_evalDistsInRange (periodic wrapping and distance computed in float; row stride remains getAlignedSize<RealType>(num_sources))
+  virtual void mw_evalDistsInRange(const RefVectorWithLeader<DistanceTable>& dt_list,
+                                   const RefVectorWithLeader<ParticleSet>& p_list,
+                                   size_t range_begin,
+                                   size_t range_end,
+                                   OffloadVectorT<float>& mw_dist) const = 0;
+#endif
+
   /** compute a row of distances and displacements for particle iat against [first, last)
    * @param coords particle coordinates
    * @param iat reference particle index
@@ -415,6 +431,14 @@ public:
                             const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
                             OffloadVector& mw_dist,
                             OffloadPinnedBuffer& offload_input) const = 0;
+
+#ifndef MIXED_PRECISION
+  /// FP32 overload of mw_evalDists (periodic wrapping and distance computed in float; row stride remains getAlignedSize<RealType>(num_sources))
+  virtual void mw_evalDists(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
+                            const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
+                            OffloadVectorT<float>& mw_dist,
+                            OffloadPinnedBuffer& offload_input) const = 0;
+#endif
 };
 } // namespace qmcplusplus
 #endif

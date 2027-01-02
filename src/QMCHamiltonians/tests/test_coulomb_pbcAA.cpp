@@ -786,4 +786,72 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle_multimove2", "[hamiltonian]")
   // test_CoulombPBCAA_3p_PerParticle(DynamicCoordinateKind::DC_POS_OFFLOAD);
 }
 #endif
+
+#ifndef MIXED_PRECISION
+TEST_CASE("Coulomb PBC A-A fp32 offload", "[hamiltonian]")
+{
+  const double alat                  = 1.0;
+  const double vmad_bcc              = -1.819616724754322 / alat;
+  LRCoulombSingleton::CoulombHandler = 0;
+
+  Lattice lattice;
+  lattice.BoxBConds = true; // periodic
+  lattice.R         = 0.5 * alat;
+  lattice.R(0, 0)   = -0.5 * alat;
+  lattice.R(1, 1)   = -0.5 * alat;
+  lattice.R(2, 2)   = -0.5 * alat;
+  lattice.reset();
+
+  const SimulationCell simulation_cell(lattice);
+  ParticleSet elec(simulation_cell, DynamicCoordinateKind::DC_POS_OFFLOAD);
+  elec.setName("elec");
+  elec.create({1, 2});
+  elec.R[0] = {0.0, 0.0, 0.0};
+  elec.R[1] = {0.1, 0.2, 0.3};
+  elec.R[2] = {0.3, 0.1, 0.2};
+
+  SpeciesSet& tspecies       = elec.getSpeciesSet();
+  int upIdx                  = tspecies.addSpecies("u");
+  int dnIdx                  = tspecies.addSpecies("d");
+  int chargeIdx              = tspecies.addAttribute("charge");
+  int massIdx                = tspecies.addAttribute("mass");
+  tspecies(chargeIdx, upIdx) = -1;
+  tspecies(chargeIdx, dnIdx) = -1;
+  tspecies(massIdx, upIdx)   = 1.0;
+  tspecies(massIdx, dnIdx)   = 1.0;
+  elec.createSK();
+
+  // Direct FP32 offload CoulombPBCAA vs FP64 reference
+  CoulombPBCAA caa_fp32(elec, true, false, true, 64, true);
+  CoulombPBCAA caa_fp64(elec, true, false, true, 64, false);
+
+  ParticleSet elec_clone(elec);
+  elec_clone.R[2] = {0.2, 0.3, 0.0};
+  CoulombPBCAA caa_fp32_clone(caa_fp32);
+  CoulombPBCAA caa_fp64_clone(caa_fp64);
+
+  ResourceCollection pset_res("test_pset_res_fp32");
+  ResourceCollection caa_fp32_res("test_caa_fp32_res");
+  ResourceCollection caa_fp64_res("test_caa_fp64_res");
+  elec.createResource(pset_res);
+  caa_fp32.createResource(caa_fp32_res);
+  caa_fp64.createResource(caa_fp64_res);
+
+  RefVectorWithLeader<ParticleSet> p_ref_list(elec, {elec, elec_clone});
+  RefVectorWithLeader<OperatorBase> fp32_ref_list(caa_fp32, {caa_fp32, caa_fp32_clone});
+  RefVectorWithLeader<OperatorBase> fp64_ref_list(caa_fp64, {caa_fp64, caa_fp64_clone});
+
+  ResourceCollectionTeamLock<ParticleSet> mw_pset_lock(pset_res, p_ref_list);
+  ResourceCollectionTeamLock<OperatorBase> mw_fp32_lock(caa_fp32_res, fp32_ref_list);
+  ResourceCollectionTeamLock<OperatorBase> mw_fp64_lock(caa_fp64_res, fp64_ref_list);
+
+  ParticleSet::mw_update(p_ref_list);
+  caa_fp32.mw_evaluate(fp32_ref_list, p_ref_list);
+  caa_fp64.mw_evaluate(fp64_ref_list, p_ref_list);
+
+  CHECK(caa_fp32.getValue() == Approx(caa_fp64.getValue()).epsilon(1e-4));
+  CHECK(caa_fp32_clone.getValue() == Approx(caa_fp64_clone.getValue()).epsilon(1e-4));
+  CHECK(caa_fp32.get_madelung_constant() == Approx(vmad_bcc));
+}
+#endif
 } // namespace qmcplusplus

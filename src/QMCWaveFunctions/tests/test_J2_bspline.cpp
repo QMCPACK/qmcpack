@@ -362,4 +362,218 @@ TEST_CASE("BSpline Jastrow J2 mw_evaluateRatios", "[wavefunction]")
   run_case(DynamicCoordinateKind::DC_POS_OFFLOAD, false);
   run_case(DynamicCoordinateKind::DC_POS_OFFLOAD, true);
 }
+
+#ifndef MIXED_PRECISION
+TEST_CASE("BSpline Jastrow J2 fp32 stride and buffer layout", "[wavefunction]")
+{
+  Communicate& c(*OHMMS::Controller);
+  using ValueType = QMCTraits::ValueType;
+  using PosType   = QMCTraits::PosType;
+  using LogValue  = WaveFunctionComponent::LogValue;
+
+  // N = 17 has distinct SIMD-padded sizes for float (32) vs double (24) at 64-byte alignment.
+  constexpr int n_up   = 9;
+  constexpr int n_down = 8;
+  constexpr int n_elec = n_up + n_down;
+
+  const SimulationCell simulation_cell;
+  auto make_electrons = [&](DynamicCoordinateKind kind) {
+    ParticleSet elec(simulation_cell, kind);
+    elec.setName("elec");
+    elec.create({n_up, n_down});
+    for (int i = 0; i < n_elec; ++i)
+      elec.R[i] = {0.37 * (i % 5) - 0.7, 0.41 * ((i / 5) % 4) - 0.5, 0.29 * i - 2.1};
+    SpeciesSet& tspecies         = elec.getSpeciesSet();
+    int upIdx                    = tspecies.addSpecies("u");
+    int downIdx                  = tspecies.addSpecies("d");
+    int chargeIdx                = tspecies.addAttribute("charge");
+    tspecies(chargeIdx, upIdx)   = -1;
+    tspecies(chargeIdx, downIdx) = -1;
+    elec.resetGroups();
+    return elec;
+  };
+
+  auto build_j2 = [&](ParticleSet& elec, bool use_offload) {
+    const std::string xml = std::string(R"(<tmp>
+<jastrow name="J2" type="Two-Body" function="Bspline" precision="fp32" gpu=")") +
+                            (use_offload ? "yes" : "no") + R"(">
+   <correlation rcut="10" size="10" speciesA="u" speciesB="d">
+      <coefficients id="ud" type="Array"> 0.02904699284 -0.1004179 -0.1752703883 -0.2232576505 -0.2728029201 -0.3253286875 -0.3624525145 -0.3958223107 -0.4268582166 -0.4394531176</coefficients>
+    </correlation>
+</jastrow>
+</tmp>)";
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(xml));
+    xmlNodePtr jas = xmlFirstElementChild(doc.getRoot());
+    RadialJastrowBuilder jastrow(c, elec);
+    auto j2 = jastrow.buildComponent(jas);
+    REQUIRE(j2);
+    REQUIRE(dynamic_cast<TwoBodyJastrow<float>*>(j2.get()) != nullptr);
+    return j2;
+  };
+
+  SECTION("registerData and copyFromBuffer cursor match")
+  {
+    ParticleSet elec = make_electrons(DynamicCoordinateKind::DC_POS);
+    auto j2          = build_j2(elec, false);
+    elec.update();
+
+    WaveFunctionComponent::LogGL log_gl_ref;
+    log_gl_ref.resizeAndReset(n_elec);
+    const LogValue ref_log = j2->evaluateLog(elec, log_gl_ref);
+
+    WaveFunctionComponent::WFBufferType buf;
+    buf.rewind();
+    j2->registerData(elec, buf);
+    const size_t registered_bytes = buf.current();
+    REQUIRE(registered_bytes > 0);
+
+    buf.allocate();
+    buf.rewind();
+    j2->copyFromBuffer(elec, buf);
+    CHECK(buf.current() == registered_bytes);
+
+    // Recompute into the buffer-backed SoA gradient planes and verify values match.
+    WaveFunctionComponent::LogGL log_gl_buf;
+    log_gl_buf.resizeAndReset(n_elec);
+    const LogValue buf_log = j2->evaluateLog(elec, log_gl_buf);
+    CHECK(std::real(buf_log) == Approx(std::real(ref_log)).epsilon(1e-5));
+    for (int i = 0; i < n_elec; ++i)
+    {
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(std::real(log_gl_buf.G[i][d]) == Approx(std::real(log_gl_ref.G[i][d])).epsilon(1e-5));
+      CHECK(std::real(log_gl_buf.L[i]) == Approx(std::real(log_gl_ref.L[i])).epsilon(1e-5));
+    }
+  }
+
+  SECTION("multi-walker offload with separate distance and state strides")
+  {
+    ParticleSet elec0 = make_electrons(DynamicCoordinateKind::DC_POS_OFFLOAD);
+    auto j2_0         = build_j2(elec0, true);
+    elec0.update();
+
+    ParticleSet elec1(elec0);
+    elec1.R[0] += PosType(0.15, -0.2, 0.1);
+    elec1.R[10] += PosType(-0.1, 0.25, -0.15);
+    elec1.update();
+    auto j2_1 = j2_0->makeClone(elec1);
+
+    // Single-walker reference (non-offload)
+    ParticleSet ref_elec0 = make_electrons(DynamicCoordinateKind::DC_POS);
+    auto ref_j2_0         = build_j2(ref_elec0, false);
+    ref_elec0.update();
+    ParticleSet ref_elec1(ref_elec0);
+    ref_elec1.R[0] += PosType(0.15, -0.2, 0.1);
+    ref_elec1.R[10] += PosType(-0.1, 0.25, -0.15);
+    ref_elec1.update();
+    auto ref_j2_1 = ref_j2_0->makeClone(ref_elec1);
+
+    RefVectorWithLeader<ParticleSet> p_list(elec0, {elec0, elec1});
+    RefVectorWithLeader<WaveFunctionComponent> wfc_list(*j2_0, {*j2_0, *j2_1});
+
+    ResourceCollection pset_res("test_j2_fp32_pset_res");
+    ResourceCollection wfc_res("test_j2_fp32_wfc_res");
+    elec0.createResource(pset_res);
+    j2_0->createResource(wfc_res);
+    ResourceCollectionTeamLock<ParticleSet> pset_lock(pset_res, p_list);
+    ResourceCollectionTeamLock<WaveFunctionComponent> wfc_lock(wfc_res, wfc_list);
+
+    ParticleSet::mw_update(p_list);
+    WaveFunctionComponent::LogGL log_gl0, log_gl1;
+    log_gl0.resizeAndReset(n_elec);
+    log_gl1.resizeAndReset(n_elec);
+    RefVector<WaveFunctionComponent::LogGL> log_gl_list{log_gl0, log_gl1};
+    j2_0->mw_evaluateLog(wfc_list, p_list, log_gl_list);
+
+    WaveFunctionComponent::LogGL ref_gl0, ref_gl1;
+    ref_gl0.resizeAndReset(n_elec);
+    ref_gl1.resizeAndReset(n_elec);
+    ref_j2_0->evaluateLog(ref_elec0, ref_gl0);
+    ref_j2_1->evaluateLog(ref_elec1, ref_gl1);
+
+    // Move particle 3 and accept walker 0, reject walker 1
+    const int iat = 3;
+    const std::vector<PosType> displ{{0.12, -0.08, 0.19}, {-0.14, 0.11, -0.09}};
+    ParticleSet::mw_makeMove(p_list, iat, displ);
+    std::vector<WaveFunctionComponent::PsiValue> mw_ratios(2);
+    std::vector<QMCTraits::GradType> mw_grads(2, QMCTraits::GradType(0));
+    j2_0->mw_ratioGrad(wfc_list, p_list, iat, mw_ratios, mw_grads);
+
+    ref_elec0.makeMove(iat, displ[0]);
+    QMCTraits::GradType ref_grad0(0);
+    const auto ref_ratio0 = ref_j2_0->ratioGrad(ref_elec0, iat, ref_grad0);
+    ref_elec1.makeMove(iat, displ[1]);
+    QMCTraits::GradType ref_grad1(0);
+    const auto ref_ratio1 = ref_j2_1->ratioGrad(ref_elec1, iat, ref_grad1);
+
+    CHECK(std::real(mw_ratios[0]) == Approx(std::real(ref_ratio0)).epsilon(1e-5));
+    CHECK(std::real(mw_ratios[1]) == Approx(std::real(ref_ratio1)).epsilon(1e-5));
+    for (int d = 0; d < OHMMS_DIM; ++d)
+    {
+      CHECK(std::real(mw_grads[0][d]) == Approx(std::real(ref_grad0[d])).epsilon(1e-5));
+      CHECK(std::real(mw_grads[1][d]) == Approx(std::real(ref_grad1[d])).epsilon(1e-5));
+    }
+
+    const std::vector<bool> accepted{true, false};
+    j2_0->mw_accept_rejectMove(wfc_list, p_list, iat, accepted);
+    ParticleSet::mw_accept_rejectMove(p_list, iat, accepted);
+    ref_j2_0->acceptMove(ref_elec0, iat);
+    ref_elec0.acceptMove(iat);
+    ref_j2_1->restore(iat);
+    ref_elec1.rejectMove(iat);
+
+    WaveFunctionComponent::LogGL after_gl0, after_gl1;
+    after_gl0.resizeAndReset(n_elec);
+    after_gl1.resizeAndReset(n_elec);
+    RefVector<WaveFunctionComponent::LogGL> after_gl_list{after_gl0, after_gl1};
+    j2_0->mw_evaluateGL(wfc_list, p_list, after_gl_list, false);
+
+    WaveFunctionComponent::LogGL ref_after_gl0, ref_after_gl1;
+    ref_after_gl0.resizeAndReset(n_elec);
+    ref_after_gl1.resizeAndReset(n_elec);
+    ref_j2_0->evaluateGL(ref_elec0, ref_after_gl0, false);
+    ref_j2_1->evaluateGL(ref_elec1, ref_after_gl1, false);
+
+    for (int i = 0; i < n_elec; ++i)
+    {
+      for (int d = 0; d < OHMMS_DIM; ++d)
+      {
+        CHECK(std::real(after_gl0.G[i][d]) == Approx(std::real(ref_after_gl0.G[i][d])).epsilon(1e-4));
+        CHECK(std::real(after_gl1.G[i][d]) == Approx(std::real(ref_after_gl1.G[i][d])).epsilon(1e-4));
+      }
+      CHECK(std::real(after_gl0.L[i]) == Approx(std::real(ref_after_gl0.L[i])).epsilon(1e-4));
+      CHECK(std::real(after_gl1.L[i]) == Approx(std::real(ref_after_gl1.L[i])).epsilon(1e-4));
+    }
+
+    // Verify mw_evaluateRatios uses the distance-table stride (N_dist_padded) with N = 17.
+    VirtualParticleSet vp0(elec0), vp1(elec1);
+    RefVectorWithLeader<VirtualParticleSet> vp_list(vp0, {vp0, vp1});
+    RefVectorWithLeader<const VirtualParticleSet> const_vp_list(vp0, {vp0, vp1});
+    ResourceCollection vp_res("test_j2_fp32_vp_res");
+    vp0.createResource(vp_res);
+    ResourceCollectionTeamLock<VirtualParticleSet> vp_lock(vp_res, vp_list);
+
+    const std::vector<PosType> deltaV0{{0.1, 0.2, -0.1}, {-0.2, 0.3, 0.4}};
+    const std::vector<PosType> deltaV1{{0.3, -0.1, 0.2}};
+    const NLPPJob<RealType> job0(0, 0, 0.0, PosType(0));
+    const NLPPJob<RealType> job1(0, 1, 0.0, PosType(0));
+    VirtualParticleSet::mw_makeMoves(vp_list, p_list, {deltaV0, deltaV1}, {job0, job1}, false);
+    std::vector<std::vector<ValueType>> mw_vp_ratios{std::vector<ValueType>(deltaV0.size()),
+                                                     std::vector<ValueType>(deltaV1.size())};
+    j2_0->mw_evaluateRatios(wfc_list, const_vp_list, mw_vp_ratios);
+
+    VirtualParticleSet ref_vp0(ref_elec0), ref_vp1(ref_elec1);
+    ref_vp0.makeMoves(ref_elec0, job0.electron_id, deltaV0, false, job0.ion_id);
+    ref_vp1.makeMoves(ref_elec1, job1.electron_id, deltaV1, false, job1.ion_id);
+    std::vector<ValueType> ref_vp_ratios0(deltaV0.size()), ref_vp_ratios1(deltaV1.size());
+    ref_j2_0->evaluateRatios(ref_vp0, ref_vp_ratios0);
+    ref_j2_1->evaluateRatios(ref_vp1, ref_vp_ratios1);
+
+    for (size_t k = 0; k < deltaV0.size(); ++k)
+      CHECK(std::real(mw_vp_ratios[0][k]) == Approx(std::real(ref_vp_ratios0[k])).epsilon(1e-5));
+    for (size_t k = 0; k < deltaV1.size(); ++k)
+      CHECK(std::real(mw_vp_ratios[1][k]) == Approx(std::real(ref_vp_ratios1[k])).epsilon(1e-5));
+  }
+}
+#endif
 } // namespace qmcplusplus

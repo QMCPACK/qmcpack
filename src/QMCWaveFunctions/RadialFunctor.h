@@ -145,8 +145,9 @@ struct RadialFunctor : public OptimizableObject
                               const int* grp_ids,
                               const int nw,
                               T* mw_vgl,
-                              const int n_padded,
+                              const int dist_n_padded,
                               const T* mw_dist,
+                              const int n_padded,
                               T* mw_cur_allu,
                               Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;
 
@@ -158,8 +159,9 @@ struct RadialFunctor : public OptimizableObject
                             const int* grp_ids,
                             const int nw,
                             T* mw_vgl,
-                            const int n_padded,
+                            const int dist_n_padded,
                             const T* mw_dist,
+                            const int n_padded,
                             T* mw_allUat,
                             T* mw_cur_allu,
                             Vector<char, OffloadPinnedAllocator<char>>& transfer_buffer) const;
@@ -189,6 +191,22 @@ struct RadialFunctor : public OptimizableObject
  */
 template<typename T>
 void print(RadialFunctor<T>& func, std::ostream& os, double extent = -1.0);
+
+/// Invoke fn(dist_ptr) with a ValT pointer, converting into scratch only when ValT differs from DistRow::value_type.
+template<typename ValT, typename DistRow, typename Fn>
+void callWithDist(const DistRow& dist, Vector<ValT, aligned_allocator<ValT>>& scratch, Fn&& fn)
+{
+  if constexpr (std::is_same_v<ValT, typename DistRow::value_type>)
+    fn(dist.data());
+  else
+  {
+    if (scratch.size() < dist.size())
+      scratch.resize(dist.size());
+    for (size_t i = 0; i < dist.size(); ++i)
+      scratch[i] = static_cast<ValT>(dist[i]);
+    fn(scratch.data());
+  }
+}
 
 extern template struct RadialFunctor<float>;
 extern template struct RadialFunctor<double>;
