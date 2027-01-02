@@ -63,7 +63,7 @@ std::unique_ptr<TrialWaveFunction> WaveFunctionFactory::buildTWF(xmlNodePtr cur,
   auto targetPsi = std::make_unique<TrialWaveFunction>(runtime_options, psi_name, tasking == "yes");
   targetPsi->storeXMLNode(cur);
 
-  SPOSetBuilderFactory sposet_builder_factory(myComm, targetPtcl, ptclPool);
+  SPOSetBuilderFactory sposet_builder_factory(myComm, targetPtcl, ptclPool, runtime_options);
 
   std::string vp_file_to_load;
   cur = cur->children;
@@ -74,13 +74,13 @@ std::unique_ptr<TrialWaveFunction> WaveFunctionFactory::buildTWF(xmlNodePtr cur,
       sposet_builder_factory.buildSPOSetCollection(cur);
     else if (cname == WaveFunctionComponentBuilder::detset_tag)
     {
-      addFermionTerm(*targetPsi, sposet_builder_factory, cur);
+      addFermionTerm(*targetPsi, sposet_builder_factory, runtime_options, cur);
       //default twist is [0 0 0]
       targetPsi->setTwist(std::vector<ParticleSet::RealType>(3, 0));
     }
     else if (cname == WaveFunctionComponentBuilder::jastrow_tag)
     {
-      auto jbuilder = std::make_unique<JastrowBuilder>(myComm, targetPtcl, ptclPool);
+      auto jbuilder = std::make_unique<JastrowBuilder>(myComm, targetPtcl, ptclPool, runtime_options);
       targetPsi->addComponent(jbuilder->buildComponent(cur));
     }
     else if (cname == "fdlrwfn")
@@ -149,7 +149,10 @@ std::unique_ptr<TrialWaveFunction> WaveFunctionFactory::buildTWF(xmlNodePtr cur,
   return targetPsi;
 }
 
-bool WaveFunctionFactory::addFermionTerm(TrialWaveFunction& psi, SPOSetBuilderFactory& spo_factory, xmlNodePtr cur)
+bool WaveFunctionFactory::addFermionTerm(TrialWaveFunction& psi,
+                                         SPOSetBuilderFactory& spo_factory,
+                                         const RuntimeOptions& runtime_options,
+                                         xmlNodePtr cur)
 {
   ReportEngine PRE(class_name_, "addFermionTerm");
   std::string orbtype("MolecularOrbital");
@@ -167,7 +170,7 @@ bool WaveFunctionFactory::addFermionTerm(TrialWaveFunction& psi, SPOSetBuilderFa
     throw std::runtime_error(msg.str());
   }
   else
-    detbuilder = std::make_unique<SlaterDetBuilder>(myComm, spo_factory, targetPtcl, psi, ptclPool);
+    detbuilder = std::make_unique<SlaterDetBuilder>(myComm, spo_factory, targetPtcl, psi, ptclPool, runtime_options);
   psi.addComponent(detbuilder->buildComponent(cur));
   return true;
 }

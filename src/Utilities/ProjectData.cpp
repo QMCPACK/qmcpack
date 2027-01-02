@@ -113,13 +113,34 @@ bool ProjectData::put(xmlNodePtr cur)
     series_ = std::stoi(series_str);
 
   std::string driver_version_str;
+  std::string precision_str;
   ParameterSet m_param;
   m_param.add(max_cpu_secs_, "max_seconds");
   m_param.add(driver_version_str, "driver_version");
+  m_param.add(precision_str, "precision");
   m_param.put(cur);
 
   if (!driver_version_str.empty())
     driver_version_ = lookupDriverVersion(driver_version_str);
+  if (!precision_str.empty())
+  {
+    const std::string prec = lowerCase(precision_str);
+    if (prec == "fp32")
+      runtime_options_.precision = Precision::FP32;
+    else if (prec == "fp64")
+    {
+#if defined(MIXED_PRECISION)
+      app_log() << "  MIXED_PRECISION=1: overwriting global precision from 'fp64' to 'fp32'." << std::endl;
+      runtime_options_.precision = Precision::FP32;
+#else
+      runtime_options_.precision = Precision::FP64;
+#endif
+    }
+    else
+      throw UniformCommunicateError("ProjectData: precision must be 'fp32' or 'fp64', got '" + precision_str + "'.");
+    app_summary() << "  Global runtime precision = " << (runtime_options_.precision == Precision::FP32 ? "fp32" : "fp64")
+                  << std::endl;
+  }
 
   ///first, overwrite the existing xml nodes
   cur = cur->xmlChildrenNode;

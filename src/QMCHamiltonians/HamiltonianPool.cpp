@@ -60,7 +60,8 @@ bool HamiltonianPool::put(xmlNodePtr cur)
         "Hamiltonian object named \"" + id +
         "\" already exists in the pool! Please set a different name using \"name\" attribute of \"hamiltonian\" node.");
 
-  HamiltonianFactory ham_fac(id, *qp, ptcl_pool_.getPool(), psi_pool_.getWaveFunction(psi_name), myComm);
+  HamiltonianFactory ham_fac(id, *qp, ptcl_pool_.getPool(), psi_pool_.getWaveFunction(psi_name), myComm,
+                             psi_pool_.getRuntimeOptions());
   ham_fac.put(cur);
   add(id, ham_fac.releaseHamiltonian());
   return true;

@@ -19,6 +19,7 @@
 #include <vector>
 #include "Configuration.h"
 #include "WaveFunctionComponentBuilder.h"
+#include "Utilities/RuntimeOptions.h"
 #include <hdf/hdf_archive.h>
 
 namespace qmcplusplus
@@ -50,7 +51,8 @@ public:
                    SPOSetBuilderFactory& factory,
                    ParticleSet& els,
                    TrialWaveFunction& psi,
-                   const PSetMap& psets);
+                   const PSetMap& psets,
+                   const RuntimeOptions& runtime_options = RuntimeOptions());
 
   /** initialize the Antisymmetric wave function for electrons
    *@param cur the current xml node
@@ -65,6 +67,8 @@ private:
   TrialWaveFunction& targetPsi;
   ///reference to a PSetMap
   const PSetMap& ptclPool;
+  /// runtime options (e.g., global precision)
+  RuntimeOptions runtime_options_;
 
   /** process a determinant element
    * @param cur xml node

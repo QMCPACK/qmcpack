@@ -21,6 +21,7 @@
 #define QMCPLUSPLUS_HAMILTONIAN_FACTORY_H
 
 #include "QMCHamiltonians/QMCHamiltonian.h"
+#include "Utilities/RuntimeOptions.h"
 namespace qmcplusplus
 {
 /** Factory class to build a many-body wavefunction
@@ -35,7 +36,8 @@ public:
                      ParticleSet& qp,
                      const PSetMap& pset,
                      OptionalRef<TrialWaveFunction>&& psi_optional,
-                     Communicate& c);
+                     Communicate& c,
+                     const RuntimeOptions& runtime_options = RuntimeOptions());
 
   ///read from xmlNode
   bool put(xmlNodePtr cur);
@@ -63,6 +65,8 @@ private:
   const PSetMap& ptclPool;
   ///optional reference to a TrialWaveFunction object
   const OptionalRef<TrialWaveFunction> psi_optional_;
+  /// runtime options (e.g., global precision)
+  RuntimeOptions runtime_options_;
 };
 } // namespace qmcplusplus
 #endif

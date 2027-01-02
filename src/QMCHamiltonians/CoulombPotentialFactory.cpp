@@ -118,10 +118,12 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
   {
     std::string forces("no");
     std::string use_gpu;
+    std::string precision;
     int offload_dist_rows = 64;
     OhmmsAttributeSet aaAttrib;
     aaAttrib.add(forces, "forces");
     aaAttrib.add(use_gpu, "gpu", CPUOMPTargetSelector::candidate_values);
+    aaAttrib.add(precision, "precision");
     aaAttrib.add(offload_dist_rows, "offload_dist_rows");
     aaAttrib.put(cur);
     const bool doForces = (forces == "yes") || (forces == "true");
@@ -149,14 +151,29 @@ void HamiltonianFactory::addCoulombPotential(xmlNodePtr cur)
         use_gpu = ptclA->getCoordinates().getKind() == DynamicCoordinateKind::DC_POS_OFFLOAD ? "yes" : "no";
 
       const bool use_offload = CPUOMPTargetSelector::selectPlatform(use_gpu) == PlatformKind::OMPTARGET;
+      Precision dist_prec    = runtime_options_.precision;
+      if (!precision.empty())
+      {
+        if (precision == "fp32")
+          dist_prec = Precision::FP32;
+        else if (precision == "fp64")
+          dist_prec = Precision::FP64;
+        else
+          throw UniformCommunicateError("CoulombPBCAA precision must be 'fp32' or 'fp64'.");
+      }
+#if defined(MIXED_PRECISION)
+      dist_prec = Precision::FP32;
+#endif
+      const bool use_fp32_dist = (dist_prec == Precision::FP32);
+
       if (use_offload)
-        app_summary() << "    Running OpenMP offload code path (offload_dist_rows = " << offload_dist_rows << ")."
-                      << std::endl;
+        app_summary() << "    Running OpenMP offload code path (offload_dist_rows = " << offload_dist_rows
+                      << ", precision = " << (use_fp32_dist ? "fp32" : "fp64") << ")." << std::endl;
       if (use_offload && ptclA->getCoordinates().getKind() != DynamicCoordinateKind::DC_POS_OFFLOAD)
         throw std::runtime_error("Requested OpenMP offload in CoulombPBCAA but the particle set has gpu=no.");
 
       targetH->addOperator(std::make_unique<CoulombPBCAA>(*ptclA, quantum, doForces, use_offload,
-                                                          static_cast<size_t>(offload_dist_rows)),
+                                                          static_cast<size_t>(offload_dist_rows), use_fp32_dist),
                            title, physical);
     }
     else

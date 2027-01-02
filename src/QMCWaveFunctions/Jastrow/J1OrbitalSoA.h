@@ -80,6 +80,7 @@ class J1OrbitalSoA : public WaveFunctionComponent
   Vector<valT> Vat;
   aligned_vector<valT> U, dU, d2U, d3U;
   aligned_vector<valT> DistCompressed;
+  Vector<valT, aligned_allocator<valT>> dist_scratch_;
   aligned_vector<int> DistIndice;
   Vector<posT> Grad;
   Vector<valT> Lap;
@@ -97,7 +98,7 @@ class J1OrbitalSoA : public WaveFunctionComponent
   std::vector<GradDerivVec> gradLogPsi;
   std::vector<ValueDerivVec> lapLogPsi;
 
-  ResourceHandle<J1OrbitalSoAMultiWalkerMem<RealType>> mw_mem_handle_;
+  ResourceHandle<J1OrbitalSoAMultiWalkerMem<T>> mw_mem_handle_;
 
   void resizeWFOptVectors()
   {
@@ -134,11 +135,11 @@ class J1OrbitalSoA : public WaveFunctionComponent
       lap += d2u[jat] + lapfac * du[jat];
     for (int idim = 0; idim < OHMMS_DIM; ++idim)
     {
-      const valT* restrict dX = displ.data(idim);
+      const auto* restrict dX = displ.data(idim);
       valT s                  = valT();
       //#pragma omp simd reduction(+:s)
       for (int jat = 0; jat < Nions; ++jat)
-        s += du[jat] * dX[jat];
+        s += du[jat] * static_cast<valT>(dX[jat]);
       grad[idim] = s;
     }
     return lap;
@@ -147,12 +148,13 @@ class J1OrbitalSoA : public WaveFunctionComponent
   inline valT computeU(const DistRow& dist)
   {
     valT curVat(0);
-    for (int jg = 0; jg < NumGroups; ++jg)
-    {
-      if (J1UniqueFunctors[jg] != nullptr)
-        curVat +=
-            J1UniqueFunctors[jg]->evaluateV(-1, Ions.first(jg), Ions.last(jg), dist.data(), DistCompressed.data());
-    }
+    callWithDist<valT>(dist, dist_scratch_, [&](const valT* dist_ptr) {
+      for (int jg = 0; jg < NumGroups; ++jg)
+      {
+        if (J1UniqueFunctors[jg] != nullptr)
+          curVat += J1UniqueFunctors[jg]->evaluateV(-1, Ions.first(jg), Ions.last(jg), dist_ptr, DistCompressed.data());
+      }
+    });
     return curVat;
   }
 
@@ -168,13 +170,15 @@ class J1OrbitalSoA : public WaveFunctionComponent
     std::fill_n(dU.data(), Nions, czero);
     std::fill_n(d2U.data(), Nions, czero);
 
-    for (int jg = 0; jg < NumGroups; ++jg)
-    {
-      if (J1UniqueFunctors[jg] == nullptr)
-        continue;
-      J1UniqueFunctors[jg]->evaluateVGL(-1, Ions.first(jg), Ions.last(jg), dist.data(), U.data(), dU.data(), d2U.data(),
-                                        DistCompressed.data(), DistIndice.data());
-    }
+    callWithDist<valT>(dist, dist_scratch_, [&](const valT* dist_ptr) {
+      for (int jg = 0; jg < NumGroups; ++jg)
+      {
+        if (J1UniqueFunctors[jg] == nullptr)
+          continue;
+        J1UniqueFunctors[jg]->evaluateVGL(-1, Ions.first(jg), Ions.last(jg), dist_ptr, U.data(), dU.data(), d2U.data(),
+                                          DistCompressed.data(), DistIndice.data());
+      }
+    });
   }
 
 protected:
@@ -348,7 +352,7 @@ public:
       dLogPsi = 0.0;
 
       const auto& d_table = P.getDistTableAB(myTableID);
-      std::vector<TinyVector<RealType, 3>> derivs(NumVars);
+      std::vector<TinyVector<valT, 3>> derivs(NumVars);
 
       constexpr RealType cone(1);
       constexpr RealType lapfac(OHMMS_DIM - cone);
@@ -406,12 +410,7 @@ public:
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override
   {
     const auto& dist = P.getDistTableAB(myTableID).getTempDists();
-    curAt            = valT(0);
-    for (int jg = 0; jg < NumGroups; ++jg)
-    {
-      if (J1UniqueFunctors[jg] != nullptr)
-        curAt += J1UniqueFunctors[jg]->evaluateV(-1, Ions.first(jg), Ions.last(jg), dist.data(), DistCompressed.data());
-    }
+    curAt            = computeU(dist);
 
     for (int i = 0; i < Nelec; ++i)
       ratios[i] = std::exp(Vat[i] - curAt);
@@ -577,7 +576,7 @@ public:
     {
       const size_t NumVars = myVars.size();
       const auto& d_table  = VP.getDistTableAB(myTableID);
-      std::vector<RealType> derivs(NumVars);
+      std::vector<valT> derivs(NumVars);
 
       const size_t ns = d_table.sources();
 
@@ -608,7 +607,7 @@ public:
           std::fill(derivs.begin(), derivs.end(), 0);
           func->evaluateDerivatives(dist_ref[i], derivs);
           for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
-            dhpsioverpsi[p] += w_sum * derivs[ip];
+            dhpsioverpsi[p] += w_sum * static_cast<RealType>(derivs[ip]);
           for (size_t j = 0; j < nt; ++j)
           {
             const ValueType wj = w_eff[j];
@@ -616,7 +615,7 @@ public:
             //calculate the new derivatives
             func->evaluateDerivatives(d_table.getDistRow(j)[i], derivs);
             for (int ip = 0, p = func->myVars.Index.front(); ip < func->myVars.Index.size(); ++ip, ++p)
-              dhpsioverpsi[p] -= wj * derivs[ip];
+              dhpsioverpsi[p] -= wj * static_cast<RealType>(derivs[ip]);
           }
         }
       }
@@ -785,7 +784,7 @@ public:
 
       // moved-point scalar J1 contribution
       const ValueType J_q = computeU(dist);
-      ratios[k]           = std::exp(Vat[refPtcl] - J_q);
+      ratios[k]           = std::exp(ValueType(Vat[refPtcl]) - J_q);
 
       // scalar strain derivative at the virtual point
       ValueType dJ_q = ValueType(0.0);
@@ -849,7 +848,7 @@ public:
 
       // moved-point scalar J1 contribution
       const ValueType J_q = computeU(dist);
-      ratios[k]           = std::exp(Vat[refPtcl] - J_q);
+      ratios[k]           = std::exp(ValueType(Vat[refPtcl]) - J_q);
 
       // scalar strain derivative at the virtual point
       std::array<ValueType, OHMMS_DIM * OHMMS_DIM> dJ_q;
@@ -879,5 +878,8 @@ public:
 };
 
 extern template class J1OrbitalSoA<QMCTraits::RealType>;
+#ifndef MIXED_PRECISION
+extern template class J1OrbitalSoA<float>;
+#endif
 } // namespace qmcplusplus
 #endif

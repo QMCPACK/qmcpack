@@ -77,6 +77,45 @@ struct SoaDistanceTableAB : public DTD_BConds<T, D, SC>, public DistanceTableAB
                     const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
                     OffloadVector& mw_dist,
                     OffloadPinnedBuffer& offload_input) const override
+  { mw_evalDistsImpl(dt_list, coords_list, mw_dist, offload_input); }
+
+#ifndef MIXED_PRECISION
+  void mw_evalDists(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
+                    const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
+                    OffloadVectorT<float>& mw_dist,
+                    OffloadPinnedBuffer& offload_input) const override
+  { mw_evalDistsImpl(dt_list, coords_list, mw_dist, offload_input); }
+#endif
+
+  ///evaluate the temporary pair relations
+  inline void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old) override
+  {
+    ScopedTimer local_timer(move_timer_);
+
+    DTD_BConds<T, D, SC>::computeDistances(rnew, origin_.getCoordinates().getAllParticlePos(), temp_r_.data(), temp_dr_,
+                                           0, num_sources_);
+    // If the full table is not ready all the time, overwrite the current value.
+    // If this step is missing, DT values can be undefined in case a move is rejected.
+    if (!(modes_ & DTModes::NEED_FULL_TABLE_ANYTIME) && prepare_old)
+      DTD_BConds<T, D, SC>::computeDistances(P.R[iat], origin_.getCoordinates().getAllParticlePos(),
+                                             distances_[iat].data(), displacements_[iat], 0, num_sources_);
+  }
+
+  ///update the row for iat-th particle
+  inline void update(IndexType iat) override
+  {
+    ScopedTimer local_timer(update_timer_);
+    std::copy_n(temp_r_.data(), num_sources_, distances_[iat].data());
+    for (int idim = 0; idim < D; ++idim)
+      std::copy_n(temp_dr_.data(idim), num_sources_, displacements_[iat].data(idim));
+  }
+
+private:
+  template<typename OUT_T>
+  void mw_evalDistsImpl(const RefVectorWithLeader<const DistanceTableAB>& dt_list,
+                        const RefVectorWithLeader<const DynamicCoordinates>& coords_list,
+                        OffloadVectorT<OUT_T>& mw_dist,
+                        OffloadPinnedBuffer& offload_input) const
   {
     static_assert(D == 3, "SoaDistanceTableAB::mw_evalDists requires 3D coordinates");
     assert(this == &dt_list.getLeader());
@@ -161,35 +200,11 @@ struct SoaDistanceTableAB : public DTD_BConds<T, D, SC>, public DistanceTableAB
           const T dx     = source_pos_ptr[iel] - pos_x;
           const T dy     = source_pos_ptr[iel + num_padded] - pos_y;
           const T dz     = source_pos_ptr[iel + num_padded * 2] - pos_z;
-          r_iat_ptr[iel] = DTD_BConds<T, D, SC>::computeDist(dx, dy, dz);
+          r_iat_ptr[iel] = DTD_BConds<T, D, SC>::template computeDist<OUT_T>(dx, dy, dz);
         }
       }
   }
 
-  ///evaluate the temporary pair relations
-  inline void move(const ParticleSet& P, const PosType& rnew, const IndexType iat, bool prepare_old) override
-  {
-    ScopedTimer local_timer(move_timer_);
-
-    DTD_BConds<T, D, SC>::computeDistances(rnew, origin_.getCoordinates().getAllParticlePos(), temp_r_.data(), temp_dr_,
-                                           0, num_sources_);
-    // If the full table is not ready all the time, overwrite the current value.
-    // If this step is missing, DT values can be undefined in case a move is rejected.
-    if (!(modes_ & DTModes::NEED_FULL_TABLE_ANYTIME) && prepare_old)
-      DTD_BConds<T, D, SC>::computeDistances(P.R[iat], origin_.getCoordinates().getAllParticlePos(),
-                                             distances_[iat].data(), displacements_[iat], 0, num_sources_);
-  }
-
-  ///update the row for iat-th particle
-  inline void update(IndexType iat) override
-  {
-    ScopedTimer local_timer(update_timer_);
-    std::copy_n(temp_r_.data(), num_sources_, distances_[iat].data());
-    for (int idim = 0; idim < D; ++idim)
-      std::copy_n(temp_dr_.data(idim), num_sources_, displacements_[iat].data(idim));
-  }
-
-private:
   void resize(const size_t num_targets) override
   {
     num_targets_ = num_targets;

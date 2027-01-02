@@ -261,7 +261,7 @@ attribute:
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
 | ``meshfactor``              | Float      | :math:`\le 1.0`          |         | Grid spacing ratio.                       |
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
-| ``precision``               | Text       | Single/double            |         | Precision of spline coefficients          |
+| ``precision``               | Text       | fp64/fp32, single/double | dep.    | Precision of spline coefficients          |
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
 | ``gpu``                     | Text       | Yes/no                   |         | GPU switch.                               |
 +-----------------------------+------------+--------------------------+---------+-------------------------------------------+
@@ -277,11 +277,9 @@ attribute:
 Additional information:
 
 - precision
-    Only effective on CPU versions without mixed
-    precision, "single" is always imposed with mixed precision. Using
-    single precision not only saves memory use but also speeds up the
-    B-spline evaluation. We recommend using single precision since we saw
-    little chance of really compromising the accuracy of calculation.
+    Selects the precision of B-spline coefficients (``fp64`` or ``fp32``; legacy aliases ``double``, ``single``, and ``float`` are also accepted).
+    When omitted, inherits the global ``<project>`` ``precision`` parameter (see :ref:`precision-parameter`), which defaults to ``fp64`` in full-precision builds and ``fp32`` in mixed-precision builds.
+    In mixed-precision builds, ``fp32`` is always imposed. Using single precision not only saves memory use but also speeds up the B-spline evaluation. We recommend using single precision since we saw little chance of really compromising the accuracy of calculation.
 
 - meshfactor
     The ratio of actual grid spacing of B-splines used in
@@ -869,19 +867,21 @@ The input XML block for ``slaterdeterminant`` is given in :numref:`Listing 1`. A
 
 Attribute:
 
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| Name                  | Datatype | Values   | Default | Description                               |
-+=======================+==========+==========+=========+===========================================+
-| ``delay_rank``        | Integer  | >=0      | 1       | Number of delayed updates.                |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``optimize``          | Text     | yes/no   | yes     | Enable orbital optimization.              |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``gpu``               | Text     | yes/no   | yes     | Use the GPU acceleration implementation.  |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``batch``             | Text     | yes/no   | dep.    | Select the batched walker implementation. |
-+-----------------------+----------+----------+---------+-------------------------------------------+
-| ``matrix_inverter``   | Text     | gpu/host | gpu     | Slater matrix inversion scheme.           |
-+-----------------------+----------+----------+---------+-------------------------------------------+
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| Name                  | Datatype | Values    | Default | Description                                  |
++=======================+==========+===========+=========+==============================================+
+| ``delay_rank``        | Integer  | >=0       | 1       | Number of delayed updates.                   |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``optimize``          | Text     | yes/no    | yes     | Enable orbital optimization.                 |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``gpu``               | Text     | yes/no    | yes     | Use the GPU acceleration implementation.     |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``batch``             | Text     | yes/no    | dep.    | Select the batched walker implementation.    |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``matrix_inverter``   | Text     | gpu/host  | gpu     | Slater matrix inversion scheme.              |
++-----------------------+----------+-----------+---------+----------------------------------------------+
+| ``precision``         | Text     | fp64/fp32 | dep.    | Floating-point precision of the determinant. |
++-----------------------+----------+-----------+---------+----------------------------------------------+
 
 
 .. code-block:: xml
@@ -920,6 +920,10 @@ Additional information:
 - ``gpu`` This option is only effective when GPU features are built. Default to using GPU. "omptarget", "cuda", "sycl", "cpu" can be set to target a specific implementation, "yes", "no" can be used to toggle on or off GPU acceleration.
 
 - ``batch`` The default value is ``yes`` if ``gpu=yes`` and ``no`` otherwise.
+
+- ``precision`` Selects the working floating-point precision for Slater determinant matrices, delayed updates, and SPO evaluations.
+  When omitted, inherits the global ``<project>`` ``precision`` parameter (see :ref:`precision-parameter`), which defaults to ``fp64`` in full-precision builds (``QMC_MIXED_PRECISION=OFF``) and ``fp32`` in mixed-precision builds (``QMC_MIXED_PRECISION=ON``, where ``fp64`` is overridden to ``fp32``).
+  Setting ``precision="fp32"`` in a full-precision build uses single precision (``float`` or ``std::complex<float>``) for determinant storage and updates while keeping full-precision matrix inversion and wavefunction ratios.
 
 - ``matrix_inverter``. When the inversion happens on the GPU, additional GPU memory is needed. Support matrix:
 
@@ -1370,6 +1374,18 @@ Jastrow element:
     |          |              |            |              | external       |
     |          |              |            |              | file?          |
     +----------+--------------+------------+--------------+----------------+
+    | gpu      | text         | yes / no / | depend       | Offload Bspline|
+    |          |              | omptarget /|              | Jastrow to GPU |
+    |          |              | cpu        |              |                |
+    +----------+--------------+------------+--------------+----------------+
+    | precision| text         | fp32 /     | dep.         | Evaluation     |
+    |          |              | fp64       |              | precision for  |
+    |          |              |            |              | Bspline J1     |
+    |          |              |            |              | (``spin=no``). |
+    |          |              |            |              | Inherits       |
+    |          |              |            |              | ``<project>``  |
+    |          |              |            |              | ``precision``. |
+    +----------+--------------+------------+--------------+----------------+
 
     +----------+--------------+------------+--------------+--------------+
     | elements |              |            |              |              |
@@ -1761,6 +1777,17 @@ Jastrow element:
     |          |              |            |              | printed in      |
     |          |              |            |              | external        |
     |          |              |            |              | file?           |
+    +----------+--------------+------------+--------------+-----------------+
+    | gpu      | text         | yes / no / | depend       | Offload Bspline |
+    |          |              | omptarget /|              | Jastrow to GPU  |
+    |          |              | cpu        |              |                 |
+    +----------+--------------+------------+--------------+-----------------+
+    | precision| text         | fp32 /     | dep.         | Evaluation      |
+    |          |              | fp64       |              | precision for   |
+    |          |              |            |              | Bspline J2.     |
+    |          |              |            |              | Inherits        |
+    |          |              |            |              | ``<project>``   |
+    |          |              |            |              | ``precision``.  |
     +----------+--------------+------------+--------------+-----------------+
     +----------+--------------+------------+--------------+-----------------+
     | elements |              |            |              |                 |

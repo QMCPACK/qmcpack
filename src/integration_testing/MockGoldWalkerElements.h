@@ -34,7 +34,7 @@ class MockGoldWalkerElements
 {
 public:
   using WaveFunctionPoolFactoryFunc =
-      std::function<WaveFunctionPool(RuntimeOptions run_time_opt, Communicate& comm, ParticleSetPool& psp)>;
+      std::function<WaveFunctionPool(const RuntimeOptions& run_time_opt, Communicate& comm, ParticleSetPool& psp)>;
   using HamPoolFactoryFunc =
       std::function<HamiltonianPool(Communicate& comm, ParticleSetPool& psp, WaveFunctionPool& wfp)>;
   MockGoldWalkerElements(Communicate& comm,
@@ -42,6 +42,7 @@ public:
                          WaveFunctionPoolFactoryFunc wfp_func,
                          HamPoolFactoryFunc ham_pool_fac_func);
 
+  RuntimeOptions runtime_options;
   ParticleSetPool particle_pool;
   ParticleSet& pset_elec;
   ParticleSet& pset_ions;

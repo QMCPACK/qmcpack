@@ -38,11 +38,16 @@ namespace qmcplusplus
 ////std::map<H5OrbSet,multi_UBspline_3d_z*,H5OrbSet> EinsplineSetBuilder::ExtendedMap_z;
 ////std::map<H5OrbSet,multi_UBspline_3d_d*,H5OrbSet> EinsplineSetBuilder::ExtendedMap_d;
 
-EinsplineSetBuilder::EinsplineSetBuilder(ParticleSet& p, const PSetMap& psets, Communicate& comm, xmlNodePtr cur)
+EinsplineSetBuilder::EinsplineSetBuilder(ParticleSet& p,
+                                         const PSetMap& psets,
+                                         Communicate& comm,
+                                         xmlNodePtr cur,
+                                         const RuntimeOptions& runtime_options)
     : SPOSetBuilder("spline", comm, "EinsplineSetBuilder"),
       ParticleSets(psets),
       TargetPtcl(p),
       XMLRoot(cur),
+      runtime_options_(runtime_options),
       NumBands(0),
       NumElectrons(0),
       NumSpins(0),

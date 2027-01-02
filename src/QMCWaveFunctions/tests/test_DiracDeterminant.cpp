@@ -755,4 +755,109 @@ TEST_CASE("DiracDeterminantBase runtime_error traps", "[wavefunction][fermion]")
   }
 }
 
+TEST_CASE("DiracDeterminant_FP32_vs_FP64", "[wavefunction][fermion]")
+{
+  using SPValue = ValueAlias<float, Value>;
+  using DetDP   = DiracDeterminant<PlatformKind::CPU, Value, QMCTraits::QTFull::ValueType>;
+  using DetSP   = DiracDeterminant<PlatformKind::CPU, SPValue, QMCTraits::QTFull::ValueType>;
+
+  const int norb = 3;
+  for (const int delay_rank : {1, 2})
+  {
+    for (const DetMatInvertor inverter_kind : {DetMatInvertor::HOST, DetMatInvertor::ACCEL})
+    {
+      auto spo_dp = std::make_unique<FakeSPO<Value>>(norb);
+      auto spo_sp = std::make_unique<FakeSPO<Value>>(norb);
+      DetDP det_dp(*spo_dp, 0, norb, delay_rank, inverter_kind);
+      DetSP det_sp(*spo_sp, 0, norb, delay_rank, inverter_kind);
+
+      const SimulationCell simulation_cell;
+      ParticleSet elec_dp(simulation_cell);
+      ParticleSet elec_sp(simulation_cell);
+      elec_dp.create({norb});
+      elec_sp.create({norb});
+
+      WaveFunctionComponent::LogGL log_gl_dp;
+      WaveFunctionComponent::LogGL log_gl_sp;
+      log_gl_dp.resize(norb);
+      log_gl_sp.resize(norb);
+      log_gl_dp.reset();
+      log_gl_sp.reset();
+      const LogValue log_dp = det_dp.evaluateLog(elec_dp, log_gl_dp);
+      const LogValue log_sp = det_sp.evaluateLog(elec_sp, log_gl_sp);
+      CHECK(log_sp == LogComplexApprox(log_dp).epsilon(1e-4));
+      for (int i = 0; i < norb; ++i)
+      {
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          CHECK(log_gl_sp.G[i][d] == ValueApprox(log_gl_dp.G[i][d]).epsilon(1e-4));
+        CHECK(log_gl_sp.L[i] == ValueApprox(log_gl_dp.L[i]).epsilon(1e-4));
+      }
+
+      // evalGrad
+      const ParticleSet::GradType g_dp = det_dp.evalGrad(elec_dp, 0);
+      const ParticleSet::GradType g_sp = det_sp.evalGrad(elec_sp, 0);
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(g_sp[d] == ValueApprox(g_dp[d]).epsilon(1e-4));
+
+      // ratioGrad + acceptMove + completeUpdates
+      ParticleSet::GradType grad_dp, grad_sp;
+      const PsiValue ratio_dp = det_dp.ratioGrad(elec_dp, 0, grad_dp);
+      const PsiValue ratio_sp = det_sp.ratioGrad(elec_sp, 0, grad_sp);
+      CHECK(ratio_sp == ValueApprox(ratio_dp).epsilon(1e-4));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(grad_sp[d] == ValueApprox(grad_dp[d]).epsilon(1e-4));
+
+      det_dp.acceptMove(elec_dp, 0, true);
+      det_sp.acceptMove(elec_sp, 0, true);
+      det_dp.completeUpdates();
+      det_sp.completeUpdates();
+      CHECK(det_sp.get_log_value() == LogComplexApprox(det_dp.get_log_value()).epsilon(1e-4));
+
+      // ratio
+      Pos newpos(0.3, 0.2, 0.5);
+      elec_dp.makeMove(1, newpos - elec_dp.R[1]);
+      elec_sp.makeMove(1, newpos - elec_sp.R[1]);
+      const PsiValue r1_dp = det_dp.ratio(elec_dp, 1);
+      const PsiValue r1_sp = det_sp.ratio(elec_sp, 1);
+      CHECK(r1_sp == ValueApprox(r1_dp).epsilon(1e-4));
+      elec_dp.rejectMove(1);
+      elec_sp.rejectMove(1);
+
+      // evaluateRatios (VirtualParticleSet)
+      VirtualParticleSet vp_dp(elec_dp), vp_sp(elec_sp);
+      std::vector<Pos> deltas = {newpos - elec_dp.R[1], Pos(0.2, 0.5, 0.3) - elec_dp.R[1]};
+      vp_dp.makeMoves(elec_dp, 1, deltas);
+      vp_sp.makeMoves(elec_sp, 1, deltas);
+      std::vector<Value> ratios_dp(2), ratios_sp(2);
+      det_dp.evaluateRatios(vp_dp, ratios_dp);
+      det_sp.evaluateRatios(vp_sp, ratios_sp);
+      for (size_t i = 0; i < ratios_dp.size(); ++i)
+        CHECK(ratios_sp[i] == ValueApprox(ratios_dp[i]).epsilon(1e-4));
+
+      // evaluateRatiosAlltoOne
+      elec_dp.makeVirtualMoves(newpos);
+      elec_sp.makeVirtualMoves(newpos);
+      std::vector<Value> all_dp(norb), all_sp(norb);
+      det_dp.evaluateRatiosAlltoOne(elec_dp, all_dp);
+      det_sp.evaluateRatiosAlltoOne(elec_sp, all_sp);
+      for (int i = 0; i < norb; ++i)
+        CHECK(all_sp[i] == ValueApprox(all_dp[i]).epsilon(1e-4));
+
+      // registerData / updateBuffer / copyFromBuffer
+      WaveFunctionComponent::WFBufferType buf_dp, buf_sp;
+      det_dp.registerData(elec_dp, buf_dp);
+      det_sp.registerData(elec_sp, buf_sp);
+      buf_dp.allocate();
+      buf_sp.allocate();
+      det_dp.copyFromBuffer(elec_dp, buf_dp);
+      det_sp.copyFromBuffer(elec_sp, buf_sp);
+      log_gl_dp.reset();
+      log_gl_sp.reset();
+      const LogValue upd_dp = det_dp.updateBuffer(elec_dp, log_gl_dp, buf_dp, true);
+      const LogValue upd_sp = det_sp.updateBuffer(elec_sp, log_gl_sp, buf_sp, true);
+      CHECK(upd_sp == LogComplexApprox(upd_dp).epsilon(1e-4));
+    }
+  }
+}
+
 } // namespace qmcplusplus

@@ -235,17 +235,17 @@ TEST_CASE("SPOSet explicit precision APIs", "[wavefunction]")
 
     void evaluateDetSpinorRatios(const VirtualParticleSet& VP,
                                  ValueVectorT<DPValue>& psi,
-                                 const std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>& spinor_multiplier,
+                                 const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                  const ValueVectorT<DPValue>& invrow,
-                                 std::vector<DPValue>& ratios) override
+                                 std::vector<ValueType>& ratios) override
     {
       for (int iat = 0; iat < VP.getTotalNum(); ++iat)
       {
         evaluateValue(VP, iat, psi);
         DPValue sum(0.0);
         for (size_t j = 0; j < psi.size(); ++j)
-          sum += psi[j] * (spinor_multiplier.first[j] + spinor_multiplier.second[j]) * invrow[j];
-        ratios[iat] = sum;
+          sum += psi[j] * static_cast<DPValue>(spinor_multiplier.first[j] + spinor_multiplier.second[j]) * invrow[j];
+        ratios[iat] = static_cast<ValueType>(sum);
       }
     }
   };
@@ -376,39 +376,34 @@ TEST_CASE("SPOSet explicit precision APIs", "[wavefunction]")
   vp0.makeMoves(elec0, 0, delta);
   vp1.makeMoves(elec1, 0, delta);
 
-  std::vector<SPValue> vp_ratios_sp(2), vp_ratios_sp1(2);
-  std::vector<DPValue> vp_ratios_dp(2), vp_ratios_dp1(2);
+  std::vector<SPOSet::ValueType> vp_ratios_sp(2);
+  std::vector<SPOSet::ValueType> vp_ratios_dp(2);
   spo0.evaluateDetRatios(vp0, psi_dp, inv_dp, vp_ratios_dp);
   spo0.evaluateDetRatios(vp0, psi_sp, inv_sp, vp_ratios_sp);
   for (int q = 0; q < 2; ++q)
-    CHECK(vp_ratios_sp[q] == ValueApprox(static_cast<SPValue>(vp_ratios_dp[q])));
+    CHECK(vp_ratios_sp[q] == ValueApprox(vp_ratios_dp[q]));
 
   RefVectorWithLeader<const VirtualParticleSet> vp_list(vp0, {vp0, vp1});
-  std::vector<std::vector<SPValue>> mw_ratios_sp(2, std::vector<SPValue>(2));
-  std::vector<std::vector<DPValue>> mw_ratios_dp(2, std::vector<DPValue>(2));
+  std::vector<std::vector<SPOSet::ValueType>> mw_ratios_sp(2, std::vector<SPOSet::ValueType>(2));
+  std::vector<std::vector<SPOSet::ValueType>> mw_ratios_dp(2, std::vector<SPOSet::ValueType>(2));
   spo0.mw_evaluateDetRatios(spo_list, vp_list, {psi_dp, psi_dp}, {inv_dp.data(), inv_dp.data()}, mw_ratios_dp);
   spo0.mw_evaluateDetRatios(spo_list, vp_list, {psi_sp, psi_sp1}, {inv_sp.data(), inv_sp.data()}, mw_ratios_sp);
   for (int iw = 0; iw < 2; ++iw)
     for (int q = 0; q < 2; ++q)
-      CHECK(mw_ratios_sp[iw][q] == ValueApprox(static_cast<SPValue>(mw_ratios_dp[iw][q])));
+      CHECK(mw_ratios_sp[iw][q] == ValueApprox(mw_ratios_dp[iw][q]));
 
-  std::pair<SPOSet::ValueVectorT<SPValue>, SPOSet::ValueVectorT<SPValue>> mult_sp{SPOSet::ValueVectorT<SPValue>(norb),
-                                                                                  SPOSet::ValueVectorT<SPValue>(norb)};
-  std::pair<SPOSet::ValueVectorT<DPValue>, SPOSet::ValueVectorT<DPValue>> mult_dp{SPOSet::ValueVectorT<DPValue>(norb),
-                                                                                  SPOSet::ValueVectorT<DPValue>(norb)};
+  std::pair<SPOSet::ValueVector, SPOSet::ValueVector> mult{SPOSet::ValueVector(norb), SPOSet::ValueVector(norb)};
   for (int j = 0; j < norb; ++j)
   {
-    mult_dp.first[j]  = DPValue(0.3 + 0.05 * j);
-    mult_dp.second[j] = DPValue(0.7 - 0.05 * j);
-    mult_sp.first[j]  = static_cast<SPValue>(mult_dp.first[j]);
-    mult_sp.second[j] = static_cast<SPValue>(mult_dp.second[j]);
+    mult.first[j]  = SPOSet::ValueType(0.3 + 0.05 * j);
+    mult.second[j] = SPOSet::ValueType(0.7 - 0.05 * j);
   }
-  spo0.mw_evaluateDetSpinorRatios(spo_list, vp_list, {psi_dp, psi_dp}, {mult_dp, mult_dp},
-                                  {inv_dp.data(), inv_dp.data()}, mw_ratios_dp);
-  spo0.mw_evaluateDetSpinorRatios(spo_list, vp_list, {psi_sp, psi_sp1}, {mult_sp, mult_sp},
-                                  {inv_sp.data(), inv_sp.data()}, mw_ratios_sp);
+  spo0.mw_evaluateDetSpinorRatios(spo_list, vp_list, {psi_dp, psi_dp}, {mult, mult}, {inv_dp.data(), inv_dp.data()},
+                                  mw_ratios_dp);
+  spo0.mw_evaluateDetSpinorRatios(spo_list, vp_list, {psi_sp, psi_sp1}, {mult, mult}, {inv_sp.data(), inv_sp.data()},
+                                  mw_ratios_sp);
   for (int iw = 0; iw < 2; ++iw)
     for (int q = 0; q < 2; ++q)
-      CHECK(mw_ratios_sp[iw][q] == ValueApprox(static_cast<SPValue>(mw_ratios_dp[iw][q])));
+      CHECK(mw_ratios_sp[iw][q] == ValueApprox(mw_ratios_dp[iw][q]));
 }
 } // namespace qmcplusplus

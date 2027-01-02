@@ -13,6 +13,7 @@
 #define QMCPLUSPLUS_RADIAL_JASTROW_BUILDER_H
 
 #include "QMCWaveFunctions/WaveFunctionComponentBuilder.h"
+#include "Utilities/RuntimeOptions.h"
 
 #include "Utilities/IteratorUtility.h"
 #include "Utilities/ProgressReportEngine.h"
@@ -34,9 +35,14 @@ class RadialJastrowBuilder : public WaveFunctionComponentBuilder
 {
 public:
   // one body constructor
-  RadialJastrowBuilder(Communicate& comm, ParticleSet& target, ParticleSet& source);
+  RadialJastrowBuilder(Communicate& comm,
+                       ParticleSet& target,
+                       ParticleSet& source,
+                       const RuntimeOptions& runtime_options = RuntimeOptions());
   // two body constructor
-  RadialJastrowBuilder(Communicate& comm, ParticleSet& target);
+  RadialJastrowBuilder(Communicate& comm,
+                       ParticleSet& target,
+                       const RuntimeOptions& runtime_options = RuntimeOptions());
 
   std::unique_ptr<WaveFunctionComponent> buildComponent(xmlNodePtr cur) override;
 
@@ -51,6 +57,8 @@ private:
   std::string SpinOpt;
   ///particle set for source particle
   ParticleSet* SourcePtcl;
+  /// runtime options (e.g., global precision)
+  RuntimeOptions runtime_options_;
 
   // has a specialization for RPAFunctor in cpp file
   template<class RadFuncType, bool SPIN = false>

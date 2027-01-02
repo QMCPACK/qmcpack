@@ -110,7 +110,7 @@ Output file names also contain the series number, starting at the value given by
 For the input file shown previously, the output files will start with ``vmc.s000``, for example, ``vmc.s000.scalar.dat``.
 If there were another ``<qmc>`` section in the input file, the corresponding output files would use the prefix ``vmc.s001``.
 
-The ``<project>`` tag accepts additional control parameters (using the ``<parameter/>`` tag) that can set time limits and specify the driver version.
+The ``<project>`` tag accepts additional control parameters (using the ``<parameter/>`` tag) that can set time limits, specify the driver version, and select the global floating-point precision.
 
 Time limits
 ~~~~~~~~~~~
@@ -136,6 +136,24 @@ Driver version
 ~~~~~~~~~~~~~~
 The ``driver_version`` parameter selects between the current performance-portable batched drivers and the previous drivers (now referred to as the 'legacy drivers').
 The values for this parameter are ``legacy`` or ``batch`` (alternately, ``batched``). The default for this parameter is ``batch``. Note that wavefunction optimization is only supported by the batched driver.
+
+
+.. _precision-parameter:
+
+Global precision
+~~~~~~~~~~~~~~~~
+The ``precision`` parameter sets the default runtime floating-point precision for all components that support precision selection (B-spline SPOs, Slater determinants, B-spline Jastrow factors, and periodic AA Coulomb offload).
+Valid values are ``fp64`` and ``fp32``:
+
+.. code-block:: xml
+
+  <project id="my_vmc" series="0">
+    <parameter name="precision">fp32</parameter>
+  </project>
+
+In full-precision builds (``QMC_MIXED_PRECISION=OFF``), the default is ``fp64``; setting ``fp32`` enables single-precision evaluation across supported features without needing a separate mixed-precision build.
+A local ``precision`` attribute on an individual XML element (e.g., ``<slaterdeterminant precision="fp64">``) overrides this global setting.
+In mixed-precision builds (``QMC_MIXED_PRECISION=ON``), the default is ``fp32`` and any ``fp64`` request is overridden to ``fp32``.
 
 
 Random number initialization

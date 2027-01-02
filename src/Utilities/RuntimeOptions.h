@@ -17,16 +17,21 @@
 namespace qmcplusplus
 {
 
-// Simple struct that tracks (@TODO: future) runtime options for the project:
-// - mixed precision,
+enum class Precision
+{
+  FP64,
+  FP32
+};
+
+// Simple struct that tracks runtime options for the project:
 // - complex
+// - precision
 struct RuntimeOptions
 {
   bool is_complex;
-  bool is_mixed_precision;
+  Precision precision;
 
   // Default constructor follows current compile-time options
-  // @TODO: remove this at the end of the complex/mixed precision integrations
   RuntimeOptions()
       : is_complex(
 #ifdef QMC_COMPLEX
@@ -35,11 +40,11 @@ struct RuntimeOptions
             false
 #endif
             ),
-        is_mixed_precision(
+        precision(
 #ifdef MIXED_PRECISION
-            true
+            Precision::FP32
 #else
-            false
+            Precision::FP64
 #endif
         )
   {}
