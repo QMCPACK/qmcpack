@@ -592,17 +592,19 @@ The input parameters are listed in the following table.
 
   parameters:
 
-  +--------------------------+--------------+-------------+-------------+--------------------------------------------------+
-  | **Name**                 | **Datatype** | **Values**  | **Default** | **Description**                                  |
-  +==========================+==============+=============+=============+==================================================+
-  | ``nonlocalpp``           | text         |             |             | No more effective. Will be removed.              |
-  +--------------------------+--------------+-------------+-------------+--------------------------------------------------+
-  | ``use_nonlocalpp_deriv`` | text         |             |             | No more effective. Will be removed.              |
-  +--------------------------+--------------+-------------+-------------+--------------------------------------------------+
-  | ``minwalkers``           | real         | 0--1        | 0.3         | Lower bound of the effective weight              |
-  +--------------------------+--------------+-------------+-------------+--------------------------------------------------+
-  | ``maxWeight``            | real         | :math:`> 1` | 1e6         | Maximum weight allowed in reweighting            |
-  +--------------------------+--------------+-------------+-------------+--------------------------------------------------+
+  +--------------------------+--------------+-------------+----------------+--------------------------------------------------+
+  | **Name**                 | **Datatype** | **Values**  | **Default**    | **Description**                                  |
+  +==========================+==============+=============+================+==================================================+
+  | ``nonlocalpp``           | text         |             |                | No more effective. Will be removed.              |
+  +--------------------------+--------------+-------------+----------------+--------------------------------------------------+
+  | ``use_nonlocalpp_deriv`` | text         |             |                | No more effective. Will be removed.              |
+  +--------------------------+--------------+-------------+----------------+--------------------------------------------------+
+  | ``minwalkers``           | real         | 0--1        | adaptive       | Lower bound of the effective weight              |
+  |                          |              |             | (OneShiftOnly),|                                                  |
+  |                          |              |             | 0.3 (else)     |                                                  |
+  +--------------------------+--------------+-------------+----------------+--------------------------------------------------+
+  | ``maxWeight``            | real         | :math:`> 1` | 1e6            | Maximum weight allowed in reweighting            |
+  +--------------------------+--------------+-------------+----------------+--------------------------------------------------+
 
 Additional information:
 
@@ -610,8 +612,10 @@ Additional information:
 
 - ``nonlocalpp`` and ``use_nonlocalpp_deriv`` are obsolete and will be treated as invalid options (trigger application abort) in future releases. From this point forward, the code behaves as prior versions of qmcpack did when both were set to ``yes``.
 
-- ``minwalkers`` This is a ``critical`` parameter. When the ratio of effective samples to actual number of samples in a reweighting step goes lower than ``minwalkers``,
-  the proposed set of parameters is invalid.
+- ``minwalkers`` This is a ``critical`` parameter. When the ratio of effective samples to actual number of samples (:math:`w_{\text{eff}}`) in a reweighting step falls below ``minwalkers``,
+  the proposed set of parameters is rejected. When ``MinMethod="OneShiftOnly"`` is used and ``minwalkers`` is omitted from the XML, ``minwalkers`` adapts automatically across loop iterations:
+  it starts at ``1e-3`` on the first iteration (allowing large initial steps while still rejecting single-walker collapse) and updates after each accepted step to
+  :math:`\min(\max(0.7 \, w_{\text{eff}},\, 10^{-3}),\, 0.5)`, remaining unchanged after rejected steps. Specifying ``minwalkers`` explicitly in the XML disables adaptation.
 
 The cost function consists of three components: energy, unreweighted variance, and reweighted variance.
 
@@ -700,11 +704,13 @@ and adjustment on ``minwalkers`` can be made if needed.
   +======================+==============+==================================+=============+===================================================+
   | ``eigensolver``      | string       | inverse, general, subspace       | inverse     | Eigensolver for linear method                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
-  | ``shift_i``          | real         | :math:`\ge 0` (``subspace``),    | 0.01        | Direct stabilizer added to the Hamiltonian matrix |
-  |                      |              | :math:`> 0` (others)             |             | (Jacobi-scaled by :math:`S_{ii}` for              |
-  |                      |              |                                  |             | ``subspace``)                                     |
+  | ``shift_i``          | real         | :math:`\ge 0` (``subspace``),    | adaptive    | Direct stabilizer added to the Hamiltonian matrix |
+  |                      |              | :math:`> 0` (others)             | (subspace), | (Jacobi-scaled by :math:`S_{ii}` for              |
+  |                      |              |                                  | 0.01 (else) | ``subspace``)                                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | ``shift_s``          | real         | :math:`> 0`                      | 1.00        | Initial stabilizer based on the overlap matrix    |
+  |                      |              |                                  |             | (controller scaled to :math:`\Delta E_{\min}` for |
+  |                      |              |                                  |             | ``subspace``)                                     |
   +----------------------+--------------+----------------------------------+-------------+---------------------------------------------------+
   | ``svd_tol``          | real         | :math:`\ge 0`                    | 1e-8        | Relative overlap eigenvalue cutoff for            |
   |                      |              | (typically :math:`< 1`)          |             | ``subspace``                                      |
@@ -724,21 +730,34 @@ Additional information:
    - ``general`` Use solver specific to the generalized eigenvalue problem (LAPACK dggev).
    - ``inverse`` Compute :math:`S^{-1} H` and use regular eigenvalue solver (LAPACK dgeev). This is faster than the general eigensolver option.
 
--  ``shift_i`` Direct diagonal stabilizer added to the Hamiltonian matrix. It
-   provides more stable but slower optimization with a large value. For
-   ``eigensolver="inverse"`` and ``"general"``, it is added directly
-   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i}`). For
-   ``eigensolver="subspace"``, it is Jacobi-scaled by the overlap diagonal
-   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i} \cdot S_{ii}`), which
-   adds :math:`\text{shift\_i} / \lambda_k` to each whitened overlap eigenmode.
-   This preserves parameter scale invariance while preferentially damping
-   near-collinear small-:math:`\lambda_k` directions without permanently locking
-   them; setting ``shift_i`` to ``0`` disables it for ``subspace``.
+-  ``shift_i`` Direct diagonal stabilizer added to the Hamiltonian matrix. Larger
+   values give more stable but slower optimization. For ``eigensolver="inverse"``
+   and ``"general"``, it is added directly
+   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i}`) with default ``0.01``.
+   For ``eigensolver="subspace"``, it is Jacobi-scaled by the overlap diagonal
+   (:math:`H_{ii} \leftarrow H_{ii} + \text{shift\_i} \cdot S_{ii}`), adding
+   :math:`\text{shift\_i} / \lambda_k` to each whitened overlap eigenmode to
+   preserve parameter scale invariance while preferentially damping
+   near-collinear (small-:math:`\lambda_k`) directions. When ``shift_i`` is
+   omitted for ``eigensolver="subspace"``, it starts at ``0.01`` on the first
+   iteration and then adapts automatically to
+   :math:`\min\!\left(0.1\,\frac{p_{\text{active}}}{N_{\text{eff,med}}},\, 0.25\right)\Delta E_{\min}`,
+   where :math:`p_{\text{active}}` is the number of active parameters,
+   :math:`N_{\text{eff,med}}` is their median overlap effective sample count,
+   and :math:`\Delta E_{\min}` is the subspace spectral gap from the previous
+   iteration. This tracks the finite-sample noise floor :math:`p / N_{\text{eff}}`
+   and shrinks as :math:`1 / N` when sample counts increase. Specifying
+   ``shift_i`` explicitly disables adaptation (``0`` disables the shift).
 
--  ``shift_s`` This is the initial value of the stabilizer based on the overlap
-   matrix added to the Hamiltonian matrix. It provides more stable but
-   slower optimization with a large value. The used value is
-   auto-adjusted by the optimizer.
+-  ``shift_s`` Initial stabilizer based on the overlap matrix added to the
+   Hamiltonian matrix. Larger values give more stable but slower optimization,
+   and the active value is auto-adjusted between iterations. For
+   ``eigensolver="subspace"``, the solver estimates the smallest positive
+   subspace spectral gap :math:`\Delta E_{\min}` from the well-conditioned real
+   eigenmodes (removing the :math:`\text{shift\_s}\,(1 - |\tilde{c}_0|^2)`
+   offset) and scales the step controller to :math:`\Delta E_{\min}`: accepted
+   steps decay down to a floor of :math:`0.01\,\Delta E_{\min}`, while rejected
+   steps recover immediately to at least :math:`0.25\,\Delta E_{\min}`.
 
 -  ``svd_tol`` Relative eigenvalue cutoff used by ``eigensolver="subspace"`` on
    the Jacobi-scaled parameter overlap matrix :math:`\hat{S}_{pp}`. Eigenmodes
@@ -771,7 +790,7 @@ Additional information:
 
 Recommendations:
 
-- Default ``shift_i``, ``shift_s``, ``svd_tol``, ``min_c0``, and ``min_overlap_neff`` should be fine for most systems.
+- Default ``shift_i``, ``shift_s``, ``minwalkers``, ``svd_tol``, ``min_c0``, and ``min_overlap_neff`` should be fine for most systems.
 
 - For hard cases, increasing ``shift_i`` or ``shift_s`` by a factor of 5 or 10 can significantly stabilize the optimization by reducing the pace towards the optimal parameter set (for ``eigensolver="subspace"``, increasing ``shift_i`` preferentially damps near-collinear directions).
 
@@ -781,20 +800,11 @@ Recommendations:
   - If ``svd_tol`` drops too many overlap modes (slow convergence or a warning that all modes were dropped), lower ``svd_tol`` (e.g., ``1e-10``). If ill-conditioned collinear directions cause large rejected steps, raise ``svd_tol`` (e.g., ``1e-6`` to ``1e-4``).
   - If ``min_c0`` emits a fallback warning or skips a plausible low-energy mode with substantial ``|c_tilde_0|``, lower ``min_c0`` or increase ``shift_s`` / ``samples``. If an unphysically low eigenvalue with very small ``|c_tilde_0|`` is selected and rejected by correlated sampling, raise ``min_c0`` or ``shift_s``.
 
-- If the VMC energy of the last optimization iterations grows significantly, increase ``minwalkers`` closer to 1 and make the optimization stable.
+- If the VMC energy of the last optimization iterations grows significantly, set ``minwalkers`` explicitly closer to 1 to make the optimization more conservative.
 
-- If the first iterations of optimization are rejected despite a reasonable initial wavefunction, lower the ``minwalkers`` value
-  based on the measured value printed in the standard output to accept the move.
+- If the first iterations of optimization are rejected despite a reasonable initial wavefunction, omit ``minwalkers`` (to use the adaptive default starting at ``1e-3``) or lower an explicit ``minwalkers`` value based on the measured effective weight printed in the standard output.
 
-When optimizing parameters from scratch, we recommended using this optimizer in two sections with a very small ``minwalkers`` in the
-first and a large value in the second, e.g., 1e-4 amd 0.5, as illustrated below. In the very beginning, parameters are far away from
-optimal values and large changes are proposed by the optimizer. Having a small ``minwalkers`` makes it much easier to accept these
-changes. If optimization becomes unstable, increase ``minwalkers``. If optimization gets stuck with proposed parameter sets being
-constantly rejected, decrease ``minwalkers``. When the energy gradually converges, keeping a large ``minwalkers`` is necessary to
-prevent accepting risky parameter sets. Continuing optimization with more parameters from a partially converged wavefunction should
-also use large ``minwalkers``, for example adding three-body Jastrow factor to converged one-body and two-body Jastrow factors. When
-developing a reliable optimization recipe for a new system, one should check convergence of the process with significantly increased
-samples, e.g. 4x, and repeat the check each time the flexibility in the wavefunction and number of parameters is increased.
+When optimizing parameters from scratch with ``OneShiftOnly``, omitting ``minwalkers`` automatically transitions from a permissive initial threshold (``1e-3``) toward ``0.5`` as the wavefunction converges and the measured effective weight rises. For tighter manual control—for example, when increasing sample counts between stages or when adding a three-body Jastrow factor onto already converged one-body and two-body Jastrow factors—you can still split optimization into two sections with explicit ``minwalkers`` values (e.g., ``1e-4`` and ``0.5``), as illustrated below. If optimization becomes unstable, increase ``minwalkers``; if it gets stuck rejecting valid updates, decrease ``minwalkers``. When developing a reliable optimization recipe for a new system, check convergence with significantly increased samples (e.g., 4x), and repeat the check each time the wavefunction flexibility and parameter count increase.
 
 .. code-block:: xml
 

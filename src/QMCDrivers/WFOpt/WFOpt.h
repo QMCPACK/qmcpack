@@ -144,6 +144,34 @@ private:
   RealType min_c0_;
   /// Minimum overlap-diagonal effective sample count N_eff (approx SNR(S_ii)^2) for subspace solver
   FullPrecRealType min_overlap_neff_;
+  /// Dimensionless ratios scaling adaptive subspace shifts to the subspace spectral gap delta_e_min.
+  /// Adaptive shift_i scales as min(c * num_active / median_active_neff, max_ratio) * delta_e_min
+  /// so damping tracks the Marchenko-Pastur correlation noise floor p / N_eff and vanishes as 1 / N.
+  static constexpr FullPrecRealType default_subspace_shift_i_mp_scale_  = 0.1;
+  static constexpr FullPrecRealType default_subspace_shift_i_max_ratio_ = 0.25;
+  static constexpr RealType default_subspace_shift_s_floor_ratio_       = RealType(1.0e-2);
+  static constexpr RealType default_subspace_shift_s_recovery_ratio_    = RealType(0.25);
+  static constexpr RealType default_minwalkers_init_                    = RealType(1.0e-3);
+  static constexpr RealType default_minwalkers_scale_                   = RealType(0.7);
+  static constexpr RealType default_minwalkers_cap_                     = RealType(0.5);
+  /// True when eigensolver="subspace" uses the adaptive default shift_i (no explicit shift_i in XML)
+  bool auto_shift_i_;
+  /// True when OneShiftOnly uses adaptive minwalkers (no explicit minwalkers in XML)
+  bool auto_minwalkers_;
+  /// Adaptive minwalkers threshold carried across OneShiftOnly <loop> iterations
+  RealType adaptive_minwalkers_;
+
+  static RealType updateSubspaceShiftI(RealType current_shift_i,
+                                       RealType delta_e_min,
+                                       int num_active,
+                                       FullPrecRealType median_active_neff);
+  static RealType updateSubspaceShiftS(RealType current_shift_s,
+                                       RealType delta_e_min,
+                                       RealType shift_s_base,
+                                       bool step_valid);
+  static RealType updateAdaptiveMinWalkers(RealType current_minwalkers,
+                                           FullPrecRealType effective_weight,
+                                           bool step_valid);
 
   ///Number of iterations maximum before generating new configurations.
   int nstabilizers;

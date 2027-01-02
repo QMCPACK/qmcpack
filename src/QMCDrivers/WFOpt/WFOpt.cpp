@@ -17,6 +17,7 @@
 
 
 #include "WFOpt.h"
+#include "CPU/math.hpp"
 #include "Host/ScopedStreamFormat.h"
 #include "Particle/HDFWalkerIO.h"
 #include "OhmmsData/AttributeSet.h"
@@ -36,17 +37,41 @@
 #include "Utilities/RunTimeManager.h"
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <fstream>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 
 
 namespace qmcplusplus
 {
 using MatrixOperators::product;
+
+namespace
+{
+bool hasXMLParameter(xmlNodePtr cur, std::string_view param_name)
+{
+  if (cur == nullptr)
+    return false;
+  for (xmlNodePtr child = cur->xmlChildrenNode; child != nullptr; child = child->next)
+  {
+    const std::string cname(lowerCase(castXMLCharToChar(child->name)));
+    if (cname == param_name)
+      return true;
+    if (cname == "parameter")
+    {
+      const std::string aname(lowerCase(getXMLAttributeValue(child, "name")));
+      if (aname == param_name)
+        return true;
+    }
+  }
+  return false;
+}
+} // namespace
 
 
 WFOpt::WFOpt(const ProjectData& project_data,
@@ -73,6 +98,9 @@ WFOpt::WFOpt(const ProjectData& project_data,
       svd_tol_(1e-8),
       min_c0_(0.1),
       min_overlap_neff_(10.0),
+      auto_shift_i_(false),
+      auto_minwalkers_(false),
+      adaptive_minwalkers_(RealType(-1.0)),
       nstabilizers(3),
       stabilizerScale(2.0),
       bigChange(50),
@@ -127,6 +155,50 @@ WFOpt::WFOpt(const ProjectData& project_data,
 
 /** Clean up the vector */
 WFOpt::~WFOpt() = default;
+
+WFOpt::RealType WFOpt::updateSubspaceShiftI(RealType current_shift_i,
+                                            RealType delta_e_min,
+                                            int num_active,
+                                            FullPrecRealType median_active_neff)
+{
+  if (delta_e_min > RealType(0) && num_active > 0 && median_active_neff > FullPrecRealType(0))
+  {
+    const FullPrecRealType ratio = std::min(
+        default_subspace_shift_i_mp_scale_ * static_cast<FullPrecRealType>(num_active) / median_active_neff,
+        default_subspace_shift_i_max_ratio_);
+    return static_cast<RealType>(ratio * static_cast<FullPrecRealType>(delta_e_min));
+  }
+  return current_shift_i;
+}
+
+WFOpt::RealType WFOpt::updateSubspaceShiftS(RealType current_shift_s,
+                                            RealType delta_e_min,
+                                            RealType shift_s_base,
+                                            bool step_valid)
+{
+  const bool has_gap = delta_e_min > RealType(0);
+  if (!step_valid)
+  {
+    RealType next = current_shift_s * shift_s_base;
+    if (has_gap)
+      next = std::max(next, default_subspace_shift_s_recovery_ratio_ * delta_e_min);
+    return next;
+  }
+  const RealType floor_val = has_gap ? (default_subspace_shift_s_floor_ratio_ * delta_e_min) : RealType(1.0e-2);
+  if (current_shift_s > floor_val)
+    return std::max(current_shift_s / shift_s_base, floor_val);
+  return current_shift_s;
+}
+
+WFOpt::RealType WFOpt::updateAdaptiveMinWalkers(RealType current_minwalkers,
+                                                FullPrecRealType effective_weight,
+                                                bool step_valid)
+{
+  if (!step_valid || !qmcplusplus::isfinite(effective_weight) || effective_weight <= FullPrecRealType(0))
+    return current_minwalkers;
+  const RealType scaled = static_cast<RealType>(default_minwalkers_scale_ * effective_weight);
+  return std::clamp(scaled, default_minwalkers_init_, default_minwalkers_cap_);
+}
 
 void WFOpt::start()
 {
@@ -567,6 +639,10 @@ void WFOpt::process(xmlNodePtr q)
 
 bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool reportH5)
 {
+  const bool has_shift_i    = hasXMLParameter(opt_xml, "shift_i");
+  const bool has_minwalkers = hasXMLParameter(opt_xml, "minwalkers");
+  if (!has_shift_i)
+    shift_i_input = 0.01;
   m_param.put(opt_xml);
 
   auto iter = OptimizerNames.find(MinMethod);
@@ -578,11 +654,15 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
     descentEngineObj = std::make_unique<DescentEngine>(myComm, opt_xml);
 
   // check shift sanity
-  const bool use_subspace =
-      !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY && eigensolver_ == "subspace";
+  const bool use_one_shift = !doGradientTest && current_optimizer_type_ == OptimizerType::ONESHIFTONLY;
+  const bool use_subspace  = use_one_shift && eigensolver_ == "subspace";
+  const bool was_auto_shift_i    = auto_shift_i_;
+  const bool was_auto_minwalkers = auto_minwalkers_;
+  auto_shift_i_                  = use_subspace && !has_shift_i;
+  auto_minwalkers_               = use_one_shift && !has_minwalkers;
   if (use_subspace)
   {
-    if (shift_i_input < 0.0)
+    if (!auto_shift_i_ && shift_i_input < 0.0)
       throw std::runtime_error("shift_i must be non-negative for eigensolver=\"subspace\" in WFOpt::put");
   }
   else if (shift_i_input <= 0.0)
@@ -606,9 +686,19 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   // if this is the first time this function has been called, set the initial shifts
   if (current_optimizer_type_ == OptimizerType::ONESHIFTONLY ||
       current_optimizer_type_ == OptimizerType::STOCHASTIC_RECONFIGURATION_CG)
-    bestShift_i = shift_i_input;
+  {
+    if (auto_shift_i_)
+    {
+      if (!was_auto_shift_i || bestShift_i < RealType(0))
+        bestShift_i = shift_i_input;
+    }
+    else
+      bestShift_i = shift_i_input;
+  }
   if (bestShift_s < 0.0)
     bestShift_s = shift_s_input;
+  if (auto_minwalkers_ && (!was_auto_minwalkers || adaptive_minwalkers_ < RealType(0)))
+    adaptive_minwalkers_ = default_minwalkers_init_;
 
   xmlNodePtr qsave = opt_xml;
   xmlNodePtr cur   = qsave->children;
@@ -679,6 +769,8 @@ bool WFOpt::processOptXML(xmlNodePtr opt_xml, const std::string& vmcMove, bool r
   if (reportH5)
     optTarget->reportH5 = true;
   success = optTarget->put(qsave);
+  if (auto_minwalkers_)
+    optTarget->setMinNumWalkers(adaptive_minwalkers_);
 
   return success;
 }
@@ -755,7 +847,10 @@ void WFOpt::one_shift_run()
   }
 
   // Solve eigenvalue problem on one rank.
-  bool all_params_frozen = false;
+  bool all_params_frozen              = false;
+  RealType delta_e_min                = RealType(0);
+  int num_active                      = 0;
+  FullPrecRealType median_active_neff = FullPrecRealType(0);
   if (is_manager())
   {
     ScopedTimer local(eigenvalue_timer_);
@@ -767,6 +862,13 @@ void WFOpt::one_shift_run()
 
     if (eigensolver_ == "subspace")
     {
+      if (auto_shift_i_)
+      {
+        ScopedStreamFormat fmt_guard(app_log());
+        app_log() << std::scientific << std::setprecision(4) << "  Using adaptive subspace shift_i = " << bestShift_i
+                  << " (scale = " << std::setprecision(1) << default_subspace_shift_i_mp_scale_
+                  << " * p_active / median_active_neff * delta_e_min)" << std::endl;
+      }
       // apply the Jacobi-scaled identity shift (adds shift_i / lambda_k in the whitened subspace)
       for (int i = 1; i < N; i++)
         hamMat(i, i) += bestShift_i * ovlMat(i, i);
@@ -810,6 +912,8 @@ void WFOpt::one_shift_run()
       FullPrecRealType min_overlap_neff_val =
           numParams > 0 ? std::numeric_limits<FullPrecRealType>::max() : FullPrecRealType(0);
       FullPrecRealType max_overlap_neff = FullPrecRealType(0);
+      std::vector<FullPrecRealType> active_neffs;
+      active_neffs.reserve(numParams);
       for (int i = 0; i < numParams; ++i)
       {
         if (overlap_neff[i] < min_overlap_neff_val)
@@ -817,21 +921,37 @@ void WFOpt::one_shift_run()
         if (overlap_neff[i] > max_overlap_neff)
           max_overlap_neff = overlap_neff[i];
         if (overlap_neff[i] > min_overlap_neff_)
+        {
           active_params[i] = true;
+          active_neffs.push_back(overlap_neff[i]);
+        }
         else
           frozen_indices.push_back(i);
       }
       const int num_frozen = static_cast<int>(frozen_indices.size());
-      const int num_active = numParams - num_frozen;
+      num_active           = numParams - num_frozen;
+      if (!active_neffs.empty())
+      {
+        std::sort(active_neffs.begin(), active_neffs.end());
+        const size_t mid   = active_neffs.size() / 2;
+        median_active_neff = (active_neffs.size() % 2 == 1)
+            ? active_neffs[mid]
+            : FullPrecRealType(0.5) * (active_neffs[mid - 1] + active_neffs[mid]);
+      }
       {
         ScopedStreamFormat fmt_guard(app_log());
         app_log() << std::scientific << std::setprecision(1)
                   << "  Using Jacobi-scaled subspace eigenvalue solver (svd_tol = " << svd_tol_
                   << ", min_c0 = " << min_c0_ << ", min_overlap_neff = " << min_overlap_neff_ << ")" << std::endl;
         if (numParams > 0)
+        {
           app_log() << "  Overlap N_eff summary: active = " << num_active << " / " << numParams << " (> "
                     << min_overlap_neff_ << "), frozen = " << num_frozen << " (<= " << min_overlap_neff_
-                    << "), min = " << min_overlap_neff_val << ", max = " << max_overlap_neff << std::endl;
+                    << "), min = " << min_overlap_neff_val;
+          if (num_active > 0)
+            app_log() << ", median_active = " << median_active_neff;
+          app_log() << ", max = " << max_overlap_neff << std::endl;
+        }
         if (numParams > 0 && num_frozen == numParams)
         {
           all_params_frozen = true;
@@ -858,8 +978,14 @@ void WFOpt::one_shift_run()
           app_log() << std::endl;
         }
       }
-      lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
-                                                             svd_tol_, min_c0_);
+      if (!all_params_frozen)
+        lowestEV = LinearMethod::getLowestEigenvector_Subspace(hamMat, ovlMat, active_params, parameterDirections,
+                                                               svd_tol_, min_c0_, &delta_e_min, bestShift_s);
+      else
+      {
+        parameterDirections[0] = RealType(1);
+        lowestEV               = hamMat(0, 0);
+      }
     }
     else if (eigensolver_ == "arpack")
     {
@@ -890,6 +1016,9 @@ void WFOpt::one_shift_run()
   }
   myComm.bcast(parameterDirections);
   myComm.bcast(all_params_frozen);
+  myComm.bcast(delta_e_min);
+  myComm.bcast(num_active);
+  myComm.bcast(median_active_neff);
 
   // now that we are done building the matrices, prevent further computation of derivative vectors
   optTarget->setneedGrads(false);
@@ -932,12 +1061,16 @@ void WFOpt::one_shift_run()
             << newCost - initCost << std::endl
             << "******************************************************************************" << std::endl;
 
-  if (!optTarget->isEffectiveWeightValid(effective_weight) || qmcplusplus::isnan(newCost))
+  const bool step_valid = optTarget->isEffectiveWeightValid(effective_weight) && !qmcplusplus::isnan(newCost);
+  if (!step_valid)
   {
     app_log() << std::endl << "The new set of parameters is not valid. Revert to the old set!" << std::endl;
     for (int i = 0; i < numParams; i++)
       optTarget->Params(i) = currentParameters.at(i);
-    bestShift_s = bestShift_s * shift_s_base;
+    if (eigensolver_ == "subspace")
+      bestShift_s = updateSubspaceShiftS(bestShift_s, delta_e_min, shift_s_base, false);
+    else
+      bestShift_s = bestShift_s * shift_s_base;
     if (accept_history[0] == true && accept_history[1] == false) // rejected the one before last and accepted the last
     {
       shift_s_base = std::sqrt(shift_s_base);
@@ -947,12 +1080,22 @@ void WFOpt::one_shift_run()
   }
   else
   {
-    if (bestShift_s > 1.0e-2)
+    if (eigensolver_ == "subspace")
+      bestShift_s = updateSubspaceShiftS(bestShift_s, delta_e_min, shift_s_base, true);
+    else if (bestShift_s > 1.0e-2)
       bestShift_s = bestShift_s / shift_s_base;
     // say what we are doing
     app_log() << std::endl << "The new set of parameters is valid. Updating the trial wave function!" << std::endl;
     accept_history <<= 1;
     accept_history.set(0, true);
+  }
+
+  if (auto_shift_i_)
+    bestShift_i = updateSubspaceShiftI(bestShift_i, delta_e_min, num_active, median_active_neff);
+  if (auto_minwalkers_)
+  {
+    adaptive_minwalkers_ = updateAdaptiveMinWalkers(adaptive_minwalkers_, effective_weight, step_valid);
+    optTarget->setMinNumWalkers(adaptive_minwalkers_);
   }
 
   app_log() << std::endl
@@ -961,6 +1104,12 @@ void WFOpt::one_shift_run()
             << std::setprecision(4) << bestShift_i << "     and shift_s = " << std::scientific << std::right
             << std::setw(12) << std::setprecision(4) << bestShift_s << std::endl
             << "*****************************************************************************" << std::endl;
+  if (auto_minwalkers_)
+  {
+    ScopedStreamFormat fmt_guard(app_log());
+    app_log() << "  Adaptive minwalkers for next iteration = " << std::scientific << std::setprecision(4)
+              << adaptive_minwalkers_ << std::endl;
+  }
 
   // perform some finishing touches for this linear method iteration
   finish();
