@@ -112,8 +112,11 @@ public:
   using SPOSet::evaluateVGL;
   using SPOSet::finalizeConstruction;
   using SPOSet::mw_evaluateDetRatios;
+  using SPOSet::mw_evaluateValue;
   using SPOSet::mw_evaluateVGL;
   using SPOSet::mw_evaluateVGLandDetRatioGrads;
+  using SPOSet::evaluate_notranspose;
+  using SPOSet::mw_evaluate_notranspose;
 
   using SPOSet::acquireResource;
   using SPOSet::createResource;
@@ -121,43 +124,42 @@ public:
 
   std::unique_ptr<SPOSet> makeClone() const override = 0;
 
-  void evaluate_notranspose(const ParticleSet& P,
-                            int first,
-                            int last,
-                            ValueMatrix& logdet,
-                            GradMatrix& dlogdet,
-                            ValueMatrix& d2logdet) override
+private:
+  template<typename VT>
+  void evaluate_notranspose_impl(const ParticleSet& P,
+                                 int first,
+                                 int last,
+                                 ValueMatrixT<VT>& logdet,
+                                 GradMatrixT<VT>& dlogdet,
+                                 ValueMatrixT<VT>& d2logdet)
   {
-    using value_type = ValueMatrix::value_type;
-    using grad_type  = GradMatrix::value_type;
     for (int iat = first, i = 0; iat < last; ++iat, ++i)
     {
-      ValueVector v(logdet[i], logdet.cols());
-      GradVector g(dlogdet[i], dlogdet.cols());
-      ValueVector l(d2logdet[i], d2logdet.cols());
+      ValueVectorT<VT> v(logdet[i], logdet.cols());
+      GradVectorT<VT> g(dlogdet[i], dlogdet.cols());
+      ValueVectorT<VT> l(d2logdet[i], d2logdet.cols());
       evaluateVGL(P, iat, v, g, l);
     }
   }
 
-  void mw_evaluate_notranspose(const RefVectorWithLeader<SPOSet>& spo_list,
-                               const RefVectorWithLeader<ParticleSet>& P_list,
-                               int first,
-                               int last,
-                               const RefVector<ValueMatrix>& logdet_list,
-                               const RefVector<GradMatrix>& dlogdet_list,
-                               const RefVector<ValueMatrix>& d2logdet_list) const override
+  template<typename VT>
+  void mw_evaluate_notranspose_impl(const RefVectorWithLeader<SPOSet>& spo_list,
+                                    const RefVectorWithLeader<ParticleSet>& P_list,
+                                    int first,
+                                    int last,
+                                    const RefVector<ValueMatrixT<VT>>& logdet_list,
+                                    const RefVector<GradMatrixT<VT>>& dlogdet_list,
+                                    const RefVector<ValueMatrixT<VT>>& d2logdet_list) const
   {
     assert(this == &spo_list.getLeader());
-    using value_type = ValueMatrix::value_type;
-    using grad_type  = GradMatrix::value_type;
 
     const size_t nw = spo_list.size();
-    std::vector<ValueVector> mw_psi_v;
-    std::vector<GradVector> mw_dpsi_v;
-    std::vector<ValueVector> mw_d2psi_v;
-    RefVector<ValueVector> psi_v_list;
-    RefVector<GradVector> dpsi_v_list;
-    RefVector<ValueVector> d2psi_v_list;
+    std::vector<ValueVectorT<VT>> mw_psi_v;
+    std::vector<GradVectorT<VT>> mw_dpsi_v;
+    std::vector<ValueVectorT<VT>> mw_d2psi_v;
+    RefVector<ValueVectorT<VT>> psi_v_list;
+    RefVector<GradVectorT<VT>> dpsi_v_list;
+    RefVector<ValueVectorT<VT>> d2psi_v_list;
     mw_psi_v.reserve(nw);
     mw_dpsi_v.reserve(nw);
     mw_d2psi_v.reserve(nw);
@@ -187,6 +189,41 @@ public:
       mw_evaluateVGL(spo_list, P_list, iat, psi_v_list, dpsi_v_list, d2psi_v_list);
     }
   }
+
+public:
+  void evaluate_notranspose(const ParticleSet& P,
+                            int first,
+                            int last,
+                            ValueMatrixT<SPValue>& logdet,
+                            GradMatrixT<SPValue>& dlogdet,
+                            ValueMatrixT<SPValue>& d2logdet) override
+  { evaluate_notranspose_impl<SPValue>(P, first, last, logdet, dlogdet, d2logdet); }
+
+  void evaluate_notranspose(const ParticleSet& P,
+                            int first,
+                            int last,
+                            ValueMatrixT<DPValue>& logdet,
+                            GradMatrixT<DPValue>& dlogdet,
+                            ValueMatrixT<DPValue>& d2logdet) override
+  { evaluate_notranspose_impl<DPValue>(P, first, last, logdet, dlogdet, d2logdet); }
+
+  void mw_evaluate_notranspose(const RefVectorWithLeader<SPOSet>& spo_list,
+                               const RefVectorWithLeader<ParticleSet>& P_list,
+                               int first,
+                               int last,
+                               const RefVector<ValueMatrixT<SPValue>>& logdet_list,
+                               const RefVector<GradMatrixT<SPValue>>& dlogdet_list,
+                               const RefVector<ValueMatrixT<SPValue>>& d2logdet_list) const override
+  { mw_evaluate_notranspose_impl<SPValue>(spo_list, P_list, first, last, logdet_list, dlogdet_list, d2logdet_list); }
+
+  void mw_evaluate_notranspose(const RefVectorWithLeader<SPOSet>& spo_list,
+                               const RefVectorWithLeader<ParticleSet>& P_list,
+                               int first,
+                               int last,
+                               const RefVector<ValueMatrixT<DPValue>>& logdet_list,
+                               const RefVector<GradMatrixT<DPValue>>& dlogdet_list,
+                               const RefVector<ValueMatrixT<DPValue>>& d2logdet_list) const override
+  { mw_evaluate_notranspose_impl<DPValue>(spo_list, P_list, first, last, logdet_list, dlogdet_list, d2logdet_list); }
 
   void evaluate_notranspose(const ParticleSet& P,
                             int first,

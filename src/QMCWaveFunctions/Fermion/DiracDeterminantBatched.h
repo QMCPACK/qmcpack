@@ -41,6 +41,7 @@ public:
   using Grad          = typename WFT::Grad;
   using Hess          = typename WFT::Hess;
   using Real          = typename WFT::Real;
+  using Complex       = std::complex<Real>;
   using FullPrecGrad  = TinyVector<FullPrecValue, DIM>;
 
   // the understanding of dual memory space needs to follow UpdateEngine
@@ -52,7 +53,7 @@ public:
   using OffloadMatrix = Matrix<DT, OffloadPinnedAllocator<DT>>;
   using DualVGLVector = VectorSoaContainer<Value, DIM + 2, OffloadPinnedAllocator<Value>>;
 
-  using OffloadMWVGLArray = typename SPOSet::OffloadMWVGLArray;
+  using OffloadMWVGLArray = typename SPOSet::template OffloadMWVGLArrayT<Value>;
 
   /** constructor
    *@param spos the single-particle orbital set
@@ -75,8 +76,8 @@ public:
   void evaluateDerivatives(ParticleSet& P,
                            const LogGL& log_gl,
                            const OptVariables& active,
-                           Vector<Value>& dlogpsi,
-                           Vector<Value>& dhpsioverpsi) override;
+                           Vector<ValueType>& dlogpsi,
+                           Vector<ValueType>& dhpsioverpsi) override;
 
   void evaluateDerivativesWF(ParticleSet& P, const OptVariables& optvars, Vector<ValueType>& dlogpsi) override;
 
@@ -99,20 +100,20 @@ public:
 
   /** compute multiple ratios for a particle move
    */
-  void evaluateRatios(const VirtualParticleSet& VP, std::vector<Value>& ratios) override;
+  void evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios) override;
 
   void evaluateSpinorRatios(const VirtualParticleSet& VP,
                             const std::pair<ValueVector, ValueVector>& spinor_multiplier,
-                            std::vector<Value>& ratios) override;
+                            std::vector<ValueType>& ratios) override;
 
   void mw_evaluateRatios(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                          const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                         std::vector<std::vector<Value>>& ratios) const override;
+                         std::vector<std::vector<ValueType>>& ratios) const override;
 
   void mw_evaluateSpinorRatios(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                                const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
-                               std::vector<std::vector<Value>>& ratios) const override;
+                               std::vector<std::vector<ValueType>>& ratios) const override;
 
   void evaluateWeightedDerivRatios(const VirtualParticleSet& VP,
                                    const OptVariables& optvars,
@@ -127,49 +128,49 @@ public:
                                          const std::vector<ValueType>& comp_ratios,
                                          Vector<ValueType>& dhpsioverpsi) override;
 
-  PsiValue ratioGrad(ParticleSet& P, int iat, Grad& grad_iat) override;
+  PsiValue ratioGrad(ParticleSet& P, int iat, GradType& grad_iat) override;
 
   void mw_ratioGrad(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                     const RefVectorWithLeader<ParticleSet>& p_list,
                     int iat,
                     std::vector<PsiValue>& ratios,
-                    std::vector<Grad>& grad_new) const override;
+                    std::vector<GradType>& grad_new) const override;
 
   void mw_ratioGradWithSpin(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                             const RefVectorWithLeader<ParticleSet>& p_list,
                             int iat,
                             std::vector<PsiValue>& ratios,
-                            std::vector<Grad>& grad_new,
+                            std::vector<GradType>& grad_new,
                             std::vector<ComplexType>& spingrad_new) const override;
 
-  PsiValue ratioGradWithSpin(ParticleSet& P, int iat, Grad& grad_iat, ComplexType& spingrad) override;
+  PsiValue ratioGradWithSpin(ParticleSet& P, int iat, GradType& grad_iat, ComplexType& spingrad) override;
 
-  Grad evalGrad(ParticleSet& P, int iat) override;
+  GradType evalGrad(ParticleSet& P, int iat) override;
 
   void mw_evalGrad(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                    const RefVectorWithLeader<ParticleSet>& p_list,
                    int iat,
-                   std::vector<Grad>& grad_now) const override;
+                   std::vector<GradType>& grad_now) const override;
 
-  Grad evalGradWithSpin(ParticleSet& P, int iat, ComplexType& spingrad) override;
+  GradType evalGradWithSpin(ParticleSet& P, int iat, ComplexType& spingrad) override;
 
   void mw_evalGradWithSpin(const RefVectorWithLeader<WaveFunctionComponent>& wfc_list,
                            const RefVectorWithLeader<ParticleSet>& p_list,
                            int iat,
-                           std::vector<Grad>& grad_now,
+                           std::vector<GradType>& grad_now,
                            std::vector<ComplexType>& spingrad_now) const override;
 
   /** \todo would be great to have docs.
    *  Note: Can result in substantial CPU memory allocation on first call.
    *  31 * n^2 * sizeof(Value) bytes per DDB
    */
-  Grad evalGradSource(ParticleSet& P, ParticleSet& source, int iat) override;
+  GradType evalGradSource(ParticleSet& P, ParticleSet& source, int iat) override;
 
-  Grad evalGradSource(ParticleSet& P,
-                      ParticleSet& source,
-                      int iat,
-                      TinyVector<ParticleSet::ParticleGradient, OHMMS_DIM>& grad_grad,
-                      TinyVector<ParticleSet::ParticleLaplacian, OHMMS_DIM>& lapl_grad) override;
+  GradType evalGradSource(ParticleSet& P,
+                          ParticleSet& source,
+                          int iat,
+                          TinyVector<ParticleSet::ParticleGradient, OHMMS_DIM>& grad_grad,
+                          TinyVector<ParticleSet::ParticleLaplacian, OHMMS_DIM>& lapl_grad) override;
 
   /** move was accepted, update the real container
    */
@@ -241,7 +242,7 @@ public:
    */
   std::unique_ptr<DiracDeterminantBase> makeCopy(SPOSet& phi) const override;
 
-  void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<Value>& ratios) override;
+  void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override;
 
   const auto& get_psiMinv() const { return psiMinv_; }
 
@@ -275,12 +276,12 @@ private:
   Matrix<Value> d2psiM;
 
   /// Used for force computations
-  Matrix<Grad> grad_source_psiM, grad_lapl_source_psiM;
-  Matrix<Hess> grad_grad_source_psiM;
+  Matrix<GradType> grad_source_psiM, grad_lapl_source_psiM;
+  Matrix<HessType> grad_grad_source_psiM;
 
-  Matrix<Grad> phi_alpha_Minv, grad_phi_Minv;
-  Matrix<Value> lapl_phi_Minv;
-  Matrix<Hess> grad_phi_alpha_Minv;
+  Matrix<GradType> phi_alpha_Minv, grad_phi_Minv;
+  Matrix<ValueType> lapl_phi_Minv;
+  Matrix<HessType> grad_phi_alpha_Minv;
 
   /// value of single-particle orbital for particle-by-particle update
   DualVector<Value> psiV;
@@ -353,11 +354,26 @@ private:
 extern template class DiracDeterminantBatched<PlatformKind::OMPTARGET,
                                               QMCTraits::ValueType,
                                               QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+extern template class DiracDeterminantBatched<PlatformKind::OMPTARGET,
+                                              ValueAlias<float, QMCTraits::ValueType>,
+                                              QMCTraits::QTFull::ValueType>;
+#endif
 #if defined(ENABLE_CUDA) && defined(ENABLE_OFFLOAD)
 extern template class DiracDeterminantBatched<PlatformKind::CUDA, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+extern template class DiracDeterminantBatched<PlatformKind::CUDA,
+                                              ValueAlias<float, QMCTraits::ValueType>,
+                                              QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 #if defined(ENABLE_SYCL) && defined(ENABLE_OFFLOAD)
 extern template class DiracDeterminantBatched<PlatformKind::SYCL, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+extern template class DiracDeterminantBatched<PlatformKind::SYCL,
+                                              ValueAlias<float, QMCTraits::ValueType>,
+                                              QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 
 

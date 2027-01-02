@@ -69,6 +69,13 @@ protected:
   void resize(int nel, int morb);
 
 public:
+  using DetValue       = VT;
+  using DetGrad        = TinyVector<VT, DIM>;
+  using DetValueVector = Vector<VT>;
+  using DetValueMatrix = Matrix<VT>;
+  using DetGradVector  = Vector<DetGrad>;
+  using DetGradMatrix  = Matrix<DetGrad>;
+
   using ValueVector = SPOSet::ValueVector;
   using ValueMatrix = SPOSet::ValueMatrix;
   using GradVector  = SPOSet::GradVector;
@@ -244,27 +251,38 @@ public:
 
   void evaluateRatiosAlltoOne(ParticleSet& P, std::vector<ValueType>& ratios) override;
 
+  /// return for testing
 #ifndef NDEBUG
-  /// return  for testing
-  ValueMatrix& getPsiMinv() override { return psiM; }
+  ValueMatrix& getPsiMinv() override
 #else
-  ValueMatrix& getPsiMinv() { return psiM; }
+  ValueMatrix& getPsiMinv()
 #endif
+  {
+    if constexpr (std::is_same_v<VT, ValueType>)
+      return psiM;
+    else
+    {
+      psiMinv_dp_.resize(psiM.rows(), psiM.cols());
+      for (size_t i = 0; i < psiM.size(); ++i)
+        psiMinv_dp_.data()[i] = static_cast<ValueType>(psiM.data()[i]);
+      return psiMinv_dp_;
+    }
+  }
 
   /// psiM(j,i) \f$= \psi_j({\bf r}_i)\f$
-  ValueMatrix psiM_temp;
+  DetValueMatrix psiM_temp;
 
   /// inverse transpose of psiM(j,i) \f$= \psi_j({\bf r}_i)\f$
-  ValueMatrix psiM;
+  DetValueMatrix psiM;
 
   /// temporary container for testing
-  ValueMatrix psiMinv;
+  DetValueMatrix psiMinv;
 
   /// dpsiM(i,j) \f$= \nabla_i \psi_j({\bf r}_i)\f$
-  GradMatrix dpsiM;
+  DetGradMatrix dpsiM;
 
   /// d2psiM(i,j) \f$= \nabla_i^2 \psi_j({\bf r}_i)\f$
-  ValueMatrix d2psiM;
+  DetValueMatrix d2psiM;
 
   /// Used for force computations
   GradMatrix grad_source_psiM, grad_lapl_source_psiM;
@@ -275,13 +293,13 @@ public:
   HessMatrix grad_phi_alpha_Minv;
 
   /// value of single-particle orbital for particle-by-particle update
-  ValueVector psiV;
-  ValueVector dspin_psiV;
-  GradVector dpsiV;
-  ValueVector d2psiV;
+  DetValueVector psiV;
+  DetValueVector dspin_psiV;
+  DetGradVector dpsiV;
+  DetValueVector d2psiV;
 
   /// the row of up-to-date inverse matrix
-  ValueVector invRow;
+  DetValueVector invRow;
 
   /** row id correspond to the up-to-date invRow. [0 norb), invRow is ready; -1, invRow is not valid.
    *  This id is set after calling getInvRow indicating invRow has been prepared for the invRow_id row
@@ -291,10 +309,13 @@ public:
   int invRow_id;
 
   PsiValue curRatio;
-  ValueType* FirstAddressOfdV;
-  ValueType* LastAddressOfdV;
+  VT* FirstAddressOfdV;
+  VT* LastAddressOfdV;
 
 private:
+  /// host-precision cache for getPsiMinv() when VT != ValueType
+  ValueMatrix psiMinv_dp_;
+
   /// accelerator (delayed update + solver) engine
   AccelEngine<PL, VT, FPVT> accel_engine_;
 
@@ -305,7 +326,7 @@ private:
   const DetMatInvertor matrix_inverter_kind_;
 
   /// invert psiM or its copies
-  void invertPsiM(const ValueMatrix& logdetT, ValueMatrix& invMat);
+  void invertPsiM(const DetValueMatrix& logdetT, DetValueMatrix& invMat);
 
   /// Resize all temporary arrays required for force computation.
   void resizeScratchObjectsForIonDerivs();
@@ -315,11 +336,26 @@ private:
 };
 
 extern template class DiracDeterminant<>;
+#if !defined(MIXED_PRECISION)
+extern template class DiracDeterminant<PlatformKind::CPU,
+                                       ValueAlias<float, QMCTraits::ValueType>,
+                                       QMCTraits::QTFull::ValueType>;
+#endif
 #if defined(ENABLE_CUDA)
 extern template class DiracDeterminant<PlatformKind::CUDA, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+extern template class DiracDeterminant<PlatformKind::CUDA,
+                                       ValueAlias<float, QMCTraits::ValueType>,
+                                       QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 #if defined(ENABLE_SYCL)
 extern template class DiracDeterminant<PlatformKind::SYCL, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+extern template class DiracDeterminant<PlatformKind::SYCL,
+                                       ValueAlias<float, QMCTraits::ValueType>,
+                                       QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 
 } // namespace qmcplusplus

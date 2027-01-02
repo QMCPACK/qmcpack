@@ -104,16 +104,18 @@ void FakeSPO<T>::evaluateVGL(const ParticleSet& P, int iat, ValueVector& psi, Gr
   {
     for (int i = 0; i < 3; i++)
     {
-      psi[i]  = v[i];
-      dpsi[i] = gv[i];
+      psi[i]   = v[i];
+      dpsi[i]  = gv[i];
+      d2psi[i] = Value(0);
     }
   }
   else if (OrbitalSetSize == 4)
   {
     for (int i = 0; i < 4; i++)
     {
-      psi[i]  = v2(iat, i);
-      dpsi[i] = gv[i];
+      psi[i]   = v2(iat, i);
+      dpsi[i]  = gv[i];
+      d2psi[i] = Value(0);
     }
   }
 }
@@ -131,8 +133,9 @@ void FakeSPO<T>::evaluate_notranspose(const ParticleSet& P,
     for (int i = 0; i < 3; i++)
       for (int j = 0; j < 3; j++)
       {
-        logdet(j, i)  = a(i, j);
-        dlogdet[i][j] = gv[j] + Grad(i);
+        logdet(j, i)   = a(i, j);
+        dlogdet[i][j]  = gv[j] + Grad(i);
+        d2logdet(i, j) = Value(0);
       }
   }
   else if (OrbitalSetSize == 4)
@@ -140,8 +143,9 @@ void FakeSPO<T>::evaluate_notranspose(const ParticleSet& P,
     for (int i = 0; i < 4; i++)
       for (int j = 0; j < 4; j++)
       {
-        logdet(j, i)  = a2(i, j);
-        dlogdet[i][j] = gv[j] + Grad(i);
+        logdet(j, i)   = a2(i, j);
+        dlogdet[i][j]  = gv[j] + Grad(i);
+        d2logdet(i, j) = Value(0);
       }
   }
 }

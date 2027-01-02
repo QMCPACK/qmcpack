@@ -204,9 +204,10 @@ void SplineC2C<ST>::applyRotation(const ValueMatrix& rot_mat, bool use_stored_co
 }
 
 template<typename ST>
+template<typename VT>
 inline void SplineC2C<ST>::assign_v(const PointType& r,
                                     const vContainer_type& myV,
-                                    ValueVector& psi,
+                                    ValueVectorT<VT>& psi,
                                     int first,
                                     int last) const
 {
@@ -225,25 +226,39 @@ inline void SplineC2C<ST>::assign_v(const PointType& r,
     const ST val_r = myV[2 * j];
     const ST val_i = myV[2 * j + 1];
     omptarget::sincos(-(x * kx[j] + y * ky[j] + z * kz[j]), &s, &c);
-    psi[j] = ComplexT(val_r * c - val_i * s, val_i * c + val_r * s);
+    psi[j] = VT(val_r * c - val_i * s, val_i * c + val_r * s);
   }
 }
 
 template<typename ST>
-void SplineC2C<ST>::evaluateValue(const ParticleSet& P, const int iat, ValueVector& psi)
+template<typename VT>
+void SplineC2C<ST>::evaluateValueImpl(const ParticleSet& P, const int iat, ValueVectorT<VT>& psi)
 {
   const PointType& r = P.activeR(iat);
   PointType ru(prim_lattice_.toUnit_floor(r));
 
   SplineInst->evaluate_v(ru, myV);
-  assign_v(r, myV, psi, 0, psi.size());
+  assign_v<VT>(r, myV, psi, 0, psi.size());
 }
 
 template<typename ST>
-void SplineC2C<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
-                                      ValueVector& psi,
-                                      const ValueVector& psiinv,
-                                      std::vector<ValueType>& ratios)
+void SplineC2C<ST>::evaluateValue(const ParticleSet& P, const int iat, ValueVectorT<SPValue>& psi)
+{
+  evaluateValueImpl<SPValue>(P, iat, psi);
+}
+
+template<typename ST>
+void SplineC2C<ST>::evaluateValue(const ParticleSet& P, const int iat, ValueVectorT<DPValue>& psi)
+{
+  evaluateValueImpl<DPValue>(P, iat, psi);
+}
+
+template<typename ST>
+template<typename VT>
+void SplineC2C<ST>::evaluateDetRatiosImpl(const VirtualParticleSet& VP,
+                                          ValueVectorT<VT>& psi,
+                                          const ValueVectorT<VT>& psiinv,
+                                          std::vector<ValueType>& ratios)
 {
   if (!offload_mapper_)
   {
@@ -252,8 +267,8 @@ void SplineC2C<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
       const PointType& r = VP.activeR(iat);
       PointType ru(prim_lattice_.toUnit_floor(r));
       SplineInst->evaluate_v(ru, myV);
-      assign_v(r, myV, psi, 0, psi.size());
-      ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
+      assign_v<VT>(r, myV, psi, 0, psi.size());
+      ratios[iat] = static_cast<ValueType>(simd::dot(psi.data(), psiinv.data(), psi.size()));
     }
     return;
   }
@@ -262,7 +277,8 @@ void SplineC2C<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
   psiinv_pos_copy.resize(psiinv.size() + nVP * 3);
 
   // stage psiinv to psiinv_pos_copy
-  std::copy_n(psiinv.data(), psiinv.size(), psiinv_pos_copy.data());
+  for (size_t i = 0; i < psiinv.size(); ++i)
+    psiinv_pos_copy[i] = static_cast<ComplexT>(psiinv[i]);
 
   // pack particle positions
   auto* restrict pos_scratch = reinterpret_cast<ST*>(psiinv_pos_copy.data() + psiinv.size());
@@ -335,18 +351,38 @@ void SplineC2C<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
   // do the reduction manually
   for (int iat = 0; iat < nVP; ++iat)
   {
-    ratios[iat] = ComplexT(0);
+    ComplexT sum(0);
     for (int tid = 0; tid < NumTeams; tid++)
-      ratios[iat] += ratios_private[iat][tid];
+      sum += ratios_private[iat][tid];
+    ratios[iat] = static_cast<ValueType>(sum);
   }
 }
 
 template<typename ST>
-void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
-                                         const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-                                         const RefVector<ValueVector>& psi_list,
-                                         const std::vector<const ValueType*>& invRow_ptr_list,
-                                         std::vector<std::vector<ValueType>>& ratios_list) const
+void SplineC2C<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
+                                      ValueVectorT<SPValue>& psi,
+                                      const ValueVectorT<SPValue>& psiinv,
+                                      std::vector<ValueType>& ratios)
+{
+  evaluateDetRatiosImpl<SPValue>(VP, psi, psiinv, ratios);
+}
+
+template<typename ST>
+void SplineC2C<ST>::evaluateDetRatios(const VirtualParticleSet& VP,
+                                      ValueVectorT<DPValue>& psi,
+                                      const ValueVectorT<DPValue>& psiinv,
+                                      std::vector<ValueType>& ratios)
+{
+  evaluateDetRatiosImpl<DPValue>(VP, psi, psiinv, ratios);
+}
+
+template<typename ST>
+template<typename VT>
+void SplineC2C<ST>::mw_evaluateDetRatiosImpl(const RefVectorWithLeader<SPOSet>& spo_list,
+                                             const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                             const RefVector<ValueVectorT<VT>>& psi_list,
+                                             const std::vector<const VT*>& invRow_ptr_list,
+                                             std::vector<std::vector<ValueType>>& ratios_list) const
 {
   if (!offload_mapper_)
   {
@@ -368,18 +404,18 @@ void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
   for (const VirtualParticleSet& VP : vp_list)
     mw_nVP += VP.getTotalNum();
 
-  const size_t packed_size = nw * sizeof(ValueType*) + mw_nVP * (6 * sizeof(ST) + sizeof(int));
+  const size_t packed_size = nw * sizeof(VT*) + mw_nVP * (6 * sizeof(ST) + sizeof(int));
   det_ratios_buffer_H2D.resize(packed_size);
 
   // pack invRow_ptr_list to det_ratios_buffer_H2D
-  Vector<const ValueType*> ptr_buffer(reinterpret_cast<const ValueType**>(det_ratios_buffer_H2D.data()), nw);
+  Vector<const VT*> ptr_buffer(reinterpret_cast<const VT**>(det_ratios_buffer_H2D.data()), nw);
   for (size_t iw = 0; iw < nw; iw++)
     ptr_buffer[iw] = invRow_ptr_list[iw];
 
   // pack particle positions
-  auto* pos_ptr = reinterpret_cast<ST*>(det_ratios_buffer_H2D.data() + nw * sizeof(ValueType*));
+  auto* pos_ptr = reinterpret_cast<ST*>(det_ratios_buffer_H2D.data() + nw * sizeof(VT*));
   auto* ref_id_ptr =
-      reinterpret_cast<int*>(det_ratios_buffer_H2D.data() + nw * sizeof(ValueType*) + mw_nVP * 6 * sizeof(ST));
+      reinterpret_cast<int*>(det_ratios_buffer_H2D.data() + nw * sizeof(VT*) + mw_nVP * 6 * sizeof(ST));
   size_t iVP = 0;
   for (size_t iw = 0; iw < nw; iw++)
   {
@@ -421,7 +457,7 @@ void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
     det_ratios_buffer_H2D.updateTo();
 
     {
-      auto* pos_scratch = reinterpret_cast<ST*>(buffer_H2D_ptr + nw * sizeof(ValueType*));
+      auto* pos_scratch = reinterpret_cast<ST*>(buffer_H2D_ptr + nw * sizeof(VT*));
       // pos_scratch offset 3 skips r[3] and points to ru[3]
       offload_mapper_->mw_evaluate_v(mw_nVP, pos_scratch + 3, 6, offload_scratch_ptr, spline_padded_size);
     }
@@ -436,9 +472,9 @@ void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
 
         auto* restrict offload_scratch_iat_ptr = offload_scratch_ptr + spline_padded_size * iat;
         auto* restrict psi_iat_ptr             = results_scratch_ptr + sposet_padded_size * iat;
-        auto* ref_id_ptr = reinterpret_cast<int*>(buffer_H2D_ptr + nw * sizeof(ValueType*) + mw_nVP * 6 * sizeof(ST));
-        auto* restrict psiinv_ptr  = reinterpret_cast<const ValueType**>(buffer_H2D_ptr)[ref_id_ptr[iat]];
-        auto* restrict pos_scratch = reinterpret_cast<ST*>(buffer_H2D_ptr + nw * sizeof(ValueType*));
+        auto* ref_id_ptr = reinterpret_cast<int*>(buffer_H2D_ptr + nw * sizeof(VT*) + mw_nVP * 6 * sizeof(ST));
+        auto* restrict psiinv_ptr  = reinterpret_cast<const VT**>(buffer_H2D_ptr)[ref_id_ptr[iat]];
+        auto* restrict pos_scratch = reinterpret_cast<ST*>(buffer_H2D_ptr + nw * sizeof(VT*));
 
         const size_t first_cplx = first / 2;
         const size_t last_cplx  = omptarget::min(last / 2, orb_size);
@@ -450,7 +486,7 @@ void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
         ComplexT sum(0);
         PRAGMA_OFFLOAD("omp parallel for simd reduction(+:sum)")
         for (int i = first_cplx; i < last_cplx; i++)
-          sum += psi_iat_ptr[i] * psiinv_ptr[i];
+          sum += psi_iat_ptr[i] * ComplexT(static_cast<ST>(psiinv_ptr[i].real()), static_cast<ST>(psiinv_ptr[i].imag()));
         ratios_private_ptr[iat * NumTeams + team_id] = sum;
       }
   }
@@ -462,18 +498,40 @@ void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_
     auto& ratios = ratios_list[iw];
     for (size_t iat = 0; iat < ratios.size(); iat++, iVP++)
     {
-      ratios[iat] = ComplexT(0);
+      ComplexT sum(0);
       for (int tid = 0; tid < NumTeams; ++tid)
-        ratios[iat] += mw_ratios_private[iVP][tid];
+        sum += mw_ratios_private[iVP][tid];
+      ratios[iat] = static_cast<ValueType>(sum);
     }
   }
 }
 
 template<typename ST>
+void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
+                                         const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                         const RefVector<ValueVectorT<SPValue>>& psi_list,
+                                         const std::vector<const SPValue*>& invRow_ptr_list,
+                                         std::vector<std::vector<ValueType>>& ratios_list) const
+{
+  mw_evaluateDetRatiosImpl<SPValue>(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
+}
+
+template<typename ST>
+void SplineC2C<ST>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSet>& spo_list,
+                                         const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                         const RefVector<ValueVectorT<DPValue>>& psi_list,
+                                         const std::vector<const DPValue*>& invRow_ptr_list,
+                                         std::vector<std::vector<ValueType>>& ratios_list) const
+{
+  mw_evaluateDetRatiosImpl<DPValue>(spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
+}
+
+template<typename ST>
+template<typename VT>
 inline void SplineC2C<ST>::assign_vgl(const PointType& r,
-                                      ValueVector& psi,
-                                      GradVector& dpsi,
-                                      ValueVector& d2psi,
+                                      ValueVectorT<VT>& psi,
+                                      GradVectorT<VT>& dpsi,
+                                      ValueVectorT<VT>& d2psi,
                                       int first,
                                       int last) const
 {
@@ -542,16 +600,20 @@ inline void SplineC2C<ST>::assign_vgl(const PointType& r,
     const ST lcart_i = SymTrace(h00[ji], h01[ji], h02[ji], h11[ji], h12[ji], h22[ji], symGG);
     const ST lap_r   = lcart_r + mKK[j] * val_r + two * (kX * dX_i + kY * dY_i + kZ * dZ_i);
     const ST lap_i   = lcart_i + mKK[j] * val_i - two * (kX * dX_r + kY * dY_r + kZ * dZ_r);
-    psi[j]           = ComplexT(c * val_r - s * val_i, c * val_i + s * val_r);
-    dpsi[j][0]       = ComplexT(c * gX_r - s * gX_i, c * gX_i + s * gX_r);
-    dpsi[j][1]       = ComplexT(c * gY_r - s * gY_i, c * gY_i + s * gY_r);
-    dpsi[j][2]       = ComplexT(c * gZ_r - s * gZ_i, c * gZ_i + s * gZ_r);
-    d2psi[j]         = ComplexT(c * lap_r - s * lap_i, c * lap_i + s * lap_r);
+    psi[j]           = VT(c * val_r - s * val_i, c * val_i + s * val_r);
+    dpsi[j][0]       = VT(c * gX_r - s * gX_i, c * gX_i + s * gX_r);
+    dpsi[j][1]       = VT(c * gY_r - s * gY_i, c * gY_i + s * gY_r);
+    dpsi[j][2]       = VT(c * gZ_r - s * gZ_i, c * gZ_i + s * gZ_r);
+    d2psi[j]         = VT(c * lap_r - s * lap_i, c * lap_i + s * lap_r);
   }
 }
 
 template<typename ST>
-inline void SplineC2C<ST>::assign_vgl_from_l(const PointType& r, ValueVector& psi, GradVector& dpsi, ValueVector& d2psi)
+template<typename VT>
+inline void SplineC2C<ST>::assign_vgl_from_l(const PointType& r,
+                                             ValueVectorT<VT>& psi,
+                                             GradVectorT<VT>& dpsi,
+                                             ValueVectorT<VT>& d2psi)
 {
   constexpr ST two(2);
   const ST x = r[0], y = r[1], z = r[2];
@@ -602,20 +664,21 @@ inline void SplineC2C<ST>::assign_vgl_from_l(const PointType& r, ValueVector& ps
     const ST lap_r = myL[jr] + mKK[j] * val_r + two * (kX * dX_i + kY * dY_i + kZ * dZ_i);
     const ST lap_i = myL[ji] + mKK[j] * val_i - two * (kX * dX_r + kY * dY_r + kZ * dZ_r);
 
-    psi[j]     = ComplexT(c * val_r - s * val_i, c * val_i + s * val_r);
-    dpsi[j][0] = ComplexT(c * gX_r - s * gX_i, c * gX_i + s * gX_r);
-    dpsi[j][1] = ComplexT(c * gY_r - s * gY_i, c * gY_i + s * gY_r);
-    dpsi[j][2] = ComplexT(c * gZ_r - s * gZ_i, c * gZ_i + s * gZ_r);
-    d2psi[j]   = ComplexT(c * lap_r - s * lap_i, c * lap_i + s * lap_r);
+    psi[j]     = VT(c * val_r - s * val_i, c * val_i + s * val_r);
+    dpsi[j][0] = VT(c * gX_r - s * gX_i, c * gX_i + s * gX_r);
+    dpsi[j][1] = VT(c * gY_r - s * gY_i, c * gY_i + s * gY_r);
+    dpsi[j][2] = VT(c * gZ_r - s * gZ_i, c * gZ_i + s * gZ_r);
+    d2psi[j]   = VT(c * lap_r - s * lap_i, c * lap_i + s * lap_r);
   }
 }
 
 template<typename ST>
-void SplineC2C<ST>::evaluateVGL(const ParticleSet& P,
-                                const int iat,
-                                ValueVector& psi,
-                                GradVector& dpsi,
-                                ValueVector& d2psi)
+template<typename VT>
+void SplineC2C<ST>::evaluateVGLImpl(const ParticleSet& P,
+                                    const int iat,
+                                    ValueVectorT<VT>& psi,
+                                    GradVectorT<VT>& dpsi,
+                                    ValueVectorT<VT>& d2psi)
 {
   if (!offload_mapper_)
   {
@@ -623,7 +686,7 @@ void SplineC2C<ST>::evaluateVGL(const ParticleSet& P,
     PointType ru(prim_lattice_.toUnit_floor(r));
 
     SplineInst->evaluate_vgh(ru, myV, myG, myH);
-    assign_vgl(r, psi, dpsi, d2psi, 0, psi.size());
+    assign_vgl<VT>(r, psi, dpsi, d2psi, 0, psi.size());
     return;
   }
 
@@ -699,21 +762,42 @@ void SplineC2C<ST>::evaluateVGL(const ParticleSet& P,
 
   for (size_t i = 0; i < orb_size; i++)
   {
-    psi[i]     = results_scratch[i];
-    dpsi[i][0] = results_scratch[i + sposet_padded_size];
-    dpsi[i][1] = results_scratch[i + sposet_padded_size * 2];
-    dpsi[i][2] = results_scratch[i + sposet_padded_size * 3];
-    d2psi[i]   = results_scratch[i + sposet_padded_size * 4];
+    psi[i]     = static_cast<VT>(results_scratch[i]);
+    dpsi[i][0] = static_cast<VT>(results_scratch[i + sposet_padded_size]);
+    dpsi[i][1] = static_cast<VT>(results_scratch[i + sposet_padded_size * 2]);
+    dpsi[i][2] = static_cast<VT>(results_scratch[i + sposet_padded_size * 3]);
+    d2psi[i]   = static_cast<VT>(results_scratch[i + sposet_padded_size * 4]);
   }
 }
 
 template<typename ST>
+void SplineC2C<ST>::evaluateVGL(const ParticleSet& P,
+                                const int iat,
+                                ValueVectorT<SPValue>& psi,
+                                GradVectorT<SPValue>& dpsi,
+                                ValueVectorT<SPValue>& d2psi)
+{
+  evaluateVGLImpl<SPValue>(P, iat, psi, dpsi, d2psi);
+}
+
+template<typename ST>
+void SplineC2C<ST>::evaluateVGL(const ParticleSet& P,
+                                const int iat,
+                                ValueVectorT<DPValue>& psi,
+                                GradVectorT<DPValue>& dpsi,
+                                ValueVectorT<DPValue>& d2psi)
+{
+  evaluateVGLImpl<DPValue>(P, iat, psi, dpsi, d2psi);
+}
+
+template<typename ST>
+template<typename VT>
 void SplineC2C<ST>::evaluateVGLMultiPos(const Vector<ST, OffloadPinnedAllocator<ST>>& multi_pos,
                                         Vector<ST, OffloadPinnedAllocator<ST>>& offload_scratch,
                                         Vector<ComplexT, OffloadPinnedAllocator<ComplexT>>& results_scratch,
-                                        const RefVector<ValueVector>& psi_v_list,
-                                        const RefVector<GradVector>& dpsi_v_list,
-                                        const RefVector<ValueVector>& d2psi_v_list) const
+                                        const RefVector<ValueVectorT<VT>>& psi_v_list,
+                                        const RefVector<GradVectorT<VT>>& dpsi_v_list,
+                                        const RefVector<ValueVectorT<VT>>& d2psi_v_list) const
 {
   const size_t num_pos          = psi_v_list.size();
   const size_t ChunkSizePerTeam = 512;
@@ -786,27 +870,28 @@ void SplineC2C<ST>::evaluateVGLMultiPos(const Vector<ST, OffloadPinnedAllocator<
   for (int iw = 0; iw < num_pos; ++iw)
   {
     auto* restrict results_iw_ptr = results_scratch_ptr + sposet_padded_size * iw * 5;
-    ValueVector& psi_v(psi_v_list[iw]);
-    GradVector& dpsi_v(dpsi_v_list[iw]);
-    ValueVector& d2psi_v(d2psi_v_list[iw]);
+    ValueVectorT<VT>& psi_v(psi_v_list[iw]);
+    GradVectorT<VT>& dpsi_v(dpsi_v_list[iw]);
+    ValueVectorT<VT>& d2psi_v(d2psi_v_list[iw]);
     for (size_t i = 0; i < orb_size; i++)
     {
-      psi_v[i]     = results_iw_ptr[i];
-      dpsi_v[i][0] = results_iw_ptr[i + sposet_padded_size];
-      dpsi_v[i][1] = results_iw_ptr[i + sposet_padded_size * 2];
-      dpsi_v[i][2] = results_iw_ptr[i + sposet_padded_size * 3];
-      d2psi_v[i]   = results_iw_ptr[i + sposet_padded_size * 4];
+      psi_v[i]     = static_cast<VT>(results_iw_ptr[i]);
+      dpsi_v[i][0] = static_cast<VT>(results_iw_ptr[i + sposet_padded_size]);
+      dpsi_v[i][1] = static_cast<VT>(results_iw_ptr[i + sposet_padded_size * 2]);
+      dpsi_v[i][2] = static_cast<VT>(results_iw_ptr[i + sposet_padded_size * 3]);
+      d2psi_v[i]   = static_cast<VT>(results_iw_ptr[i + sposet_padded_size * 4]);
     }
   }
 }
 
 template<typename ST>
-void SplineC2C<ST>::mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
-                                   const RefVectorWithLeader<ParticleSet>& P_list,
-                                   int iat,
-                                   const RefVector<ValueVector>& psi_v_list,
-                                   const RefVector<GradVector>& dpsi_v_list,
-                                   const RefVector<ValueVector>& d2psi_v_list) const
+template<typename VT>
+void SplineC2C<ST>::mw_evaluateVGLImpl(const RefVectorWithLeader<SPOSet>& sa_list,
+                                       const RefVectorWithLeader<ParticleSet>& P_list,
+                                       int iat,
+                                       const RefVector<ValueVectorT<VT>>& psi_v_list,
+                                       const RefVector<GradVectorT<VT>>& dpsi_v_list,
+                                       const RefVector<ValueVectorT<VT>>& d2psi_v_list) const
 {
   if (!offload_mapper_)
   {
@@ -836,18 +921,41 @@ void SplineC2C<ST>::mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
     mw_pos_copy[iw * 6 + 5] = ru[2];
   }
 
-  phi_leader.evaluateVGLMultiPos(mw_pos_copy, mw_offload_scratch, mw_results_scratch, psi_v_list, dpsi_v_list,
-                                 d2psi_v_list);
+  phi_leader.template evaluateVGLMultiPos<VT>(mw_pos_copy, mw_offload_scratch, mw_results_scratch, psi_v_list,
+                                              dpsi_v_list, d2psi_v_list);
 }
 
 template<typename ST>
-void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
-                                                   const RefVectorWithLeader<ParticleSet>& P_list,
-                                                   int iat,
-                                                   const std::vector<const ValueType*>& invRow_ptr_list,
-                                                   OffloadMWVGLArray& phi_vgl_v,
-                                                   std::vector<ValueType>& ratios,
-                                                   std::vector<GradType>& grads) const
+void SplineC2C<ST>::mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
+                                   const RefVectorWithLeader<ParticleSet>& P_list,
+                                   int iat,
+                                   const RefVector<ValueVectorT<SPValue>>& psi_v_list,
+                                   const RefVector<GradVectorT<SPValue>>& dpsi_v_list,
+                                   const RefVector<ValueVectorT<SPValue>>& d2psi_v_list) const
+{
+  mw_evaluateVGLImpl<SPValue>(sa_list, P_list, iat, psi_v_list, dpsi_v_list, d2psi_v_list);
+}
+
+template<typename ST>
+void SplineC2C<ST>::mw_evaluateVGL(const RefVectorWithLeader<SPOSet>& sa_list,
+                                   const RefVectorWithLeader<ParticleSet>& P_list,
+                                   int iat,
+                                   const RefVector<ValueVectorT<DPValue>>& psi_v_list,
+                                   const RefVector<GradVectorT<DPValue>>& dpsi_v_list,
+                                   const RefVector<ValueVectorT<DPValue>>& d2psi_v_list) const
+{
+  mw_evaluateVGLImpl<DPValue>(sa_list, P_list, iat, psi_v_list, dpsi_v_list, d2psi_v_list);
+}
+
+template<typename ST>
+template<typename VT>
+void SplineC2C<ST>::mw_evaluateVGLandDetRatioGradsImpl(const RefVectorWithLeader<SPOSet>& spo_list,
+                                                       const RefVectorWithLeader<ParticleSet>& P_list,
+                                                       int iat,
+                                                       const std::vector<const VT*>& invRow_ptr_list,
+                                                       OffloadMWVGLArrayT<VT>& phi_vgl_v,
+                                                       std::vector<VT>& ratios,
+                                                       std::vector<GradTypeT<VT>>& grads) const
 {
   if (!offload_mapper_)
   {
@@ -863,7 +971,7 @@ void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
   auto& mw_offload_scratch = mw_mem.mw_offload_scratch;
   auto& mw_results_scratch = mw_mem.mw_results_scratch;
   const int nwalkers       = spo_list.size();
-  buffer_H2D.resize(nwalkers, sizeof(ST) * 6 + sizeof(ValueType*));
+  buffer_H2D.resize(nwalkers, sizeof(ST) * 6 + sizeof(VT*));
 
   // pack particle positions and invRow pointers.
   for (int iw = 0; iw < nwalkers; ++iw)
@@ -879,7 +987,7 @@ void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
     pos_copy[4] = ru[1];
     pos_copy[5] = ru[2];
 
-    auto& invRow_ptr = *reinterpret_cast<const ValueType**>(buffer_H2D[iw] + sizeof(ST) * 6);
+    auto& invRow_ptr = *reinterpret_cast<const VT**>(buffer_H2D[iw] + sizeof(ST) * 6);
     invRow_ptr       = invRow_ptr_list[iw];
   }
 
@@ -934,7 +1042,7 @@ void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
         auto* restrict psi_iw_ptr             = results_scratch_ptr + sposet_padded_size * iw * 5;
         const auto* restrict pos_iw_ptr       = reinterpret_cast<ST*>(buffer_H2D_ptr + buffer_H2D_stride * iw);
         const auto* restrict invRow_iw_ptr =
-            *reinterpret_cast<ValueType**>(buffer_H2D_ptr + buffer_H2D_stride * iw + sizeof(ST) * 6);
+            *reinterpret_cast<const VT**>(buffer_H2D_ptr + buffer_H2D_stride * iw + sizeof(ST) * 6);
 
         const ST G[9]      = {prim_lattice_G_ptr[0], prim_lattice_G_ptr[1], prim_lattice_G_ptr[2],
                               prim_lattice_G_ptr[3], prim_lattice_G_ptr[4], prim_lattice_G_ptr[5],
@@ -962,32 +1070,34 @@ void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
           C2C::assign_vgl(pos_iw_ptr[0], pos_iw_ptr[1], pos_iw_ptr[2], psi_iw_ptr, sposet_padded_size, mKK_ptr,
                           offload_scratch_iw_ptr, spline_padded_size, G, myKcart_ptr, myKcart_padded_size, index);
 
-        ValueType* restrict psi    = psi_iw_ptr;
-        ValueType* restrict dpsi_x = psi_iw_ptr + sposet_padded_size;
-        ValueType* restrict dpsi_y = psi_iw_ptr + sposet_padded_size * 2;
-        ValueType* restrict dpsi_z = psi_iw_ptr + sposet_padded_size * 3;
-        ValueType* restrict d2psi  = psi_iw_ptr + sposet_padded_size * 4;
+        ComplexT* restrict psi    = psi_iw_ptr;
+        ComplexT* restrict dpsi_x = psi_iw_ptr + sposet_padded_size;
+        ComplexT* restrict dpsi_y = psi_iw_ptr + sposet_padded_size * 2;
+        ComplexT* restrict dpsi_z = psi_iw_ptr + sposet_padded_size * 3;
+        ComplexT* restrict d2psi  = psi_iw_ptr + sposet_padded_size * 4;
 
-        ValueType* restrict out_phi    = phi_vgl_ptr + iw * orb_size;
-        ValueType* restrict out_dphi_x = out_phi + phi_vgl_stride;
-        ValueType* restrict out_dphi_y = out_dphi_x + phi_vgl_stride;
-        ValueType* restrict out_dphi_z = out_dphi_y + phi_vgl_stride;
-        ValueType* restrict out_d2phi  = out_dphi_z + phi_vgl_stride;
+        VT* restrict out_phi    = phi_vgl_ptr + iw * orb_size;
+        VT* restrict out_dphi_x = out_phi + phi_vgl_stride;
+        VT* restrict out_dphi_y = out_dphi_x + phi_vgl_stride;
+        VT* restrict out_dphi_z = out_dphi_y + phi_vgl_stride;
+        VT* restrict out_d2phi  = out_dphi_z + phi_vgl_stride;
 
-        ValueType ratio(0), grad_x(0), grad_y(0), grad_z(0);
+        using VTReal = RealAlias<VT>;
+        ComplexT ratio(0), grad_x(0), grad_y(0), grad_z(0);
         PRAGMA_OFFLOAD("omp parallel for reduction(+: ratio, grad_x, grad_y, grad_z)")
         for (int j = first_cplx; j < last_cplx; j++)
         {
-          out_phi[j]    = psi[j];
-          out_dphi_x[j] = dpsi_x[j];
-          out_dphi_y[j] = dpsi_y[j];
-          out_dphi_z[j] = dpsi_z[j];
-          out_d2phi[j]  = d2psi[j];
+          out_phi[j]    = VT(static_cast<VTReal>(psi[j].real()), static_cast<VTReal>(psi[j].imag()));
+          out_dphi_x[j] = VT(static_cast<VTReal>(dpsi_x[j].real()), static_cast<VTReal>(dpsi_x[j].imag()));
+          out_dphi_y[j] = VT(static_cast<VTReal>(dpsi_y[j].real()), static_cast<VTReal>(dpsi_y[j].imag()));
+          out_dphi_z[j] = VT(static_cast<VTReal>(dpsi_z[j].real()), static_cast<VTReal>(dpsi_z[j].imag()));
+          out_d2phi[j]  = VT(static_cast<VTReal>(d2psi[j].real()), static_cast<VTReal>(d2psi[j].imag()));
 
-          ratio += psi[j] * invRow_iw_ptr[j];
-          grad_x += dpsi_x[j] * invRow_iw_ptr[j];
-          grad_y += dpsi_y[j] * invRow_iw_ptr[j];
-          grad_z += dpsi_z[j] * invRow_iw_ptr[j];
+          const ComplexT inv_val(static_cast<ST>(invRow_iw_ptr[j].real()), static_cast<ST>(invRow_iw_ptr[j].imag()));
+          ratio += psi[j] * inv_val;
+          grad_x += dpsi_x[j] * inv_val;
+          grad_y += dpsi_y[j] * inv_val;
+          grad_z += dpsi_z[j] * inv_val;
         }
 
         rg_private_ptr[(iw * NumTeams + team_id) * 4]     = ratio;
@@ -999,20 +1109,45 @@ void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPO
 
   for (int iw = 0; iw < num_pos; iw++)
   {
-    ValueType ratio(0);
+    ComplexT ratio(0);
     for (int team_id = 0; team_id < NumTeams; team_id++)
       ratio += rg_private[iw][team_id * 4];
-    ratios[iw] = ratio;
+    ratios[iw] = static_cast<VT>(ratio);
 
-    ValueType grad_x(0), grad_y(0), grad_z(0);
+    ComplexT grad_x(0), grad_y(0), grad_z(0);
     for (int team_id = 0; team_id < NumTeams; team_id++)
     {
       grad_x += rg_private[iw][team_id * 4 + 1];
       grad_y += rg_private[iw][team_id * 4 + 2];
       grad_z += rg_private[iw][team_id * 4 + 3];
     }
-    grads[iw] = GradType{grad_x / ratio, grad_y / ratio, grad_z / ratio};
+    grads[iw] = GradTypeT<VT>{static_cast<VT>(grad_x / ratio), static_cast<VT>(grad_y / ratio),
+                              static_cast<VT>(grad_z / ratio)};
   }
+}
+
+template<typename ST>
+void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
+                                                   const RefVectorWithLeader<ParticleSet>& P_list,
+                                                   int iat,
+                                                   const std::vector<const SPValue*>& invRow_ptr_list,
+                                                   OffloadMWVGLArrayT<SPValue>& phi_vgl_v,
+                                                   std::vector<SPValue>& ratios,
+                                                   std::vector<GradTypeT<SPValue>>& grads) const
+{
+  mw_evaluateVGLandDetRatioGradsImpl<SPValue>(spo_list, P_list, iat, invRow_ptr_list, phi_vgl_v, ratios, grads);
+}
+
+template<typename ST>
+void SplineC2C<ST>::mw_evaluateVGLandDetRatioGrads(const RefVectorWithLeader<SPOSet>& spo_list,
+                                                   const RefVectorWithLeader<ParticleSet>& P_list,
+                                                   int iat,
+                                                   const std::vector<const DPValue*>& invRow_ptr_list,
+                                                   OffloadMWVGLArrayT<DPValue>& phi_vgl_v,
+                                                   std::vector<DPValue>& ratios,
+                                                   std::vector<GradTypeT<DPValue>>& grads) const
+{
+  mw_evaluateVGLandDetRatioGradsImpl<DPValue>(spo_list, P_list, iat, invRow_ptr_list, phi_vgl_v, ratios, grads);
 }
 template<typename ST>
 void SplineC2C<ST>::assign_vgh(const PointType& r,
@@ -1397,12 +1532,13 @@ void SplineC2C<ST>::evaluateVGHGH(const ParticleSet& P,
 }
 
 template<typename ST>
-void SplineC2C<ST>::evaluate_notranspose(const ParticleSet& P,
-                                         int first,
-                                         int last,
-                                         ValueMatrix& logdet,
-                                         GradMatrix& dlogdet,
-                                         ValueMatrix& d2logdet)
+template<typename VT>
+void SplineC2C<ST>::evaluate_notranspose_impl(const ParticleSet& P,
+                                              int first,
+                                              int last,
+                                              ValueMatrixT<VT>& logdet,
+                                              GradMatrixT<VT>& dlogdet,
+                                              ValueMatrixT<VT>& d2logdet)
 {
   if (!offload_mapper_)
   {
@@ -1414,12 +1550,12 @@ void SplineC2C<ST>::evaluate_notranspose(const ParticleSet& P,
   const int block_size = 16;
 
   // reference vectors refer to the rows of matrices
-  std::vector<ValueVector> multi_psi_v;
-  std::vector<GradVector> multi_dpsi_v;
-  std::vector<ValueVector> multi_d2psi_v;
-  RefVector<ValueVector> psi_v_list;
-  RefVector<GradVector> dpsi_v_list;
-  RefVector<ValueVector> d2psi_v_list;
+  std::vector<ValueVectorT<VT>> multi_psi_v;
+  std::vector<GradVectorT<VT>> multi_dpsi_v;
+  std::vector<ValueVectorT<VT>> multi_d2psi_v;
+  RefVector<ValueVectorT<VT>> psi_v_list;
+  RefVector<GradVectorT<VT>> dpsi_v_list;
+  RefVector<ValueVectorT<VT>> d2psi_v_list;
 
   multi_psi_v.reserve(block_size);
   multi_dpsi_v.reserve(block_size);
@@ -1460,11 +1596,71 @@ void SplineC2C<ST>::evaluate_notranspose(const ParticleSet& P,
       d2psi_v_list.push_back(multi_d2psi_v[ipos]);
     }
 
-    evaluateVGLMultiPos(multi_pos_copy, offload_scratch, results_scratch, psi_v_list, dpsi_v_list, d2psi_v_list);
+    evaluateVGLMultiPos<VT>(multi_pos_copy, offload_scratch, results_scratch, psi_v_list, dpsi_v_list, d2psi_v_list);
   }
+}
+
+template<typename ST>
+void SplineC2C<ST>::evaluate_notranspose(const ParticleSet& P,
+                                         int first,
+                                         int last,
+                                         ValueMatrixT<SPValue>& logdet,
+                                         GradMatrixT<SPValue>& dlogdet,
+                                         ValueMatrixT<SPValue>& d2logdet)
+{
+  evaluate_notranspose_impl<SPValue>(P, first, last, logdet, dlogdet, d2logdet);
+}
+
+template<typename ST>
+void SplineC2C<ST>::evaluate_notranspose(const ParticleSet& P,
+                                         int first,
+                                         int last,
+                                         ValueMatrixT<DPValue>& logdet,
+                                         GradMatrixT<DPValue>& dlogdet,
+                                         ValueMatrixT<DPValue>& d2logdet)
+{
+  evaluate_notranspose_impl<DPValue>(P, first, last, logdet, dlogdet, d2logdet);
 }
 
 template class SplineC2C<float>;
 template class SplineC2C<double>;
+
+template void SplineC2C<float>::assign_v<std::complex<float>>(const PointType&,
+                                                              const vContainer_type&,
+                                                              ValueVectorT<std::complex<float>>&,
+                                                              int,
+                                                              int) const;
+template void SplineC2C<float>::assign_v<std::complex<double>>(const PointType&,
+                                                               const vContainer_type&,
+                                                               ValueVectorT<std::complex<double>>&,
+                                                               int,
+                                                               int) const;
+template void SplineC2C<double>::assign_v<std::complex<float>>(const PointType&,
+                                                               const vContainer_type&,
+                                                               ValueVectorT<std::complex<float>>&,
+                                                               int,
+                                                               int) const;
+template void SplineC2C<double>::assign_v<std::complex<double>>(const PointType&,
+                                                                const vContainer_type&,
+                                                                ValueVectorT<std::complex<double>>&,
+                                                                int,
+                                                                int) const;
+
+template void SplineC2C<float>::assign_vgl_from_l<std::complex<float>>(const PointType&,
+                                                                       ValueVectorT<std::complex<float>>&,
+                                                                       GradVectorT<std::complex<float>>&,
+                                                                       ValueVectorT<std::complex<float>>&);
+template void SplineC2C<float>::assign_vgl_from_l<std::complex<double>>(const PointType&,
+                                                                        ValueVectorT<std::complex<double>>&,
+                                                                        GradVectorT<std::complex<double>>&,
+                                                                        ValueVectorT<std::complex<double>>&);
+template void SplineC2C<double>::assign_vgl_from_l<std::complex<float>>(const PointType&,
+                                                                        ValueVectorT<std::complex<float>>&,
+                                                                        GradVectorT<std::complex<float>>&,
+                                                                        ValueVectorT<std::complex<float>>&);
+template void SplineC2C<double>::assign_vgl_from_l<std::complex<double>>(const PointType&,
+                                                                         ValueVectorT<std::complex<double>>&,
+                                                                         GradVectorT<std::complex<double>>&,
+                                                                         ValueVectorT<std::complex<double>>&);
 
 } // namespace qmcplusplus

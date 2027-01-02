@@ -299,11 +299,17 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
   std::string matrix_inverter;
   std::string use_batch;
   std::string useGPU;
+  std::string precision;
   int delay_rank(0);
 
   OhmmsAttributeSet sdAttrib;
   sdAttrib.add(delay_rank, "delay_rank");
   sdAttrib.add(matrix_inverter, "matrix_inverter", {"gpu", "host"});
+#if defined(MIXED_PRECISION)
+  sdAttrib.add(precision, "precision", {"fp32", "fp64"});
+#else
+  sdAttrib.add(precision, "precision", {"fp64", "fp32"});
+#endif
 #if defined(ENABLE_OFFLOAD)
   sdAttrib.add(use_batch, "batch", {"yes", "no"});
 #else
@@ -422,75 +428,92 @@ std::unique_ptr<DiracDeterminantBase> SlaterDetBuilder::putDeterminant(
     if (matrix_inverter_kind == DetMatInvertor::HOST)
       app_summary() << "      Matrix inversion running on host." << std::endl;
 
-    if (use_batch == "yes")
-    {
-      app_summary() << "      Using walker batching." << std::endl;
+#if defined(MIXED_PRECISION)
+    if (precision == "fp64")
+      app_log() << "      MIXED_PRECISION=1 Overwriting determinant precision to fp32." << std::endl;
+    const bool use_single = true;
+#else
+    const bool use_single = (precision == "fp32");
+#endif
+    app_summary() << "      Using " << (use_single ? "fp32" : "fp64") << " precision determinant." << std::endl;
+
+    auto make_det_with_precision = [&](auto tag) -> std::unique_ptr<DiracDeterminantBase> {
+      using DetVT = decltype(tag);
+      if (use_batch == "yes")
+      {
+        app_summary() << "      Using walker batching." << std::endl;
 
 #if defined(ENABLE_CUDA) && defined(ENABLE_OFFLOAD)
-      if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::CUDA)
-      {
-        app_summary() << "      Running on a GPU via CUDA/HIP acceleration and OpenMP offload." << std::endl;
-        adet =
-            std::make_unique<DiracDeterminantBatched<PlatformKind::CUDA, QMCTraits::ValueType,
-                                                     QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex, lastIndex,
-                                                                                    delay_rank, matrix_inverter_kind);
-      }
-      else
+        if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::CUDA)
+        {
+          app_summary() << "      Running on a GPU via CUDA/HIP acceleration and OpenMP offload." << std::endl;
+          return std::make_unique<
+              DiracDeterminantBatched<PlatformKind::CUDA, DetVT, QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex,
+                                                                                                lastIndex, delay_rank,
+                                                                                                matrix_inverter_kind);
+        }
+        else
 #endif
 #if defined(ENABLE_SYCL) && defined(ENABLE_OFFLOAD)
-          if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::SYCL)
-      {
-        app_summary() << "      Running on a GPU via SYCL acceleration and OpenMP offload." << std::endl;
-        adet =
-            std::make_unique<DiracDeterminantBatched<PlatformKind::SYCL, QMCTraits::ValueType,
-                                                     QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex, lastIndex,
-                                                                                    delay_rank, matrix_inverter_kind);
-      }
-      else
+            if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::SYCL)
+        {
+          app_summary() << "      Running on a GPU via SYCL acceleration and OpenMP offload." << std::endl;
+          return std::make_unique<
+              DiracDeterminantBatched<PlatformKind::SYCL, DetVT, QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex,
+                                                                                                lastIndex, delay_rank,
+                                                                                                matrix_inverter_kind);
+        }
+        else
 #endif
-      {
+        {
 #if defined(ENABLE_OFFLOAD)
-        if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::CPU)
-          throw std::runtime_error("No pure CPU implementation of walker-batched Slater determinant.");
-        app_summary() << "      Running OpenMP offload code path on a GPU. " << std::endl;
+          if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::CPU)
+            throw std::runtime_error("No pure CPU implementation of walker-batched Slater determinant.");
+          app_summary() << "      Running OpenMP offload code path on a GPU. " << std::endl;
 #else
-        app_summary() << "      Running OpenMP offload code path on a CPU. " << std::endl;
+          app_summary() << "      Running OpenMP offload code path on a CPU. " << std::endl;
 #endif
-        adet =
-            std::make_unique<DiracDeterminantBatched<PlatformKind::OMPTARGET, QMCTraits::ValueType,
-                                                     QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex, lastIndex,
-                                                                                    delay_rank, matrix_inverter_kind);
+          return std::make_unique<
+              DiracDeterminantBatched<PlatformKind::OMPTARGET, DetVT, QMCTraits::QTFull::ValueType>>(
+              psi_ref, firstIndex, lastIndex, delay_rank, matrix_inverter_kind);
+        }
       }
-    }
-    else
-    {
-      if (useGPU == "omptarget")
-        throw std::runtime_error("No OpenMP offload implementation of single-walker Slater determinant.");
-#if defined(ENABLE_CUDA)
-      else if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::CUDA)
-      {
-        app_summary() << "      Running on a GPU via CUDA/HIP acceleration." << std::endl;
-        adet = std::make_unique<
-            DiracDeterminant<PlatformKind::CUDA, ValueType, QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex,
-                                                                                           lastIndex, delay_rank,
-                                                                                           matrix_inverter_kind);
-      }
-#elif defined(ENABLE_SYCL)
-      else if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::SYCL)
-      {
-        app_summary() << "      Running on a GPU via SYCL acceleration." << std::endl;
-        adet = std::make_unique<
-            DiracDeterminant<PlatformKind::SYCL, ValueType, QMCTraits::QTFull::ValueType>>(psi_ref, firstIndex,
-                                                                                           lastIndex, delay_rank,
-                                                                                           matrix_inverter_kind);
-      }
-#endif
       else
       {
-        app_summary() << "      Running on CPU." << std::endl;
-        adet = std::make_unique<DiracDeterminant<>>(psi_ref, firstIndex, lastIndex, delay_rank, matrix_inverter_kind);
+        if (useGPU == "omptarget")
+          throw std::runtime_error("No OpenMP offload implementation of single-walker Slater determinant.");
+#if defined(ENABLE_CUDA)
+        else if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::CUDA)
+        {
+          app_summary() << "      Running on a GPU via CUDA/HIP acceleration." << std::endl;
+          return std::make_unique<DiracDeterminant<PlatformKind::CUDA, DetVT, QMCTraits::QTFull::ValueType>>(
+              psi_ref, firstIndex, lastIndex, delay_rank, matrix_inverter_kind);
+        }
+#elif defined(ENABLE_SYCL)
+        else if (CPUOMPTargetVendorSelector::selectPlatform(useGPU) == PlatformKind::SYCL)
+        {
+          app_summary() << "      Running on a GPU via SYCL acceleration." << std::endl;
+          return std::make_unique<DiracDeterminant<PlatformKind::SYCL, DetVT, QMCTraits::QTFull::ValueType>>(
+              psi_ref, firstIndex, lastIndex, delay_rank, matrix_inverter_kind);
+        }
+#endif
+        else
+        {
+          app_summary() << "      Running on CPU." << std::endl;
+          return std::make_unique<DiracDeterminant<PlatformKind::CPU, DetVT, QMCTraits::QTFull::ValueType>>(
+              psi_ref, firstIndex, lastIndex, delay_rank, matrix_inverter_kind);
+        }
       }
-    }
+    };
+
+#if defined(MIXED_PRECISION)
+    adet = make_det_with_precision(QMCTraits::ValueType{});
+#else
+    if (use_single)
+      adet = make_det_with_precision(ValueAlias<float, QMCTraits::ValueType>{});
+    else
+      adet = make_det_with_precision(QMCTraits::ValueType{});
+#endif
   }
 
   app_log() << std::endl;

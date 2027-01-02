@@ -857,9 +857,257 @@ TEST_CASE("EinsplineSetBuilder throws", "[wavefunction]")
     auto spo_up = einSet.createSPOSetFromXML(spo1);
     REQUIRE(spo_up);
     xmlNodePtr spo2 = xmlNextElementSibling(spo1);
-    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(spo2), UniformCommunicateError,
+    CHECK_THROWS_MATCHES(einSet.createSPOSetFromXML(xmlNextElementSibling(spo1)), UniformCommunicateError,
                          Catch::Matchers::Message(
                              "spindataset must be non-negative and smaller than number of groups in target particleset."));
+  }
+}
+
+TEST_CASE("BsplineSet explicit SP/DP precision APIs", "[wavefunction]")
+{
+  using SPValue = SPOSet::SPValue;
+  using DPValue = SPOSet::DPValue;
+
+  auto run_check = [](const std::string& spo_xml, const Lattice& lattice, bool is_2x1x1, bool with_hybrid_species) {
+    Communicate& c(*OHMMS::Controller);
+    ParticleSetPool ptcl(c);
+    ptcl.createSimulationCellByLattice(lattice);
+    auto ions_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+    auto elec_uptr = std::make_unique<ParticleSet>(ptcl.getSimulationCell());
+    ParticleSet& ions_(*ions_uptr);
+    ParticleSet& elec_(*elec_uptr);
+
+    ions_.setName("ion");
+    ptcl.addParticleSet(std::move(ions_uptr));
+    if (is_2x1x1)
+    {
+      ions_.create({4});
+      ions_.R[0] = {0.0, 0.0, 0.0};
+      ions_.R[1] = {1.68658058, 1.68658058, 1.68658058};
+      ions_.R[2] = {3.37316115, 3.37316115, 0.0};
+      ions_.R[3] = {5.05974173, 5.05974173, 1.68658058};
+    }
+    else
+    {
+      ions_.create({2});
+      ions_.R[0] = {0.0, 0.0, 0.0};
+      ions_.R[1] = {1.68658058, 1.68658058, 1.68658058};
+    }
+    if (with_hybrid_species)
+    {
+      SpeciesSet& ion_species = ions_.getSpeciesSet();
+      int C_Idx               = ion_species.addSpecies("C");
+      int C_chargeIdx         = ion_species.addAttribute("charge");
+      int cutoffIdx           = ion_species.addAttribute("cutoff_radius");
+      int lmaxIdx             = ion_species.addAttribute("lmax");
+      ion_species(C_chargeIdx, C_Idx) = 4;
+      ion_species(cutoffIdx, C_Idx)   = 0.9;
+      ion_species(lmaxIdx, C_Idx)     = 3;
+    }
+    ions_.update();
+
+    elec_.setName("elec");
+    ptcl.addParticleSet(std::move(elec_uptr));
+    elec_.create({3});
+    elec_.R[0] = {0.4, 0.0, 0.0};
+    elec_.R[1] = {0.0, 1.0, 0.0};
+    elec_.R[2] = {0.0, 0.5, 0.5};
+    elec_.update();
+    SpeciesSet& tspecies       = elec_.getSpeciesSet();
+    int upIdx                  = tspecies.addSpecies("u");
+    int chargeIdx              = tspecies.addAttribute("charge");
+    tspecies(chargeIdx, upIdx) = -1;
+
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(spo_xml));
+    xmlNodePtr root = doc.getRoot();
+    EinsplineSetBuilder einSet(elec_, ptcl.getPool(), c, root);
+    auto spo0 = einSet.createSPOSetFromXML(xmlFirstElementChild(root));
+    REQUIRE(spo0);
+    auto spo1 = spo0->makeClone();
+
+    ions_.update();
+    elec_.update();
+
+    ParticleSet elec1(elec_);
+    elec1.R[0] = {0.2, 0.3, 0.1};
+    elec1.R[1] = {0.5, 0.8, 0.2};
+    elec1.R[2] = {0.1, 0.4, 0.6};
+    elec1.update();
+
+    const int nelec = elec_.getTotalNum();
+    const int norb  = spo0->getOrbitalSetSize();
+
+    // 1. evaluateValue
+    SPOSet::ValueVectorT<SPValue> psi_sp(norb), d2psi_sp(norb);
+    SPOSet::GradVectorT<SPValue> dpsi_sp(norb);
+    SPOSet::ValueVectorT<DPValue> psi_dp(norb), d2psi_dp(norb);
+    SPOSet::GradVectorT<DPValue> dpsi_dp(norb);
+
+    spo0->evaluateValue(elec_, 1, psi_dp);
+    spo0->evaluateValue(elec_, 1, psi_sp);
+    for (int j = 0; j < norb; ++j)
+      CHECK(psi_sp[j] == ValueApprox(static_cast<SPValue>(psi_dp[j])).epsilon(1e-5));
+
+    // 2. evaluateVGL
+    spo0->evaluateVGL(elec_, 1, psi_dp, dpsi_dp, d2psi_dp);
+    spo0->evaluateVGL(elec_, 1, psi_sp, dpsi_sp, d2psi_sp);
+    for (int j = 0; j < norb; ++j)
+    {
+      CHECK(psi_sp[j] == ValueApprox(static_cast<SPValue>(psi_dp[j])).epsilon(1e-5));
+      CHECK(d2psi_sp[j] == ValueApprox(static_cast<SPValue>(d2psi_dp[j])).epsilon(1e-4));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(dpsi_sp[j][d] == ValueApprox(static_cast<SPValue>(dpsi_dp[j][d])).epsilon(1e-4));
+    }
+
+    // 3. evaluate_notranspose
+    SPOSet::ValueMatrixT<SPValue> m_sp(nelec, norb), l_sp(nelec, norb);
+    SPOSet::GradMatrixT<SPValue> g_sp(nelec, norb);
+    SPOSet::ValueMatrixT<DPValue> m_dp(nelec, norb), l_dp(nelec, norb);
+    SPOSet::GradMatrixT<DPValue> g_dp(nelec, norb);
+
+    spo0->evaluate_notranspose(elec_, 0, nelec, m_dp, g_dp, l_dp);
+    spo0->evaluate_notranspose(elec_, 0, nelec, m_sp, g_sp, l_sp);
+    for (int i = 0; i < nelec; ++i)
+      for (int j = 0; j < norb; ++j)
+      {
+        CHECK(m_sp(i, j) == ValueApprox(static_cast<SPValue>(m_dp(i, j))).epsilon(1e-5));
+        CHECK(l_sp(i, j) == ValueApprox(static_cast<SPValue>(l_dp(i, j))).epsilon(1e-4));
+        for (int d = 0; d < OHMMS_DIM; ++d)
+          CHECK(g_sp(i, j)[d] == ValueApprox(static_cast<SPValue>(g_dp(i, j)[d])).epsilon(1e-4));
+      }
+
+    // 4. evaluateDetRatios
+    VirtualParticleSet vp0(elec_), vp1(elec1);
+    std::vector<ParticleSet::SingleParticlePos> delta(2);
+    delta[0] = {0.1, 0.2, 0.3};
+    delta[1] = {-0.15, 0.05, 0.25};
+    vp0.makeMoves(elec_, 0, delta);
+    vp1.makeMoves(elec1, 0, delta);
+
+    Vector<SPValue, OffloadPinnedAllocator<SPValue>> inv_sp(norb);
+    Vector<DPValue, OffloadPinnedAllocator<DPValue>> inv_dp(norb);
+    for (int j = 0; j < norb; ++j)
+    {
+      inv_dp[j] = DPValue(0.2 + 0.05 * j);
+      inv_sp[j] = static_cast<SPValue>(inv_dp[j]);
+    }
+    inv_sp.updateTo();
+    inv_dp.updateTo();
+
+    SPOSet::ValueVectorT<SPValue> inv_sp_view(inv_sp.data(), norb);
+    SPOSet::ValueVectorT<DPValue> inv_dp_view(inv_dp.data(), norb);
+    std::vector<SPOSet::ValueType> ratios_sp(2);
+    std::vector<SPOSet::ValueType> ratios_dp(2);
+    spo0->evaluateDetRatios(vp0, psi_dp, inv_dp_view, ratios_dp);
+    spo0->evaluateDetRatios(vp0, psi_sp, inv_sp_view, ratios_sp);
+    for (int q = 0; q < 2; ++q)
+      CHECK(ratios_sp[q] == ValueApprox(ratios_dp[q]).epsilon(1e-5));
+
+    // 5. Batched mw_* APIs (with resource collection for offload path)
+    RefVectorWithLeader<SPOSet> spo_list(*spo0, {*spo0, *spo1});
+    RefVectorWithLeader<ParticleSet> p_list(elec_, {elec_, elec1});
+    ResourceCollection spo_res("test_spo_res");
+    spo0->createResource(spo_res);
+    ResourceCollectionTeamLock<SPOSet> mw_lock(spo_res, spo_list);
+
+    SPOSet::ValueVectorT<SPValue> psi_sp1(norb), d2psi_sp1(norb);
+    SPOSet::GradVectorT<SPValue> dpsi_sp1(norb);
+    SPOSet::ValueVectorT<DPValue> psi_dp1(norb), d2psi_dp1(norb);
+    SPOSet::GradVectorT<DPValue> dpsi_dp1(norb);
+
+    spo0->mw_evaluateValue(spo_list, p_list, 1, {psi_dp, psi_dp1});
+    spo0->mw_evaluateValue(spo_list, p_list, 1, {psi_sp, psi_sp1});
+    for (int j = 0; j < norb; ++j)
+      CHECK(psi_sp1[j] == ValueApprox(static_cast<SPValue>(psi_dp1[j])).epsilon(1e-5));
+
+    spo0->mw_evaluateVGL(spo_list, p_list, 1, {psi_dp, psi_dp1}, {dpsi_dp, dpsi_dp1}, {d2psi_dp, d2psi_dp1});
+    spo0->mw_evaluateVGL(spo_list, p_list, 1, {psi_sp, psi_sp1}, {dpsi_sp, dpsi_sp1}, {d2psi_sp, d2psi_sp1});
+    for (int j = 0; j < norb; ++j)
+    {
+      CHECK(psi_sp1[j] == ValueApprox(static_cast<SPValue>(psi_dp1[j])).epsilon(1e-5));
+      CHECK(d2psi_sp1[j] == ValueApprox(static_cast<SPValue>(d2psi_dp1[j])).epsilon(1e-4));
+    }
+
+    SPOSet::ValueMatrixT<SPValue> m_sp1(nelec, norb), l_sp1(nelec, norb);
+    SPOSet::GradMatrixT<SPValue> g_sp1(nelec, norb);
+    SPOSet::ValueMatrixT<DPValue> m_dp1(nelec, norb), l_dp1(nelec, norb);
+    SPOSet::GradMatrixT<DPValue> g_dp1(nelec, norb);
+    spo0->mw_evaluate_notranspose(spo_list, p_list, 0, nelec, {m_dp, m_dp1}, {g_dp, g_dp1}, {l_dp, l_dp1});
+    spo0->mw_evaluate_notranspose(spo_list, p_list, 0, nelec, {m_sp, m_sp1}, {g_sp, g_sp1}, {l_sp, l_sp1});
+    for (int i = 0; i < nelec; ++i)
+      for (int j = 0; j < norb; ++j)
+        CHECK(m_sp1(i, j) == ValueApprox(static_cast<SPValue>(m_dp1(i, j))).epsilon(1e-5));
+
+    const auto* inv_dp_ptr = spo0->isOMPoffload() ? inv_dp.device_data() : inv_dp.data();
+    const auto* inv_sp_ptr = spo0->isOMPoffload() ? inv_sp.device_data() : inv_sp.data();
+    RefVectorWithLeader<const VirtualParticleSet> vp_list(vp0, {vp0, vp1});
+    std::vector<std::vector<SPOSet::ValueType>> mw_ratios_sp(2, std::vector<SPOSet::ValueType>(2));
+    std::vector<std::vector<SPOSet::ValueType>> mw_ratios_dp(2, std::vector<SPOSet::ValueType>(2));
+    spo0->mw_evaluateDetRatios(spo_list, vp_list, {psi_dp, psi_dp1}, {inv_dp_ptr, inv_dp_ptr}, mw_ratios_dp);
+    spo0->mw_evaluateDetRatios(spo_list, vp_list, {psi_sp, psi_sp1}, {inv_sp_ptr, inv_sp_ptr}, mw_ratios_sp);
+    for (int iw = 0; iw < 2; ++iw)
+      for (int q = 0; q < 2; ++q)
+        CHECK(mw_ratios_sp[iw][q] == ValueApprox(mw_ratios_dp[iw][q]).epsilon(1e-5));
+
+    SPOSet::OffloadMWVGLArrayT<SPValue> phi_vgl_sp(SPOSet::DIM_VGL, 2, norb);
+    SPOSet::OffloadMWVGLArrayT<DPValue> phi_vgl_dp(SPOSet::DIM_VGL, 2, norb);
+    std::vector<SPValue> rg_ratios_sp(2);
+    std::vector<DPValue> rg_ratios_dp(2);
+    std::vector<SPOSet::GradTypeT<SPValue>> rg_grads_sp(2);
+    std::vector<SPOSet::GradTypeT<DPValue>> rg_grads_dp(2);
+    spo0->mw_evaluateVGLandDetRatioGrads(spo_list, p_list, 1, {inv_dp_ptr, inv_dp_ptr}, phi_vgl_dp, rg_ratios_dp,
+                                         rg_grads_dp);
+    spo0->mw_evaluateVGLandDetRatioGrads(spo_list, p_list, 1, {inv_sp_ptr, inv_sp_ptr}, phi_vgl_sp, rg_ratios_sp,
+                                         rg_grads_sp);
+    for (int iw = 0; iw < 2; ++iw)
+    {
+      CHECK(rg_ratios_sp[iw] == ValueApprox(static_cast<SPValue>(rg_ratios_dp[iw])).epsilon(1e-5));
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        CHECK(rg_grads_sp[iw][d] == ValueApprox(static_cast<SPValue>(rg_grads_dp[iw][d])).epsilon(1e-4));
+    }
+  };
+
+  Lattice lattice_1x1x1;
+  lattice_1x1x1.R = {3.37316115, 3.37316115, 0.0, 0.0, 3.37316115, 3.37316115, 3.37316115, 0.0, 3.37316115};
+
+  SECTION("SplineR2R / SplineC2C host")
+  {
+    run_check(
+        R"(<sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="no"><sposet name="updet" size="4"/></sposet_collection>)",
+        lattice_1x1x1, false, false);
+  }
+
+  SECTION("SplineR2R / SplineC2C omptarget")
+  {
+    run_check(
+        R"(<sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget"><sposet name="updet" size="4"/></sposet_collection>)",
+        lattice_1x1x1, false, false);
+  }
+
+  SECTION("SplineC2R / SplineC2C host")
+  {
+    Lattice lattice_2x1x1;
+    lattice_2x1x1.R = {6.7463223, 6.7463223, 0.0, 0.0, 3.37316115, 3.37316115, 3.37316115, 0.0, 3.37316115};
+    run_check(
+        R"(<sposet_collection type="einspline" href="diamondC_2x1x1.pwscf.h5" tilematrix="2 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="no"><sposet name="updet" size="4"/></sposet_collection>)",
+        lattice_2x1x1, true, false);
+  }
+
+  SECTION("SplineC2R / SplineC2C omptarget")
+  {
+    Lattice lattice_2x1x1;
+    lattice_2x1x1.R = {6.7463223, 6.7463223, 0.0, 0.0, 3.37316115, 3.37316115, 3.37316115, 0.0, 3.37316115};
+    run_check(
+        R"(<sposet_collection type="einspline" href="diamondC_2x1x1.pwscf.h5" tilematrix="2 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" gpu="omptarget"><sposet name="updet" size="4"/></sposet_collection>)",
+        lattice_2x1x1, true, false);
+  }
+
+  SECTION("HybridRep")
+  {
+    run_check(
+        R"(<sposet_collection type="einspline" href="diamondC_1x1x1.pwscf.h5" tilematrix="1 0 0 0 1 0 0 0 1" twistnum="0" source="ion" meshfactor="1.0" precision="float" hybridrep="yes"><sposet name="updet" size="4"/></sposet_collection>)",
+        lattice_1x1x1, false, true);
   }
 }
 

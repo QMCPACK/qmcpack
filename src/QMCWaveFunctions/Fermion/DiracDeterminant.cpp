@@ -56,7 +56,7 @@ DiracDeterminant<PL, VT, FPVT>::~DiracDeterminant()
 }
 
 template<PlatformKind PL, typename VT, typename FPVT>
-void DiracDeterminant<PL, VT, FPVT>::invertPsiM(const ValueMatrix& logdetT, ValueMatrix& invMat)
+void DiracDeterminant<PL, VT, FPVT>::invertPsiM(const DetValueMatrix& logdetT, DetValueMatrix& invMat)
 {
   ScopedTimer local_timer(InverseTimer);
   if (matrix_inverter_kind_ == DetMatInvertor::ACCEL && AccelEngine<PL, VT, FPVT>::inverter_supported)
@@ -153,7 +153,10 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
   assert(WorkingIndex >= 0);
   invRow_id = WorkingIndex;
   accel_engine_.update_eng_.getInvRow(psiM, WorkingIndex, invRow);
-  GradType g = simd::dot(invRow.data(), dpsiM[WorkingIndex], invRow.size());
+  DetGrad g_vt = simd::dot(invRow.data(), dpsiM[WorkingIndex], invRow.size());
+  GradType g;
+  for (int d = 0; d < DIM; ++d)
+    g[d] = static_cast<ValueType>(g_vt[d]);
   return g;
 }
 
@@ -169,8 +172,11 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
   assert(WorkingIndex >= 0);
   invRow_id = WorkingIndex;
   accel_engine_.update_eng_.getInvRow(psiM, WorkingIndex, invRow);
-  GradType g         = simd::dot(invRow.data(), dpsiM[WorkingIndex], invRow.size());
-  ComplexType spin_g = simd::dot(invRow.data(), dspin_psiV.data(), invRow.size());
+  DetGrad g_vt = simd::dot(invRow.data(), dpsiM[WorkingIndex], invRow.size());
+  GradType g;
+  for (int d = 0; d < DIM; ++d)
+    g[d] = static_cast<ValueType>(g_vt[d]);
+  ComplexType spin_g = static_cast<ComplexType>(simd::dot(invRow.data(), dspin_psiV.data(), invRow.size()));
   spingrad += spin_g;
 
   return g;
@@ -206,9 +212,11 @@ typename DiracDeterminant<PL, VT, FPVT>::PsiValue DiracDeterminant<PL, VT, FPVT>
     invRow_id = WorkingIndex;
     accel_engine_.update_eng_.getInvRow(psiM, WorkingIndex, invRow);
   }
-  curRatio = simd::dot(invRow.data(), psiV.data(), invRow.size());
-  grad_iat += static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio) *
-      simd::dot(invRow.data(), dpsiV.data(), invRow.size());
+  curRatio = static_cast<PsiValue>(simd::dot(invRow.data(), psiV.data(), invRow.size()));
+  const ValueType inv_ratio = static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio);
+  const DetGrad dg          = simd::dot(invRow.data(), dpsiV.data(), invRow.size());
+  for (int d = 0; d < DIM; ++d)
+    grad_iat[d] += inv_ratio * static_cast<ValueType>(dg[d]);
   return curRatio;
 }
 
@@ -237,12 +245,13 @@ typename DiracDeterminant<PL, VT, FPVT>::PsiValue DiracDeterminant<PL, VT, FPVT>
       invRow_id = WorkingIndex;
       accel_engine_.update_eng_.getInvRow(psiM, WorkingIndex, invRow);
     }
-    curRatio = simd::dot(invRow.data(), psiV.data(), invRow.size());
-    grad_iat += static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio) *
-        simd::dot(invRow.data(), dpsiV.data(), invRow.size());
+    curRatio = static_cast<PsiValue>(simd::dot(invRow.data(), psiV.data(), invRow.size()));
+    const ValueType inv_ratio = static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio);
+    const DetGrad dg          = simd::dot(invRow.data(), dpsiV.data(), invRow.size());
+    for (int d = 0; d < DIM; ++d)
+      grad_iat[d] += inv_ratio * static_cast<ValueType>(dg[d]);
 
-    spingrad_iat += static_cast<ValueType>(static_cast<PsiValue>(1.0) / curRatio) *
-        simd::dot(invRow.data(), dspin_psiV.data(), invRow.size());
+    spingrad_iat += inv_ratio * static_cast<ValueType>(simd::dot(invRow.data(), dspin_psiV.data(), invRow.size()));
   }
 
   return curRatio;
@@ -259,11 +268,11 @@ void DiracDeterminant<PL, VT, FPVT>::mw_ratioGrad(const RefVectorWithLeader<Wave
     ScopedTimer local_timer(SPOVGLTimer);
     RefVectorWithLeader<SPOSet> phi_list(phi_);
     phi_list.reserve(wfc_list.size());
-    RefVector<ValueVector> psi_v_list;
+    RefVector<DetValueVector> psi_v_list;
     psi_v_list.reserve(wfc_list.size());
-    RefVector<GradVector> dpsi_v_list;
+    RefVector<DetGradVector> dpsi_v_list;
     dpsi_v_list.reserve(wfc_list.size());
-    RefVector<ValueVector> d2psi_v_list;
+    RefVector<DetValueVector> d2psi_v_list;
     d2psi_v_list.reserve(wfc_list.size());
 
     for (WaveFunctionComponent& wfc : wfc_list)
@@ -339,8 +348,11 @@ void DiracDeterminant<PL, VT, FPVT>::updateAfterSweep(const ParticleSet& P,
 
   for (size_t i = 0, iat = FirstIndex; i < NumPtcls; ++i, ++iat)
   {
-    mValueType dot_temp = simd::dot(psiM[i], d2psiM[i], NumOrbitals);
-    mGradType rv        = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
+    mValueType dot_temp = static_cast<mValueType>(simd::dot(psiM[i], d2psiM[i], NumOrbitals));
+    DetGrad rv_vt       = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
+    mGradType rv;
+    for (int d = 0; d < DIM; ++d)
+      rv[d] = static_cast<mValueType>(rv_vt[d]);
     G[iat] += rv;
     L[iat] += dot_temp - dot(rv, rv);
   }
@@ -407,9 +419,9 @@ template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminant<PL, VT, FPVT>::copyFromBuffer(ParticleSet& P, WFBufferType& buf)
 {
   ScopedTimer local_timer(BufferTimer);
-  psiM.attachReference(buf.lendReference<ValueType>(NumPtcls * NumPtcls), NumPtcls, NumPtcls);
-  dpsiM.attachReference(buf.lendReference<GradType>(NumPtcls * NumPtcls), NumPtcls, NumPtcls);
-  d2psiM.attachReference(buf.lendReference<ValueType>(NumPtcls * NumPtcls), NumPtcls, NumPtcls);
+  psiM.attachReference(buf.lendReference<VT>(NumPtcls * NumPtcls), NumPtcls, NumPtcls);
+  dpsiM.attachReference(buf.lendReference<DetGrad>(NumPtcls * NumPtcls), NumPtcls, NumPtcls);
+  d2psiM.attachReference(buf.lendReference<VT>(NumPtcls * NumPtcls), NumPtcls, NumPtcls);
   buf.get(log_value_);
   // start with invRow labelled invalid
   invRow_id = -1;
@@ -453,7 +465,7 @@ template<PlatformKind PL, typename VT, typename FPVT>
 void DiracDeterminant<PL, VT, FPVT>::evaluateRatios(const VirtualParticleSet& VP, std::vector<ValueType>& ratios)
 {
   ScopedTimer local_timer(SPOVTimer);
-  Vector<ValueType> inv_row(psiM[VP.refPtcl - FirstIndex], psiV.size());
+  DetValueVector inv_row(psiM[VP.refPtcl - FirstIndex], psiV.size());
   phi_.evaluateDetRatios(VP, psiV, inv_row, ratios);
 }
 
@@ -463,7 +475,7 @@ void DiracDeterminant<PL, VT, FPVT>::evaluateSpinorRatios(const VirtualParticleS
                                                           std::vector<ValueType>& ratios)
 {
   ScopedTimer local_timer(SPOVTimer);
-  Vector<ValueType> inv_row(psiM[VP.refPtcl - FirstIndex], psiV.size());
+  DetValueVector inv_row(psiM[VP.refPtcl - FirstIndex], psiV.size());
   phi_.evaluateDetSpinorRatios(VP, psiV, spinor_multiplier, inv_row, ratios);
 }
 
@@ -499,8 +511,18 @@ void DiracDeterminant<PL, VT, FPVT>::evaluateRatiosAlltoOne(ParticleSet& P, std:
 {
   ScopedTimer local_timer(SPOVTimer);
   phi_.evaluateValue(P, -1, psiV);
-  Vector<ValueType> ratios_this_det(ratios.data() + FirstIndex, NumPtcls);
-  MatrixOperators::product(psiM, psiV, ratios_this_det);
+  if constexpr (std::is_same_v<VT, ValueType>)
+  {
+    Vector<ValueType> ratios_this_det(ratios.data() + FirstIndex, NumPtcls);
+    MatrixOperators::product(psiM, psiV, ratios_this_det);
+  }
+  else
+  {
+    Vector<VT> ratios_vt(NumPtcls);
+    MatrixOperators::product(psiM, psiV, ratios_vt);
+    for (int i = 0; i < NumPtcls; ++i)
+      ratios[FirstIndex + i] = static_cast<ValueType>(ratios_vt[i]);
+  }
 }
 
 
@@ -526,7 +548,8 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
   {
     resizeScratchObjectsForIonDerivs();
     phi_.evaluateGradSource(P, FirstIndex, LastIndex, source, iat, grad_source_psiM);
-    g = simd::dot(psiM.data(), grad_source_psiM.data(), psiM.size());
+    for (size_t i = 0; i < psiM.size(); ++i)
+      g += static_cast<ValueType>(psiM.data()[i]) * grad_source_psiM.data()[i];
   }
 
   return g;
@@ -549,11 +572,13 @@ void DiracDeterminant<PL, VT, FPVT>::evaluateHessian(ParticleSet& P, HessVector&
 
   for (int i = 0, iat = FirstIndex; i < NumPtcls; i++, iat++)
   {
-    GradType rv = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
-    //  HessType hess_tmp=simd::dot(psiM[i],grad_grad_source_psiM[i],NumOrbitals);
-    HessType hess_tmp;
-    hess_tmp           = 0.0;
-    hess_tmp           = simd::dot(psiM[i], grad_grad_source_psiM[i], NumOrbitals);
+    DetGrad rv_vt = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
+    GradType rv;
+    for (int d = 0; d < DIM; ++d)
+      rv[d] = static_cast<ValueType>(rv_vt[d]);
+    HessType hess_tmp(0.0);
+    for (int j = 0; j < NumOrbitals; ++j)
+      hess_tmp += static_cast<ValueType>(psiM(i, j)) * grad_grad_source_psiM(i, j);
     grad_grad_psi[iat] = hess_tmp - outerProduct(rv, rv);
   }
 }
@@ -601,7 +626,7 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
       {
         lapl_phi_Minv(i, j) = 0.0;
         for (int k = 0; k < NumOrbitals; k++)
-          lapl_phi_Minv(i, j) += d2psiM(i, k) * psiM(j, k);
+          lapl_phi_Minv(i, j) += static_cast<ValueType>(d2psiM(i, k)) * static_cast<ValueType>(psiM(j, k));
       }
     for (int dim = 0; dim < OHMMS_DIM; dim++)
     {
@@ -610,10 +635,11 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
         {
           for (int k = 0; k < NumOrbitals; k++)
           {
-            phi_alpha_Minv(i, j)[dim] += grad_source_psiM(i, k)[dim] * psiM(j, k);
-            grad_phi_Minv(i, j)[dim] += dpsiM(i, k)[dim] * psiM(j, k);
+            const ValueType psiM_jk = static_cast<ValueType>(psiM(j, k));
+            phi_alpha_Minv(i, j)[dim] += grad_source_psiM(i, k)[dim] * psiM_jk;
+            grad_phi_Minv(i, j)[dim] += static_cast<ValueType>(dpsiM(i, k)[dim]) * psiM_jk;
             for (int dim_el = 0; dim_el < OHMMS_DIM; dim_el++)
-              grad_phi_alpha_Minv(i, j)(dim, dim_el) += grad_grad_source_psiM(i, k)(dim, dim_el) * psiM(j, k);
+              grad_phi_alpha_Minv(i, j)(dim, dim_el) += grad_grad_source_psiM(i, k)(dim, dim_el) * psiM_jk;
           }
         }
     }
@@ -626,7 +652,7 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
           dval(dim, dim_el) = grad_phi_alpha_Minv(i, i)(dim, dim_el);
       for (int j = 0; j < NumOrbitals; j++)
       {
-        gradPsi += grad_source_psiM(i, j) * psiM(i, j);
+        gradPsi += grad_source_psiM(i, j) * static_cast<ValueType>(psiM(i, j));
         for (int dim = 0; dim < OHMMS_DIM; dim++)
           for (int k = 0; k < OHMMS_DIM; k++)
             dval(dim, k) -= phi_alpha_Minv(j, i)[dim] * grad_phi_Minv(i, j)[k];
@@ -638,7 +664,7 @@ typename DiracDeterminant<PL, VT, FPVT>::GradType DiracDeterminant<PL, VT, FPVT>
         for (int j = 0; j < NumOrbitals; j++)
         {
           // First term, eq 9
-          lapl_grad[dim][iel] += grad_lapl_source_psiM(i, j)[dim] * psiM(i, j);
+          lapl_grad[dim][iel] += grad_lapl_source_psiM(i, j)[dim] * static_cast<ValueType>(psiM(i, j));
           // Second term, eq 9
           if (j == i)
             for (int dim_el = 0; dim_el < OHMMS_DIM; dim_el++)
@@ -677,8 +703,11 @@ typename DiracDeterminant<PL, VT, FPVT>::LogValue DiracDeterminant<PL, VT, FPVT>
 
   for (int i = 0, iat = FirstIndex; i < NumPtcls; i++, iat++)
   {
-    mGradType rv   = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
-    mValueType lap = simd::dot(psiM[i], d2psiM[i], NumOrbitals);
+    DetGrad rv_vt = simd::dot(psiM[i], dpsiM[i], NumOrbitals);
+    mGradType rv;
+    for (int d = 0; d < DIM; ++d)
+      rv[d] = static_cast<mValueType>(rv_vt[d]);
+    mValueType lap = static_cast<mValueType>(simd::dot(psiM[i], d2psiM[i], NumOrbitals));
     log_gl.G[iat] += rv;
     log_gl.L[iat] += lap - dot(rv, rv);
   }
@@ -719,11 +748,24 @@ std::unique_ptr<DiracDeterminantBase> DiracDeterminant<PL, VT, FPVT>::makeCopy(S
 { return std::make_unique<DiracDeterminant<PL, VT, FPVT>>(phi, FirstIndex, LastIndex, ndelay_, matrix_inverter_kind_); }
 
 template class DiracDeterminant<>;
+#if !defined(MIXED_PRECISION)
+template class DiracDeterminant<PlatformKind::CPU, ValueAlias<float, QMCTraits::ValueType>, QMCTraits::QTFull::ValueType>;
+#endif
 #if defined(ENABLE_CUDA)
 template class DiracDeterminant<PlatformKind::CUDA, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+template class DiracDeterminant<PlatformKind::CUDA,
+                                ValueAlias<float, QMCTraits::ValueType>,
+                                QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 #if defined(ENABLE_SYCL)
 template class DiracDeterminant<PlatformKind::SYCL, QMCTraits::ValueType, QMCTraits::QTFull::ValueType>;
+#if !defined(MIXED_PRECISION)
+template class DiracDeterminant<PlatformKind::SYCL,
+                                ValueAlias<float, QMCTraits::ValueType>,
+                                QMCTraits::QTFull::ValueType>;
+#endif
 #endif
 
 } // namespace qmcplusplus

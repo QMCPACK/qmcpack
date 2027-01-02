@@ -80,13 +80,13 @@ void evaluateDetRatiosImpl(SPOSetT<T>& spo,
                            const VirtualParticleSet& VP,
                            typename SPOSetT<T>::template ValueVectorT<VT>& psi,
                            const typename SPOSetT<T>::template ValueVectorT<VT>& psiinv,
-                           std::vector<VT>& ratios)
+                           std::vector<typename SPOSetT<T>::ValueType>& ratios)
 {
   assert(psi.size() == psiinv.size());
   for (int iat = 0; iat < VP.getTotalNum(); ++iat)
   {
     spo.evaluateValue(VP, iat, psi);
-    ratios[iat] = simd::dot(psi.data(), psiinv.data(), psi.size());
+    ratios[iat] = castValue<typename SPOSetT<T>::ValueType>(simd::dot(psi.data(), psiinv.data(), psi.size()));
   }
 }
 
@@ -96,7 +96,7 @@ void mw_evaluateDetRatiosImpl(const SPOSetT<T>& leader,
                               const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                               const RefVector<typename SPOSetT<T>::template ValueVectorT<VT>>& psi_list,
                               const std::vector<const VT*>& invRow_ptr_list,
-                              std::vector<std::vector<VT>>& ratios_list)
+                              std::vector<std::vector<typename SPOSetT<T>::ValueType>>& ratios_list)
 {
   assert(&leader == &spo_list.getLeader());
   for (int iw = 0; iw < spo_list.size(); iw++)
@@ -112,10 +112,10 @@ void mw_evaluateDetSpinorRatiosImpl(
     const RefVectorWithLeader<SPOSetT<T>>& spo_list,
     const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
     const RefVector<typename SPOSetT<T>::template ValueVectorT<VT>>& psi_list,
-    const RefVector<std::pair<typename SPOSetT<T>::template ValueVectorT<VT>,
-                              typename SPOSetT<T>::template ValueVectorT<VT>>>& spinor_multiplier_list,
+    const RefVector<std::pair<typename SPOSetT<T>::ValueVector, typename SPOSetT<T>::ValueVector>>&
+        spinor_multiplier_list,
     const std::vector<const VT*>& invRow_ptr_list,
-    std::vector<std::vector<VT>>& ratios_list)
+    std::vector<std::vector<typename SPOSetT<T>::ValueType>>& ratios_list)
 {
   assert(&leader == &spo_list.getLeader());
   for (int iw = 0; iw < spo_list.size(); iw++)
@@ -229,49 +229,40 @@ template<typename T>
 void SPOSetT<T>::evaluateDetRatios(const VirtualParticleSet& VP,
                                    ValueVectorT<SPValue>& psi,
                                    const ValueVectorT<SPValue>& psiinv,
-                                   std::vector<SPValue>& ratios)
+                                   std::vector<ValueType>& ratios)
 {
-  evaluateDetRatiosImpl(*this, VP, psi, psiinv, ratios);
+  evaluateDetRatiosImpl<T, SPValue>(*this, VP, psi, psiinv, ratios);
 }
 
 template<typename T>
 void SPOSetT<T>::evaluateDetRatios(const VirtualParticleSet& VP,
                                    ValueVectorT<DPValue>& psi,
                                    const ValueVectorT<DPValue>& psiinv,
-                                   std::vector<DPValue>& ratios)
+                                   std::vector<ValueType>& ratios)
 {
-  evaluateDetRatiosImpl(*this, VP, psi, psiinv, ratios);
+  evaluateDetRatiosImpl<T, DPValue>(*this, VP, psi, psiinv, ratios);
 }
 
 template<typename T>
-void SPOSetT<T>::evaluateDetSpinorRatios(
-    const VirtualParticleSet& VP,
-    ValueVectorT<SPValue>& psi,
-    const std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>& spinor_multiplier,
-    const ValueVectorT<SPValue>& invrow,
-    std::vector<SPValue>& ratios)
+void SPOSetT<T>::evaluateDetSpinorRatios(const VirtualParticleSet& VP,
+                                         ValueVectorT<SPValue>& psi,
+                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                         const ValueVectorT<SPValue>& invrow,
+                                         std::vector<ValueType>& ratios)
 {
   ValueVectorT<DPValue> psi_dp(psi.size());
-  std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>> mult_dp(ValueVectorT<DPValue>(spinor_multiplier.first.size()),
-                                                                  ValueVectorT<DPValue>(spinor_multiplier.second.size()));
-  castVector(spinor_multiplier.first, mult_dp.first);
-  castVector(spinor_multiplier.second, mult_dp.second);
   ValueVectorT<DPValue> invrow_dp(invrow.size());
   castVector(invrow, invrow_dp);
-  std::vector<DPValue> ratios_dp(ratios.size());
-  evaluateDetSpinorRatios(VP, psi_dp, mult_dp, invrow_dp, ratios_dp);
+  evaluateDetSpinorRatios(VP, psi_dp, spinor_multiplier, invrow_dp, ratios);
   castVector(psi_dp, psi);
-  for (size_t i = 0; i < ratios.size(); ++i)
-    ratios[i] = castValue<SPValue>(ratios_dp[i]);
 }
 
 template<typename T>
-void SPOSetT<T>::evaluateDetSpinorRatios(
-    const VirtualParticleSet& VP,
-    ValueVectorT<DPValue>& psi,
-    const std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>& spinor_multiplier,
-    const ValueVectorT<DPValue>& invrow,
-    std::vector<DPValue>& ratios)
+void SPOSetT<T>::evaluateDetSpinorRatios(const VirtualParticleSet& VP,
+                                         ValueVectorT<DPValue>& psi,
+                                         const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                         const ValueVectorT<DPValue>& invrow,
+                                         std::vector<ValueType>& ratios)
 {
   throw std::runtime_error("Need specialization of " + getClassName() +
                            "::evaluateDetSpinorRatios for double precision.");
@@ -282,7 +273,7 @@ void SPOSetT<T>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_li
                                       const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                       const RefVector<ValueVectorT<SPValue>>& psi_list,
                                       const std::vector<const SPValue*>& invRow_ptr_list,
-                                      std::vector<std::vector<SPValue>>& ratios_list) const
+                                      std::vector<std::vector<ValueType>>& ratios_list) const
 {
   mw_evaluateDetRatiosImpl(*this, spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
 }
@@ -292,32 +283,30 @@ void SPOSetT<T>::mw_evaluateDetRatios(const RefVectorWithLeader<SPOSetT>& spo_li
                                       const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
                                       const RefVector<ValueVectorT<DPValue>>& psi_list,
                                       const std::vector<const DPValue*>& invRow_ptr_list,
-                                      std::vector<std::vector<DPValue>>& ratios_list) const
+                                      std::vector<std::vector<ValueType>>& ratios_list) const
 {
   mw_evaluateDetRatiosImpl(*this, spo_list, vp_list, psi_list, invRow_ptr_list, ratios_list);
 }
 
 template<typename T>
-void SPOSetT<T>::mw_evaluateDetSpinorRatios(
-    const RefVectorWithLeader<SPOSetT>& spo_list,
-    const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-    const RefVector<ValueVectorT<SPValue>>& psi_list,
-    const RefVector<std::pair<ValueVectorT<SPValue>, ValueVectorT<SPValue>>>& spinor_multiplier_list,
-    const std::vector<const SPValue*>& invRow_ptr_list,
-    std::vector<std::vector<SPValue>>& ratios_list) const
+void SPOSetT<T>::mw_evaluateDetSpinorRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                            const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                            const RefVector<ValueVectorT<SPValue>>& psi_list,
+                                            const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
+                                            const std::vector<const SPValue*>& invRow_ptr_list,
+                                            std::vector<std::vector<ValueType>>& ratios_list) const
 {
   mw_evaluateDetSpinorRatiosImpl(*this, spo_list, vp_list, psi_list, spinor_multiplier_list, invRow_ptr_list,
                                  ratios_list);
 }
 
 template<typename T>
-void SPOSetT<T>::mw_evaluateDetSpinorRatios(
-    const RefVectorWithLeader<SPOSetT>& spo_list,
-    const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
-    const RefVector<ValueVectorT<DPValue>>& psi_list,
-    const RefVector<std::pair<ValueVectorT<DPValue>, ValueVectorT<DPValue>>>& spinor_multiplier_list,
-    const std::vector<const DPValue*>& invRow_ptr_list,
-    std::vector<std::vector<DPValue>>& ratios_list) const
+void SPOSetT<T>::mw_evaluateDetSpinorRatios(const RefVectorWithLeader<SPOSetT>& spo_list,
+                                            const RefVectorWithLeader<const VirtualParticleSet>& vp_list,
+                                            const RefVector<ValueVectorT<DPValue>>& psi_list,
+                                            const RefVector<std::pair<ValueVector, ValueVector>>& spinor_multiplier_list,
+                                            const std::vector<const DPValue*>& invRow_ptr_list,
+                                            std::vector<std::vector<ValueType>>& ratios_list) const
 {
   mw_evaluateDetSpinorRatiosImpl(*this, spo_list, vp_list, psi_list, spinor_multiplier_list, invRow_ptr_list,
                                  ratios_list);
@@ -574,8 +563,23 @@ template<typename T>
 void SPOSetT<T>::evaluate_notranspose(const ParticleSet& P,
                                       int first,
                                       int last,
-                                      ValueMatrix& logdet,
-                                      GradMatrix& dlogdet,
+                                      ValueMatrixT<SPValue>& logdet,
+                                      GradMatrixT<SPValue>& dlogdet,
+                                      HessMatrix& grad_grad_logdet)
+{
+  ValueMatrixT<DPValue> logdet_dp(logdet.rows(), logdet.cols());
+  GradMatrixT<DPValue> dlogdet_dp(dlogdet.rows(), dlogdet.cols());
+  evaluate_notranspose(P, first, last, logdet_dp, dlogdet_dp, grad_grad_logdet);
+  castMatrix(logdet_dp, logdet);
+  castGradMatrix(dlogdet_dp, dlogdet);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluate_notranspose(const ParticleSet& P,
+                                      int first,
+                                      int last,
+                                      ValueMatrixT<DPValue>& logdet,
+                                      GradMatrixT<DPValue>& dlogdet,
                                       HessMatrix& grad_grad_logdet)
 { throw std::runtime_error("Need specialization of SPOSet::evaluate_notranspose() for grad_grad_logdet. \n"); }
 
@@ -687,8 +691,28 @@ template<typename T>
 void SPOSetT<T>::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
                                                    const std::pair<ValueVector, ValueVector>& spinor_multiplier,
                                                    const OptVariables& optvars,
-                                                   ValueVector& psi,
-                                                   const ValueVector& psiinv,
+                                                   ValueVectorT<SPValue>& psi,
+                                                   const ValueVectorT<SPValue>& psiinv,
+                                                   const std::vector<ValueType>& weights,
+                                                   const std::vector<ValueType>& comp_ratios,
+                                                   Vector<ValueType>& dhpsioverpsi,
+                                                   int FirstIndex,
+                                                   int LastIndex)
+{
+  ValueVectorT<DPValue> psi_dp(psi.size());
+  ValueVectorT<DPValue> psiinv_dp(psiinv.size());
+  castVector(psiinv, psiinv_dp);
+  evaluateWeightedSpinorDerivRatios(VP, spinor_multiplier, optvars, psi_dp, psiinv_dp, weights, comp_ratios,
+                                    dhpsioverpsi, FirstIndex, LastIndex);
+  castVector(psi_dp, psi);
+}
+
+template<typename T>
+void SPOSetT<T>::evaluateWeightedSpinorDerivRatios(const VirtualParticleSet& VP,
+                                                   const std::pair<ValueVector, ValueVector>& spinor_multiplier,
+                                                   const OptVariables& optvars,
+                                                   ValueVectorT<DPValue>& psi,
+                                                   const ValueVectorT<DPValue>& psiinv,
                                                    const std::vector<ValueType>& weights,
                                                    const std::vector<ValueType>& comp_ratios,
                                                    Vector<ValueType>& dhpsioverpsi,
