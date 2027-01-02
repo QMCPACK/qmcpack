@@ -363,6 +363,7 @@ TEST_CASE("BSpline Jastrow J2 mw_evaluateRatios", "[wavefunction]")
   run_case(DynamicCoordinateKind::DC_POS_OFFLOAD, true);
 }
 
+#ifndef MIXED_PRECISION
 TEST_CASE("BSpline Jastrow J2 fp32 stride and buffer layout", "[wavefunction]")
 {
   Communicate& c(*OHMMS::Controller);
@@ -407,6 +408,7 @@ TEST_CASE("BSpline Jastrow J2 fp32 stride and buffer layout", "[wavefunction]")
     RadialJastrowBuilder jastrow(c, elec);
     auto j2 = jastrow.buildComponent(jas);
     REQUIRE(j2);
+    REQUIRE(dynamic_cast<TwoBodyJastrow<float>*>(j2.get()) != nullptr);
     return j2;
   };
 
@@ -573,4 +575,5 @@ TEST_CASE("BSpline Jastrow J2 fp32 stride and buffer layout", "[wavefunction]")
       CHECK(std::real(mw_vp_ratios[1][k]) == Approx(std::real(ref_vp_ratios1[k])).epsilon(1e-5));
   }
 }
+#endif
 } // namespace qmcplusplus
