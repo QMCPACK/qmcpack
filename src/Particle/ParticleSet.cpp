@@ -82,8 +82,7 @@ static const TimerNameList_t<PSetTimers> generatePSetTimerNames(std::string& obj
 }
 
 ParticleSet::ParticleSet(const SimulationCell& simulation_cell, const DynamicCoordinateKind kind)
-    : quantum_domain(classical),
-      simulation_cell_(simulation_cell),
+    : simulation_cell_(simulation_cell),
       same_mass_(true),
       is_spinor_(false),
       active_ptcl_(-1),
@@ -110,8 +109,6 @@ ParticleSet::ParticleSet(const ParticleSet& p)
       group_offsets_(p.group_offsets_),
       coordinates_(p.coordinates_->makeClone())
 {
-  setQuantumDomain(p.quantum_domain);
-
   resize(p.getTotalNum());
   R.InUnit   = p.R.InUnit;
   R          = p.R;
@@ -156,14 +153,6 @@ void ParticleSet::create(const std::vector<int>& agroup)
   for (int i = 0; i < agroup.size(); i++)
     for (int j = 0; j < agroup[i]; j++, loc++)
       GroupID[loc] = i;
-}
-
-void ParticleSet::setQuantumDomain(quantum_domains qdomain)
-{
-  if (quantumDomainValid(qdomain))
-    quantum_domain = qdomain;
-  else
-    throw std::runtime_error("ParticleSet::setQuantumDomain\n  input quantum domain is not valid for particles");
 }
 
 void ParticleSet::resetGroups()

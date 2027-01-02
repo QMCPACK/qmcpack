@@ -410,7 +410,6 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle", "[hamiltonian]")
   tspecies(chargeIdx, upIdx) = -1;
   tspecies(massIdx, upIdx)   = 1.0;
 
-  elec.setQuantumDomain(ParticleSet::quantum);
   // The XMLParticleParser always calls createSK on particle sets it creates.
   // Since most code assumes a valid particle set is as created by XMLParticleParser,
   // we must call createSK().
@@ -419,7 +418,6 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle", "[hamiltonian]")
   // golden particle set valid (enough for this test)
 
   ParticleSet ions(simulation_cell, kind);
-  CHECK(ions.is_quantum() == false);
   ions.setName("ions");
   ions.create({1});
   ions.R[0]                          = {0.2, 0.2, 0.2};
@@ -434,9 +432,9 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle", "[hamiltonian]")
   ions.update();
 
   // golden CoulombPBCAA
-  CoulombPBCAA caa(elec, elec.is_quantum(), false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
+  CoulombPBCAA caa(elec, true, false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
-  CoulombPBCAA caa_ions(ions, ions.is_quantum(), false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
+  CoulombPBCAA caa_ions(ions, false, false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
   // Now we can make a clone of the mock walker
   ParticleSet elec2(elec);
@@ -534,7 +532,6 @@ TEST_CASE("CoulombAA::mw_eval_compare", "[hamiltonian]")
   int massIdx                = tspecies.addAttribute("mass");
   tspecies(chargeIdx, upIdx) = -1;
   tspecies(massIdx, upIdx)   = 1.0;
-  elec.setQuantumDomain(ParticleSet::quantum);
 
   // The XMLParticleParser always calls createSK on particle sets it creates.
   // Since most code assumes a valid particle set is as created by XMLParticleParser,
@@ -546,8 +543,8 @@ TEST_CASE("CoulombAA::mw_eval_compare", "[hamiltonian]")
 
   // golden CoulombPBCAA
 
-  CoulombPBCAA caa(elec, elec.is_quantum(), false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
-  CoulombPBCAA caa_per_particle(elec, elec.is_quantum(), false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
+  CoulombPBCAA caa(elec, true, false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
+  CoulombPBCAA caa_per_particle(elec, true, false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
   RefVector<OperatorBase> caas{caa};
   RefVectorWithLeader<OperatorBase> o_list(caa, caas);
@@ -643,7 +640,6 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle_multimove", "[hamiltonian]")
   tspecies(chargeIdx, upIdx) = -1;
   tspecies(massIdx, upIdx)   = 1.0;
 
-  elec.setQuantumDomain(ParticleSet::quantum);
   // The XMLParticleParser always calls createSK on particle sets it creates.
   // Since most code assumes a valid particle set is as created by XMLParticleParser,
   // we must call createSK().
@@ -652,7 +648,6 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle_multimove", "[hamiltonian]")
   // golden particle set valid (enough for this test)
 
   ParticleSet ions(simulation_cell, kind);
-  CHECK(ions.is_quantum() == false);
   ions.setName("ions");
   ions.create({1});
   ions.R[0]                          = {0.2, 0.2, 0.2};
@@ -667,9 +662,9 @@ TEST_CASE("CoulombAA::mw_evaluatePerParticle_multimove", "[hamiltonian]")
   ions.update();
 
   // golden CoulombPBCAA
-  CoulombPBCAA caa(elec, elec.is_quantum(), false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
+  CoulombPBCAA caa(elec, true, false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
-  CoulombPBCAA caa_ions(ions, ions.is_quantum(), false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
+  CoulombPBCAA caa_ions(ions, false, false, kind == DynamicCoordinateKind::DC_POS_OFFLOAD);
 
   // Now we can make a clone of the mock walker
   ParticleSet elec2(elec);
