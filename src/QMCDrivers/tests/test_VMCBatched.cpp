@@ -99,10 +99,21 @@ TEST_CASE("VMCBatched all-particle moves without drift", "[drivers][mpi]")
 
 TEST_CASE("VMCBatched all-particle boundary rejection restores the whole walker", "[drivers][vmc]")
 {
-  for (int invalid_particle : {0, 1})
-  {
-    CAPTURE(invalid_particle);
-    testing::VMCBatchedTest::checkAllParticleBoundaryRejection(invalid_particle);
-  }
+  for (bool use_drift : {false, true})
+    for (int invalid_particle : {0, 1})
+    {
+      CAPTURE(use_drift, invalid_particle);
+      testing::VMCBatchedTest::checkAllParticleBoundaryRejection(invalid_particle, use_drift);
+    }
+}
+
+TEST_CASE("VMCBatched all-particle Gaussian drift transactions", "[drivers][vmc]")
+{
+  for (int walkers : {1, 2, 3})
+    for (bool zero_gradient : {false, true})
+    {
+      CAPTURE(walkers, zero_gradient);
+      testing::VMCBatchedTest::checkAllParticleGaussianDrift(walkers, zero_gradient);
+    }
 }
 } // namespace qmcplusplus

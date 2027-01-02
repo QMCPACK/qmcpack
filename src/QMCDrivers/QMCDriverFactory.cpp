@@ -69,12 +69,10 @@ void validateBatchedMoveMode(QMCRunType run_type, const std::string& update_mode
     throw UniformCommunicateError("All-particle moves are supported only by batched VMC.");
 }
 
-void validateBatchedVMCOptions(const QMCDriverInput& qmc_input, const VMCInput& vmc_input, bool is_spinor)
+void validateBatchedVMCOptions(const QMCDriverInput& qmc_input, bool is_spinor)
 {
   if (qmc_input.get_update_mode() != "allp")
     return;
-  if (vmc_input.get_use_drift())
-    throw UniformCommunicateError("VMCBatched all-particle moves do not support drift.");
   if (qmc_input.areWalkersSerialized())
     throw UniformCommunicateError("VMCBatched all-particle moves do not support serialized crowd walkers.");
   if (is_spinor)
@@ -257,7 +255,7 @@ std::unique_ptr<QMCDriverInterface> QMCDriverFactory::createQMCDriver(xmlNodePtr
       {
         qmcdriver_input.readXML(cur);
         vmcdriver_input.readXML(cur);
-        validateBatchedVMCOptions(qmcdriver_input, vmcdriver_input, qmc_system.isSpinor());
+        validateBatchedVMCOptions(qmcdriver_input, qmc_system.isSpinor());
       }
       catch (const std::exception& e)
       {

@@ -96,11 +96,27 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
       const std::vector<bool> evaluate_all(num_walkers, true);
       std::vector<RealType> old_logpsi(num_walkers);
       MCCoords<CT> walker_deltas(num_walkers * num_particles);
+      const bool use_drift = sft.vmcdrv_input.get_use_drift();
+      std::vector<RealType> log_gf(use_drift ? num_walkers : 0);
+      std::vector<RealType> log_gb(use_drift ? num_walkers : 0);
+      // Reused for one mass group at a time, particle-major within that group.
+      std::vector<QMCTraits::GradType> gradients;
+      std::vector<PosType> drifts;
+      if (use_drift)
+      {
+        gradients.reserve(num_particles * num_walkers);
+        drifts.reserve(num_particles * num_walkers);
+      }
 
       for (int sub_step = 0; sub_step < sft.qmcdrv_input.get_sub_steps(); ++sub_step)
       {
         // The all-particle dispatcher consumes particle-major displacements: ip * nw + iw.
         makeGaussRandomWithEngine(walker_deltas, step_context.get_random_gen());
+        if (use_drift)
+        {
+          std::fill(log_gf.begin(), log_gf.end(), 0);
+          std::fill(log_gb.begin(), log_gb.end(), 0);
+        }
         for (int ig = 0; ig < walker_leader.groups(); ++ig)
         {
           TauParams<RealType, CT> taus(sft.qmcdrv_input.get_tau(), 1.0 / walker_leader.get_mass_by_group()[ig],
@@ -108,6 +124,27 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
           for (int iat = walker_leader.first(ig); iat < walker_leader.last(ig); ++iat)
             for (int iw = 0; iw < num_walkers; ++iw)
               walker_deltas.positions[iat * num_walkers + iw] *= taus.sqrttau;
+
+          if (use_drift)
+          {
+            const int first = walker_leader.first(ig);
+            gradients.resize((walker_leader.last(ig) - first) * num_walkers);
+            drifts.resize(gradients.size());
+            // The live TWF owns the accepted configuration's full gradients. Consume
+            // them before evaluating the proposal overwrites them, including on substep zero.
+            for (int iat = first; iat < walker_leader.last(ig); ++iat)
+              for (int iw = 0; iw < num_walkers; ++iw)
+                gradients[(iat - first) * num_walkers + iw] = walker_twfs[iw].getG()[iat];
+            sft.drift_modifier.getDrifts(taus.tauovermass, gradients, drifts);
+            for (int iat = first; iat < walker_leader.last(ig); ++iat)
+              for (int iw = 0; iw < num_walkers; ++iw)
+              {
+                auto& delta = walker_deltas.positions[iat * num_walkers + iw];
+                // Before adding drift, delta is the forward Gaussian residual.
+                log_gf[iw] -= dot(delta, delta) * taus.oneover2tau;
+                delta += drifts[(iat - first) * num_walkers + iw];
+              }
+          }
         }
 
         // Save the log amplitude for this substep before evaluating the proposed configuration.
@@ -117,6 +154,28 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
         ps_dispatcher.flex_makeMoveAllParticles(walker_elecs, walker_deltas, are_valid);
         // Evaluate proposals for every walker, then resolve only rejected wavefunction transactions.
         twf_dispatcher.flex_evaluateLogAllParticles(walker_twfs, walker_elecs, evaluate_all);
+
+        if (use_drift)
+          for (int ig = 0; ig < walker_leader.groups(); ++ig)
+          {
+            TauParams<RealType, CT> taus(sft.qmcdrv_input.get_tau(), 1.0 / walker_leader.get_mass_by_group()[ig],
+                                         sft.qmcdrv_input.get_spin_mass());
+            const int first = walker_leader.first(ig);
+            gradients.resize((walker_leader.last(ig) - first) * num_walkers);
+            drifts.resize(gradients.size());
+            for (int iat = first; iat < walker_leader.last(ig); ++iat)
+              for (int iw = 0; iw < num_walkers; ++iw)
+                gradients[(iat - first) * num_walkers + iw] = walker_twfs[iw].getG()[iat];
+            sft.drift_modifier.getDrifts(taus.tauovermass, gradients, drifts);
+            for (int iat = first; iat < walker_leader.last(ig); ++iat)
+              for (int iw = 0; iw < num_walkers; ++iw)
+              {
+                // Reverse displacement is -delta, so its squared residual is |delta + d(R')|^2.
+                const auto residual =
+                    walker_deltas.positions[iat * num_walkers + iw] + drifts[(iat - first) * num_walkers + iw];
+                log_gb[iw] -= dot(residual, residual) * taus.oneover2tau;
+              }
+          }
 
         for (int iw = 0; iw < num_walkers; ++iw)
         {
@@ -133,8 +192,10 @@ void VMCBatched::advanceWalkers(const StateForThread& sft,
 
           if (walker_valid)
           {
-            const RealType probability = std::exp(2.0 * (walker_twfs[iw].getLogPsi() - old_logpsi[iw]));
-            is_accepted[iw]            = step_context.get_random_gen()() < probability;
+            const RealType log_green_weight = use_drift ? log_gb[iw] - log_gf[iw] : 0;
+            const RealType probability =
+                std::exp(2.0 * (walker_twfs[iw].getLogPsi() - old_logpsi[iw]) + log_green_weight);
+            is_accepted[iw] = step_context.get_random_gen()() < probability;
           }
           // All particles in a walker share the all-particle transaction decision.
           if (is_accepted[iw])
@@ -362,7 +423,9 @@ void VMCBatched::process(xmlNodePtr node)
 size_t VMCBatched::compute_samples_per_rank(const size_t num_blocks,
                                             const size_t samples_per_block,
                                             const size_t local_walkers)
-{ return num_blocks * samples_per_block * local_walkers; }
+{
+  return num_blocks * samples_per_block * local_walkers;
+}
 
 
 /** Runs the actual VMC section

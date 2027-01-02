@@ -17,15 +17,29 @@
 
 namespace qmcplusplus
 {
+TEST_CASE("VMCInput explicit PbyP drift selection", "[drivers]")
+{
+  const auto check_usedrift = [](const char* driver_xml, bool expected_use_drift) {
+    Libxml2Document doc;
+    REQUIRE(doc.parseFromString(driver_xml));
+    VMCInput input;
+    input.readXML(doc.getRoot());
+    CHECK(input.get_use_drift() == expected_use_drift);
+  };
+
+  check_usedrift(testing::vmc_pbyp_usedrift_no_input, false);
+  check_usedrift(testing::vmc_pbyp_usedrift_yes_input, true);
+}
+
 TEST_CASE("VMCInput readXML", "[drivers]")
 {
   auto xml_test = [](const char* driver_xml) {
     Libxml2Document doc;
     REQUIRE(doc.parseFromString(driver_xml));
     xmlNodePtr node = doc.getRoot();
-    VMCInput vmcdriver_input;
-    vmcdriver_input.readXML(node);
-    REQUIRE(vmcdriver_input.get_use_drift() == false);
+    VMCInput vmc_input;
+    vmc_input.readXML(node);
+    REQUIRE(vmc_input.get_use_drift() == false);
   };
 
   std::for_each(testing::valid_vmc_input_sections.begin() + testing::valid_vmc_input_vmc_batch_index,

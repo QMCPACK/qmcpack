@@ -279,15 +279,20 @@ Additional information:
   provided, ``steps`` is set to one.
 
 - ``substeps``  For each substep, an attempt is made to move each of the electrons once only by either particle-by-particle or an
-  all-electron move.  Because the local energy is evaluated only at
-  each full step and not each substep, ``substeps`` are computationally cheaper
-  and can be used for decorrelation at a low computational cost.
+  all-electron move. Because the local energy is evaluated only at each full
+  step and not each substep, ``substeps`` are computationally cheaper and can
+  be used for decorrelation at a low computational cost.
 
-- ``usedrift`` The VMC is implemented in two algorithms with
-  or without drift. In the no-drift algorithm, the move of each
-  electron is proposed with a Gaussian distribution. The standard
-  deviation is chosen as the time step input. In the drift algorithm,
-  electrons are moved by Langevin dynamics.
+- ``move`` The default ``pbyp`` mode proposes particle-by-particle moves. The
+  explicitly selected ``allp`` mode proposes a collective all-particle move and
+  is intended for specialized applications, not as a generally faster or
+  better replacement. All-particle moves support position coordinates only
+  and require non-serialized crowd walkers. As electron count increases,
+  maintaining a comparable acceptance ratio generally requires reducing the
+  user-specified timestep.
+
+- ``usedrift`` Enables or disables drift in VMC move proposals. When enabled,
+  the drift is controlled by ``drift_modifier``, described below.
 
 - ``drift_modifier`` Specifies the scheme used to scale the drift velocity near nodal surfaces or regions of large gradient. Currently, only ``UNR`` is supported, which implements the drift scaling algorithm of Umrigar, Nightingale, and Runge (Eq. 35 in :cite:`Umrigar1993`):
 

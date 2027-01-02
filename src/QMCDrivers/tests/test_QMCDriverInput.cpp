@@ -42,14 +42,8 @@ TEST_CASE("QMCDriverInput readXML", "[drivers]")
     CHECK(default_input.get_drift_modifier() == "UNR");
     CHECK(default_input.get_drift_modifier_unr_a() == Approx(1.0));
 
-    const char* custom_drift_xml = R"(
-  <qmc method="vmc" move="pbyp">
-    <parameter name="drift_modifier"> UNR </parameter>
-    <parameter name="drift_UNR_a"> 0.75 </parameter>
-  </qmc>
-)";
     Libxml2Document doc;
-    REQUIRE(doc.parseFromString(custom_drift_xml));
+    REQUIRE(doc.parseFromString(testing::qmc_vmc_custom_drift_modifier_input));
     QMCDriverInput qmcdriver_input;
     qmcdriver_input.readXML(doc.getRoot());
     CHECK(qmcdriver_input.get_drift_modifier() == "UNR");

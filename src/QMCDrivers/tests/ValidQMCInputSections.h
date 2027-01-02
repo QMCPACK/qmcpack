@@ -24,6 +24,23 @@ namespace qmcplusplus
 namespace testing
 {
 // clang-format: off
+constexpr const char* vmc_pbyp_usedrift_no_input = R"(
+  <qmc method="vmc_batch" move="pbyp">
+    <parameter name="usedrift">no</parameter>
+  </qmc>
+)";
+constexpr const char* vmc_pbyp_usedrift_yes_input = R"(
+  <qmc method="vmc_batch" move="pbyp">
+    <parameter name="usedrift">yes</parameter>
+  </qmc>
+)";
+constexpr const char* qmc_vmc_custom_drift_modifier_input = R"(
+  <qmc method="vmc" move="pbyp">
+    <parameter name="drift_modifier"> UNR </parameter>
+    <parameter name="drift_UNR_a"> 0.75 </parameter>
+  </qmc>
+)";
+
 constexpr std::array<const char*, 4> valid_vmc_input_sections{
     R"(
   <qmc method="vmc" move="pbyp">

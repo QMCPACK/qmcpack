@@ -55,15 +55,17 @@ public:
   virtual void getDrift(RealType tau, const ComplexType& qf, ParticleSet::Scalar_t& drift) const = 0;
 
   /** evaluate spatial drifts for a vector of particle gradients
-   * @param tau effective timestep (typically tau / mass)
-   * @param qf vector of spatial wavefunction gradients
-   * @param[out] drift output vector of scaled spatial drift vectors
+   * @param[in] tau effective timestep (typically tau / mass)
+   * @param[in] qf vector of spatial wavefunction gradients. Entries are independently
+   *        limited; a vector may flatten multiple particles across multiple walkers
+   *        sharing this effective timestep (particle-major within each walker batch).
+   * @param[out] drift output vector of scaled spatial drift vectors in the same order
    */
   virtual void getDrifts(RealType tau, const std::vector<GradType>& qf, std::vector<PosType>& drift) const = 0;
 
   /** evaluate scalar (spin) drifts for a vector of spin gradients
-   * @param tau effective spin timestep (typically tau / (mass * spin_mass))
-   * @param qf vector of complex spin gradients
+   * @param[in] tau effective spin timestep (typically tau / (mass * spin_mass))
+   * @param[in] qf vector of complex spin gradients
    * @param[out] drift output vector of scaled scalar spin drifts
    */
   virtual void getDrifts(RealType tau,
@@ -72,8 +74,8 @@ public:
 
   /** evaluate drifts for all coordinates (spatial and optionally spin) given TauParams and TWFGrads
    * @tparam CT coordinate type (CoordsType::POS or CoordsType::POS_SPIN)
-   * @param taus effective timestep parameters for spatial and spin coordinates
-   * @param qf trial wavefunction gradients for spatial and spin coordinates
+   * @param[in] taus effective timestep parameters for spatial and spin coordinates
+   * @param[in] qf trial wavefunction gradients for spatial and spin coordinates
    * @param[out] drifts output drift coordinates
    */
   template<CoordsType CT>

@@ -168,6 +168,69 @@ TEST_CASE("get scaled drift complex", "[drivers][drift]")
 }
 #endif
 
+TEST_CASE("DriftModifierUNR flattened spatial batches limit each entry independently", "[drivers][drift]")
+{
+  using RealType = QMCTraits::RealType;
+  using GradType = QMCTraits::GradType;
+  using PosType  = QMCTraits::PosType;
+#ifdef QMC_COMPLEX
+  using ComplexType = QMCTraits::ComplexType;
+#endif
+
+  constexpr RealType tau = 0.37;
+  constexpr RealType a   = 0.8;
+  DriftModifierUNR modifier(a);
+
+  // Particle-major layout: each consecutive pair is one particle across two walkers.
+  // A one-walker case and a singleton exercise the same vector API's boundary shapes.
+  std::vector<GradType> gradients(6);
+  gradients[0] = GradType(0.0, 0.0, 0.0);
+  gradients[1] = GradType(0.4, -0.2, 0.1);
+  gradients[2] = GradType(2.0, 1.0, -0.5);
+  gradients[3] = GradType(-0.7, 0.3, 1.2);
+  gradients[4] = GradType(0.1, 0.2, -0.3);
+  gradients[5] = GradType(3.0, -2.0, 0.5);
+#ifdef QMC_COMPLEX
+  for (int i = 0; i < gradients.size(); ++i)
+    for (int d = 0; d < OHMMS_DIM; ++d)
+      gradients[i][d] += ComplexType(0.0, 0.35 * (i + d + 1));
+#endif
+
+  std::vector<PosType> flattened(gradients.size());
+  modifier.getDrifts(tau, gradients, flattened);
+  for (int particle = 0; particle < 3; ++particle)
+  {
+    std::vector<GradType> per_particle{gradients[2 * particle], gradients[2 * particle + 1]};
+    std::vector<PosType> separate(2);
+    modifier.getDrifts(tau, per_particle, separate);
+    for (int walker = 0; walker < 2; ++walker)
+    {
+      const auto& grad = per_particle[walker];
+      RealType norm2 = 0;
+      for (int d = 0; d < OHMMS_DIM; ++d)
+        norm2 += std::real(grad[d]) * std::real(grad[d]);
+      const RealType scale = norm2 < std::numeric_limits<RealType>::epsilon()
+          ? tau
+          : (-1 + std::sqrt(1 + 2 * a * tau * norm2)) / (a * norm2);
+      for (int d = 0; d < OHMMS_DIM; ++d)
+      {
+        CHECK(flattened[2 * particle + walker][d] == Approx(separate[walker][d]));
+        CHECK(flattened[2 * particle + walker][d] == Approx(scale * std::real(grad[d])));
+      }
+    }
+  }
+
+  std::vector<GradType> one_walker{gradients[0], gradients[2], gradients[4]};
+  std::vector<PosType> one_walker_drift(one_walker.size());
+  modifier.getDrifts(tau, one_walker, one_walker_drift);
+  for (int i = 0; i < one_walker.size(); ++i)
+    CHECK(one_walker_drift[i] == flattened[2 * i]);
+  std::vector<GradType> singleton{gradients[3]};
+  std::vector<PosType> singleton_drift(1);
+  modifier.getDrifts(tau, singleton, singleton_drift);
+  CHECK(singleton_drift[0] == flattened[3]);
+}
+
 TEST_CASE("DriftModifierUNR custom parameter and builder", "[drivers][drift]")
 {
   using RealType    = QMCTraits::RealType;
